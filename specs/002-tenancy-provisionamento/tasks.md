@@ -24,11 +24,11 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 **Purpose**: criar o domínio `tenancy` e os pacotes novos no monorepo da 001.
 
-- [ ] T001 Criar o pacote do domínio `services/tenancy/`: `package.json`, `tsconfig.json` e plugin Fastify vazio registrado em `KOOVELA_DOMAINS` do `runtimes/core`, com as pastas `src/{provisioning,lifecycle,migration-runs,restore,verify,http}` e `migrations/`.
-- [ ] T002 [P] Criar os pacotes `packages/platform/tenancy/`, `packages/testing/isolation/` e `packages/testing/tenants/` (`package.json`, `tsconfig.json`, `src/index.ts`).
-- [ ] T003 [P] Copiar os contratos para `packages/contracts/openapi/tenancy.openapi.yaml` e `packages/contracts/asyncapi/tenancy-events.asyncapi.yaml` (fonte: `specs/002-tenancy-provisionamento/contracts/`) e rodar `pnpm contracts:generate`.
-- [ ] T004 [P] Adicionar ao esquema de `packages/platform/config/` as chaves `MIGRATOR_DB_USER` e `MIGRATOR_DB_PASSWORD` (com `secret: true`), `MIGRATION_PARALLELISM` (padrão 8), `MIGRATION_TENANT_TIMEOUT_MS` (padrão 300000), `MIGRATION_CANARY_PCT` (padrão 5) e `TENANT_SCHEMA_LIMIT` (padrão 1000), e atualizar `.env.example`.
-- [ ] T005 [P] Ajustar `infra/compose/` (MySQL 8.4): usuário `koovela_migrator` criado no init, `table_open_cache`, `table_definition_cache` e `innodb_open_files` dimensionados para 1.000 tenants (research R11) e binlog ligado em formato ROW.
+- [X] T001 Criar o pacote do domínio `services/tenancy/`: `package.json`, `tsconfig.json` e plugin Fastify vazio registrado em `KOOVELA_DOMAINS` do `runtimes/core`, com as pastas `src/{provisioning,lifecycle,migration-runs,restore,verify,http}` e `migrations/`.
+- [X] T002 [P] Criar os pacotes `packages/platform/tenancy/`, `packages/testing/isolation/` e `packages/testing/tenants/` (`package.json`, `tsconfig.json`, `src/index.ts`).
+- [X] T003 [P] Copiar os contratos para `packages/contracts/openapi/tenancy.openapi.yaml` e `packages/contracts/asyncapi/tenancy-events.asyncapi.yaml` (fonte: `specs/002-tenancy-provisionamento/contracts/`) e rodar `pnpm contracts:generate`.
+- [X] T004 [P] Adicionar ao esquema de `packages/platform/config/` as chaves do usuário do executor (reaproveitadas as `MYSQL_MIGRATOR_USER` e `MYSQL_MIGRATOR_PASSWORD` da 001, com `secret: true` na senha e exemplo `koovela_migrator`, em vez de criar `MIGRATOR_DB_*` duplicadas; REQ-FND-080), `MIGRATION_PARALLELISM` (padrão 8), `MIGRATION_TENANT_TIMEOUT_MS` (padrão 300000), `MIGRATION_CANARY_PCT` (padrão 5) e `TENANT_SCHEMA_LIMIT` (padrão 1000), e atualizar `.env.example`.
+- [X] T005 [P] Ajustar `infra/compose/` (MySQL 8.4): usuário `koovela_migrator` criado no init, `table_open_cache`, `table_definition_cache` e `innodb_open_files` dimensionados para 1.000 tenants (research R11) e binlog ligado em formato ROW.
 
 ---
 
