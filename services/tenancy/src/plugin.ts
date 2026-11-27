@@ -7,7 +7,6 @@ import type { Kysely } from 'kysely';
  * as rotas `/v1/internal/tenancy` (T032, T061) e `/v1/admin/tenancy` (T071) chegam nas histórias.
  */
 export const tenancyPlugin = fp(
-  // eslint-disable-next-line @typescript-eslint/require-await -- rotas registradas a partir da US1
   async (_app: FastifyInstance, _opts: { db: Kysely<unknown> }) => {},
   { name: 'koovela-tenancy', fastify: '5.x' },
 );
