@@ -4,6 +4,7 @@ packages:
   - runtimes/*
   - packages/*
   - packages/platform/*
+  - packages/testing/*
   - tools/*
   - infra/migrations
   - infra/host/koovela-deploy

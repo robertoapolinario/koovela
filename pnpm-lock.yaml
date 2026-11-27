@@ -514,6 +514,8 @@ importers:
         specifier: 3.24.6
         version: 3.24.6(@types/node@24.19.4)
 
+  packages/platform/tenancy: {}
+
   packages/platform/tenant-context: {}
 
   packages/sdk:
@@ -562,6 +564,10 @@ importers:
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
+
+  packages/testing/isolation: {}
+
+  packages/testing/tenants: {}
 
   packages/ui-native:
     dependencies:
@@ -660,6 +666,9 @@ importers:
       '@koovela/svc-platform':
         specifier: workspace:*
         version: link:../../services/platform
+      '@koovela/svc-tenancy':
+        specifier: workspace:*
+        version: link:../../services/tenancy
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -803,6 +812,21 @@ importers:
       mysql2:
         specifier: 3.24.6
         version: 3.24.6(@types/node@24.19.4)
+
+  services/tenancy:
+    dependencies:
+      '@koovela/platform-runtime':
+        specifier: workspace:*
+        version: link:../../packages/platform/runtime
+      fastify:
+        specifier: 5.12.8
+        version: 5.12.8
+      fastify-plugin:
+        specifier: 6.0.1
+        version: 6.0.1
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
 
   tools/arch-check:
     devDependencies:
