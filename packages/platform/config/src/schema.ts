@@ -68,14 +68,38 @@ export const keys = {
   MYSQL_MIGRATOR_USER: {
     schema: z.string().optional(),
     group: 'database',
-    description: 'Usuário administrativo usado só pelo executor de migrações',
-    example: 'root',
+    description: 'Usuário do executor de migrações (koovela_migrator, com DDL só em t_*, r_*, o_* e koovela_*; spec 002)',
+    example: 'koovela_migrator',
   },
   MYSQL_MIGRATOR_PASSWORD: {
     schema: z.string().optional(),
     group: 'database',
     description: 'Senha do usuário de migrações',
     secret: true,
+  },
+  MIGRATION_PARALLELISM: {
+    schema: z.coerce.number().int().min(1).max(64).default(8),
+    group: 'database',
+    description: 'Schemas de tenant migrados em paralelo pelo executor (spec 002, R4)',
+    example: '8',
+  },
+  MIGRATION_TENANT_TIMEOUT_MS: {
+    schema: z.coerce.number().int().min(1000).default(300_000),
+    group: 'database',
+    description: 'Tempo limite da migração por tenant, em ms; ao estourar, o tenant fica migration_pending (spec 002)',
+    example: '300000',
+  },
+  MIGRATION_CANARY_PCT: {
+    schema: z.coerce.number().int().min(1).max(100).default(5),
+    group: 'database',
+    description: 'Percentual dos tenants ativos no grupo canário, mínimo de 1 tenant (REQ-TEN-034)',
+    example: '5',
+  },
+  TENANT_SCHEMA_LIMIT: {
+    schema: z.coerce.number().int().min(1).default(1000),
+    group: 'database',
+    description: 'Limite operacional de schemas de tenant por instância; alerta em 80% (REQ-TEN-053, R11)',
+    example: '1000',
   },
   RABBITMQ_URL: {
     schema: z.string().url(),
