@@ -75,7 +75,7 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
   - tabela de transições permitidas de `data-model.md` §3;
   - `transition()` que grava `tenant_state_transition` e o evento no outbox na mesma transação (REQ-TEN-011/012);
   - erro `tenancy.transition_not_allowed`.
-- [ ] T022 [P] Implementar o gerador determinístico em `packages/testing/tenants/src/generator.ts`, com semente fixa, `synthetic = true` e helper `seedTenants(n)` que provisiona pelo executor (REQ-TEN-060).
+- [ ] T022 [P] Implementar o gerador determinístico em `packages/testing/tenants/src/generator.ts`, com semente fixa, `synthetic = true` (`data-model.md` `tenant.synthetic`) e helper `seedTenants(n)` que provisiona pelo executor (REQ-TEN-060).
 - [ ] T023 Criar os subcomandos base `tenant` e `migrate` no CLI em `tools/koovela-cli/src/commands/{tenant,migrate}.ts`, com `--help` e conexão ao `core` por credencial de serviço.
 
 **Checkpoint**: resolvedor e executor testados; registro criado; tenants sintéticos podem ser gerados.
@@ -95,7 +95,7 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 - [ ] T026 [P] [US1] Teste de integração da retomada em `services/tenancy/src/provisioning/resume.int.test.ts`: derrubar a conexão no meio e repetir termina `active`; 3 falhas injetadas → `provisioning_failed` e alerta (`data-model.md` `provisioning_request.attempts`; REQ-TEN-024).
 - [ ] T027 [P] [US1] Teste de equivalência no CI em `infra/migrations/src/__tests__/baseline-equivalence.int.test.ts`: aplicar a baseline e aplicar todas as migrações do zero produzem estrutura idêntica (research R5).
 - [ ] T028 [P] [US1] Teste de desempenho em `services/tenancy/src/provisioning/latency.int.test.ts`: 20 provisionamentos com p95 < 2 min, registrado a partir de `data-model.md` `provisioning_request.started_at`/`finished_at` (REQ-TEN-020, SC-001).
-- [ ] T029 [P] [US1] Teste de que nenhum comando apaga um schema de tenant em `services/tenancy/src/no-drop.test.ts`: varre o código e as migrações procurando `DROP DATABASE`/`DROP SCHEMA`/`DROP TABLE` sobre `t_*`; o único `DROP` aceito é o da limpeza (T078) e só sobre os prefixos `r_` e `o_` (REQ-TEN-013, SC-007).
+- [ ] T029 [P] [US1] Teste de que nenhum comando apaga um schema de tenant em `services/tenancy/src/no-drop.test.ts`: varre o código e as migrações: `DROP DATABASE`/`DROP SCHEMA` só é aceito em `services/tenancy/src/restore/cleanup.ts` (T078), sobre os prefixos `r_` e `o_`, e em `services/tenancy/src/lifecycle/purge.ts` (T090); `DROP TABLE` só é aceito no `down` de uma migração `expand` que criou a mesma tabela, ou numa migração `contract`; qualquer outro `DROP` falha (REQ-TEN-013, REQ-TEN-031, SC-007).
 
 ### Implementation for User Story 1
 
@@ -109,7 +109,7 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
   6. transição `provisioning → active`;
   7. evento.
 
-  Usa trava `GET_LOCK('koovela:provision:<tenant_id>')`, passos idempotentes e retentativa com backoff (`data-model.md` `provisioning_request.status`, `provisioning_request.last_error_code`).
+  Usa trava `GET_LOCK('koovela:provision:<tenant_id>')`, passos idempotentes e retentativa com backoff (`data-model.md` `provisioning_request.status`, `provisioning_request.attempts`, `provisioning_request.last_error_code`, `tenant_domain_version.domain`).
 - [ ] T032 [US1] Implementar `POST /v1/internal/tenancy/tenants` e `GET /v1/internal/tenancy/tenants/{tenant_id}` em `services/tenancy/src/http/internal.ts`, só com credencial de serviço (research R12; REQ-TEN-023).
 - [ ] T033 [US1] Implementar o job de provisionamento no `workers` em `services/tenancy/src/provisioning/job.ts`, consumindo o pedido e emitindo o evento `tenancy.tenant.lifecycle` (`provisioned`/`provisioning_failed`) conforme `tenancy-events.asyncapi.yaml`.
 - [ ] T034 [US1] Implementar `pnpm koovela tenant provision --tenant-id --key [--time] [--inject-failure N]` em `tools/koovela-cli/src/commands/tenant.ts`, só no perfil SRE (REQ-TEN-023).
@@ -138,7 +138,7 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 - [ ] T042 [US2] Implementar o orquestrador em `services/tenancy/src/migration-runs/orchestrator.ts`:
   - trava `GET_LOCK('koovela:migration:<env>')` mais linha `migration_run` `running`;
-  - ordem globais → canário → demais;
+  - ordem globais → canário (só `active`; `data-model.md` `migration_run.canary_size`: 5% dos ativos, mínimo 1) → demais (`active`, `migration_pending`, `suspended`, `archived`; REQ-TEN-034);
   - paralelismo `MIGRATION_PARALLELISM`;
   - tempo limite por tenant;
   - contadores e `heartbeat_at` (`data-model.md` `migration_run.succeeded`/`failed`/`pending`/`heartbeat_at`).
@@ -212,7 +212,7 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 ### Implementation for User Story 6
 
-- [ ] T065 [US6] Implementar o alvo "globais" no executor em `infra/migrations/src/globals.ts`: criação de `koovela_platform`, `koovela_identity` e `koovela_projections`, registro em `global_space` e grants por dono de tabela (research R1).
+- [ ] T065 [US6] Implementar o alvo "globais" no executor em `infra/migrations/src/globals.ts`: criação de `koovela_platform`, `koovela_identity` e `koovela_projections`, registro em `global_space` (`data-model.md` `global_space.name`, `global_space.owner_domain`, `global_space.version`) e grants por dono de tabela (research R1).
 - [ ] T066 [US6] Implementar o comando `--globals` e a ordem "globais primeiro" do orquestrador (T042) em `tools/koovela-cli/src/commands/migrate.ts`.
 - [ ] T067 [US6] Implementar `pnpm koovela tenant seed --count N` e `pnpm koovela tenant list` em `tools/koovela-cli/src/commands/tenant.ts`, com 3 tenants no local e no CI e 50 em staging (REQ-TEN-060).
 
@@ -260,7 +260,7 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 ### Implementation for User Story 7
 
 - [ ] T076 [US7] Implementar a restauração em `services/tenancy/src/restore/restore.ts` (MySQL temporário, dump `includeSchemas`, `mysqlbinlog --database --stop-datetime`, cópia para o schema de `data-model.md` `tenant_restore.temp_schema` no formato `r_<hex32>_<ts>`), executada no `workers` (research R10); lê, da tag do snapshot, as versões por domínio do tenant no instante da cópia (T088) e aplica as migrações que faltam até a versão atual antes de liberar para revisão.
-- [ ] T077 [US7] Implementar a aprovação e a troca em `services/tenancy/src/restore/swap.ts`: suspender o tenant, fazer `RENAME TABLE` atômico (`t_x.a → o_<hex32>_<ts>.a`, `r_….a → t_x.a`), reaplicar os grants, reativar e registrar em `ops_action_log` (`restore_approve`).
+- [ ] T077 [US7] Implementar a aprovação e a troca em `services/tenancy/src/restore/swap.ts`: recusar sem `data-model.md` `tenant_restore.approved_by`, suspender o tenant, fazer `RENAME TABLE` atômico (`t_x.a → o_<hex32>_<ts>.a`, `r_….a → t_x.a`), reaplicar os grants, reativar, marcar `data-model.md` `tenant_restore.status` = `swapped` e registrar em `ops_action_log` (`restore_approve`).
 - [ ] T078 [US7] Implementar a limpeza das cópias em até 7 dias em `services/tenancy/src/restore/cleanup.ts` (`data-model.md` `tenant_restore.cleanup_due_at`).
 - [ ] T079 [US7] Implementar `pnpm koovela tenant restore <id> --point` e `restore approve <restore_id> --justification` em `tools/koovela-cli/src/commands/tenant.ts`.
 - [ ] T080 [US7] Escrever o runbook `docs/ops/runbooks/restaurar-tenant.md` e registrar o ensaio em staging, com tempo total ≤ 4 h (SC-006).
@@ -280,7 +280,7 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 - [ ] T087 Executar o [quickstart.md](./quickstart.md) inteiro em staging e registrar o resultado em `docs/ops/decisions/validacao-002.md`, incluindo o tempo para o SRE responder "em que versão está cada tenant e quais falharam?" pela G03 (meta < 1 min, SC-005).
 - [ ] T088 [P] Gravar a versão de cada tenant no backup: o `infra/host/backup/backup-daily.sh` da 001 exporta `koovela_platform.tenant_domain_version` no mesmo instante do dump e anexa como tag/arquivo do snapshot restic; teste em `infra/host/backup/__tests__/tenant-versions.test.sh` (bats) confere que o snapshot traz as versões e que um backup durante uma migração não a interrompe (edge case "backup durante migração").
 - [ ] T089 [P] Guardar os motivos de suspensão como conjunto (`data-model.md` `tenant_suspension.reason`, `tenant_suspension.source`, `tenant_suspension.started_at`, `tenant_suspension.ended_at`) em `services/tenancy/src/lifecycle/suspension.ts`: `suspend(reason, source)` abre um motivo; `reactivate(reason, source)` fecha só o próprio; o tenant só volta a `active` sem nenhum motivo aberto; `tenant.state_reason` mostra o principal. Consumir `backoffice.fraud_action.changed` (021) para `suspend_tenant` com o motivo `fraud`. Teste em `services/tenancy/src/lifecycle/suspension.int.test.ts`: suspenso por `billing_overdue` e `fraud`, o pagamento (019) não reativa até a 021 reverter.
-- [ ] T090 [P] Implementar o comando `purge` em `services/tenancy/src/lifecycle/purge.ts`, só para tenant `archived`, pedido pela 022 (`privacy.holder.command.v1` com `op = tenant_purge`) depois de `reactivable_until` da 019 e com o `dual_control` aprovado (021): exporta para o cofre fiscal os dados sob guarda de 5 anos (pagamentos e notas, bloqueados), apaga o schema `t_<hex32>` e as cópias `o_`/`r_` do tenant, grava o resultado em `ops_action_log` e no livro de eliminações da 022 e publica `tenancy.tenant.purged.v1`. Teste em `services/tenancy/src/lifecycle/purge.int.test.ts`: tenant não arquivado, antes da data ou sem aprovação é recusado (REQ-TEN-013).
+- [ ] T090 [P] **[NEEDS CLARIFICATION: PEN-35]** Implementar o passo `tenancy` do `purge` em `services/tenancy/src/lifecycle/purge.ts`, consumindo `privacy.holder.command.v1` com `op = tenant_purge` e `domain = tenancy`, só para tenant `archived`, depois de `reactivable_until` da 019 e com `dual_control_id` aprovado (021). O `tenancy` não lê, não exporta e não grava tabela de outro domínio (CONST VII): cada domínio trata a própria guarda legal no seu passo `tenant_purge` (`HolderDataPort` da 022), e o comando para `domain = tenancy` é o último da sequência da 022 (022 T047). Executa a remoção definida pela PEN-35, apaga as cópias `o_`/`r_`, grava em `ops_action_log` (`data-model.md` `ops_action_log.action` = `purge`), publica `tenancy.tenant.purged.v1` e responde `privacy.step.completed.v1` (`domain = tenancy`). Teste em `services/tenancy/src/lifecycle/purge.int.test.ts`: tenant não arquivado, antes da data ou sem aprovação é recusado (REQ-TEN-013).
 
 ---
 
@@ -349,7 +349,7 @@ Ordem sugerida: Fase 1 → Fase 2 → US1 → US3 → US2 → US5 → US6 → US
 
 - [P] = arquivos diferentes, sem dependência pendente.
 - Cada tarefa cita o REQ-TEN que atende. Campos com restrição citam `data-model.md` e o campo.
-- Nenhum comando apaga um schema de tenant em uso (T029). Só as cópias `r_*` e `o_*` são removidas.
+- Nenhum comando apaga um schema de tenant em uso (T029), exceto o `purge` (T090). A limpeza (T078) remove só as cópias `r_*` e `o_*`.
 - T088 foi acrescentada pelo `/speckit-analyze` de 2026-11-26 (Polish); a numeração não foi refeita.
 - T089 acrescentada na análise da 021 (2026-11-27): motivos de suspensão como conjunto.
 - Commit por tarefa ou grupo lógico, em branch `002-tenancy-provisionamento`, por PR.

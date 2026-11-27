@@ -109,7 +109,7 @@ Também existe a mesma informação dentro de cada schema (`t_x._migrations`), q
 
 ### `ops_action_log` (append-only; migra para a trilha da spec 004)
 
-`action_id`, `actor_id`, `action` (`provision` \| `reprocess` \| `rollback` \| `suspend` \| `reactivate` \| `archive` \| `restore_approve`), `target_tenant_id`, `justification`, `ip` (completo, retenção da trilha de auditoria), `request_id`, `occurred_at`.
+`action_id`, `actor_id`, `action` (`provision` \| `reprocess` \| `rollback` \| `suspend` \| `reactivate` \| `archive` \| `restore_approve` \| `purge`), `target_tenant_id`, `justification`, `ip` (completo, retenção da trilha de auditoria), `request_id`, `occurred_at`.
 
 ### `outbox` (do `tenancy`)
 

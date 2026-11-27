@@ -19,6 +19,7 @@ channels:
       archived: { $ref: '#/components/messages/TenantLifecycle' }
       migrationFailed: { $ref: '#/components/messages/TenantMigrationFailed' }
       restored: { $ref: '#/components/messages/TenantLifecycle' }
+      purged: { $ref: '#/components/messages/TenantLifecycle' }
       runStarted: { $ref: '#/components/messages/MigrationRunChanged' }
       runCompleted: { $ref: '#/components/messages/MigrationRunChanged' }
       runFailed: { $ref: '#/components/messages/MigrationRunChanged' }
@@ -32,7 +33,7 @@ components:
       name: tenancy.tenant.lifecycle
       summary: >
         event_type ∈ tenancy.tenant.{provisioning_requested,provisioned,provisioning_failed,
-        suspended,reactivated,archived,restored}.v1
+        suspended,reactivated,archived,restored,purged}.v1
       payload:
         type: object
         required: [event_id, event_type, version, tenant_id, occurred_at, actor, correlation_id, data]
