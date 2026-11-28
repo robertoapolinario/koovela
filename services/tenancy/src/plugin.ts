@@ -3,6 +3,8 @@ import fp from 'fastify-plugin';
 import type { Kysely } from 'kysely';
 import { loadKeys } from '@koovela/platform-config';
 import type { TenancyDb } from './db.ts';
+import { listMigrationFailures, listMigrationRuns, listTenantsForOps, runOpsAction } from './admin/service.ts';
+import { adminRoutes } from './http/admin.ts';
 import { internalRoutes } from './http/internal.ts';
 import { transitionTenant } from './lifecycle/commands.ts';
 import { requestProvisioning } from './provisioning/provision.ts';
@@ -14,6 +16,8 @@ export interface TenancyPluginOptions {
   readonly db: Kysely<TenancyDb>;
   readonly serviceToken?: string | undefined;
   readonly allowFaultInjection?: boolean;
+  /** Ambiente das execuções de migração mostradas na G03 (padrão: KOOVELA_ENV). */
+  readonly environment?: string;
   /** Medidas do registro (T050). Desligadas nos testes que não precisam delas. */
   readonly gauges?: false | { readonly environment: string; readonly schemaLimit: number };
 }
@@ -36,6 +40,17 @@ export const tenancyPlugin = fp(
       },
       token: opts.serviceToken ?? cfg?.TENANCY_SERVICE_TOKEN,
       allowFaultInjection: opts.allowFaultInjection ?? ['local', 'test'].includes(String(cfg?.KOOVELA_ENV)),
+    });
+    // T071: API da tela G03, atrás do gateway (Cloudflare Access do grupo SRE).
+    const environment = opts.environment ?? String(cfg?.KOOVELA_ENV ?? loadKeys(['KOOVELA_ENV']).KOOVELA_ENV);
+    await app.register(adminRoutes, {
+      service: {
+        listTenants: (q) => listTenantsForOps(opts.db, q),
+        listRuns: () => listMigrationRuns(opts.db, environment),
+        listFailures: (runId) => listMigrationFailures(opts.db, environment, runId),
+        runAction: (cmd) => runOpsAction(opts.db, environment, cmd),
+      },
+      token: opts.serviceToken ?? cfg?.TENANCY_SERVICE_TOKEN,
     });
   },
   { name: 'koovela-tenancy', fastify: '5.x' },

@@ -44,6 +44,10 @@
       "unauthorized": {
         "title": "Credencial ausente ou inválida",
         "detail": "Envie a credencial de serviço válida."
+      },
+      "access_denied": {
+        "title": "Acesso negado",
+        "detail": "Esta área exige login pelo Cloudflare Access com MFA, no grupo SRE."
       }
     },
     "tenancy": {
@@ -110,6 +114,22 @@
       "migration_rollback_unavailable": {
         "title": "Rollback indisponível",
         "detail": "A execução {{run_id}} não registrou a versão de partida dos tenants."
+      },
+      "operator_required": {
+        "title": "Operador não identificado",
+        "detail": "A API de operação exige o operador autenticado pelo Cloudflare Access."
+      },
+      "justification_required": {
+        "title": "Justificativa obrigatória",
+        "detail": "Informe uma justificativa de 10 a 500 caracteres."
+      },
+      "justification_pii": {
+        "title": "Justificativa com dado pessoal",
+        "detail": "A justificativa não pode conter e-mail, CPF ou CNPJ."
+      },
+      "synthetic_forbidden": {
+        "title": "Tenants sintéticos não permitidos",
+        "detail": "Tenants sintéticos só existem em local, test e staging."
       },
       "migration_domain_unknown": {
         "title": "Domínio sem migrações",
@@ -182,5 +202,85 @@
     "pro_brand": "Koovela Pro",
     "admin_brand": "Koovela Gestão",
     "tenant_brand": "Koovela Painel"
+  },
+  "schemas": {
+    "title": "Schemas por tenant",
+    "subtitle": "{{count}} schema(s) de tenant",
+    "provision_button": "Provisionar tenant",
+    "run_running": "Migração em andamento · {{kind}} · {{target}}",
+    "run_last": "Última execução · {{kind}} · {{target}} · {{status}}",
+    "run_none": "Nenhuma execução de migração registrada neste ambiente.",
+    "run_progress": "Progresso da execução",
+    "run_applied": "Aplicada",
+    "run_applied_value": "{{done}} de {{total}}",
+    "run_failed": "Falhas",
+    "run_canary": "Canário",
+    "run_eta": "Tempo restante",
+    "run_eta_value": "{{minutes}} min",
+    "run_eta_none": "—",
+    "run_reversible": "Reversível",
+    "run_reversible_value": "sim · down incluído",
+    "reprocess_button": "Reprocessar falhas",
+    "rollback_button": "Reverter execução",
+    "failures_title": "Falhas da execução",
+    "failures_empty": "Nenhuma falha nesta execução.",
+    "filters_label": "Filtros",
+    "filter_all": "Todos",
+    "filter_domain": "Domínio",
+    "filter_version_below": "Versão abaixo de",
+    "col_schema": "Schema",
+    "col_versions": "Versão por domínio",
+    "col_last": "Última migração",
+    "col_failures": "Falhas",
+    "col_status": "Estado",
+    "col_actions": "Ações",
+    "never": "nunca",
+    "no_domains": "sem domínios",
+    "empty": "Nenhum tenant com esses filtros.",
+    "load_more": "Carregar mais",
+    "error": "Não foi possível carregar os dados. Tente de novo.",
+    "provision_card_title": "Provisionar novo tenant",
+    "provision_step_schema": "Criar o schema do tenant",
+    "provision_step_baselines": "Aplicar a baseline de cada domínio",
+    "provision_step_grants": "Conceder permissões por domínio (menor privilégio)",
+    "provision_step_verify": "Conferir a estrutura e ativar",
+    "provision_target": "Alvo: schema pronto em menos de 2 minutos (seção 13).",
+    "state": {
+      "provisioning": "Provisionando",
+      "active": "Ativo",
+      "migration_pending": "Migração pendente",
+      "suspended": "Suspenso",
+      "archived": "Arquivado",
+      "provisioning_failed": "Falha no provisionamento"
+    },
+    "action": {
+      "provision": "Provisionar",
+      "reprocess": "Reprocessar",
+      "rollback": "Reverter",
+      "suspend": "Suspender",
+      "reactivate": "Reativar",
+      "archive": "Arquivar"
+    },
+    "dialog_title": "{{action}}",
+    "dialog_target": "Alvo: {{target}}",
+    "dialog_tenant_id": "ID do tenant (UUIDv7)",
+    "dialog_justification": "Justificativa (de 10 a 500 caracteres, sem dados pessoais)",
+    "dialog_confirm": "Confirmo a ação e a justificativa acima",
+    "dialog_submit": "Confirmar",
+    "dialog_cancel": "Cancelar",
+    "dialog_done": "Ação registrada ({{status}}).",
+    "dialog_failed": "Ação recusada: {{title}}",
+    "kind": {
+      "apply": "aplicação",
+      "reprocess": "reprocessamento",
+      "rollback": "rollback"
+    },
+    "run_status": {
+      "running": "em andamento",
+      "canary_failed": "canário falhou",
+      "completed": "concluída",
+      "completed_with_failures": "concluída com falhas",
+      "failed": "falhou"
+    }
   }
 }

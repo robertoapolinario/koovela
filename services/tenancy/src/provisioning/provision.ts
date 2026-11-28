@@ -87,6 +87,9 @@ export async function requestProvisioning(db: Kysely<TenancyDb>, cmd: ProvisionC
   }
 }
 
+/** O mesmo que `requestProvisioning`, dentro de uma transação já aberta (ação da tela G03, T071). */
+export const requestProvisioningIn = (trx: Transaction<TenancyDb>, cmd: ProvisionCommand): Promise<ProvisioningRequestView> => requestIn(trx, cmd);
+
 async function requestIn(trx: Transaction<TenancyDb>, cmd: ProvisionCommand): Promise<ProvisioningRequestView> {
   const tenantBin = uuidToBin(cmd.tenantId);
   // Leitura sem trava: `FOR UPDATE` numa linha que não existe trava o intervalo do índice e põe

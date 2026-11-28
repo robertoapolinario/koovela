@@ -46,7 +46,8 @@ services:
     <<: *app
     image: ${IMAGE_GATEWAY:?}
     environment: { KOOVELA_PROCESS: gateway, KOOVELA_DOMAINS: '' }
-    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_gateway]
+    # tenancy_service_token: o gateway repassa /v1/admin/tenancy ao core depois do Cloudflare Access (spec 002)
+    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_gateway, tenancy_service_token]
     deploy: { resources: { limits: { memory: 512m, cpus: '0.5' } } }
 
   core:

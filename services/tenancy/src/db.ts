@@ -7,6 +7,9 @@ export type ActorType = 'system' | 'sre' | 'service';
 export const PROVISIONING_STATUSES = ['pending', 'running', 'succeeded', 'failed'] as const;
 export type ProvisioningStatus = (typeof PROVISIONING_STATUSES)[number];
 export type MigrationRunKind = 'apply' | 'reprocess' | 'rollback';
+/** data-model.md `ops_action_log.action`. */
+export const OPS_ACTIONS = ['provision', 'reprocess', 'rollback', 'suspend', 'reactivate', 'archive', 'restore_approve', 'purge'] as const;
+export type OpsActionName = (typeof OPS_ACTIONS)[number];
 export type MigrationRunStatus = 'running' | 'canary_failed' | 'completed' | 'completed_with_failures' | 'failed';
 
 export interface TenancyDb {
@@ -79,6 +82,19 @@ export interface TenancyDb {
     error_code: string | null;
     error_detail: string | null;
     duration_ms: number;
+  };
+  tenancy_ops_action_log: {
+    action_id: Buffer;
+    actor_id: string;
+    action: OpsActionName;
+    target_tenant_id: Buffer | null;
+    target_run_id: Buffer | null;
+    justification: string;
+    ip: string;
+    request_id: string;
+    correlation_id: Buffer | null;
+    idempotency_key: string | null;
+    occurred_at: Date;
   };
   tenancy_outbox: {
     event_id: string;

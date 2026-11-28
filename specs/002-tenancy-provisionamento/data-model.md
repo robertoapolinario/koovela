@@ -125,6 +125,8 @@ Também existe a mesma informação dentro de cada schema (`t_x._migrations`), q
 
 `action_id`, `actor_id`, `action` (`provision` \| `reprocess` \| `rollback` \| `suspend` \| `reactivate` \| `archive` \| `restore_approve` \| `purge`), `target_tenant_id`, `justification`, `ip` (completo, retenção da trilha de auditoria), `request_id`, `occurred_at`.
 
+Acrescentadas na implementação da US4 (migração `0003`): `target_run_id` (`BINARY(16)` NULL; alvo de `reprocess` e `rollback`), `correlation_id` (`BINARY(16)` NULL; exigido pela trilha da 004) e `idempotency_key` (`VARCHAR(128)` NULL, único por `actor_id`: a mesma ação com a mesma `Idempotency-Key` não gera segunda execução nem segunda linha).
+
 ### `outbox` (do `tenancy`; tabelas físicas `tenancy_outbox` e `tenancy_inbox`, criadas por `@koovela/platform-outbox`)
 
 Conforme o envelope da spec 001 (`event_id`, `event_type`, `version`, `tenant_id`, `occurred_at`, `actor`, `correlation_id`, `payload`, `published_at`). Gravado na mesma transação da mudança de estado.

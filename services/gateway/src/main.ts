@@ -27,6 +27,11 @@ const app = await buildGateway({
     coreProbe(cfg.CORE_URL),
   ],
   logger,
+  admin: {
+    coreUrl: cfg.CORE_URL,
+    serviceToken: cfg.TENANCY_SERVICE_TOKEN,
+    access: cfg.CF_ACCESS_TEAM_DOMAIN && cfg.CF_ACCESS_ADMIN_AUD ? { teamDomain: cfg.CF_ACCESS_TEAM_DOMAIN, audience: cfg.CF_ACCESS_ADMIN_AUD, requiredGroup: cfg.CF_ACCESS_SRE_GROUP } : undefined,
+  },
 });
 
 const shutdown = async () => {

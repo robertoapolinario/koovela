@@ -235,16 +235,18 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T068 [P] [US4] Teste de contrato de `listTenantsForOps`, `runOpsAction`, `listMigrationRuns` e `listMigrationFailures` em `services/tenancy/src/http/admin.contract.test.ts`.
-- [ ] T069 [P] [US4] Teste de integração em `services/tenancy/src/http/admin.int.test.ts`: ação sem justificativa é recusada; ação registrada em `ops_action_log` com ator, ação, alvo, justificativa, IP, `request_id` e horário (`data-model.md` `ops_action_log`; REQ-TEN-051); a mesma ação repetida com a mesma `Idempotency-Key` não gera segunda execução nem segunda linha; acesso sem JWT do Cloudflare Access do grupo SRE → 403 (REQ-TEN-052).
-- [ ] T070 [P] [US4] Teste E2E em `apps/admin-web/e2e/schemas.spec.ts` (Playwright e axe): filtros por estado e versão, detalhe de falha sem dado de negócio, reprocessamento com confirmação e acessibilidade WCAG AA.
+- [X] T068 [P] [US4] Teste de contrato de `listTenantsForOps`, `runOpsAction`, `listMigrationRuns` e `listMigrationFailures` em `services/tenancy/src/http/admin.contract.test.ts`.
+- [X] T069 [P] [US4] Teste de integração em `services/tenancy/src/http/admin.int.test.ts`: ação sem justificativa é recusada; ação registrada em `ops_action_log` com ator, ação, alvo, justificativa, IP, `request_id` e horário (`data-model.md` `ops_action_log`; REQ-TEN-051); a mesma ação repetida com a mesma `Idempotency-Key` não gera segunda execução nem segunda linha; acesso sem JWT do Cloudflare Access do grupo SRE → 403 (REQ-TEN-052).
+- [X] T070 [P] [US4] Teste E2E em `apps/admin-web/e2e/schemas.spec.ts` (Playwright e axe): filtros por estado e versão, detalhe de falha sem dado de negócio, reprocessamento com confirmação e acessibilidade WCAG AA.
+
+> **Nota da implementação (2026-11-28)**: o gateway valida o JWT do Access (RS256, emissor, AUD, validade, grupo opcional) e repassa `/v1/admin/tenancy/*` ao `core` com a credencial de serviço, o operador (`sub`) e o IP. Ação e registro ficam na mesma transação: ação recusada não deixa linha. `reprocess`/`rollback` vão por evento (`tenancy.ops_action.requested.v1`) ao `workers`, que roda o orquestrador com as migrações embutidas no bundle (`@koovela/migrations/bundled`, manifesto gerado e conferido no teste). A migração `0003` acrescenta `idempotency_key`, `target_run_id` e `correlation_id` ao `ops_action_log` (data-model.md atualizado). A exportação segue `audit-record.v1` da spec 004. As diferenças com o Figma ficam em `docs/design/g03-diferencas.md`.
 
 ### Implementation for User Story 4
 
-- [ ] T071 [US4] Implementar `/v1/admin/tenancy/*` em `services/tenancy/src/http/admin.ts` (lista com filtros, execuções, falhas, ações `provision`/`reprocess`/`rollback`/`suspend`/`reactivate`/`archive`, todas com `Idempotency-Key` obrigatória), com validação do `Cf-Access-Jwt-Assertion` do grupo SRE no gateway (`services/gateway/src/plugins/cf-access.ts`).
-- [ ] T072 [US4] Implementar o registro de ações append-only em `services/tenancy/src/ops-log.ts` (`data-model.md` `ops_action_log.action`, `ops_action_log.ip`), com exportação compatível com a trilha da spec 004.
-- [ ] T073 [US4] Implementar a tela G03 em `apps/admin-web/src/routes/schemas/` (lista, andamento com atualização a cada 5 s, detalhe de falha, diálogo de ação com justificativa e confirmação), no item "Schemas" da navegação de `packages/contracts/ui/shell-navigation.json`.
-- [ ] T074 [US4] Conferir a tela contra o Figma G03 (página "05 · Back-office Gestão + BI") e registrar diferenças em `docs/design/g03-diferencas.md`.
+- [X] T071 [US4] Implementar `/v1/admin/tenancy/*` em `services/tenancy/src/http/admin.ts` (lista com filtros, execuções, falhas, ações `provision`/`reprocess`/`rollback`/`suspend`/`reactivate`/`archive`, todas com `Idempotency-Key` obrigatória), com validação do `Cf-Access-Jwt-Assertion` do grupo SRE no gateway (`services/gateway/src/plugins/cf-access.ts`).
+- [X] T072 [US4] Implementar o registro de ações append-only em `services/tenancy/src/ops-log.ts` (`data-model.md` `ops_action_log.action`, `ops_action_log.ip`), com exportação compatível com a trilha da spec 004.
+- [X] T073 [US4] Implementar a tela G03 em `apps/admin-web/src/routes/schemas/` (lista, andamento com atualização a cada 5 s, detalhe de falha, diálogo de ação com justificativa e confirmação), no item "Schemas" da navegação de `packages/contracts/ui/shell-navigation.json`.
+- [X] T074 [US4] Conferir a tela contra o Figma G03 (página "05 · Back-office Gestão + BI") e registrar diferenças em `docs/design/g03-diferencas.md`.
 
 **Checkpoint**: o SRE responde "em que versão está cada tenant e quais falharam?" em menos de 1 minuto (SC-005).
 

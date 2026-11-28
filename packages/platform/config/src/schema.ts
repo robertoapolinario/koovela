@@ -152,6 +152,22 @@ export const keys = {
     description: 'Token do webhook do Alertmanager para o registro de incidentes (core)',
     secret: true,
   },
+  CF_ACCESS_TEAM_DOMAIN: {
+    schema: z.string().regex(/^[a-z0-9-]+\.cloudflareaccess\.com$/).optional(),
+    group: 'edge',
+    description: 'Time do Cloudflare Access que assina o JWT da API de operação /v1/admin (spec 002, R12). Vazio só em local/test',
+    example: 'koovela.cloudflareaccess.com',
+  },
+  CF_ACCESS_ADMIN_AUD: {
+    schema: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    group: 'edge',
+    description: 'AUD da aplicação de operação no Cloudflare Access (política com MFA e grupo SRE; REQ-TEN-052)',
+  },
+  CF_ACCESS_SRE_GROUP: {
+    schema: z.string().min(1).optional(),
+    group: 'edge',
+    description: 'Grupo exigido na claim groups do JWT do Access, além da política da aplicação (opcional)',
+  },
   TENANCY_SERVICE_TOKEN: {
     schema: z.string().min(32).optional(),
     group: 'process',
