@@ -61,3 +61,25 @@ describe('repasse ao core', () => {
     expect((calls[0]?.init.headers as Record<string, string>)['x-koovela-webhook-secret']).toBe('segredo');
   });
 });
+
+describe('repasse autenticado', () => {
+  it('rota do consumidor: ator e credencial do gateway; sem credencial, nada de ator', async () => {
+    const calls: { headers: Record<string, string> }[] = [];
+    const f = (async (_u: URL | string, init: RequestInit = {}) => {
+      calls.push({ headers: init.headers as Record<string, string> });
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    const app = await buildGateway({
+      version: 't',
+      corsAllowedOrigins: [],
+      probes: [],
+      rateLimit: { max: 1000, windowSeconds: 60 },
+      authn: { jwks: async () => ({ keys: [] }), revoked: { exists: async () => 0 } },
+      core: { coreUrl: 'http://core:3000', fetch: f, gatewayToken: 'g'.repeat(40) },
+    });
+    // Anônimo: vai a credencial do gateway, mas nenhum ator (o core responde 401).
+    await app.inject({ url: '/v1/consumer/me', headers: { 'x-koovela-actor': 'forjado', 'x-koovela-gateway-token': 'forjado' } });
+    expect(calls[0]?.headers['x-koovela-gateway-token']).toBe('g'.repeat(40));
+    expect(calls[0]?.headers['x-koovela-actor']).toBeUndefined();
+  });
+});

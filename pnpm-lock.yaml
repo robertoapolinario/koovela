@@ -426,6 +426,9 @@ importers:
 
   packages/platform/authz:
     dependencies:
+      '@koovela/platform-errors':
+        specifier: workspace:*
+        version: link:../errors
       jose:
         specifier: 6.2.18
         version: 6.2.18

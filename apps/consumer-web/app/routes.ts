@@ -10,6 +10,8 @@ export default [
   index('routes/index.tsx'),
   // W05 (spec 003): app.koovela.com/entrar; `entrar` é slug reservado (app/slug.ts).
   route('entrar', 'routes/entrar.tsx', { id: 'W05' }),
+  route('perfil/etapa-2', 'routes/etapa-2.tsx', { id: 'W12' }),
+  route('confirmar-email', 'routes/confirmar-email.tsx', { id: 'W12-confirm' }),
   layout('routes/app-layout.tsx', [
     route('appointments', 'routes/app-screen.tsx', { id: 'W06' }),
     route('series', 'routes/app-screen.tsx', { id: 'W16' }),

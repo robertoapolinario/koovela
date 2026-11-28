@@ -1,6 +1,6 @@
 import { tokens } from '@koovela/design-tokens';
 
-// Gerado de assets/auth/*.svg (baixados do Figma uHnkbY8CjhyvGU31WrpKN0, C01 5:2 e C02 5:41). O React Native
+// Gerado de assets/auth/*.svg (baixados do Figma uHnkbY8CjhyvGU31WrpKN0, C01 5:2, C02 5:41 e C09 6:456). O React Native
 // desenha SVG pelo react-native-svg (SvgXml), que recebe o XML como texto. As cores do desenho vêm dos tokens
 // (SC-010: trocar a cor de marca muda o app sem editar este arquivo); o resto do XML é o do Figma.
 const c = tokens.color;
@@ -24,6 +24,13 @@ export const qr = `<svg preserveAspectRatio="none" overflow="visible" style="dis
 export const arrowLeft = `<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="&#195;&#173;cone/arrow-left">
 <path id="Vector" d="M15.8333 10H4.16667M10 4.16667L4.16667 10L10 15.8333" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="${c.neutral['900']}"/>
+</g>
+</svg>
+`;
+export const lock = `<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="&#195;&#173;cone/lock">
+<path id="Vector" d="M3.75 8.25H14.25C15.0784 8.25 15.75 8.92157 15.75 9.75V15C15.75 15.8284 15.0784 16.5 14.25 16.5H3.75C2.92157 16.5 2.25 15.8284 2.25 15V9.75C2.25 8.92157 2.92157 8.25 3.75 8.25Z" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke="${c.feedback.info.DEFAULT}"/>
+<path id="Vector_2" d="M5.25 8.25V5.25C5.25 4.25544 5.64509 3.30161 6.34835 2.59835C7.05161 1.89509 8.00544 1.5 9 1.5C9.99456 1.5 10.9484 1.89509 11.6517 2.59835C12.3549 3.30161 12.75 4.25544 12.75 5.25V8.25" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke="${c.feedback.info.DEFAULT}"/>
 </g>
 </svg>
 `;

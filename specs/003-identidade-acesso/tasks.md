@@ -139,8 +139,8 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T033 [P] [US2] Teste de contrato de `getConsumerProfile` e `updateConsumerProfile` em `services/identity/src/http/consumer.contract.test.ts`.
-- [ ] T034 [P] [US2] Teste de integração em `services/identity/src/consumer/stage2.int.test.ts`:
+- [X] T033 [P] [US2] Teste de contrato de `getConsumerProfile` e `updateConsumerProfile` em `services/identity/src/http/consumer.contract.test.ts`.
+- [X] T034 [P] [US2] Teste de integração em `services/identity/src/consumer/stage2.int.test.ts`:
   - CPF com dígito inválido é recusado;
   - CPF de outra conta é recusado sem revelá-la (REQ-IDN-005);
   - menor de 18 anos é recusado (REQ-IDN-006);
@@ -148,11 +148,13 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Implementation for User Story 2
 
-- [ ] T035 [US2] Implementar a etapa 2 em `services/identity/src/consumer/stage2.ts`: validação de CPF, unicidade por `cpf_hmac`, idade ≥ 18, confirmação de e-mail por link de uso único (24 h) e `profile_stage = 2` (`data-model.md` `consumer.cpf`, `consumer.birth_date`, `consumer.email`; REQ-IDN-003).
-- [ ] T036 [US2] Implementar `GET` e `PATCH /v1/consumer/me` com mascaramento de CPF e telefone e o erro `identity.stage2_required` com `return_to`, em `services/identity/src/http/consumer.ts` (REQ-IDN-071).
-- [ ] T037 [P] [US2] Implementar as telas C09 em `apps/consumer-mobile/src/app/perfil/etapa-2.tsx` e W12 em `apps/consumer-web/src/routes/perfil/etapa-2.tsx`, com volta à ação.
+- [X] T035 [US2] Implementar a etapa 2 em `services/identity/src/consumer/stage2.ts`: validação de CPF, unicidade por `cpf_hmac`, idade ≥ 18, confirmação de e-mail por link de uso único (24 h) e `profile_stage = 2` (`data-model.md` `consumer.cpf`, `consumer.birth_date`, `consumer.email`; REQ-IDN-003).
+- [X] T036 [US2] Implementar `GET` e `PATCH /v1/consumer/me` com mascaramento de CPF e telefone e o erro `identity.stage2_required` com `return_to`, em `services/identity/src/http/consumer.ts` (REQ-IDN-071).
+- [X] T037 [P] [US2] Implementar as telas C09 em `apps/consumer-mobile/src/app/perfil/etapa-2.tsx` e W12 em `apps/consumer-web/src/routes/perfil/etapa-2.tsx`, com volta à ação.
 
 **Checkpoint**: etapa 2 completa e mascarada.
+
+> **Nota da implementação (2026-11-28)**: a etapa 2 fica completa com CPF, nascimento e e-mail **confirmado** (link de uso único, 24 h, tabela `identity_email_verification`, envio pela fila `identity.email.send`). CPF duplicado recebe o mesmo `identity.cpf_invalid` do CPF inválido; CPF e nascimento gravados só mudam pelo suporte (`identity.cpf_locked`, `identity.birth_date_locked`). Novas rotas: `POST /v1/auth/email/confirm`; `identity.stage2_required` sai por `stage2Required(returnTo)` de `@koovela/platform-authz`, com `return_to` no Problem Details (campo opcional novo; o padrão de `code` passou a aceitar dígitos). O gateway repassa `/v1/consumer/*` e `/v1/me/*` com o ator e a credencial `GATEWAY_SERVICE_TOKEN`; o `core` só aceita o ator com ela (`trustedActor`). Telas: `apps/consumer-mobile/app/perfil/etapa-2.tsx` (C09) e `apps/consumer-web/app/routes/{etapa-2,confirmar-email}.tsx` (W12); o resumo do agendamento e as preferências de notificação das telas ficam com as specs 009/012 e 011.
 
 ---
 

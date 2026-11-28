@@ -14,6 +14,7 @@ export type IdentityEventType =
   | 'identity.consumer.pre_registered.v1'
   | 'identity.consumer.registered.v1'
   | 'identity.consumer.profile_completed.v1'
+  | 'identity.email.verification_requested.v1'
   | 'identity.consumer.phone_changed.v1'
   | 'identity.consumer.deactivated.v1'
   | 'identity.consumer.app_first_seen.v1'

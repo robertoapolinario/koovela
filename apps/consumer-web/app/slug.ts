@@ -21,4 +21,6 @@ export const SYNTHETIC_SLUGS: ReadonlyMap<string, readonly string[]> = new Map([
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'appointments', 'series', 'loyalty', 'profile', 'assets', 'healthz', 'well-known', 'api', 'app', 'admin', 'painel',
   'bi', 'cdn', 'status', 'parceiros', 'seguranca', 'privacidade', 'suporte', 'termos', 'login', 'entrar',
+  // spec 003: etapa 2 e confirmação de e-mail (W12)
+  'perfil', 'confirmar-email',
 ]);

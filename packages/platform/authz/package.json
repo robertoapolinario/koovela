@@ -13,6 +13,7 @@
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
   },
   "dependencies": {
+    "@koovela/platform-errors": "workspace:*",
     "jose": "6.2.18",
     "yaml": "2.9.1"
   }

@@ -6,6 +6,8 @@ import type { IdentityCrypto } from './crypto.ts';
 import type { IdentityDb } from './db.ts';
 import { authRoutes } from './http/auth.ts';
 import { internalRoutes } from './http/internal.ts';
+import { consumerRoutes } from './http/consumer.ts';
+import { confirmEmail, getProfile, updateProfile } from './consumer/stage2.ts';
 import { preRegisterConsumer } from './consumer/pre-register.ts';
 import { recordOtpRequest, registerSmsBudgetGauges, type SmsBudgetSource } from './metrics.ts';
 import { deliveryOf, recordDelivery } from './otp/delivery.ts';
@@ -14,7 +16,7 @@ import { requestOtp } from './otp/request.ts';
 import { refreshSession } from './sessions/refresh.ts';
 import type { RevocationList } from './sessions/revoke.ts';
 import { jwksOf, type SigningKey } from './sessions/tokens.ts';
-import { cryptoFor, limitsFromConfig, serviceTokenFromConfig, smsBudgetFromConfig, sharedRedis, signingKeysFromConfig, webhookSecretFromConfig } from './wiring.ts';
+import { cryptoFor, gatewayTokenFromConfig, limitsFromConfig, serviceTokenFromConfig, smsBudgetFromConfig, sharedRedis, signingKeysFromConfig, webhookSecretFromConfig } from './wiring.ts';
 
 export interface IdentityPluginOptions {
   /** Conexão do `identity` em `koovela_identity` (DomainModule.database, com o guarda de PII). */
@@ -27,6 +29,8 @@ export interface IdentityPluginOptions {
   readonly revoked?: RevocationList;
   readonly webhookSecret?: string;
   readonly serviceToken?: string;
+  /** Credencial do gateway (aceitar `X-Koovela-Actor`). Padrão: GATEWAY_SERVICE_TOKEN. */
+  readonly gatewayToken?: string;
   readonly otpMinDurationMs?: number;
   /** Medidas do teto de SMS (T032); `false` nos testes que não as usam. Padrão: da configuração. */
   readonly smsBudget?: SmsBudgetSource | false;
@@ -50,6 +54,16 @@ export const identityPlugin = fp(
     app.get('/v1/internal/identity/jwks', async (_req, reply) => {
       void reply.header('cache-control', 'public, max-age=300');
       return jwksOf(keys());
+    });
+
+    // US2: perfil e etapa 2 do consumidor (T036) e confirmação de e-mail (T035).
+    await app.register(consumerRoutes, {
+      gatewayToken: () => opts.gatewayToken ?? gatewayTokenFromConfig(),
+      service: {
+        get: async (id) => getProfile({ db: opts.db, crypto: await crypto() }, id),
+        update: async (id, patch) => updateProfile({ db: opts.db, crypto: await crypto() }, id, patch),
+        confirmEmail: async (token) => confirmEmail({ db: opts.db, crypto: await crypto() }, token),
+      },
     });
 
     // T091: pré-cadastro pela equipe (spec 009), com credencial de serviço, num escopo próprio.

@@ -2,6 +2,7 @@ import type { Kysely } from 'kysely';
 import { Redis } from 'ioredis';
 import { loadKeys } from '@koovela/platform-config';
 import { hmacKeysFrom, kekFrom } from '@koovela/platform-crypto';
+import { fakeEmail, mailpitEmail, resendEmail, type EmailLog, type EmailSender } from '@koovela/platform-email';
 import { failoverSms, fakeSms, genericHttpSms, type SmsProvider } from '@koovela/platform-sms';
 import { openIdentityCrypto, type IdentityCrypto } from './crypto.ts';
 import type { IdentityDb } from './db.ts';
@@ -17,7 +18,7 @@ import { signingKeyFrom, type SigningKey } from './sessions/tokens.ts';
  */
 const KEYS = [
   'KOOVELA_ENV', 'REDIS_URL', 'CRYPTO_KEK_REF', 'CRYPTO_KEK_LOCAL', 'HMAC_KEY_PHONE', 'HMAC_KEY_EMAIL', 'HMAC_KEY_CPF', 'HMAC_KEY_OTP',
-  'IDENTITY_SERVICE_TOKEN', 'JWT_SIGNING_KEY_REF', 'JWT_KID', 'TURNSTILE_SECRET', 'SMS_PRIMARY', 'SMS_FALLBACK', 'SMS_HTTP_URL', 'SMS_HTTP_TOKEN', 'SMS_WEBHOOK_SECRET', 'OTP_SMS_DAILY_BUDGET_CENTS', 'OTP_SMS_UNIT_COST_CENTS',
+  'IDENTITY_SERVICE_TOKEN', 'GATEWAY_SERVICE_TOKEN', 'EMAIL_PROVIDER', 'RESEND_API_KEY', 'JWT_SIGNING_KEY_REF', 'JWT_KID', 'TURNSTILE_SECRET', 'SMS_PRIMARY', 'SMS_FALLBACK', 'SMS_HTTP_URL', 'SMS_HTTP_TOKEN', 'SMS_WEBHOOK_SECRET', 'OTP_SMS_DAILY_BUDGET_CENTS', 'OTP_SMS_UNIT_COST_CENTS',
 ] as const;
 let cached: ReturnType<typeof load> | undefined;
 const load = () => loadKeys([...KEYS]);
@@ -61,6 +62,29 @@ export const smsBudgetFromConfig = (): SmsBudgetSource => ({
   dailyBudget: async () => BigInt(config().OTP_SMS_DAILY_BUDGET_CENTS),
   unitCost: async () => BigInt(config().OTP_SMS_UNIT_COST_CENTS),
 });
+
+export const gatewayTokenFromConfig = (): string | undefined => config().GATEWAY_SERVICE_TOKEN;
+
+/** Bases das webs para os links de e-mail (domínios canônicos da constituição, seção 3). */
+export function webLinksFromConfig(): { consumer: string; staff: string } {
+  const env = String(config().KOOVELA_ENV);
+  if (env === 'production') return { consumer: 'https://app.koovela.com', staff: 'https://painel.koovela.com' };
+  if (env === 'staging') return { consumer: 'https://app.staging.koovela.com', staff: 'https://painel.staging.koovela.com' };
+  return { consumer: 'http://app.koovela.localhost', staff: 'http://painel.koovela.localhost' };
+}
+
+let email: EmailSender | undefined;
+export function emailFromConfig(): EmailSender {
+  if (email) return email;
+  const cfg = config();
+  const log: EmailLog = (e) => console.warn(JSON.stringify({ msg: 'email', ...e }));
+  if (cfg.EMAIL_PROVIDER === 'resend') {
+    if (!cfg.RESEND_API_KEY) throw new Error('EMAIL_PROVIDER=resend sem RESEND_API_KEY');
+    email = resendEmail({ apiKey: cfg.RESEND_API_KEY, log });
+  } else if (cfg.EMAIL_PROVIDER === 'mailpit') email = mailpitEmail({ log });
+  else email = fakeEmail();
+  return email;
+}
 
 export const serviceTokenFromConfig = (): string | undefined => config().IDENTITY_SERVICE_TOKEN;
 

@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { timingSafeEqual } from 'node:crypto';
 
 /**
  * Contexto do ator (spec 003, T016; research R6; REQ-IDN-041): quem faz a requisição, resolvido uma
@@ -20,6 +21,8 @@ export interface ActorContext {
 }
 
 export const ACTOR_HEADER = 'x-koovela-actor';
+/** Credencial de serviço do gateway (`GATEWAY_SERVICE_TOKEN`): só com ela o `core` aceita `X-Koovela-Actor`. */
+export const GATEWAY_TOKEN_HEADER = 'x-koovela-gateway-token';
 const KINDS: readonly string[] = ['consumer', 'staff', 'platform_admin', 'support'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -29,6 +32,17 @@ export const runWithActor = <T>(actor: ActorContext, fn: () => T): T => store.ru
 export const currentActor = (): ActorContext | undefined => store.getStore();
 
 export const encodeActor = (a: ActorContext): string => Buffer.from(JSON.stringify(a), 'utf8').toString('base64url');
+
+/**
+ * Ator repassado pelo gateway: só vale com a credencial de serviço do gateway (comparação em tempo
+ * constante). Sem credencial configurada, nenhum ator é aceito.
+ */
+export function trustedActor(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): ActorContext | undefined {
+  const got = headers[GATEWAY_TOKEN_HEADER];
+  if (!gatewayToken || typeof got !== 'string' || got.length !== gatewayToken.length) return undefined;
+  if (!timingSafeEqual(Buffer.from(got), Buffer.from(gatewayToken))) return undefined;
+  return decodeActor(headers[ACTOR_HEADER]);
+}
 
 /** Lê o cabeçalho; qualquer coisa fora do formato é descartada (`undefined`). */
 export function decodeActor(raw: unknown): ActorContext | undefined {

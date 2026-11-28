@@ -278,6 +278,12 @@ export const keys = {
     description: 'Envio de e-mail transacional: resend (staging e produção), mailpit (dev) ou fake (CI)',
     example: 'mailpit',
   },
+  GATEWAY_SERVICE_TOKEN: {
+    schema: z.string().min(32).optional(),
+    group: 'process',
+    description: 'Credencial do gateway para o core: só com ela o core aceita o ator (X-Koovela-Actor) resolvido na borda (spec 003)',
+    secret: true,
+  },
   IDENTITY_SERVICE_TOKEN: {
     schema: z.string().min(32).optional(),
     group: 'process',
