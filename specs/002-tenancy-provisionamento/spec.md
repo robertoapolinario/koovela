@@ -150,7 +150,7 @@ Como desenvolvedor, quero que os espaços de dados globais (identidade, platafor
 
 1. **Given** um ambiente vazio, **When** o executor roda, **Then** cria os espaços globais `koovela_identity`, `koovela_platform` e o de projeções, na versão atual, antes de qualquer tenant.
 2. **Given** uma migração de um espaço global, **When** o executor roda, **Then** é aplicada uma única vez, com o mesmo registro de versão e o mesmo rollback dos tenants.
-3. **Given** código de domínio, **When** acessa um espaço global, **Then** só o domínio dono daquele espaço tem permissão de escrita.
+3. **Given** código de domínio, **When** acessa um espaço global, **Then** só o domínio dono de cada tabela tem permissão de escrita nela.
 
 ---
 
@@ -196,7 +196,7 @@ Formato: `REQ-TEN-NNN (origem: …)`.
 - **REQ-TEN-002** (origem: CONST 4.3 | edge case): O nome do schema DEVE derivar do identificador interno do tenant (UUIDv7), nunca do nome, do slug ou de qualquer dado do negócio.
 - **REQ-TEN-003** (origem: CONST 4.4 | CONST VII): Cada domínio DEVE ser dono exclusivo das próprias tabelas dentro do espaço do tenant; nenhum domínio lê ou escreve tabela de outro, e não há join entre domínios.
 - **REQ-TEN-004** (origem: CONST 5 | REQ-FND-028): Cada domínio DEVE acessar o banco com credencial própria, com permissão apenas sobre os próprios objetos, em todos os tenants. A concessão faz parte do provisionamento e da migração.
-- **REQ-TEN-005** (origem: C5 | CONST II): DEVEM existir os espaços globais `koovela_identity`, `koovela_platform` e um espaço de projeções entre tenants, criados e migrados pelo mesmo executor, cada um com domínio dono definido.
+- **REQ-TEN-005** (origem: C5 | CONST II): DEVEM existir os espaços globais `koovela_identity`, `koovela_platform` e um espaço de projeções entre tenants, criados e migrados pelo mesmo executor, com domínio dono definido para cada tabela (em `koovela_identity`, o `identity`; em `koovela_platform` e no de projeções, o dono do prefixo da tabela).
 
 **Registro de tenants**
 

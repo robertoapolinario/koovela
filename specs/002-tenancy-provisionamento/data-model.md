@@ -6,7 +6,9 @@ Convenções (CONST 4.3): UUIDv7 armazenado como `BINARY(16)`, datas `DATETIME(6
 
 ---
 
-## 1. Espaço `koovela_platform` (dono: `tenancy`)
+## 1. Espaço `koovela_platform` (compartilhado; tabelas do `tenancy`)
+
+`koovela_platform` é compartilhado entre domínios, como o de projeções: cada tabela leva o prefixo do domínio dono (research R2) e os grants são por tabela (research R3). Esta seção descreve as tabelas do `tenancy`, cujo nome físico é `tenancy_<nome>` (por exemplo, `tenant` → `tenancy_tenant`). Outros donos: `platform` (001, `platform_*`) e os das specs seguintes (por exemplo, `finance_*` na 036).
 
 ### `tenant`
 
@@ -24,7 +26,16 @@ Sem nome comercial, documento ou contato (ficam na spec 005, dentro do schema do
 
 ### `tenant_suspension` (análise da 021, 2026-11-27)
 
-`tenant_id`, `reason` (`billing_overdue` \| `fraud` \| `version_lag` \| `restore` \| `manual`), `source` (domínio que suspendeu), `started_at`, `ended_at`. O tenant fica `suspended` enquanto houver pelo menos um motivo aberto; `reactivate` encerra só o motivo da própria origem e volta a `active` quando não sobra nenhum.
+| Coluna | Tipo | Regra |
+|---|---|---|
+| `suspension_id` | `BINARY(16)` PK | UUIDv7 |
+| `tenant_id` | FK → `tenant` | — |
+| `reason` | `VARCHAR(32)` | `billing_overdue` \| `fraud` \| `version_lag` \| `restore` \| `manual` (CHECK) |
+| `source` | `VARCHAR(32)` | Domínio que suspendeu (CONST 4.4) |
+| `started_at` | `DATETIME(6)` | — |
+| `ended_at` | `DATETIME(6)` NULL | Motivo aberto enquanto for nulo; no máximo um aberto por (`tenant_id`, `reason`, `source`) |
+
+O tenant fica `suspended` enquanto houver pelo menos um motivo aberto; `reactivate` encerra só o motivo da própria origem e volta a `active` quando não sobra nenhum.
 
 ### `tenant_domain_version`
 
@@ -95,6 +106,8 @@ Também existe a mesma informação dentro de cada schema (`t_x._migrations`), q
 | `owner_domain` | `VARCHAR(32)` |
 | `version` | `INT` |
 
+`owner_domain` = `identity` em `koovela_identity`; `shared` em `koovela_platform` e `koovela_projections`, onde o dono é o de cada tabela (prefixo).
+
 ### `tenant_restore`
 
 | Coluna | Tipo | Regra |
@@ -111,7 +124,7 @@ Também existe a mesma informação dentro de cada schema (`t_x._migrations`), q
 
 `action_id`, `actor_id`, `action` (`provision` \| `reprocess` \| `rollback` \| `suspend` \| `reactivate` \| `archive` \| `restore_approve` \| `purge`), `target_tenant_id`, `justification`, `ip` (completo, retenção da trilha de auditoria), `request_id`, `occurred_at`.
 
-### `outbox` (do `tenancy`)
+### `outbox` (do `tenancy`; tabelas físicas `tenancy_outbox` e `tenancy_inbox`, criadas por `@koovela/platform-outbox`)
 
 Conforme o envelope da spec 001 (`event_id`, `event_type`, `version`, `tenant_id`, `occurred_at`, `actor`, `correlation_id`, `payload`, `published_at`). Gravado na mesma transação da mudança de estado.
 
