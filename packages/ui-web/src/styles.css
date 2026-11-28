@@ -100,3 +100,41 @@ a { color: var(--color-text-brand); }
 .kv-stage2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); max-width: 620px; }
 .kv-stage2-actions { display: flex; justify-content: flex-end; }
 .kv-stage2-actions .kv-button { border-radius: var(--radius-pill); }
+
+/* Entrada da equipe e P15 (spec 003; Figma 47:191 e 13:1926). */
+.kv-stack { display: grid; gap: var(--space-3); }
+.kv-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.kv-plain { list-style: none; margin: 0; padding: 0; }
+.kv-muted { color: var(--color-text-secondary); font: var(--font-small); margin: 0; }
+.kv-block { display: block; color: var(--color-text-secondary); font: var(--font-caption); }
+.kv-auth-h2 { font: var(--font-title-3); margin: 0; }
+.kv-enroll { display: grid; justify-items: start; gap: var(--space-2); font: var(--font-small); }
+.kv-enroll code, .kv-codes code { font-family: ui-monospace, monospace; letter-spacing: 0.08em; }
+.kv-codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); margin: 0; padding-left: var(--space-5); }
+.kv-team { display: grid; gap: var(--space-4); }
+.kv-team-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.kv-team-head h1 { font: var(--font-title-1); margin: 0; }
+.kv-team-head .kv-button { border-radius: var(--radius-pill); }
+.kv-tabs { display: flex; gap: var(--space-5); border-bottom: 1px solid var(--color-border-default); }
+.kv-tabs [aria-current='page'] { font: var(--font-body-strong); padding: var(--space-1) 0 var(--space-2); border-bottom: 3px solid var(--color-surface-brand); }
+.kv-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--color-surface-card); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); overflow: hidden; }
+.kv-table th { text-align: left; font: var(--font-caption); color: var(--color-text-secondary); background: var(--color-surface-page); padding: var(--space-3) var(--space-4); }
+.kv-table td { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-surface-muted); vertical-align: middle; }
+.kv-table td:first-child { display: flex; align-items: center; gap: var(--space-2); }
+.kv-avatar { display: inline-grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-pill); background: var(--color-brand-terracota-100); color: var(--color-text-brand); font: var(--font-caption); }
+.kv-cell-text { display: grid; }
+.kv-cell-text small { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); font: var(--font-caption); }
+.kv-badge { color: var(--color-text-primary); }
+.kv-badge::before { content: ''; width: 6px; height: 6px; border-radius: var(--radius-pill); background: currentColor; }
+.kv-badge[data-status='confirmed'] { background: var(--color-feedback-success-bg); }
+.kv-badge[data-status='confirmed']::before { background: var(--color-feedback-success); }
+.kv-badge[data-status='pending'] { background: var(--color-feedback-warning-bg); }
+.kv-badge[data-status='pending']::before { background: var(--color-feedback-warning); }
+.kv-actions { position: relative; text-align: right; }
+.kv-icon-button { display: inline-grid; place-items: center; min-width: var(--size-touch-target); min-height: var(--size-touch-target); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+.kv-menu { position: absolute; right: 0; z-index: 5; display: grid; min-width: 200px; padding: var(--space-1); background: var(--color-surface-card); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); }
+.kv-menu button { min-height: var(--size-touch-target); text-align: left; padding: 0 var(--space-3); background: none; border: 0; font: var(--font-small); cursor: pointer; border-radius: var(--radius-sm); }
+.kv-menu button:hover { background: var(--state-hover-neutral); }
+.kv-panel { padding: var(--space-4); background: var(--color-surface-card); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); max-width: 520px; }
+.kv-panel h2 { font: var(--font-title-3); margin: 0; }

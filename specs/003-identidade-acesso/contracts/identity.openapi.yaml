@@ -554,6 +554,7 @@ paths:
                         expires_at: { type: string, format: date-time }
                         accepted_by: { type: [string, 'null'] }
                         accepted_at: { type: [string, 'null'], format: date-time }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/tenant/team/invitations/{invitation_id}:
     delete:
       operationId: revokeInvitation
