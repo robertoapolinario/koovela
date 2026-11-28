@@ -11,13 +11,15 @@
   },
   "dependencies": {
     "@koovela/platform-config": "workspace:*",
+    "@koovela/platform-errors": "workspace:*",
     "@koovela/platform-logger": "workspace:*",
     "@koovela/platform-otel": "workspace:*",
+    "@koovela/platform-outbox": "workspace:*",
     "@koovela/platform-runtime": "workspace:*",
     "@koovela/platform-tenant-context": "workspace:*",
+    "@koovela/svc-identity": "workspace:*",
     "@koovela/svc-platform": "workspace:*",
-    "amqplib": "2.4.2",
-    "@koovela/platform-outbox": "workspace:*",
-    "@koovela/platform-errors": "workspace:*"
+    "@koovela/svc-tenancy": "workspace:*",
+    "amqplib": "2.4.2"
   }
 }
