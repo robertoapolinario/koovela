@@ -6,6 +6,8 @@ export type TenantState = (typeof TENANT_STATES)[number];
 export type ActorType = 'system' | 'sre' | 'service';
 export const PROVISIONING_STATUSES = ['pending', 'running', 'succeeded', 'failed'] as const;
 export type ProvisioningStatus = (typeof PROVISIONING_STATUSES)[number];
+export type MigrationRunKind = 'apply' | 'reprocess' | 'rollback';
+export type MigrationRunStatus = 'running' | 'canary_failed' | 'completed' | 'completed_with_failures' | 'failed';
 
 export interface TenancyDb {
   tenancy_tenant: {
@@ -46,11 +48,33 @@ export interface TenancyDb {
     started_at: Date | null;
     finished_at: Date | null;
   };
+  tenancy_migration_run: {
+    run_id: Buffer;
+    environment: string;
+    kind: MigrationRunKind;
+    /** JSON `{ domínio: versão }` (data-model.md `migration_run.target`). */
+    target: string;
+    canary_size: number;
+    status: MigrationRunStatus;
+    succeeded: Generated<number>;
+    failed: Generated<number>;
+    pending: Generated<number>;
+    started_by: string;
+    started_at: Date;
+    finished_at: Date | null;
+    heartbeat_at: Date;
+  };
+  tenancy_global_space: {
+    name: 'koovela_identity' | 'koovela_platform' | 'koovela_projections';
+    owner_domain: string;
+    version: Generated<number>;
+  };
   tenancy_migration_tenant_result: {
     run_id: Buffer;
     tenant_id: Buffer;
     domain: string;
     version: number;
+    from_version: number | null;
     result: 'succeeded' | 'failed' | 'skipped';
     error_code: string | null;
     error_detail: string | null;

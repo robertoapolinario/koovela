@@ -4,14 +4,18 @@ import type { Kysely } from 'kysely';
 import { loadKeys } from '@koovela/platform-config';
 import type { TenancyDb } from './db.ts';
 import { internalRoutes } from './http/internal.ts';
+import { transitionTenant } from './lifecycle/commands.ts';
 import { requestProvisioning } from './provisioning/provision.ts';
-import { getTenantView } from './tenants.ts';
+import { registerRegistryGauges } from './metrics.ts';
+import { getTenantView, registrySource } from './tenants.ts';
 
 export interface TenancyPluginOptions {
   /** Conexão do `tenancy` em `koovela_platform` (DomainModule.database). */
   readonly db: Kysely<TenancyDb>;
   readonly serviceToken?: string | undefined;
   readonly allowFaultInjection?: boolean;
+  /** Medidas do registro (T050). Desligadas nos testes que não precisam delas. */
+  readonly gauges?: false | { readonly environment: string; readonly schemaLimit: number };
 }
 
 /**
@@ -21,11 +25,14 @@ export interface TenancyPluginOptions {
  */
 export const tenancyPlugin = fp(
   async (app: FastifyInstance, opts: TenancyPluginOptions) => {
-    const cfg = opts.serviceToken === undefined || opts.allowFaultInjection === undefined ? loadKeys(['TENANCY_SERVICE_TOKEN', 'KOOVELA_ENV']) : undefined;
+    const cfg = opts.serviceToken === undefined || opts.allowFaultInjection === undefined || opts.gauges === undefined ? loadKeys(['TENANCY_SERVICE_TOKEN', 'KOOVELA_ENV', 'TENANT_SCHEMA_LIMIT']) : undefined;
+    const gauges = opts.gauges ?? (cfg ? { environment: String(cfg.KOOVELA_ENV), schemaLimit: Number(cfg.TENANT_SCHEMA_LIMIT) } : false);
+    if (gauges) registerRegistryGauges(registrySource(opts.db, gauges.environment, gauges.schemaLimit));
     await app.register(internalRoutes, {
       service: {
         provision: (cmd) => requestProvisioning(opts.db, cmd),
         status: (id) => getTenantView(opts.db, id),
+        transition: (cmd) => transitionTenant(opts.db, cmd),
       },
       token: opts.serviceToken ?? cfg?.TENANCY_SERVICE_TOKEN,
       allowFaultInjection: opts.allowFaultInjection ?? ['local', 'test'].includes(String(cfg?.KOOVELA_ENV)),

@@ -16,7 +16,9 @@
     "@koovela/migrations": "workspace:*",
     "@koovela/platform-config": "workspace:*",
     "@koovela/svc-platform": "workspace:*",
+    "@koovela/svc-tenancy": "workspace:*",
     "@koovela/testing": "workspace:*",
+    "@koovela/testing-tenants": "workspace:*",
     "kysely": "0.29.9"
   }
 }

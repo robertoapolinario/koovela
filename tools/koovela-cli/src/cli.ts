@@ -133,7 +133,7 @@ switch (cmd) {
     process.exitCode = await tenantCommand(args.slice(1));
     break;
   case 'migrate':
-    process.exitCode = migrateCommand(args.slice(1));
+    process.exitCode = await migrateCommand(args.slice(1));
     break;
   default:
     console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | migrate …>');

@@ -4,7 +4,7 @@ import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
 import { assertTenantId, TENANT_HEADER } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
-import type { ProvisionCommand, ProvisioningRequestView, TenantView } from '../views.ts';
+import type { ProvisionCommand, ProvisioningRequestView, TenantView, TransitionCommandInput } from '../views.ts';
 import { problemHandler, requireBearer, validationError } from './problem.ts';
 
 export type { ProvisionCommand } from '../views.ts';
@@ -18,6 +18,8 @@ export type { ProvisionCommand } from '../views.ts';
 export interface InternalService {
   provision(cmd: ProvisionCommand): Promise<ProvisioningRequestView>;
   status(tenantId: string): Promise<TenantView | undefined>;
+  /** Transição explícita (T061). Já no estado pedido → devolve o tenant sem nova transição. */
+  transition(cmd: TransitionCommandInput): Promise<TenantView>;
 }
 
 export interface InternalRoutesOptions {
@@ -37,6 +39,19 @@ const uuidv7 = z.string().refine((s) => {
 }, 'UUIDv7 esperado');
 const provisionBody = z.strictObject({ tenant_id: uuidv7, synthetic: z.boolean().default(false) });
 const idempotencyKey = z.string().min(1).max(128);
+// data-model.md `tenant_state_transition.reason` (sem PII): texto curto, sem e-mail nem documento.
+const reasonText = z
+  .string()
+  .trim()
+  .min(1)
+  .max(500)
+  .refine((s) => !/[^\s@]+@[^\s@]+\.[^\s@]+/.test(s), 'motivo sem e-mail (sem PII)')
+  .refine((s) => !/\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/.test(s), 'motivo sem CPF/CNPJ (sem PII)');
+const transitionBody = z.strictObject({
+  to_state: z.enum(['active', 'suspended', 'archived']),
+  reason: reasonText,
+  reason_code: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/).optional(),
+});
 const operator = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/i).refine((s) => !s.includes('@'));
 
 const parse = <T>(schema: z.ZodType<T>, value: unknown, pointer: string): T => {
@@ -65,6 +80,23 @@ export async function internalRoutes(app: FastifyInstance, opts: InternalRoutesO
       ...(Number.isInteger(inject) && inject > 0 ? { injectFailures: Math.min(inject, 10) } : {}),
     });
     return reply.status(202).send(view);
+  });
+
+  // T061 (transitionTenant): suspende, reativa ou arquiva. Ator, motivo sem PII e correlation_id vão
+  // para `tenant_state_transition` e para o evento (data-model.md `tenant_state_transition.*`).
+  app.post<{ Params: { tenant_id: string } }>('/v1/internal/tenancy/tenants/:tenant_id/transitions', async (req) => {
+    const id = parse(uuidv7, req.params.tenant_id, '/path/tenant_id');
+    const key = parse(idempotencyKey, req.headers['idempotency-key'], '/headers/idempotency-key');
+    const body = parse(transitionBody, req.body, '/body');
+    return opts.service.transition({
+      tenantId: id,
+      to: body.to_state,
+      reason: body.reason,
+      reasonCode: body.reason_code ?? null,
+      idempotencyKey: key,
+      actor: actorOf(req.headers['x-koovela-operator']),
+      correlationId: correlationId(),
+    });
   });
 
   app.get<{ Params: { tenant_id: string } }>('/v1/internal/tenancy/tenants/:tenant_id', async (req) => {

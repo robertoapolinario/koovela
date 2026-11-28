@@ -7,3 +7,4 @@ export * from './apply.ts';
 export { captureSql, referencedTables } from './sql.ts';
 export * from './baseline.ts';
 export { BASELINES } from './baselines.ts';
+export * from './globals.ts';

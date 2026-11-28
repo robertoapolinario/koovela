@@ -36,7 +36,7 @@ beforeAll(async () => {
   resolver = createTenancyDb<CatalogDb>({ domain: 'catalog', host: env.admin.host, port: env.admin.port, gate });
   const app = Fastify({ genReqId: () => newId() });
   app.addHook('onRequest', (_req, _reply, done) => runWithContext({ request_id: newId(), correlation_id: newId() }, done));
-  await app.register(tenancyPlugin, { db: env.db, serviceToken: TOKEN, allowFaultInjection: false });
+  await app.register(tenancyPlugin, { db: env.db, serviceToken: TOKEN, allowFaultInjection: false, gauges: false });
   const locks = migratorDb(env.admin);
   const probe = migratorDb(env.admin);
   closers.push(() => app.close(), () => resolver.destroy(), () => locks.destroy(), () => probe.destroy());

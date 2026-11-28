@@ -63,34 +63,44 @@ export async function loadDomainMigrations(servicesDir: string, domain: string):
   const files = (await readdir(dir)).filter((f) => FILE.test(f) && !f.endsWith('.test.ts')).sort();
   const out: LoadedMigration[] = [];
   for (const f of files) {
-    const [, num, rest] = FILE.exec(f) as RegExpExecArray;
     const file = join(dir, f);
-    const where = `${domain}/${f}`;
     const checksum = createHash('sha256').update(await readFile(file)).digest('hex');
     const mod = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
-    if (typeof mod.up !== 'function') throw new MigrationError('migration_missing_up', `${where} não exporta up()`);
-    if (typeof mod.down !== 'function') throw new MigrationError('migration_missing_down', `${where} não exporta down() (REQ-TEN-031)`);
-    if (!(PHASES as readonly unknown[]).includes(mod.phase)) {
-      throw new MigrationError('migration_invalid_phase', `${where}: phase deve ser expand, migrate ou contract`);
-    }
-    const space = (mod.space ?? 'tenant') as Space;
-    if (!SPACES.includes(space)) throw new MigrationError('migration_invalid_space', `${where}: space desconhecido ${String(space)}`);
-    const version = Number(num);
-    if (out.some((m) => m.version === version)) throw new MigrationError('migration_duplicate_version', `${where}: versão ${version} repetida`);
-    out.push({
-      domain,
-      version,
-      name: `${num}_${rest}`,
-      file,
-      phase: mod.phase as Phase,
-      space,
-      checksum,
-      appendOnly: Array.isArray(mod.appendOnly) ? (mod.appendOnly as string[]) : [],
-      up: mod.up as LoadedMigration['up'],
-      down: mod.down as LoadedMigration['down'],
-    });
+    const m = toLoadedMigration(domain, f, file, checksum, mod);
+    if (out.some((x) => x.version === m.version)) throw new MigrationError('migration_duplicate_version', `${domain}/${f}: versão ${m.version} repetida`);
+    out.push(m);
   }
   return out;
+}
+
+/**
+ * Valida o módulo de uma migração e monta o `LoadedMigration`. Usado pelo carregamento do disco e
+ * pelo manifesto embutido nos bundles (`manifest.ts`), com as mesmas regras.
+ */
+export function toLoadedMigration(domain: string, fileName: string, file: string, checksum: string, mod: Record<string, unknown>): LoadedMigration {
+  const match = FILE.exec(fileName);
+  const where = `${domain}/${fileName}`;
+  if (!match) throw new MigrationError('migration_rejected', `${where}: nome fora do padrão NNNN_<nome>.ts`);
+  const [, num, rest] = match as RegExpExecArray;
+  if (typeof mod.up !== 'function') throw new MigrationError('migration_missing_up', `${where} não exporta up()`);
+  if (typeof mod.down !== 'function') throw new MigrationError('migration_missing_down', `${where} não exporta down() (REQ-TEN-031)`);
+  if (!(PHASES as readonly unknown[]).includes(mod.phase)) {
+    throw new MigrationError('migration_invalid_phase', `${where}: phase deve ser expand, migrate ou contract`);
+  }
+  const space = (mod.space ?? 'tenant') as Space;
+  if (!SPACES.includes(space)) throw new MigrationError('migration_invalid_space', `${where}: space desconhecido ${String(space)}`);
+  return {
+    domain,
+    version: Number(num),
+    name: `${num}_${rest}`,
+    file,
+    phase: mod.phase as Phase,
+    space,
+    checksum,
+    appendOnly: Array.isArray(mod.appendOnly) ? (mod.appendOnly as string[]) : [],
+    up: mod.up as LoadedMigration['up'],
+    down: mod.down as LoadedMigration['down'],
+  };
 }
 
 /** Todas as migrações dos domínios em `services/`. */

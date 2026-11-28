@@ -40,14 +40,14 @@ describe('executor da 002 em koovela_platform compartilhado', () => {
     // 002: tenancy pelo executor novo, no espaço declarado pela migração.
     await ensureDomainUser(root, 'tenancy', 'svc_tenancy', 'pt');
     const migrations = (await loadDomainMigrations(SERVICES, 'tenancy')).filter((m) => m.space === 'koovela_platform');
-    expect(migrations.map((m) => m.name)).toEqual(['0001_platform_registry']);
+    expect(migrations.map((m) => m.name)).toEqual(['0001_platform_registry', '0002_migration_result_from_version']);
     const applied = await applyPending(admin, 'koovela_platform', migrations);
-    expect(applied.map((m) => `${m.domain}:${m.version}:${m.phase}`)).toEqual(['tenancy:1:expand']);
+    expect(applied.map((m) => `${m.domain}:${m.version}:${m.phase}`)).toEqual(['tenancy:1:expand', 'tenancy:2:expand']);
     expect(await applyPending(admin, 'koovela_platform', migrations)).toEqual([]);
     await applyTableGrants(root, 'koovela_platform', { domains: DOMAINS, appendOnly: new Set(migrations.flatMap((m) => m.appendOnly)) });
 
     const hist = await sql<{ domain: string; version: number; checksum: string }>`SELECT domain, version, checksum FROM koovela_platform._migrations`.execute(root);
-    expect(hist.rows).toEqual([{ domain: 'tenancy', version: 1, checksum: migrations[0]?.checksum }]);
+    expect(hist.rows).toEqual(migrations.map((m) => ({ domain: 'tenancy', version: m.version, checksum: m.checksum })));
 
     const tenancy = as('svc_tenancy', 'pt');
     const platform = as('svc_platform', 'pp');
@@ -83,6 +83,8 @@ describe('executor da 002 em koovela_platform compartilhado', () => {
     await sql`DELETE FROM koovela_platform.tenancy_migration_run`.execute(root);
     await sql`DELETE FROM koovela_platform.tenancy_ops_action_log`.execute(root);
     await sql`DELETE FROM koovela_platform.tenancy_tenant`.execute(root);
+    // em ordem inversa: a 0002 (coluna) e depois a 0001 (tabelas)
+    expect((await rollbackLast(admin, 'koovela_platform', 'tenancy', migrations))?.version).toBe(2);
     expect((await rollbackLast(admin, 'koovela_platform', 'tenancy', migrations))?.version).toBe(1);
     const left = await sql<{ n: number }>`SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'koovela_platform' AND TABLE_NAME LIKE 'tenancy\\_%'`.execute(root);
     expect(Number(left.rows[0]?.n)).toBe(0);

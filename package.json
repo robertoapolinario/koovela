@@ -29,7 +29,8 @@
     "ops:restore-test": "node tools/ops/src/restore-test.ts",
     "test:a11y": "turbo run test:a11y",
     "pin:check": "node tools/pin-check/src/cli.ts",
-    "test:isolation": "vitest run --config vitest.isolation.config.ts"
+    "test:isolation": "vitest run --config vitest.isolation.config.ts",
+    "test:property": "vitest run --config vitest.integration.config.ts .property."
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

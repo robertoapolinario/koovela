@@ -29,3 +29,15 @@ export interface ProvisionCommand {
   /** Só em local/test: falhas injetadas no passo de grants (quickstart §2, `--inject-failure N`). */
   readonly injectFailures?: number;
 }
+
+/** Comando de transição pela API interna (TransitionCommand; T061). */
+export interface TransitionCommandInput {
+  readonly tenantId: string;
+  readonly to: 'active' | 'suspended' | 'archived';
+  readonly reason: string;
+  /** Motivo principal exibido (data-model.md `tenant.state_reason`), ex.: `billing_overdue`. */
+  readonly reasonCode: string | null;
+  readonly idempotencyKey: string;
+  readonly actor: Actor;
+  readonly correlationId: string;
+}

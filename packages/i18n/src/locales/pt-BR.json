@@ -86,6 +86,34 @@
       "tenant_archived": {
         "title": "Tenant arquivado",
         "detail": "Este tenant foi arquivado e não aceita operações."
+      },
+      "migration_run_in_progress": {
+        "title": "Migração em andamento",
+        "detail": "Já existe uma execução de migração em andamento no ambiente {{environment}}."
+      },
+      "contract_gate_blocked": {
+        "title": "Fase contract bloqueada",
+        "detail": "A migração {{domain}} v{{version}} é contract e {{behind}} tenant(s) ainda não estão na versão anterior."
+      },
+      "contract_rollback_forbidden": {
+        "title": "Rollback de contract recusado",
+        "detail": "A migração {{domain}} v{{version}} é contract e já foi aplicada; crie uma migração corretiva."
+      },
+      "migration_run_not_found": {
+        "title": "Execução de migração não encontrada",
+        "detail": "Não existe execução de migração com o id {{run_id}} neste ambiente."
+      },
+      "migration_rollback_not_latest": {
+        "title": "Rollback recusado",
+        "detail": "Só a última execução de aplicação do ambiente pode ser revertida."
+      },
+      "migration_rollback_unavailable": {
+        "title": "Rollback indisponível",
+        "detail": "A execução {{run_id}} não registrou a versão de partida dos tenants."
+      },
+      "migration_domain_unknown": {
+        "title": "Domínio sem migrações",
+        "detail": "Não há migrações de schema de tenant para o domínio {{domain}}."
       }
     }
   },

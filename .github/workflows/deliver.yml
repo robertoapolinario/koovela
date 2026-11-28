@@ -51,6 +51,7 @@ jobs:
           - { name: gateway, dockerfile: services/gateway/Dockerfile }
           - { name: core, dockerfile: runtimes/core/Dockerfile }
           - { name: workers, dockerfile: runtimes/workers/Dockerfile }
+          - { name: migrate, dockerfile: infra/migrations/Dockerfile }
           - { name: consumer-web, dockerfile: apps/consumer-web/Dockerfile }
           - { name: tenant-web, dockerfile: apps/tenant-web/Dockerfile }
           - { name: admin-web, dockerfile: apps/admin-web/Dockerfile }

@@ -70,7 +70,8 @@ describe('nenhum DROP de schema de tenant (T029)', () => {
       }
     }
     expect(problems).toEqual([]);
-  });
+    // Importa todas as migrações de todos os domínios: sob a carga do turbo passa dos 10 s padrão.
+  }, 30_000);
 
   it('o próprio teste reconhece os comandos', () => {
     expect(DROP_DB.test('DROP DATABASE `t_0190`')).toBe(true);

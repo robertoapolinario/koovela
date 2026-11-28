@@ -1,10 +1,14 @@
 import type { DomainModule } from '@koovela/platform-runtime';
 import { DOMAIN as name } from './domain.ts';
 import { tenancyPlugin as plugin } from './plugin.ts';
+import { stateCacheConsumer } from './lifecycle/events.ts';
 import { provisioningConsumer } from './provisioning/job.ts';
 
 export * from './domain.ts';
 export { tenancyPlugin } from './plugin.ts';
+export * from './migration-runs/index.ts';
+export type { SeedResult, TenantListItem } from './lifecycle/seed.ts';
+export { suspendLagging, laggingTenants, VERSION_LAG_REASON } from './lifecycle/version-lag.ts';
 export const migrationsDir = new URL('../migrations/', import.meta.url);
 
 export const domainModule: DomainModule = {
@@ -13,5 +17,5 @@ export const domainModule: DomainModule = {
   database: 'koovela_platform',
   plugin,
   hasOutbox: true,
-  consumers: [provisioningConsumer()],
+  consumers: [provisioningConsumer(), stateCacheConsumer()],
 };

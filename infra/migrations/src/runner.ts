@@ -27,7 +27,7 @@ export interface DbAccess {
 
 export const schemaFor = (domain: string): string => `koovela_${domain.replace(/[^a-z0-9_]/g, '_')}`;
 
-export function db(access: DbAccess, database?: string): Kysely<unknown> {
+export function db(access: DbAccess, database?: string, connectionLimit = 2): Kysely<unknown> {
   return new Kysely({
     dialect: new MysqlDialect({
       pool: createPool({
@@ -37,7 +37,7 @@ export function db(access: DbAccess, database?: string): Kysely<unknown> {
         password: access.password,
         ...(database ? { database } : {}),
         timezone: 'Z',
-        connectionLimit: 2,
+        connectionLimit,
         multipleStatements: false,
       }),
     }),

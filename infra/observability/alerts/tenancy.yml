@@ -17,3 +17,30 @@ groups:
         annotations:
           summary: 'p95 do provisionamento acima de 2 min (REQ-TEN-020)'
           runbook: docs/ops/runbooks/alertas/tenant-provisioning-slow.md
+      # --- migração multi-schema (spec 002, T050; REQ-TEN-033/034/037/053) ---
+      # Medidas do registro (services/tenancy/src/metrics.ts: registerRegistryGauges), coletadas no core.
+      - alert: TenantMigrationPending
+        expr: max(tenancy_tenants{state="migration_pending"}) > 0
+        for: 30m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: '{{ $value }} tenant(s) em migration_pending há mais de 30 min (falha isolada de migração)'
+          runbook: docs/ops/runbooks/alertas/tenant-migration-pending.md
+      - alert: MigrationCanaryFailed
+        expr: max(tenancy_migration_run_last_status{status="canary_failed"}) == 1
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'canário da última execução de migração falhou; release parado antes da troca de versão'
+          runbook: docs/ops/runbooks/alertas/migration-canary-failed.md
+      - alert: TenantSuspendedVersionLag
+        expr: max(tenancy_tenants{state="suspended",reason="version_lag"}) > 0
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: '{{ $value }} tenant(s) suspenso(s) por atraso de versão (mais de 1 versão; REQ-TEN-037)'
+          runbook: docs/ops/runbooks/alertas/tenant-suspended-version-lag.md
+      - alert: MigrationRunStalled
+        expr: max(tenancy_migration_run_heartbeat_age_seconds) > 900
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'execução de migração sem heartbeat há mais de 15 min'
+          runbook: docs/ops/runbooks/alertas/migration-run-stalled.md

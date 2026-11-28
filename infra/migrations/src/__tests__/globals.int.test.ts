@@ -1,0 +1,116 @@
+import { fileURLToPath } from 'node:url';
+import { sql, type Kysely } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startMysql, type StartedMySqlContainer } from '@koovela/testing/containers';
+import {
+  applyPending,
+  db,
+  loadAllMigrations,
+  migrateGlobals,
+  migrateTarget,
+  provisionDomain,
+  revertMigrations,
+  rollbackLast,
+  schemaFor,
+  type DbAccess,
+  type LoadedMigration,
+  type Phase,
+  type Space,
+} from '../index.ts';
+
+/**
+ * T064 — espaços globais (REQ-TEN-005; research R1; data-model.md `global_space`): ambiente vazio →
+ * `koovela_platform`, `koovela_identity` e `koovela_projections` com dono e versão registrados;
+ * repetir é idempotente; migração global segue as mesmas regras de forma e reversão.
+ */
+const SERVICES = fileURLToPath(new URL('../../../../services/', import.meta.url));
+const DOMAINS = ['gateway', 'platform', 'tenancy', 'identity', 'scheduling'];
+
+let mysql: StartedMySqlContainer;
+let access: DbAccess;
+let root: Kysely<unknown>;
+let repo: LoadedMigration[];
+
+beforeAll(async () => {
+  mysql = await startMysql();
+  access = { host: mysql.getHost(), port: mysql.getPort(), user: 'root', password: 'test-root' };
+  root = db(access);
+  repo = await loadAllMigrations(SERVICES);
+});
+afterAll(async () => {
+  await root?.destroy();
+  await mysql?.stop();
+});
+
+const registry = async () =>
+  (await sql<{ name: string; owner_domain: string; version: number }>`SELECT name, owner_domain, version FROM koovela_platform.tenancy_global_space ORDER BY name`.execute(root)).rows.map((r) => ({ ...r, version: Number(r.version) }));
+
+function mem(o: { domain: string; space: Space; version: number; name: string; phase?: Phase; up: string; down: string }): LoadedMigration {
+  const name = `${String(o.version).padStart(4, '0')}_${o.name}`;
+  return {
+    domain: o.domain,
+    version: o.version,
+    name,
+    file: `(memória)/${name}.ts`,
+    phase: o.phase ?? 'expand',
+    space: o.space,
+    checksum: Buffer.from(name.padEnd(32, '_').slice(0, 32)).toString('hex'),
+    appendOnly: [],
+    up: async (k) => void (await sql.raw(o.up).execute(k)),
+    down: async (k) => void (await sql.raw(o.down).execute(k)),
+  };
+}
+
+describe('espaços globais', () => {
+  it('ambiente da 001 → adota o histórico antigo do platform sem reaplicar e cria os três espaços', async () => {
+    // A 001 migrou o platform com o executor antigo (kysely_migration).
+    await provisionDomain(root, 'platform', 'svc_platform', 'pp');
+    expect((await migrateTarget(access, { domain: 'platform', schema: schemaFor('platform'), dir: `${SERVICES}platform/migrations` })).error).toBeUndefined();
+
+    const out = await migrateGlobals(access, repo, { domains: DOMAINS });
+    const platform = out.find((r) => r.name === 'koovela_platform');
+    expect(platform?.adopted).toEqual(['platform/0001_pings_and_outbox', 'platform/0002_incidents']);
+    expect(platform?.applied.map((a) => `${a.domain}/${a.name}`)).toEqual(['tenancy/0001_platform_registry', 'tenancy/0002_migration_result_from_version']);
+    const schemas = (await sql<{ s: string }>`SELECT SCHEMA_NAME AS s FROM information_schema.SCHEMATA WHERE SCHEMA_NAME LIKE 'koovela\\_%' ORDER BY s`.execute(root)).rows.map((r) => r.s);
+    expect(schemas).toEqual(expect.arrayContaining(['koovela_identity', 'koovela_platform', 'koovela_projections']));
+    expect(await registry()).toEqual([
+      { name: 'koovela_identity', owner_domain: 'identity', version: 0 },
+      { name: 'koovela_platform', owner_domain: 'shared', version: 4 },
+      { name: 'koovela_projections', owner_domain: 'shared', version: 0 },
+    ]);
+  });
+
+  it('repetir não aplica nada nem muda a versão', async () => {
+    const out = await migrateGlobals(access, repo, { domains: DOMAINS });
+    expect(out.flatMap((r) => [...r.applied, ...r.adopted])).toEqual([]);
+    expect((await registry()).map((r) => r.version)).toEqual([0, 4, 0]);
+  });
+
+  it('migração global: dono por prefixo, grant por tabela e versão no registro', async () => {
+    const proj = mem({ domain: 'scheduling', space: 'koovela_projections', version: 1, name: 'appointments_index', up: 'CREATE TABLE scheduling_appointments_index (id BINARY(16) PRIMARY KEY)', down: 'DROP TABLE scheduling_appointments_index' });
+    const ident = mem({ domain: 'identity', space: 'koovela_identity', version: 1, name: 'accounts', up: 'CREATE TABLE identity_account (id BINARY(16) PRIMARY KEY)', down: 'DROP TABLE identity_account' });
+    const out = await migrateGlobals(access, [...repo, proj, ident], { domains: DOMAINS });
+    expect(out.map((r) => `${r.name}:${r.applied.map((a) => a.name).join(',')}`)).toEqual(['koovela_platform:', 'koovela_identity:0001_accounts', 'koovela_projections:0001_appointments_index']);
+    expect((await registry()).map((r) => r.version)).toEqual([1, 4, 1]);
+    const tablePriv = await sql<{ g: string }>`SELECT GRANTEE AS g FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = 'koovela_projections' AND TABLE_NAME = 'scheduling_appointments_index' AND PRIVILEGE_TYPE = 'UPDATE'`.execute(root);
+    expect(tablePriv.rows.map((r) => r.g)).toEqual(["'r_scheduling'@'%'"]);
+    const schemaPriv = await sql<{ g: string }>`SELECT GRANTEE AS g FROM information_schema.SCHEMA_PRIVILEGES WHERE TABLE_SCHEMA = 'koovela_identity' AND PRIVILEGE_TYPE = 'DELETE'`.execute(root);
+    expect(schemaPriv.rows.map((r) => r.g)).toEqual(["'r_identity'@'%'"]);
+
+    // mesma reversão dos tenants: down em ordem, e a versão volta
+    expect((await rollbackLast(access, 'koovela_projections', 'scheduling', [proj]))?.name).toBe('0001_appointments_index');
+    await migrateGlobals(access, [...repo, ident], { domains: DOMAINS });
+    expect((await registry()).map((r) => r.version)).toEqual([1, 4, 0]);
+  });
+
+  it('mesmas regras de forma: DDL sem algoritmo online, espaço de dono único e down de contract são recusados', async () => {
+    const bad = mem({ domain: 'tenancy', space: 'koovela_platform', version: 3, name: 'blocking', up: 'ALTER TABLE tenancy_tenant ADD COLUMN x INT NULL', down: 'ALTER TABLE tenancy_tenant DROP COLUMN x, ALGORITHM=INSTANT' });
+    await expect(migrateGlobals(access, [...repo, bad], { domains: DOMAINS })).rejects.toMatchObject({ code: 'migration_rejected' });
+    const intruder = mem({ domain: 'scheduling', space: 'koovela_identity', version: 1, name: 'x', up: 'CREATE TABLE scheduling_x (id INT PRIMARY KEY)', down: 'DROP TABLE scheduling_x' });
+    await expect(migrateGlobals(access, [...repo, intruder], { domains: DOMAINS })).rejects.toMatchObject({ code: 'migration_invalid_space' });
+
+    const contract = mem({ domain: 'tenancy', space: 'koovela_platform', version: 3, name: 'drop_reason', phase: 'contract', up: 'ALTER TABLE tenancy_tenant DROP COLUMN state_reason, ALGORITHM=INSTANT', down: 'ALTER TABLE tenancy_tenant ADD COLUMN state_reason VARCHAR(64) NULL, ALGORITHM=INSTANT' });
+    await applyPending(access, 'koovela_platform', [...repo.filter((m) => m.space === 'koovela_platform'), contract]);
+    await expect(revertMigrations(access, 'koovela_platform', [contract], [...repo, contract])).rejects.toMatchObject({ code: 'migration_contract_rollback_forbidden' });
+  });
+});

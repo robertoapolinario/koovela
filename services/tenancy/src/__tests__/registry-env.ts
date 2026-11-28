@@ -33,7 +33,14 @@ export interface RegistryEnv {
   stop(): Promise<void>;
 }
 
-export async function startRegistry(): Promise<RegistryEnv> {
+export interface RegistryOptions {
+  /** Baseline do `catalog` só até esta versão: os tenants nascem atrás e a US2 migra o resto. */
+  readonly catalogUpTo?: number;
+}
+
+export const FIXTURES_DIR = FIXTURES;
+
+export async function startRegistry(opts: RegistryOptions = {}): Promise<RegistryEnv> {
   const mysql = await startMysql();
   const admin = { host: mysql.getHost(), port: mysql.getPort(), user: 'root', password: 'test-root' };
   const root = db(admin);
@@ -42,7 +49,7 @@ export async function startRegistry(): Promise<RegistryEnv> {
   await ensureSchema(root, 'koovela_platform');
   await applyPending(admin, 'koovela_platform', registry);
   await applyTableGrants(root, 'koovela_platform', { domains: ['tenancy', 'platform'], appendOnly: new Set(registry.flatMap((m) => m.appendOnly)) });
-  const catalog = tenantMigrationsOf(await loadDomainMigrations(FIXTURES, 'catalog'));
+  const catalog = tenantMigrationsOf(await loadDomainMigrations(FIXTURES, 'catalog')).filter((m) => m.version <= (opts.catalogUpTo ?? Infinity));
   const baselines = [await generateBaseline(admin, 'koovela_baseline_catalog', catalog)];
 
   process.env.MYSQL_USER_TENANCY = 'svc_tenancy';

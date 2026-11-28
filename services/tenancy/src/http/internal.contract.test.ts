@@ -7,9 +7,10 @@ import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
+import type { TransitionCommandInput } from '../views.ts';
 import { internalRoutes, type InternalService, type ProvisionCommand } from './internal.ts';
 
-// T024 — provisionTenant e getTenantStatus contra packages/contracts/openapi/tenancy.openapi.yaml.
+// T024 — provisionTenant e getTenantStatus; T060 — transitionTenant; contra packages/contracts/openapi/tenancy.openapi.yaml.
 const contracts = fileURLToPath(new URL('../../../../packages/contracts/', import.meta.url));
 const openapi = parse(readFileSync(`${contracts}openapi/tenancy.openapi.yaml`, 'utf8')) as {
   paths: Record<string, Record<string, { operationId: string }>>;
@@ -28,10 +29,17 @@ const TOKEN = 'k'.repeat(40);
 const TENANT = '0190f0a1-2b3c-7d4e-8f50-6a7b8c9d0e1f';
 const REQUEST = '0190f0a1-2b3c-7d4e-8f50-6a7b8c9d0eaa';
 
-function fake(): InternalService & { calls: ProvisionCommand[] } {
+function fake(): InternalService & { calls: ProvisionCommand[]; transitions: TransitionCommandInput[] } {
   const calls: ProvisionCommand[] = [];
+  const transitions: TransitionCommandInput[] = [];
   return {
     calls,
+    transitions,
+    async transition(cmd) {
+      transitions.push(cmd);
+      if (cmd.to === 'active' && cmd.tenantId === TENANT && cmd.reason === 'arquivado') throw new AppError('tenancy.transition_not_allowed', 409, { vars: { from: 'archived', to: 'active' } });
+      return { tenant_id: cmd.tenantId, state: cmd.to, state_reason: cmd.to === 'active' ? null : cmd.reasonCode, synthetic: true, domain_versions: { catalog: 3 }, pending_failures: 0, created_at: '2026-11-28T10:00:00.000Z', last_migrated_at: null };
+    },
     async provision(cmd) {
       calls.push(cmd);
       if (cmd.tenantId === '0190f0a1-2b3c-7d4e-8f50-6a7b8c9d0e99') throw new AppError('tenancy.provisioning_in_progress', 409);
@@ -147,5 +155,54 @@ describe('API interna do tenancy (contrato)', () => {
     const on = await build({ allowFaultInjection: true });
     await on.app.inject({ method: 'POST', url: '/v1/internal/tenancy/tenants', headers: { ...auth, 'idempotency-key': 'k', 'x-koovela-inject-failure': '3' }, payload: { tenant_id: TENANT } });
     expect(on.service.calls[0]?.injectFailures).toBe(3);
+  });
+
+  // --- T060: transitionTenant ---
+  const url = `/v1/internal/tenancy/tenants/${TENANT}/transitions`;
+
+  it('a operação transitionTenant existe no contrato e no servidor', async () => {
+    const { app } = await build();
+    expect(openapi.paths['/v1/internal/tenancy/tenants/{tenant_id}/transitions']?.post?.operationId).toBe('transitionTenant');
+    expect(app.hasRoute({ method: 'POST', url: '/v1/internal/tenancy/tenants/:tenant_id/transitions' })).toBe(true);
+  });
+
+  it('POST 200 com Tenant; ator, motivo, código e correlation_id chegam ao domínio', async () => {
+    const { app, service } = await build();
+    const res = await app.inject({ method: 'POST', url, headers: { ...auth, 'idempotency-key': 't-1', 'x-koovela-operator': 'sre-ana' }, payload: { to_state: 'suspended', reason: 'pedido do SRE', reason_code: 'sre_request' } });
+    expect(res.statusCode).toBe(200);
+    expect(valid('Tenant', res.json())).toBe(true);
+    expect(res.json()).toMatchObject({ state: 'suspended', state_reason: 'sre_request' });
+    expect(service.transitions[0]).toMatchObject({ tenantId: TENANT, to: 'suspended', reason: 'pedido do SRE', reasonCode: 'sre_request', idempotencyKey: 't-1', actor: { type: 'sre', id: 'sre-ana' } });
+    expect(service.transitions[0]?.correlationId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('o corpo do contrato (TransitionCommand) valida o que o servidor aceita', () => {
+    expect(valid('TransitionCommand', { to_state: 'archived', reason: 'encerramento' })).toBe(true);
+    expect(valid('TransitionCommand', { to_state: 'migration_pending', reason: 'x' })).not.toBe(true);
+  });
+
+  it.each([
+    ['sem Idempotency-Key', {}, { to_state: 'suspended', reason: 'x' }],
+    ['estado fora do contrato', { 'idempotency-key': 'k' }, { to_state: 'migration_pending', reason: 'x' }],
+    ['sem motivo', { 'idempotency-key': 'k' }, { to_state: 'suspended' }],
+    ['motivo com e-mail (PII)', { 'idempotency-key': 'k' }, { to_state: 'suspended', reason: 'pedido de ana@cliente.com' }],
+    ['motivo com CPF (PII)', { 'idempotency-key': 'k' }, { to_state: 'suspended', reason: 'titular 123.456.789-09' }],
+    ['motivo longo demais', { 'idempotency-key': 'k' }, { to_state: 'suspended', reason: 'x'.repeat(501) }],
+    ['reason_code fora do padrão', { 'idempotency-key': 'k' }, { to_state: 'suspended', reason: 'x', reason_code: 'Billing Overdue' }],
+    ['campo fora do contrato', { 'idempotency-key': 'k' }, { to_state: 'suspended', reason: 'x', force: true }],
+  ])('%s → 400', async (_n, headers, payload) => {
+    const { app, service } = await build();
+    const res = await app.inject({ method: 'POST', url, headers: { ...auth, ...headers }, payload });
+    expect(res.statusCode).toBe(400);
+    expect(valid('Problem', res.json())).toBe(true);
+    expect(service.transitions).toEqual([]);
+  });
+
+  it('transição proibida → 409 tenancy.transition_not_allowed em Problem Details', async () => {
+    const { app } = await build();
+    const res = await app.inject({ method: 'POST', url, headers: { ...auth, 'idempotency-key': 'k' }, payload: { to_state: 'active', reason: 'arquivado' } });
+    expect(res.statusCode).toBe(409);
+    expect(valid('Problem', res.json())).toBe(true);
+    expect(res.json()).toMatchObject({ code: 'tenancy.transition_not_allowed', title: 'Transição não permitida' });
   });
 });

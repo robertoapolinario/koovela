@@ -892,6 +892,9 @@ importers:
       fastify-plugin:
         specifier: 6.0.1
         version: 6.0.1
+      ioredis:
+        specifier: 6.1.0
+        version: 6.1.0
       kysely:
         specifier: 0.29.9
         version: 0.29.9
@@ -914,6 +917,9 @@ importers:
       ajv-formats:
         specifier: 3.0.1
         version: 3.0.1(ajv@8.20.0)
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -955,9 +961,15 @@ importers:
       '@koovela/svc-platform':
         specifier: workspace:*
         version: link:../../services/platform
+      '@koovela/svc-tenancy':
+        specifier: workspace:*
+        version: link:../../services/tenancy
       '@koovela/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+      '@koovela/testing-tenants':
+        specifier: workspace:*
+        version: link:../../packages/testing/tenants
       kysely:
         specifier: 0.29.9
         version: 0.29.9

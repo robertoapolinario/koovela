@@ -35,3 +35,62 @@ tests:
             exp_annotations:
               summary: 'p95 do provisionamento acima de 2 min (REQ-TEN-020)'
               runbook: docs/ops/runbooks/alertas/tenant-provisioning-slow.md
+
+  # T050 — migração multi-schema.
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      # um tenant em migration_pending desde o minuto 5
+      - series: 'tenancy_tenants{state="migration_pending",reason="migration_failed",service_name="core"}'
+        values: '0 0 0 0 0 1x60'
+      - series: 'tenancy_tenants{state="suspended",reason="version_lag",service_name="core"}'
+        values: '0x10 1x10'
+      # canário falhou no minuto 3; execução seguinte concluída no minuto 20
+      - series: 'tenancy_migration_run_last_status{status="canary_failed",kind="apply",service_name="core"}'
+        values: '_ _ _ 1x16 _x40'
+      - series: 'tenancy_migration_run_last_status{status="completed",kind="apply",service_name="core"}'
+        values: '_x20 1x40'
+      # heartbeat parado a partir do minuto 30 (cresce 60 s por minuto)
+      - series: 'tenancy_migration_run_heartbeat_age_seconds{service_name="core"}'
+        values: '0x30 60+60x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TenantMigrationPending
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: TenantMigrationPending
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: '1 tenant(s) em migration_pending há mais de 30 min (falha isolada de migração)'
+              runbook: docs/ops/runbooks/alertas/tenant-migration-pending.md
+      - eval_time: 5m
+        alertname: MigrationCanaryFailed
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: 'canário da última execução de migração falhou; release parado antes da troca de versão'
+              runbook: docs/ops/runbooks/alertas/migration-canary-failed.md
+      - eval_time: 25m
+        alertname: MigrationCanaryFailed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: TenantSuspendedVersionLag
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: TenantSuspendedVersionLag
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: '1 tenant(s) suspenso(s) por atraso de versão (mais de 1 versão; REQ-TEN-037)'
+              runbook: docs/ops/runbooks/alertas/tenant-suspended-version-lag.md
+      - eval_time: 40m
+        alertname: MigrationRunStalled
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: MigrationRunStalled
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: 'execução de migração sem heartbeat há mais de 15 min'
+              runbook: docs/ops/runbooks/alertas/migration-run-stalled.md

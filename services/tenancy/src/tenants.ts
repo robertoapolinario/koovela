@@ -49,3 +49,25 @@ export async function gateStateOf(db: Kysely<TenancyDb>, tenantId: string, expec
   const lag = Math.max(0, ...Object.entries(expected).map(([d, v]) => v - Number(versions.find((x) => x.domain === d)?.version ?? 0)));
   return { state: t.state, lag };
 }
+
+/** Fonte das medidas do registro (metrics.ts, T050/T083). */
+export function registrySource(db: Kysely<TenancyDb>, environment: string, schemaLimit: number) {
+  return {
+    schemaLimit,
+    async tenantsByState() {
+      const rows = await db.selectFrom('tenancy_tenant').select(['state', 'state_reason', db.fn.countAll<number>().as('n')]).groupBy(['state', 'state_reason']).execute();
+      return rows.map((r) => ({ state: r.state, reason: r.state_reason, n: Number(r.n) }));
+    },
+    async runningHeartbeatAgeSeconds() {
+      const r = await db.selectFrom('tenancy_migration_run').select('heartbeat_at').where('environment', '=', environment).where('status', '=', 'running').executeTakeFirst();
+      return r ? Math.max(0, (Date.now() - r.heartbeat_at.getTime()) / 1000) : 0;
+    },
+    async lastFinishedRun() {
+      return db.selectFrom('tenancy_migration_run').select(['status', 'kind']).where('environment', '=', environment).where('status', '<>', 'running').orderBy('started_at', 'desc').limit(1).executeTakeFirst();
+    },
+    async tenantSchemas() {
+      const r = await db.selectFrom('tenancy_tenant').select(db.fn.countAll<number>().as('n')).executeTakeFirstOrThrow();
+      return Number(r.n);
+    },
+  };
+}

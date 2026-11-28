@@ -128,29 +128,31 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T036 [P] [US2] Teste de integração do canário em `infra/migrations/src/__tests__/canary.int.test.ts`: 5% (mínimo 1) primeiro; falha no canário → `canary_failed` e nada nos demais (`data-model.md` `migration_run.canary_size`, `migration_run.status`; REQ-TEN-034).
-- [ ] T037 [P] [US2] Teste de integração da falha isolada em `infra/migrations/src/__tests__/isolated-failure.int.test.ts`: o tenant injetado fica `migration_pending`, o erro fica em `migration_tenant_result` sem valores de linha (`data-model.md` `migration_tenant_result.error_detail`), os outros 49 migram, e o reprocessamento migra só o pendente (REQ-TEN-033, SC-003).
-- [ ] T038 [P] [US2] Teste da trava por ambiente em `infra/migrations/src/__tests__/single-run.int.test.ts`: uma segunda execução é recusada com `tenancy.migration_run_in_progress` (REQ-TEN-035).
-- [ ] T039 [P] [US2] Teste de rollback em `infra/migrations/src/__tests__/rollback.int.test.ts`: reverte em ordem inversa; rollback de `contract` aplicada é recusado; `contract` com algum tenant fora da versão nova é recusada (REQ-TEN-036).
-- [ ] T040 [P] [US2] Teste de disponibilidade em `infra/migrations/src/__tests__/zero-downtime.int.test.ts`: um gerador de carga de leitura e escrita durante a migração termina com zero erros (REQ-TEN-032).
-- [ ] T041 [P] [US2] Teste de compatibilidade N/N-1 em `infra/migrations/src/__tests__/version-compat.int.test.ts`: o código da versão atual funciona contra schemas na versão anterior de cada domínio (REQ-TEN-036).
+- [X] T036 [P] [US2] Teste de integração do canário em `infra/migrations/src/__tests__/canary.int.test.ts`: 5% (mínimo 1) primeiro; falha no canário → `canary_failed` e nada nos demais (`data-model.md` `migration_run.canary_size`, `migration_run.status`; REQ-TEN-034).
+- [X] T037 [P] [US2] Teste de integração da falha isolada em `infra/migrations/src/__tests__/isolated-failure.int.test.ts`: o tenant injetado fica `migration_pending`, o erro fica em `migration_tenant_result` sem valores de linha (`data-model.md` `migration_tenant_result.error_detail`), os outros 49 migram, e o reprocessamento migra só o pendente (REQ-TEN-033, SC-003).
+- [X] T038 [P] [US2] Teste da trava por ambiente em `infra/migrations/src/__tests__/single-run.int.test.ts`: uma segunda execução é recusada com `tenancy.migration_run_in_progress` (REQ-TEN-035).
+- [X] T039 [P] [US2] Teste de rollback em `infra/migrations/src/__tests__/rollback.int.test.ts`: reverte em ordem inversa; rollback de `contract` aplicada é recusado; `contract` com algum tenant fora da versão nova é recusada (REQ-TEN-036).
+- [X] T040 [P] [US2] Teste de disponibilidade em `infra/migrations/src/__tests__/zero-downtime.int.test.ts`: um gerador de carga de leitura e escrita durante a migração termina com zero erros (REQ-TEN-032).
+- [X] T041 [P] [US2] Teste de compatibilidade N/N-1 em `infra/migrations/src/__tests__/version-compat.int.test.ts`: o código da versão atual funciona contra schemas na versão anterior de cada domínio (REQ-TEN-036).
+
+> **Nota da implementação (2026-11-28)**: os testes T036–T041 ficaram em `services/tenancy/src/migration-runs/__tests__/` (o orquestrador é do `svc-tenancy`, que já depende de `@koovela/migrations`; testes em `infra/migrations` criariam ciclo entre os pacotes). T049: o deploy da 001 é `infra/host/koovela-deploy/koovela-deploy` (não há `infra/deploy/release.sh`), com a imagem nova `migrate` (`infra/migrations/Dockerfile`). O rollback usa `migration_tenant_result.from_version` (migração `services/tenancy/migrations/0002`, data-model.md atualizado).
 
 ### Implementation for User Story 2
 
-- [ ] T042 [US2] Implementar o orquestrador em `services/tenancy/src/migration-runs/orchestrator.ts`:
+- [X] T042 [US2] Implementar o orquestrador em `services/tenancy/src/migration-runs/orchestrator.ts`:
   - trava `GET_LOCK('koovela:migration:<env>')` mais linha `migration_run` `running`;
   - ordem globais → canário (só `active`; `data-model.md` `migration_run.canary_size`: 5% dos ativos, mínimo 1) → demais (`active`, `migration_pending`, `suspended`, `archived`; REQ-TEN-034);
   - paralelismo `MIGRATION_PARALLELISM`;
   - tempo limite por tenant;
   - contadores e `heartbeat_at` (`data-model.md` `migration_run.succeeded`/`failed`/`pending`/`heartbeat_at`).
-- [ ] T043 [US2] Implementar o resultado por tenant e a transição `active → migration_pending` com `state_reason`, e a volta a `active` no sucesso, em `services/tenancy/src/migration-runs/tenant-result.ts` (`data-model.md` `migration_tenant_result.result`, `migration_tenant_result.error_code` e `migration_tenant_result.error_detail` só com estrutura, código e posição, `tenant.state_reason`).
-- [ ] T044 [US2] Implementar o reprocessamento (`kind = reprocess`, só pendentes) e o rollback (`kind = rollback`, ordem inversa, recusa de `contract`) em `services/tenancy/src/migration-runs/{reprocess,rollback}.ts` (`data-model.md` `migration_run.kind`).
-- [ ] T045 [US2] Implementar o portão da fase `contract` (100% dos tenants na versão nova) em `services/tenancy/src/migration-runs/contract-gate.ts` (REQ-TEN-036).
-- [ ] T046 [US2] Implementar a suspensão automática de tenant com mais de uma versão de atraso, com `state_reason = version_lag` e alerta crítico, em `services/tenancy/src/lifecycle/version-lag.ts` (REQ-TEN-037).
-- [ ] T047 [US2] Implementar `pnpm koovela migrate [--globals] [--domain X] [--plan] [--reprocess <run_id>] [--rollback <run_id>] [--inject-failure-tenant <id>]` em `tools/koovela-cli/src/commands/migrate.ts`.
-- [ ] T048 [US2] Adicionar ao pipeline de PR (`.github/workflows/pr.yml`) o job que aplica toda migração nova e o rollback dela sobre 3 schemas sintéticos, como portão de merge, e o job de staging com 50 tenants (REQ-TEN-039).
-- [ ] T049 [US2] Adicionar o passo de migração ao deploy da 001 em `infra/deploy/release.sh` (globais → canário → demais → troca de versão dos processos) (research R4).
-- [ ] T050 [US2] Adicionar ao `infra/observability/alerts/tenancy.yml` os alertas de `migration_pending`, canário com falha, versão atrasada e execução parada há mais de 15 min (REQ-TEN-053).
+- [X] T043 [US2] Implementar o resultado por tenant e a transição `active → migration_pending` com `state_reason`, e a volta a `active` no sucesso, em `services/tenancy/src/migration-runs/tenant-result.ts` (`data-model.md` `migration_tenant_result.result`, `migration_tenant_result.error_code` e `migration_tenant_result.error_detail` só com estrutura, código e posição, `tenant.state_reason`).
+- [X] T044 [US2] Implementar o reprocessamento (`kind = reprocess`, só pendentes) e o rollback (`kind = rollback`, ordem inversa, recusa de `contract`) em `services/tenancy/src/migration-runs/{reprocess,rollback}.ts` (`data-model.md` `migration_run.kind`).
+- [X] T045 [US2] Implementar o portão da fase `contract` (100% dos tenants na versão nova) em `services/tenancy/src/migration-runs/contract-gate.ts` (REQ-TEN-036).
+- [X] T046 [US2] Implementar a suspensão automática de tenant com mais de uma versão de atraso, com `state_reason = version_lag` e alerta crítico, em `services/tenancy/src/lifecycle/version-lag.ts` (REQ-TEN-037).
+- [X] T047 [US2] Implementar `pnpm koovela migrate [--globals] [--domain X] [--plan] [--reprocess <run_id>] [--rollback <run_id>] [--inject-failure-tenant <id>]` em `tools/koovela-cli/src/commands/migrate.ts`.
+- [X] T048 [US2] Adicionar ao pipeline de PR (`.github/workflows/pr.yml`) o job que aplica toda migração nova e o rollback dela sobre 3 schemas sintéticos, como portão de merge, e o job de staging com 50 tenants (REQ-TEN-039).
+- [X] T049 [US2] Adicionar o passo de migração ao deploy da 001 em `infra/deploy/release.sh` (globais → canário → demais → troca de versão dos processos) (research R4).
+- [X] T050 [US2] Adicionar ao `infra/observability/alerts/tenancy.yml` os alertas de `migration_pending`, canário com falha, versão atrasada e execução parada há mais de 15 min (REQ-TEN-053).
 - [ ] T051 [US2] Teste de carga em staging, com 500 tenants sintéticos, migração típica em ≤ 30 min e zero erros, registrado em `docs/ops/decisions/carga-migracao-002.md` (REQ-TEN-038, SC-002).
 
 **Checkpoint**: migração multi-schema com canário e falha isolada, validada pelo quickstart §3.
@@ -188,14 +190,16 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T059 [P] [US5] Teste de propriedade (fast-check) em `services/tenancy/src/lifecycle/state-machine.property.test.ts`: sequências aleatórias de comandos só produzem as transições de `data-model.md` §3 e cada uma gera uma linha em `tenant_state_transition` e um evento (REQ-TEN-011/012).
-- [ ] T060 [US5] Teste de contrato de `transitionTenant` em `services/tenancy/src/http/internal.contract.test.ts` (mesmo arquivo de T024; não paralelizar com T024).
+- [X] T059 [P] [US5] Teste de propriedade (fast-check) em `services/tenancy/src/lifecycle/state-machine.property.test.ts`: sequências aleatórias de comandos só produzem as transições de `data-model.md` §3 e cada uma gera uma linha em `tenant_state_transition` e um evento (REQ-TEN-011/012).
+- [X] T060 [US5] Teste de contrato de `transitionTenant` em `services/tenancy/src/http/internal.contract.test.ts` (mesmo arquivo de T024; não paralelizar com T024).
+
+> **Nota da implementação (2026-11-28)**: o teste de propriedade T059 precisa do MySQL e ficou em `services/tenancy/src/lifecycle/state-machine.property.int.test.ts` (roda na suíte de integração e em `pnpm test:property`). A transição pela API é idempotente pelo estado: o tenant já no estado pedido volta sem nova linha nem evento.
 
 ### Implementation for User Story 5
 
-- [ ] T061 [US5] Implementar `POST /v1/internal/tenancy/tenants/{tenant_id}/transitions` em `services/tenancy/src/http/internal.ts`, com ator, motivo sem PII e `correlation_id` (`data-model.md` `tenant_state_transition.actor_type`, `tenant_state_transition.actor_id`, `tenant_state_transition.reason`).
-- [ ] T062 [US5] Implementar `pnpm koovela tenant transition <id> --to <estado> --reason` em `tools/koovela-cli/src/commands/tenant.ts`.
-- [ ] T063 [US5] Publicar o evento `tenancy.tenant.lifecycle` em cada transição pelo outbox e invalidar o cache de estado (T055) em `services/tenancy/src/lifecycle/events.ts`.
+- [X] T061 [US5] Implementar `POST /v1/internal/tenancy/tenants/{tenant_id}/transitions` em `services/tenancy/src/http/internal.ts`, com ator, motivo sem PII e `correlation_id` (`data-model.md` `tenant_state_transition.actor_type`, `tenant_state_transition.actor_id`, `tenant_state_transition.reason`).
+- [X] T062 [US5] Implementar `pnpm koovela tenant transition <id> --to <estado> --reason` em `tools/koovela-cli/src/commands/tenant.ts`.
+- [X] T063 [US5] Publicar o evento `tenancy.tenant.lifecycle` em cada transição pelo outbox e invalidar o cache de estado (T055) em `services/tenancy/src/lifecycle/events.ts`.
 
 **Checkpoint**: ciclo de vida completo e testado por propriedade.
 
@@ -209,13 +213,15 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T064 [P] [US6] Teste de integração em `infra/migrations/src/__tests__/globals.int.test.ts`: ambiente vazio → três espaços com `data-model.md` `global_space.owner_domain` e `global_space.version`; repetir é idempotente; migração global segue as mesmas regras de forma e reversão (REQ-TEN-005).
+- [X] T064 [P] [US6] Teste de integração em `infra/migrations/src/__tests__/globals.int.test.ts`: ambiente vazio → três espaços com `data-model.md` `global_space.owner_domain` e `global_space.version`; repetir é idempotente; migração global segue as mesmas regras de forma e reversão (REQ-TEN-005).
+
+> **Nota da implementação (2026-11-28)**: `migrateGlobals` adota o histórico do executor antigo da 001 (`kysely_migration` do `platform` em `koovela_platform`) sem reaplicar. Os globais rodam antes da trava do ambiente, porque o `koovela_platform` pode não existir ainda, e têm trava própria (`koovela:migration:globals`). `tenant seed` e `tenant list` rodam no processo, com a credencial do executor, como o `migrate`. Em staging, o `koovela-deploy` garante os 50 tenants depois da troca de versão.
 
 ### Implementation for User Story 6
 
-- [ ] T065 [US6] Implementar o alvo "globais" no executor em `infra/migrations/src/globals.ts`: criação de `koovela_platform`, `koovela_identity` e `koovela_projections`, registro em `global_space` (`data-model.md` `global_space.name`, `global_space.owner_domain`, `global_space.version`) e grants por dono de tabela (research R1).
-- [ ] T066 [US6] Implementar o comando `--globals` e a ordem "globais primeiro" do orquestrador (T042) em `tools/koovela-cli/src/commands/migrate.ts`.
-- [ ] T067 [US6] Implementar `pnpm koovela tenant seed --count N` e `pnpm koovela tenant list` em `tools/koovela-cli/src/commands/tenant.ts`, com 3 tenants no local e no CI e 50 em staging (REQ-TEN-060).
+- [X] T065 [US6] Implementar o alvo "globais" no executor em `infra/migrations/src/globals.ts`: criação de `koovela_platform`, `koovela_identity` e `koovela_projections`, registro em `global_space` (`data-model.md` `global_space.name`, `global_space.owner_domain`, `global_space.version`) e grants por dono de tabela (research R1).
+- [X] T066 [US6] Implementar o comando `--globals` e a ordem "globais primeiro" do orquestrador (T042) em `tools/koovela-cli/src/commands/migrate.ts`.
+- [X] T067 [US6] Implementar `pnpm koovela tenant seed --count N` e `pnpm koovela tenant list` em `tools/koovela-cli/src/commands/tenant.ts`, com 3 tenants no local e no CI e 50 em staging (REQ-TEN-060).
 
 **Checkpoint**: ambiente do zero com globais e tenants sintéticos em um comando.
 

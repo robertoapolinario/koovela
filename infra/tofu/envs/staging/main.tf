@@ -65,6 +65,7 @@ module "vault" {
   name           = "koovela-${local.env}"
   secret_names = toset([
     "mysql_root_password", "mysql_migrator_password", "mysql_password_platform", "mysql_password_gateway",
+    "mysql_password_tenancy", "tenancy_service_token",
     "redis_password", "rabbitmq_password", "rabbitmq_url", "redis_url", "sentry_dsn",
     "grafana_admin_password", "smtp_password", "ntfy_token",
     "tunnel_token_app", "tunnel_token_db", "restic_password", "r2_access_key_id", "r2_secret_access_key",

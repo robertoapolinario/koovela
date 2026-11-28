@@ -84,3 +84,64 @@ JSON
   [ "$(cat "$STATE_DIR/current")" = 2026.11.27-aaaaaaa ]
   [ "$(tail -1 "$STATE_DIR/deploys.jsonl" | jq -r '.kind + " " + .previous_version')" = "rollback 2026.11.28-bbbbbbb" ]
 }
+
+# --- spec 002, T049: migrações antes da troca de versão ---
+
+@test "migra com a imagem nova antes de subir os processos" {
+  HEALTH_CMD=true run "$BIN" --env production --manifest "$BATS_TEST_TMPDIR/v1.json" --kind promotion --approved-by sre-a
+  [ "$status" -eq 0 ]
+  first_up=$(grep -n " up -d " "$STATE_DIR/docker.calls" | head -1 | cut -d: -f1)
+  migrate=$(grep -n "run --rm --no-deps migrate migrate --operator deploy:2026.11.27-aaaaaaa" "$STATE_DIR/docker.calls" | cut -d: -f1)
+  [ -n "$migrate" ] && [ "$migrate" -lt "$first_up" ]
+  grep -q -- "--env-file $STATE_DIR/images.2026.11.27-aaaaaaa.env --profile tasks run" "$STATE_DIR/docker.calls"
+  run jq -r .status "$STATE_DIR/deploys.jsonl"
+  [ "$output" = "$(printf 'started\nverifying_health\nsucceeded')" ]
+}
+
+@test "staging garante 50 tenants sintéticos depois da troca (os próximos releases migram os 50)" {
+  HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  [ "$status" -eq 0 ]
+  seed=$(grep -n "migrate tenant seed --count 50 --operator deploy:2026.11.27-aaaaaaa" "$STATE_DIR/docker.calls" | cut -d: -f1)
+  last_up=$(grep -n " up -d " "$STATE_DIR/docker.calls" | tail -1 | cut -d: -f1)
+  [ -n "$seed" ] && [ "$seed" -gt "$last_up" ]
+}
+
+@test "semente com falha em staging alerta sem desfazer o deploy saudável" {
+  SEED_RC=1 HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"semente de 50 tenants sintéticos falhou"* ]]
+  [ "$(tail -1 "$STATE_DIR/deploys.jsonl" | jq -r .status)" = succeeded ]
+}
+
+@test "produção não semeia tenants sintéticos" {
+  HEALTH_CMD=true run "$BIN" --env production --manifest "$BATS_TEST_TMPDIR/v1.json" --kind promotion --approved-by sre-a
+  [ "$status" -eq 0 ]
+  ! grep -q "tenant seed" "$STATE_DIR/docker.calls"
+}
+
+@test "canário com falha (saída 1) para o release sem trocar a versão" {
+  HEALTH_CMD=true "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  : > "$STATE_DIR/docker.calls"
+  MIGRATE_RC=1 HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v2.json"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"migração falhou; release parado antes da troca de versão"* ]]
+  ! grep -q " up -d " "$STATE_DIR/docker.calls"
+  [ "$(cat "$STATE_DIR/current")" = 2026.11.27-aaaaaaa ]
+  [ "$(tail -1 "$STATE_DIR/deploys.jsonl" | jq -r .status)" = failed ]
+}
+
+@test "falha isolada (saída 3) alerta e segue com o release" {
+  MIGRATE_RC=3 HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"migration_pending; release segue"* ]]
+  [ "$(cat "$STATE_DIR/current")" = 2026.11.27-aaaaaaa ]
+}
+
+@test "--rollback não roda migração" {
+  HEALTH_CMD=true "$BIN" --env production --manifest "$BATS_TEST_TMPDIR/v1.json" --kind promotion --approved-by sre-a
+  HEALTH_CMD=true "$BIN" --env production --manifest "$BATS_TEST_TMPDIR/v2.json" --kind promotion --approved-by sre-a
+  : > "$STATE_DIR/docker.calls"
+  HEALTH_CMD=true run "$BIN" --env production --rollback
+  [ "$status" -eq 0 ]
+  ! grep -q "migrate" "$STATE_DIR/docker.calls"
+}

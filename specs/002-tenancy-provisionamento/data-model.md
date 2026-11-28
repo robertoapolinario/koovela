@@ -94,6 +94,7 @@ Também existe a mesma informação dentro de cada schema (`t_x._migrations`), q
 |---|---|
 | `run_id` + `tenant_id` + `domain` | PK |
 | `version` | `INT` |
+| `from_version` | `INT` NULL (versão do domínio no tenant antes da execução; o rollback reverte as migrações acima dela, T044) |
 | `result` | `succeeded` \| `failed` \| `skipped` |
 | `error_code`, `error_detail` | `VARCHAR` (só estrutura, código e posição; nunca valores de linha) |
 | `duration_ms` | `INT` |

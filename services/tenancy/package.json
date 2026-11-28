@@ -14,26 +14,28 @@
     "test:isolation": "vitest run --config ../../vitest.isolation.config.ts services/tenancy"
   },
   "dependencies": {
+    "@koovela/i18n": "workspace:*",
+    "@koovela/migrations": "workspace:*",
+    "@koovela/platform-config": "workspace:*",
+    "@koovela/platform-errors": "workspace:*",
+    "@koovela/platform-outbox": "workspace:*",
     "@koovela/platform-runtime": "workspace:*",
+    "@koovela/platform-tenancy": "workspace:*",
+    "@koovela/platform-tenant-context": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
     "fastify": "5.12.8",
     "fastify-plugin": "6.0.1",
+    "ioredis": "6.1.0",
     "kysely": "0.29.9",
-    "@koovela/platform-outbox": "workspace:*",
-    "@koovela/platform-errors": "workspace:*",
-    "@koovela/platform-tenancy": "workspace:*",
-    "@koovela/i18n": "workspace:*",
-    "@koovela/platform-tenant-context": "workspace:*",
-    "@koovela/platform-config": "workspace:*",
-    "@koovela/migrations": "workspace:*",
-    "@opentelemetry/api": "1.10.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@koovela/testing": "workspace:*",
+    "@koovela/testing-isolation": "workspace:*",
+    "@koovela/testing-tenants": "workspace:*",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
-    "yaml": "2.9.1",
-    "@koovela/testing-isolation": "workspace:*",
-    "@koovela/testing-tenants": "workspace:*"
+    "fast-check": "4.11.0",
+    "yaml": "2.9.1"
   }
 }
