@@ -256,16 +256,18 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T058 [P] [US6] Teste do plugin em `services/gateway/src/plugins/tenant-resolution.test.ts`: `tid` do token para equipe e suporte; slug em `/v1/public/{slug}/…` e `/v1/consumer/businesses/{slug}/…` resolvido pela projeção `koovela_projections.business_slug`; `tenant_id` em corpo, cabeçalho ou query descartado (REQ-IDN-040).
-- [ ] T059 [P] [US6] Casos de isolamento com credenciais reais em `services/identity/src/isolation.cases.ts`: equipe de tenants diferentes, consumidor, e Gestão sem sessão de suporte → 404 (REQ-IDN-042, SC-004); a mesma pessoa com conta de consumidor e conta de equipe: a credencial de consumidor não alcança nada do painel e a de equipe não alcança os dados de consumidor, sem nenhuma permissão herdada (edge case "mesma pessoa como consumidora e como equipe").
+- [X] T058 [P] [US6] Teste do plugin em `services/gateway/src/plugins/tenant-resolution.test.ts`: `tid` do token para equipe e suporte; slug em `/v1/public/{slug}/…` e `/v1/consumer/businesses/{slug}/…` resolvido pela projeção `koovela_projections.business_slug`; `tenant_id` em corpo, cabeçalho ou query descartado (REQ-IDN-040).
+- [X] T059 [P] [US6] Casos de isolamento com credenciais reais em `services/identity/src/isolation.cases.ts`: equipe de tenants diferentes, consumidor, e Gestão sem sessão de suporte → 404 (REQ-IDN-042, SC-004); a mesma pessoa com conta de consumidor e conta de equipe: a credencial de consumidor não alcança nada do painel e a de equipe não alcança os dados de consumidor, sem nenhuma permissão herdada (edge case "mesma pessoa como consumidora e como equipe").
 
 ### Implementation for User Story 6
 
-- [ ] T060 [US6] Implementar `services/gateway/src/plugins/tenant-resolution.ts`, que preenche o `TenantContext` da 002 uma única vez por requisição.
-- [ ] T061 [US6] Criar a migração da projeção `koovela_projections.business_slug` em `services/identity/migrations/0002_business_slug_projection.ts` (dono de escrita: 005) e a fixture de teste em `packages/testing/tenants/src/slugs.ts`.
-- [ ] T062 [US6] Atualizar o harness de `packages/testing/isolation` para emitir credenciais reais por papel e tenant, em `packages/testing/isolation/src/credentials.ts`.
+- [X] T060 [US6] Implementar `services/gateway/src/plugins/tenant-resolution.ts`, que preenche o `TenantContext` da 002 uma única vez por requisição.
+- [X] T061 [US6] Criar a migração da projeção `koovela_projections.business_slug` em `services/identity/migrations/0002_business_slug_projection.ts` (dono de escrita: 005) e a fixture de teste em `packages/testing/tenants/src/slugs.ts`.
+- [X] T062 [US6] Atualizar o harness de `packages/testing/isolation` para emitir credenciais reais por papel e tenant, em `packages/testing/isolation/src/credentials.ts`.
 
 **Checkpoint**: tenant só da borda; isolamento com credenciais reais.
+
+> **Nota da implementação (2026-11-28)**: a projeção segue o data-model da spec 005 (§3, dono `tenancy`), não o caminho da T061: tabela `koovela_projections.tenancy_business_slug` em `services/tenancy/migrations/0004_business_slug_projection.ts`, com grant só de `SELECT` ao role do gateway (`READERS` em `infra/migrations/src/grants.ts`); a fixture de slugs está em `packages/testing/tenants/src/slugs.ts`. O gateway descarta o `X-Tenant-Id` do cliente, resolve o tenant (credencial para equipe e suporte, slug para `/v1/public/{slug}/…` e `/v1/consumer/businesses/{slug}/…`, cache de 5 min em `slug:{slug}`) e o repassa ao `core`, que só aceita o tenant junto com a credencial do gateway (`trustedTenant`). Os casos de isolamento do identity rodam gateway → core → MySQL com credenciais reais (`packages/testing/isolation/src/credentials.ts`), em `services/identity/src/identity.isolation.int.test.ts`.
 
 ---
 

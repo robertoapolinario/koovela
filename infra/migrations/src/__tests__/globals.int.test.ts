@@ -76,14 +76,19 @@ describe('espaços globais', () => {
     expect(await registry()).toEqual([
       { name: 'koovela_identity', owner_domain: 'identity', version: 1 },
       { name: 'koovela_platform', owner_domain: 'shared', version: 5 },
-      { name: 'koovela_projections', owner_domain: 'shared', version: 0 },
+      // tenancy/0004_business_slug_projection (spec 003): a projeção de slug lida pelo gateway.
+      { name: 'koovela_projections', owner_domain: 'shared', version: 1 },
     ]);
+    // O gateway só lê a projeção de slug; o dono (tenancy) escreve.
+    const slugPriv = await sql<{ g: string; p: string }>`SELECT GRANTEE AS g, PRIVILEGE_TYPE AS p FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = 'koovela_projections' AND TABLE_NAME = 'tenancy_business_slug' ORDER BY g, p`.execute(root);
+    expect(slugPriv.rows.filter((r) => r.g === "'r_gateway'@'%'").map((r) => r.p)).toEqual(['SELECT']);
+    expect(slugPriv.rows.filter((r) => r.g === "'r_tenancy'@'%'").map((r) => r.p)).toEqual(['DELETE', 'INSERT', 'SELECT', 'UPDATE']);
   });
 
   it('repetir não aplica nada nem muda a versão', async () => {
     const out = await migrateGlobals(access, repo, { domains: DOMAINS });
     expect(out.flatMap((r) => [...r.applied, ...r.adopted])).toEqual([]);
-    expect((await registry()).map((r) => r.version)).toEqual([1, 5, 0]);
+    expect((await registry()).map((r) => r.version)).toEqual([1, 5, 1]);
   });
 
   it('migração global: dono por prefixo, grant por tabela e versão no registro', async () => {
@@ -91,7 +96,7 @@ describe('espaços globais', () => {
     const ident = mem({ domain: 'identity', space: 'koovela_identity', version: 2, name: 'accounts', up: 'CREATE TABLE identity_account (id BINARY(16) PRIMARY KEY)', down: 'DROP TABLE identity_account' });
     const out = await migrateGlobals(access, [...repo, proj, ident], { domains: DOMAINS });
     expect(out.map((r) => `${r.name}:${r.applied.map((a) => a.name).join(',')}`)).toEqual(['koovela_platform:', 'koovela_identity:0002_accounts', 'koovela_projections:0001_appointments_index']);
-    expect((await registry()).map((r) => r.version)).toEqual([2, 5, 1]);
+    expect((await registry()).map((r) => r.version)).toEqual([2, 5, 2]);
     const tablePriv = await sql<{ g: string }>`SELECT GRANTEE AS g FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = 'koovela_projections' AND TABLE_NAME = 'scheduling_appointments_index' AND PRIVILEGE_TYPE = 'UPDATE'`.execute(root);
     expect(tablePriv.rows.map((r) => r.g)).toEqual(["'r_scheduling'@'%'"]);
     // koovela_identity: dono único, mas grant por tabela (para respeitar as append-only)
@@ -103,16 +108,16 @@ describe('espaços globais', () => {
     // mesma reversão dos tenants: down em ordem, e a versão volta
     expect((await rollbackLast(access, 'koovela_projections', 'scheduling', [proj]))?.name).toBe('0001_appointments_index');
     await migrateGlobals(access, [...repo, ident], { domains: DOMAINS });
-    expect((await registry()).map((r) => r.version)).toEqual([2, 5, 0]);
+    expect((await registry()).map((r) => r.version)).toEqual([2, 5, 1]);
   });
 
   it('mesmas regras de forma: DDL sem algoritmo online, espaço de dono único e down de contract são recusados', async () => {
-    const bad = mem({ domain: 'tenancy', space: 'koovela_platform', version: 4, name: 'blocking', up: 'ALTER TABLE tenancy_tenant ADD COLUMN x INT NULL', down: 'ALTER TABLE tenancy_tenant DROP COLUMN x, ALGORITHM=INSTANT' });
+    const bad = mem({ domain: 'tenancy', space: 'koovela_platform', version: 5, name: 'blocking', up: 'ALTER TABLE tenancy_tenant ADD COLUMN x INT NULL', down: 'ALTER TABLE tenancy_tenant DROP COLUMN x, ALGORITHM=INSTANT' });
     await expect(migrateGlobals(access, [...repo, bad], { domains: DOMAINS })).rejects.toMatchObject({ code: 'migration_rejected' });
     const intruder = mem({ domain: 'scheduling', space: 'koovela_identity', version: 1, name: 'x', up: 'CREATE TABLE scheduling_x (id INT PRIMARY KEY)', down: 'DROP TABLE scheduling_x' });
     await expect(migrateGlobals(access, [...repo, intruder], { domains: DOMAINS })).rejects.toMatchObject({ code: 'migration_invalid_space' });
 
-    const contract = mem({ domain: 'tenancy', space: 'koovela_platform', version: 4, name: 'drop_reason', phase: 'contract', up: 'ALTER TABLE tenancy_tenant DROP COLUMN state_reason, ALGORITHM=INSTANT', down: 'ALTER TABLE tenancy_tenant ADD COLUMN state_reason VARCHAR(64) NULL, ALGORITHM=INSTANT' });
+    const contract = mem({ domain: 'tenancy', space: 'koovela_platform', version: 5, name: 'drop_reason', phase: 'contract', up: 'ALTER TABLE tenancy_tenant DROP COLUMN state_reason, ALGORITHM=INSTANT', down: 'ALTER TABLE tenancy_tenant ADD COLUMN state_reason VARCHAR(64) NULL, ALGORITHM=INSTANT' });
     await applyPending(access, 'koovela_platform', [...repo.filter((m) => m.space === 'koovela_platform'), contract]);
     await expect(revertMigrations(access, 'koovela_platform', [contract], [...repo, contract])).rejects.toMatchObject({ code: 'migration_contract_rollback_forbidden' });
   });

@@ -80,3 +80,14 @@ describe('harness de isolamento', () => {
     expect(isolationCases()).toHaveLength(1);
   });
 });
+
+describe('credenciais reais (spec 003, T062)', () => {
+  it('emite JWT no formato do identity, validado pelo JWKS do harness', async () => {
+    const { credentialIssuer } = await import('./credentials.ts');
+    const { verifyAccess } = await import('@koovela/platform-authz');
+    const issuer = credentialIssuer();
+    const jwk = (await issuer.jwks()).keys[0]!;
+    const c = await issuer.issue({ kind: 'staff', subject_id: '0190f0a1-0000-7000-8000-0000000000c1', tenant_id: '0190f0a1-0000-7000-8000-00000000000a' });
+    expect(await verifyAccess(c.token, async () => jwk)).toMatchObject({ kind: 'staff', sub: c.subject_id, tid: c.tenant_id, sid: c.session_id });
+  });
+});
