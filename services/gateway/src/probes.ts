@@ -1,22 +1,9 @@
 import amqp from 'amqplib';
 import type { Redis } from 'ioredis';
-import { createConnection } from 'mysql2/promise';
 import type { Probe } from '@koovela/platform-health';
 
-export function mysqlProbe(cfg: { host: string; port: number; user: string; password: string }): Probe {
-  return {
-    name: 'mysql',
-    required: true,
-    check: async () => {
-      const c = await createConnection({ ...cfg, connectTimeout: 1500 });
-      try {
-        await c.query('SELECT 1');
-      } finally {
-        await c.end();
-      }
-    },
-  };
-}
+// Sonda do MySQL na plataforma (@koovela/platform-health): domínio não monta conexão (REQ-TEN-040).
+export { mysqlProbe } from '@koovela/platform-health';
 
 export const redisProbe = (redis: Redis): Probe => ({
   name: 'redis',
