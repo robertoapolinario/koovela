@@ -1,0 +1,37 @@
+# Alertas do tenancy (spec 002, T035). promtool test rules tenancy.test.yml
+rule_files: [../tenancy.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    external_labels: { environment: staging }
+    input_series:
+      # uma falha final aos 3 min
+      - series: 'tenancy_provisioning_failures_total{service_name="workers"}'
+        values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      # 10 provisionamentos por minuto, todos acima de 180 s
+      - series: 'tenancy_provisioning_duration_seconds_bucket{le="120"}'
+        values: '0x90'
+      - series: 'tenancy_provisioning_duration_seconds_bucket{le="180"}'
+        values: '0x90'
+      - series: 'tenancy_provisioning_duration_seconds_bucket{le="300"}'
+        values: '0+10x90'
+      - series: 'tenancy_provisioning_duration_seconds_bucket{le="+Inf"}'
+        values: '0+10x90'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: TenantProvisioningFailed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: TenantProvisioningFailed
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: staging }
+            exp_annotations:
+              summary: 'provisionamento de tenant terminou em provisioning_failed (3 tentativas)'
+              runbook: docs/ops/runbooks/alertas/tenant-provisioning-failed.md
+      - eval_time: 30m
+        alertname: TenantProvisioningSlow
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: staging }
+            exp_annotations:
+              summary: 'p95 do provisionamento acima de 2 min (REQ-TEN-020)'
+              runbook: docs/ops/runbooks/alertas/tenant-provisioning-slow.md

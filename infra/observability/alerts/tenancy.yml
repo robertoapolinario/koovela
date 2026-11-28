@@ -1,0 +1,19 @@
+# Alertas do domínio tenancy (spec 002, REQ-TEN-053). Todo alerta tem severity, environment e runbook.
+# Métricas de services/tenancy/src/metrics.ts (OpenTelemetry → Prometheus).
+groups:
+  - name: tenancy
+    rules:
+      - alert: TenantProvisioningFailed
+        expr: sum(increase(tenancy_provisioning_failures_total[10m])) > 0
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'provisionamento de tenant terminou em provisioning_failed (3 tentativas)'
+          runbook: docs/ops/runbooks/alertas/tenant-provisioning-failed.md
+      - alert: TenantProvisioningSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(tenancy_provisioning_duration_seconds_bucket[1h]))) > 120
+        for: 15m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'p95 do provisionamento acima de 2 min (REQ-TEN-020)'
+          runbook: docs/ops/runbooks/alertas/tenant-provisioning-slow.md
