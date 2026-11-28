@@ -1,5 +1,8 @@
 import { sql, type Kysely } from 'kysely';
 
+/** Fase do executor da spec 002 (expandir → migrar → contrair; REQ-TEN-031). */
+export const phase = 'expand';
+
 /** Incidentes críticos para o MTTR (T130). Só ids, nomes técnicos e tempos. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {

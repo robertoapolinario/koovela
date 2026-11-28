@@ -1,6 +1,9 @@
 import { sql, type Kysely } from 'kysely';
 import { createOutboxTables, dropOutboxTables } from '@koovela/platform-outbox';
 
+/** Fase do executor da spec 002 (expandir → migrar → contrair; REQ-TEN-031). */
+export const phase = 'expand';
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
   await db.schema
