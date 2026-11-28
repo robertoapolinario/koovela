@@ -16,6 +16,13 @@
     "@koovela/platform-runtime": "workspace:*",
     "fastify": "5.12.8",
     "fastify-plugin": "6.0.1",
-    "kysely": "0.29.9"
+    "kysely": "0.29.9",
+    "@koovela/platform-outbox": "workspace:*",
+    "@koovela/platform-errors": "workspace:*",
+    "@koovela/platform-tenancy": "workspace:*"
+  },
+  "devDependencies": {
+    "@koovela/migrations": "workspace:*",
+    "@koovela/testing": "workspace:*"
   }
 }
