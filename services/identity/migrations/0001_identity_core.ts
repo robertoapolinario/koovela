@@ -93,6 +93,13 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addCheckConstraint('identity_mfa_purpose_ck', sql`purpose IN ('login', 'enroll', 'step_up')`)
     .execute();
 
+  // Tenants suspensos (projeção dos eventos do tenancy): sessão de suporte só leitura (T072; acrescentada).
+  await db.schema
+    .createTable('identity_suspended_tenant')
+    .addColumn('tenant_id', id, (c) => c.primaryKey())
+    .addColumn('since', dt, (c) => c.notNull())
+    .execute();
+
   // Confirmação de e-mail por link de uso único, 24 h (T035; acrescentada na implementação).
   await db.schema
     .createTable('identity_email_verification')

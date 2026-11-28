@@ -13,6 +13,8 @@ export default [
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
     // P15 (spec 003): equipe e convites.
     route('team', 'routes/team.tsx', { id: 'P15' }),
+    // P26 › Sessões de suporte (spec 003, T076).
+    route('settings/support-sessions', 'routes/support-sessions.tsx', { id: 'P26-support' }),
   ]),
   // Entrada da equipe (spec 003, T056): fora do menu lateral.
   route('entrar', 'routes/entrar.tsx', { id: 'staff-login' }),

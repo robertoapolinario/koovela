@@ -6,6 +6,7 @@ import type { IdentityCrypto } from '../crypto.ts';
 import type { IdentityDb, Surface } from '../db.ts';
 import { publish } from '../events.ts';
 import { verifyChallengeIn } from '../otp/challenge.ts';
+import { needsBirthDate } from './phone-change.ts';
 import { issueSessionIn, type IssuedSession } from '../sessions/issue.ts';
 import type { SigningKey } from '../sessions/tokens.ts';
 
@@ -31,6 +32,8 @@ export interface VerifyOtpInput {
   readonly surface: Extract<Surface, 'consumer_app' | 'consumer_web'>;
   readonly deviceName?: string | undefined;
   readonly country?: string | undefined;
+  /** Só quando a confirmação pede (celular reciclado; REQ-IDN-072). AAAA-MM-DD. */
+  readonly birthDate?: string | undefined;
   readonly now?: Date | undefined;
 }
 
@@ -47,7 +50,7 @@ export async function verifyOtpAndSignIn(deps: Stage1Deps, input: VerifyOtpInput
   const r = await deps.db.transaction().execute(async (trx) => {
     const v = await verifyChallengeIn(trx, deps.crypto, { challengeId: input.challengeId, code: input.code, purpose: 'login', now });
     if (v instanceof AppError) return v;
-    const existing = await trx.selectFrom('identity_consumer').select(['consumer_id', 'state', 'profile_stage']).where('phone_hmac', '=', v.phoneHmac).forUpdate().executeTakeFirst();
+    const existing = await trx.selectFrom('identity_consumer').select(['consumer_id', 'state', 'profile_stage', 'last_seen_at', 'birth_date']).where('phone_hmac', '=', v.phoneHmac).forUpdate().executeTakeFirst();
     let consumerId: string;
     let created = false;
     let stage: 1 | 2 = 1;
@@ -78,6 +81,19 @@ export async function verifyOtpAndSignIn(deps: Stage1Deps, input: VerifyOtpInput
       await publish(trx, 'identity.consumer.registered.v1', { consumer_id: consumerId, profile_stage: Number(existing.profile_stage), via_slug: null }, { correlationId });
       stage = Number(existing.profile_stage) as 1 | 2;
     } else if (existing.state === 'active') {
+      // Celular reciclado (REQ-IDN-072, SC-009): conta antiga com etapa 2 pede a data de nascimento.
+      if (needsBirthDate(existing, now)) {
+        const id = uuidToBin(input.challengeId);
+        if (!input.birthDate) {
+          // O código estava certo: o desafio volta a valer para a segunda tentativa, já com a data.
+          await trx.updateTable('identity_otp_challenge').set({ state: 'issued' }).where('challenge_id', '=', id).execute();
+          return new AppError('identity.birth_date_required', 409);
+        }
+        if (deps.crypto.open('identity_consumer.birth_date', existing.birth_date as string) !== input.birthDate) {
+          await trx.updateTable('identity_otp_challenge').set({ state: 'exhausted' }).where('challenge_id', '=', id).execute();
+          return new AppError('identity.birth_date_mismatch', 403);
+        }
+      }
       consumerId = binToUuid(existing.consumer_id);
       stage = Number(existing.profile_stage) as 1 | 2;
       await trx.updateTable('identity_consumer').set({ last_seen_at: now }).where('consumer_id', '=', existing.consumer_id).execute();

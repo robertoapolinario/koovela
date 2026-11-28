@@ -52,7 +52,7 @@ export default function Contas() {
   }
 
   return (
-    <main id="conteudo" className="kv-main kv-team" data-screen-code="G-contas">
+    <section className="kv-team" data-screen-code="G-contas">
       <div className="kv-team-head">
         <div>
           <h1>{t('admin.accounts.title')}</h1>
@@ -133,6 +133,6 @@ export default function Contas() {
           ))}
         </tbody>
       </table>
-    </main>
+    </section>
   );
 }

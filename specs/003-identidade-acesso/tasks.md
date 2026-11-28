@@ -307,8 +307,8 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T069 [P] [US5] Teste de contrato de `openSupportSession`, `listTenantSupportSessions`, `getActiveSupportSession` e `endSupportSessionByTenant` em `services/identity/src/http/support.contract.test.ts`.
-- [ ] T070 [P] [US5] Teste de integração em `services/identity/src/support-sessions/support.int.test.ts`:
+- [X] T069 [P] [US5] Teste de contrato de `openSupportSession`, `listTenantSupportSessions`, `getActiveSupportSession` e `endSupportSessionByTenant` em `services/identity/src/http/support.contract.test.ts`.
+- [X] T070 [P] [US5] Teste de integração em `services/identity/src/support-sessions/support.int.test.ts`:
   - justificativa com menos de 20 caracteres é recusada (`data-model.md` `support_session.justification`);
   - 30 min por padrão e no máximo 60, sem renovação (`support_session.expires_at`);
   - ações fora de `allow_in_support_session` são negadas, inclusive anotação, recebedor, estorno, papéis e segundo fator (REQ-IDN-063);
@@ -316,17 +316,19 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
   - tenant suspenso → `support_session.read_only`;
   - não existe sessão de suporte em conta de consumidor (REQ-IDN-064);
   - conta que não é Suporte nem SRE não abre sessão (`data-model.md` `support_session.agent_account_id`; REQ-IDN-060).
-- [ ] T071 [P] [US5] Teste E2E em `apps/tenant-web/e2e/support-banner.spec.ts`: faixa visível durante a sessão, lista com ações e encerramento pela Proprietária (SC-005).
+- [X] T071 [P] [US5] Teste E2E em `apps/tenant-web/e2e/support-banner.spec.ts`: faixa visível durante a sessão, lista com ações e encerramento pela Proprietária (SC-005).
 
 ### Implementation for User Story 5
 
-- [ ] T072 [US5] Implementar a abertura, o token `kind = support` com `tid` e `ss_id` até o fim, o encerramento e a expiração (tarefa no `workers`) em `services/identity/src/support-sessions/{open,end,expire}.ts` (`data-model.md` `support_session.end_reason`).
-- [ ] T073 [US5] Estender os plugins `authn` e `authz` do gateway para `kind = support`: só as ações `allow_in_support_session` e leitura de configurações, e registro de cada requisição em `services/gateway/src/plugins/authz.ts`.
-- [ ] T074 [US5] Implementar as rotas `/v1/admin/support-sessions` e `/v1/tenant/support-sessions*` em `services/identity/src/http/support.ts`, e o e-mail ao Proprietário na abertura.
-- [ ] T075 [P] [US5] Implementar a tela G05 (Impersonation) em `apps/admin-web/src/routes/impersonation/`.
-- [ ] T076 [P] [US5] Implementar no `tenant-web` a faixa de aviso (consulta a cada 30 s e no foco da aba) em `apps/tenant-web/src/components/SupportBanner.tsx` e a lista de sessões com encerramento (P26) em `apps/tenant-web/src/routes/configuracoes/sessoes-suporte/`.
+- [X] T072 [US5] Implementar a abertura, o token `kind = support` com `tid` e `ss_id` até o fim, o encerramento e a expiração (tarefa no `workers`) em `services/identity/src/support-sessions/{open,end,expire}.ts` (`data-model.md` `support_session.end_reason`).
+- [X] T073 [US5] Estender os plugins `authn` e `authz` do gateway para `kind = support`: só as ações `allow_in_support_session` e leitura de configurações, e registro de cada requisição em `services/gateway/src/plugins/authz.ts`.
+- [X] T074 [US5] Implementar as rotas `/v1/admin/support-sessions` e `/v1/tenant/support-sessions*` em `services/identity/src/http/support.ts`, e o e-mail ao Proprietário na abertura.
+- [X] T075 [P] [US5] Implementar a tela G05 (Impersonation) em `apps/admin-web/src/routes/impersonation/`.
+- [X] T076 [P] [US5] Implementar no `tenant-web` a faixa de aviso (consulta a cada 30 s e no foco da aba) em `apps/tenant-web/src/components/SupportBanner.tsx` e a lista de sessões com encerramento (P26) em `apps/tenant-web/src/routes/configuracoes/sessoes-suporte/`.
 
 **Checkpoint**: impersonation auditada e visível ao tenant.
+
+> **Nota da implementação (2026-11-28)**: abertura só por Suporte ou SRE ativos e com segundo fator; `support_session.open` virou ação `sensitive` (a G05 pede "Confirmar com MFA": a tela faz o step-up e repete). A G05 do protótipo tem a escolha de escopo, então a abertura aceita `scope` (`read`, padrão, ou `read_write`); tenant suspenso força leitura. O `identity` mantém a projeção `identity_suspended_tenant` pelos eventos `tenancy.tenant.{suspended,reactivated,archived}.v1` (fila `identity.tenant-state`). O gateway grava registro privilegiado de toda requisição com `kind = support` e nega escrita quando `read_only`. O refresh da credencial de suporte para no fim da sessão. A justificativa recusa e-mail e CPF/CNPJ. Contrato ampliado (aditivo): esquema `SupportSession`, `GET /v1/admin/support-sessions` (sessões do atendente), `POST /v1/admin/support-sessions/{id}/end` (`support_session.end_by_agent`). E-mail ao Proprietário (template `support_opened`). Expiração pela tarefa `support-session-expiry` do `workers` (1 min). Telas: G05 em `apps/admin-web/app/routes/impersonation.tsx`; faixa em `apps/tenant-web/app/components/SupportBanner.tsx` (30 s e foco); lista e encerramento em `apps/tenant-web/app/routes/support-sessions.tsx` (`/settings/support-sessions`, seção da P26).
 
 ---
 
@@ -338,20 +340,21 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Tests for User Story 8 ⚠️
 
-- [ ] T077 [P] [US8] Teste de contrato de `requestAccountDeletion`, `listMySessions` e `revokeMySession` em `services/identity/src/http/me.contract.test.ts`.
-- [ ] T078 [P] [US8] Teste de integração em `services/identity/src/consumer/deletion.int.test.ts`:
+- [X] T077 [P] [US8] Teste de contrato de `requestAccountDeletion`, `listMySessions` e `revokeMySession` em `services/identity/src/http/me.contract.test.ts`.
+- [X] T078 [P] [US8] Teste de integração em `services/identity/src/consumer/deletion.int.test.ts`:
   - exclusão confirmada por OTP (`otp_challenge.purpose = account_deletion`) → `consumer.state = deactivated`, sessões revogadas e linha em `erasure_request` (`data-model.md` `erasure_request.state`; REQ-IDN-070);
   - aviso quando há agendamentos futuros (*stub* da 009).
-- [ ] T079 [P] [US8] Teste dos casos de borda em `services/identity/src/consumer/phone-edge.int.test.ts`:
+- [X] T079 [P] [US8] Teste dos casos de borda em `services/identity/src/consumer/phone-edge.int.test.ts`:
   - troca de número com OTP nos dois números, ou e-mail verificado com data de nascimento;
   - aparelho novo em conta com etapa 2 e mais de 180 dias sem acesso pede a data de nascimento;
   - celular reciclado não toma a conta (REQ-IDN-072, SC-009).
 
 ### Implementation for User Story 8
 
-- [ ] T080 [US8] Implementar a exclusão em `services/identity/src/consumer/deletion.ts` e a troca de número e a verificação de aparelho novo em `services/identity/src/consumer/phone-change.ts` (research R11). A troca de número publica `identity.consumer.phone_changed.v1` (só identificadores) para a 011 refazer os destinos dos avisos programados.
-- [ ] T081 [US8] Implementar `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{session_id}` e `POST /v1/consumer/me/deletion` em `services/identity/src/http/me.ts`, com aparelho e país vindos de `CF-IPCountry` (`data-model.md` `session.device_name`, `session.country`).
-- [ ] T082 [P] [US8] Implementar o perfil com aparelhos conectados e "excluir conta" em até 3 toques (C18 em `apps/consumer-mobile/src/app/perfil/` e W20 em `apps/consumer-web/src/routes/perfil/`) (SC-008).
+- [X] T080 [US8] Implementar a exclusão em `services/identity/src/consumer/deletion.ts` e a troca de número e a verificação de aparelho novo em `services/identity/src/consumer/phone-change.ts` (research R11). A troca de número publica `identity.consumer.phone_changed.v1` (só identificadores) para a 011 refazer os destinos dos avisos programados.
+- [X] T081 [US8] Implementar `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{session_id}` e `POST /v1/consumer/me/deletion` em `services/identity/src/http/me.ts`, com aparelho e país vindos de `CF-IPCountry` (`data-model.md` `session.device_name`, `session.country`).
+- [X] T082 [P] [US8] Implementar o perfil com aparelhos conectados e "excluir conta" em até 3 toques (C18 em `apps/consumer-mobile/src/app/perfil/` e W20 em `apps/consumer-web/src/routes/perfil/`) (SC-008).
+  - Nota: além das rotas da T081, entraram `POST /v1/consumer/me/deletion/otp` e a troca de número (`POST /v1/consumer/me/phone` e `/confirm`, ação `consumer.phone.change`), aditivas no contrato. Agendamentos futuros vêm de um stub (`noFutureAppointments`) até a 009. C18 em `apps/consumer-mobile/app/(tabs)/profile.tsx` + `app/perfil/{aparelhos,excluir}.tsx`; W20 em `apps/consumer-web/app/routes/profile.tsx`. Notificações, meios de pagamento, favoritos e "Baixar meus dados" ficam com 011/012/031/022.
 
 **Checkpoint**: autosserviço do consumidor sobre conta e sessões.
 

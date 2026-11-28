@@ -157,6 +157,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AuthResult' }
         '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /v1/auth/otp/{challenge_id}/delivery:
     get:
       operationId: getOtpDelivery
@@ -433,18 +435,21 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [items]
                 properties:
                   items:
                     type: array
                     items:
                       type: object
+                      required: [session_id, surface, device_name, country, last_used_at, current]
                       properties:
                         session_id: { type: string, format: uuid }
                         surface: { type: string }
-                        device_name: { type: string }
-                        country: { type: string }
+                        device_name: { type: [string, 'null'] }
+                        country: { type: [string, 'null'] }
                         last_used_at: { type: string, format: date-time }
                         current: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/me/sessions/{session_id}:
     delete:
       operationId: revokeMySession
@@ -452,6 +457,7 @@ paths:
       parameters: [ { name: session_id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses:
         '204': { description: Revogada em até 1 minuto }
+        '404': { $ref: '#/components/responses/Problem' }
   /v1/consumer/me:
     get:
       operationId: getConsumerProfile
@@ -516,6 +522,76 @@ paths:
                   kind: { type: string, enum: [consumer, staff] }
                   profile_stage: { type: integer, enum: [1, 2] }
         '400': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/me/deletion/otp:
+    post:
+      operationId: requestDeletionOtp
+      x-koovela-action: consumer.account.delete
+      summary: Envia o código de confirmação da exclusão para o próprio celular
+      responses:
+        '202':
+          description: Código enviado por SMS
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge_id, resend_after_seconds]
+                properties:
+                  challenge_id: { type: string, format: uuid }
+                  resend_after_seconds: { type: integer }
+        '429': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/me/phone:
+    post:
+      operationId: startPhoneChange
+      x-koovela-action: consumer.phone.change
+      summary: Começa a troca de número (código no número novo e no antigo)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone]
+              properties:
+                phone: { type: string, description: 'Novo celular, E.164' }
+      responses:
+        '202':
+          description: Códigos enviados
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [old_challenge_id, new_challenge_id, resend_after_seconds]
+                properties:
+                  old_challenge_id: { type: string, format: uuid }
+                  new_challenge_id: { type: string, format: uuid }
+                  resend_after_seconds: { type: integer }
+        '400': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/me/phone/confirm:
+    post:
+      operationId: confirmPhoneChange
+      x-koovela-action: consumer.phone.change
+      summary: 'Confirma a troca: código do número novo e, além dele, código do antigo ou e-mail confirmado + data de nascimento'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [new_challenge_id, new_code]
+              properties:
+                new_challenge_id: { type: string, format: uuid }
+                new_code: { type: string, pattern: '^[0-9]{6}$' }
+                old_challenge_id: { type: string, format: uuid }
+                old_code: { type: string, pattern: '^[0-9]{6}$' }
+                birth_date: { type: string, format: date }
+      responses:
+        '204': { description: Número trocado }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/consumer/me/deletion:
     post:
       operationId: requestAccountDeletion
@@ -533,6 +609,7 @@ paths:
                 acknowledge_future_appointments: { type: boolean }
       responses:
         '202': { description: Conta desativada; pedido de eliminação registrado (spec 022) }
+        '400': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
   /v1/tenant/team:
     get:
@@ -680,13 +757,34 @@ paths:
       operationId: listTenantSupportSessions
       x-koovela-action: support_session.list_for_tenant
       responses:
-        '200': { description: 'Sessões do tenant com atendente, justificativa, início, fim e ações' }
+        '200':
+          description: 'Sessões do tenant com atendente, justificativa, início, fim e ações'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions: { type: array, items: { $ref: '#/components/schemas/SupportSession' } }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/tenant/support-sessions/active:
     get:
       operationId: getActiveSupportSession
       x-koovela-action: support_session.banner
       responses:
-        '200': { description: Sessão em andamento (nome do atendente e fim) ou null }
+        '200':
+          description: Sessão em andamento (nome do atendente e fim) ou null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session]
+                properties:
+                  session:
+                    oneOf:
+                      - { $ref: '#/components/schemas/SupportSession' }
+                      - { type: 'null' }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/tenant/support-sessions/{id}/end:
     post:
       operationId: endSupportSessionByTenant
@@ -694,6 +792,7 @@ paths:
       parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses:
         '204': { description: Encerrada }
+        '404': { $ref: '#/components/responses/Problem' }
   /v1/admin/support-sessions:
     post:
       operationId: openSupportSession
@@ -711,12 +810,37 @@ paths:
                 justification: { type: string, minLength: 20, maxLength: 500 }
                 ticket_ref: { type: string, maxLength: 64 }
                 duration_minutes: { type: integer, minimum: 5, maximum: 60, default: 30 }
+                scope: { type: string, enum: [read, read_write], default: read, description: 'Somente leitura (padrão) ou leitura e escrita (G05); tenant suspenso força leitura' }
       responses:
         '201':
           description: Sessão aberta; credencial kind=support
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AuthResult' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    get:
+      operationId: listOwnSupportSessions
+      x-koovela-action: support_session.open
+      summary: Sessões abertas pelo atendente (tela G05)
+      responses:
+        '200':
+          description: Sessões do atendente
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions: { type: array, items: { $ref: '#/components/schemas/SupportSession' } }
+  /v1/admin/support-sessions/{id}/end:
+    post:
+      operationId: endSupportSessionByAgent
+      x-koovela-action: support_session.end_by_agent
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Encerrada pelo atendente; a credencial de suporte cai na hora }
+        '404': { $ref: '#/components/responses/Problem' }
   /v1/admin/me:
     get:
       operationId: getPlatformAdminMe
@@ -846,7 +970,10 @@ components:
         identity.step_up_required, identity.refresh_reused, identity.last_owner,
         identity.invitation_expired, identity.mfa_invalid, identity.password_weak,
         identity.password_breached, identity.role_exists, identity.branch_required, identity.last_sre,
-        identity.account_exists, authz.forbidden
+        identity.account_exists, identity.justification_too_short, identity.justification_pii,
+        identity.future_appointments, identity.birth_date_required, identity.birth_date_mismatch,
+        identity.phone_taken, identity.phone_unchanged, identity.phone_change_unverified,
+        authz.read_only, authz.forbidden
       content:
         application/problem+json:
           schema: { $ref: '../../001-fundacao-plataforma/contracts/problem-details.schema.json' }
@@ -875,6 +1002,32 @@ components:
         profile_stage: { type: integer, enum: [1, 2] }
         requires_birth_date: { type: boolean }
         recovery_codes: { type: array, items: { type: string }, description: 'Só ao cadastrar o segundo fator; mostrados uma vez' }
+        support_session_id: { type: string, format: uuid, description: Só na sessão de suporte }
+        expires_at: { type: string, format: date-time, description: 'Fim da sessão de suporte (a credencial não renova além dele)' }
+        read_only: { type: boolean, description: 'Sessão de suporte em tenant suspenso' }
+    SupportSession:
+      type: object
+      required: [support_session_id, agent_name, justification, started_at, expires_at, ended_at, end_reason, read_only, actions]
+      properties:
+        support_session_id: { type: string, format: uuid }
+        tenant_id: { type: string, format: uuid }
+        agent_name: { type: string }
+        justification: { type: string }
+        ticket_ref: { type: [string, 'null'] }
+        started_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        ended_at: { type: [string, 'null'], format: date-time }
+        end_reason: { type: [string, 'null'], enum: [expired, agent, tenant, tenant_suspended, null] }
+        read_only: { type: boolean }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [action, result, occurred_at]
+            properties:
+              action: { type: string }
+              result: { type: string, enum: [allowed, denied] }
+              occurred_at: { type: string, format: date-time }
     ConsumerProfile:
       type: object
       required: [consumer_id, name, phone_masked, profile_stage]

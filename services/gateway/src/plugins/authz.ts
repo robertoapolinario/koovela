@@ -16,6 +16,7 @@ import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, globalKey, type ActorC
  *   - ação `sensitive`: autenticação há no máximo 5 min, senão 403 `identity.step_up_required`;
  *   - ação `audit`: registro privilegiado no `identity`, permitido ou negado, antes de repassar; se o
  *     registro falhar, a ação não acontece (503);
+ *   - sessão de suporte: toda requisição vira registro privilegiado; em tenant suspenso, só leitura;
  *   - negação vai para o log com a versão da matriz, sem dado pessoal.
  * A decisão fina por recurso (filial, dono) é do domínio, com o mesmo `can()`.
  */
@@ -42,10 +43,13 @@ export function authorizer(deps: AuthzDeps): Authorize {
     const ctx = await deps.context(actor);
     const decision = can(matrix, ctx, action, ctx.tenant_id ? { tenant_id: ctx.tenant_id } : {});
     const allowed = decision === 'allow';
+    // Sessão de suporte em tenant suspenso: só leitura (REQ-IDN-063; data-model.md `support_session.read_only`).
+    const blockedWrite = allowed && ctx.read_only === true && req.method !== 'GET' && req.method !== 'HEAD';
     const profile = ctx.roles.map((r) => r.role).join(',').slice(0, 32) || 'none';
-    if (rule.audit) {
+    // Toda requisição em sessão de suporte é registrada (REQ-IDN-061), além das ações `audit`.
+    if (rule.audit || actor.kind === 'support') {
       try {
-        await deps.record(actor, { action, result: allowed ? 'allowed' : 'denied', ip: String(req.headers['cf-connecting-ip'] ?? req.ip), request_id: req.id, profile });
+        await deps.record(actor, { action, result: allowed && !blockedWrite ? 'allowed' : 'denied', ip: String(req.headers['cf-connecting-ip'] ?? req.ip), request_id: req.id, profile });
       } catch {
         throw new AppError('platform.dependency_unavailable', 503, { vars: { dependency: 'identity' } });
       }
@@ -54,6 +58,7 @@ export function authorizer(deps: AuthzDeps): Authorize {
       req.log.info({ msg: 'authz.denied', action, decision, matrix_version: MATRIX_VERSION, actor_kind: actor.kind }, 'acesso negado');
       throw decision === 'not_found' ? new AppError('platform.not_found', 404) : new AppError('authz.forbidden', 403);
     }
+    if (blockedWrite) throw new AppError('authz.read_only', 403);
     if (rule.sensitive && now() / 1000 - actor.auth_time > STEP_UP_SECONDS) throw new AppError('identity.step_up_required', 403);
   };
 }

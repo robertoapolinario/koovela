@@ -31,6 +31,8 @@ export interface AuthzContext {
   readonly roles: readonly RoleGrant[];
   /** Dentro de sessão de suporte aberta no tenant ativo. */
   readonly support_session?: boolean | undefined;
+  /** Sessão de suporte em tenant suspenso: só leitura (a borda nega escrita). */
+  readonly read_only?: boolean | undefined;
 }
 
 export interface Resource {

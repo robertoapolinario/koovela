@@ -128,6 +128,21 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/consumer/me/deletion/otp",
+    "action": "consumer.account.delete"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/me/phone",
+    "action": "consumer.phone.change"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/me/phone/confirm",
+    "action": "consumer.phone.change"
+  },
+  {
+    "method": "POST",
     "path": "/v1/consumer/me/deletion",
     "action": "consumer.account.delete"
   },
@@ -185,6 +200,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/admin/support-sessions",
     "action": "support_session.open"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/support-sessions",
+    "action": "support_session.open"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/support-sessions/{id}/end",
+    "action": "support_session.end_by_agent"
   },
   {
     "method": "GET",

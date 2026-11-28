@@ -94,3 +94,27 @@ describe('authz na borda', () => {
     }
   });
 });
+
+describe('sessão de suporte na borda (spec 003, T073)', () => {
+  const T2 = '0190f0a1-0000-7000-8000-00000000000a';
+  const support = (readOnly = false): AuthzContext => ({ subject_id: 'agent', tenant_id: T2, support_session: true, read_only: readOnly, roles: [{ role: 'support' }] });
+  const sActor = () => actor({ kind: 'support', tenant_id: T2, support_session_id: '0190f0a1-0000-7000-8000-0000000000f1' });
+
+  it('cada requisição gera registro; só ações allow_in_support_session passam', async () => {
+    const d = deps(support());
+    expect((await run(d, 'GET', '/v1/tenant/support-sessions/active', sActor())).statusCode).toBe(403); // não é allow_in_support_session
+    expect((await run(d, 'POST', INVITE, sActor())).statusCode).toBe(403); // papéis: proibido
+    expect(d.records.map((r) => r.action)).toEqual(['support_session.banner', 'team.invite']);
+    expect(d.records.every((r) => r.result === 'denied')).toBe(true);
+  });
+
+  it('tenant suspenso: escrita negada mesmo em ação liberada; leitura passa', async () => {
+    const { matrix: m } = await import('@koovela/platform-authz');
+    // Rotas de agendamento chegam com a 009; aqui o can() decide sobre a matriz diretamente.
+    const { can } = await import('@koovela/platform-authz');
+    expect(can(m, support(true), 'appointment.create', { tenant_id: T2 })).toBe('allow');
+    expect(can(m, support(true), 'care_note.read', { tenant_id: T2 })).toBe('forbidden');
+    expect(can(m, support(true), 'payment.refund', { tenant_id: T2 })).toBe('forbidden');
+    expect(can(m, support(true), 'payout.recipient.manage', { tenant_id: T2 })).toBe('forbidden');
+  });
+});

@@ -264,12 +264,48 @@
       "account_exists": {
         "title": "Já existe uma conta com este e-mail",
         "detail": "Use outro e-mail ou reative a conta existente."
+      },
+      "justification_too_short": {
+        "title": "Justificativa curta",
+        "detail": "Escreva pelo menos 20 caracteres explicando o motivo."
+      },
+      "justification_pii": {
+        "title": "Justificativa com dado pessoal",
+        "detail": "Não coloque e-mail, CPF ou CNPJ na justificativa: use o número do chamado."
+      },
+      "future_appointments": {
+        "title": "Você tem agendamentos marcados",
+        "detail": "Você tem {{count}} agendamento(s) futuro(s). Confirme que quer excluir a conta mesmo assim."
+      },
+      "birth_date_required": {
+        "title": "Confirme sua data de nascimento",
+        "detail": "Faz tempo que esta conta não é usada. Para sua segurança, informe a data de nascimento cadastrada."
+      },
+      "birth_date_mismatch": {
+        "title": "Não foi possível confirmar",
+        "detail": "Os dados não conferem. Fale com o suporte para recuperar a conta."
+      },
+      "phone_taken": {
+        "title": "Celular já usado",
+        "detail": "Este celular já está em outra conta da Koovela."
+      },
+      "phone_unchanged": {
+        "title": "Mesmo número",
+        "detail": "Informe um celular diferente do atual."
+      },
+      "phone_change_unverified": {
+        "title": "Confirme que a conta é sua",
+        "detail": "Use o código enviado ao número antigo ou, sem acesso a ele, o e-mail confirmado e a data de nascimento. Sem isso, fale com o suporte."
       }
     },
     "authz": {
       "forbidden": {
         "title": "Sem permissão",
         "detail": "Seu acesso não permite esta ação."
+      },
+      "read_only": {
+        "title": "Sessão só de leitura",
+        "detail": "O estabelecimento está suspenso: durante a sessão de suporte só é possível consultar."
       }
     }
   },
@@ -566,6 +602,28 @@
       "title": "Entrar no app do colaborador",
       "subtitle": "Use o e-mail e a senha da sua conta de equipe.",
       "open_authenticator": "Abrir no aplicativo autenticador"
+    },
+    "support": {
+      "banner": "O suporte da Koovela ({{name}}) está acessando o painel até {{until}}.",
+      "banner_read_only": "Somente leitura.",
+      "see": "Ver e encerrar",
+      "title": "Sessões de suporte",
+      "subtitle": "Quem do suporte da Koovela acessou o painel, por quê e o que fez.",
+      "none": "Nenhuma sessão de suporte.",
+      "agent": "Atendente",
+      "justification": "Motivo",
+      "period": "Período",
+      "actions": "Ações",
+      "end": "Encerrar agora",
+      "ended": "Sessão encerrada.",
+      "active": "Em andamento",
+      "reasons": {
+        "expired": "Expirou",
+        "agent": "Encerrada pelo suporte",
+        "tenant": "Encerrada pelo estabelecimento",
+        "tenant_suspended": "Estabelecimento suspenso"
+      },
+      "actions_count": "{{count}} ações"
     }
   },
   "admin": {
@@ -608,6 +666,57 @@
     "levels": {
       "n1": "N1",
       "n2": "N2"
+    },
+    "support": {
+      "title": "Impersonation",
+      "subtitle": "Acesso temporário, justificado, logado e visível ao tenant",
+      "new": "Nova sessão de suporte",
+      "tenant": "Tenant (ID)",
+      "ticket": "Chamado",
+      "justification": "Justificativa (obrigatória)",
+      "scope": "Escopo",
+      "scope_read": "Somente leitura",
+      "scope_write": "Leitura e escrita",
+      "duration": "Duração",
+      "minutes": "{{n}} min",
+      "warning": "Anotações de atendimento ficam bloqueadas em qualquer sessão. A proprietária recebe aviso no painel enquanto a sessão estiver ativa.",
+      "start": "Confirmar com MFA e iniciar",
+      "mfa": "Código do aplicativo autenticador",
+      "confirm": "Confirmar e iniciar",
+      "active": "Sessões ativas",
+      "none": "Nenhuma sessão ativa.",
+      "remaining": "{{time}} restantes",
+      "end": "Encerrar sessão",
+      "scope_label_read": "Escopo: leitura",
+      "scope_label_write": "Escopo: leitura e escrita",
+      "started": "Sessão iniciada. Use a credencial de suporte no painel do tenant.",
+      "ended": "Sessão encerrada."
     }
+  },
+  "profile": {
+    "account": "CONTA",
+    "privacy": "PRIVACIDADE",
+    "personal": "Dados pessoais",
+    "devices": "Aparelhos conectados",
+    "delete": "Excluir minha conta",
+    "verified": "{{phone}} · verificado",
+    "logged_out": "Entre para ver o seu perfil.",
+    "login": "Entrar",
+    "devices_title": "Aparelhos conectados",
+    "devices_subtitle": "Onde sua conta está aberta. Encerre o que você não reconhece.",
+    "this_device": "Este aparelho",
+    "unknown_device": "Aparelho sem nome",
+    "last_used": "Último uso: {{date}}",
+    "end": "Encerrar",
+    "ended": "Sessão encerrada.",
+    "delete_title": "Excluir minha conta",
+    "delete_text": "Sua conta é desativada na hora e as sessões caem em todos os aparelhos. Os dados são eliminados conforme a LGPD. Para confirmar, digite o código que enviamos por SMS.",
+    "delete_send": "Enviar código",
+    "delete_confirm": "Excluir conta",
+    "delete_future": "Você tem agendamentos marcados. Excluir a conta mesmo assim?",
+    "delete_future_confirm": "Excluir mesmo assim",
+    "deleted": "Conta excluída. Sentiremos sua falta.",
+    "privacy_bar": "Privacidade: exclua sua conta quando quiser.",
+    "title": "Perfil"
   }
 }

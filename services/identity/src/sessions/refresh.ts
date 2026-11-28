@@ -36,6 +36,11 @@ export async function refreshSession(deps: RefreshDeps, refreshToken: string): P
       return undefined;
     }
     if (s.revoked_at || s.idle_expires_at.getTime() <= now.getTime()) throw invalid();
+    // Sessão de suporte: a credencial vale só até o fim da sessão (sem renovação; REQ-IDN-060).
+    if (s.subject_kind === 'support') {
+      const ss = await trx.selectFrom('identity_support_session').select(['ended_at', 'expires_at']).where('support_session_id', '=', s.subject_id).executeTakeFirst();
+      if (!ss || ss.ended_at || ss.expires_at.getTime() <= now.getTime()) throw invalid();
+    }
     const next = newRefreshToken();
     await trx.updateTable('identity_refresh_token').set({ rotated_at: now, replaced_by: next.hash }).where('token_hash', '=', hash).execute();
     await trx.insertInto('identity_refresh_token').values({ token_hash: next.hash, session_id: t.session_id, family_id: t.family_id, issued_at: now, rotated_at: null, replaced_by: null }).execute();
