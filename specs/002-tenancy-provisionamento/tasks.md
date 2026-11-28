@@ -91,17 +91,17 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T024 [P] [US1] Teste de contrato de `provisionTenant` e `getTenantStatus` contra `packages/contracts/openapi/tenancy.openapi.yaml` em `services/tenancy/src/http/internal.contract.test.ts`.
-- [ ] T025 [P] [US1] Teste de integração da idempotência em `services/tenancy/src/provisioning/idempotency.int.test.ts`: a mesma `idempotency_key` devolve o mesmo `request_id` sem novo schema; dois pedidos simultâneos geram uma só execução (REQ-TEN-021/022).
-- [ ] T026 [P] [US1] Teste de integração da retomada em `services/tenancy/src/provisioning/resume.int.test.ts`: derrubar a conexão no meio e repetir termina `active`; 3 falhas injetadas → `provisioning_failed` e alerta (`data-model.md` `provisioning_request.attempts`; REQ-TEN-024).
-- [ ] T027 [P] [US1] Teste de equivalência no CI em `infra/migrations/src/__tests__/baseline-equivalence.int.test.ts`: aplicar a baseline e aplicar todas as migrações do zero produzem estrutura idêntica (research R5).
-- [ ] T028 [P] [US1] Teste de desempenho em `services/tenancy/src/provisioning/latency.int.test.ts`: 20 provisionamentos com p95 < 2 min, registrado a partir de `data-model.md` `provisioning_request.started_at`/`finished_at` (REQ-TEN-020, SC-001).
-- [ ] T029 [P] [US1] Teste de que nenhum comando apaga um schema de tenant em `services/tenancy/src/no-drop.test.ts`: varre o código e as migrações: `DROP DATABASE`/`DROP SCHEMA` só é aceito em `services/tenancy/src/restore/cleanup.ts` (T078), sobre os prefixos `r_` e `o_`, e em `services/tenancy/src/lifecycle/purge.ts` (T090); `DROP TABLE` só é aceito no `down` de uma migração `expand` que criou a mesma tabela, ou numa migração `contract`; qualquer outro `DROP` falha (REQ-TEN-013, REQ-TEN-031, SC-007).
+- [X] T024 [P] [US1] Teste de contrato de `provisionTenant` e `getTenantStatus` contra `packages/contracts/openapi/tenancy.openapi.yaml` em `services/tenancy/src/http/internal.contract.test.ts`.
+- [X] T025 [P] [US1] Teste de integração da idempotência em `services/tenancy/src/provisioning/idempotency.int.test.ts`: a mesma `idempotency_key` devolve o mesmo `request_id` sem novo schema; dois pedidos simultâneos geram uma só execução (REQ-TEN-021/022).
+- [X] T026 [P] [US1] Teste de integração da retomada em `services/tenancy/src/provisioning/resume.int.test.ts`: derrubar a conexão no meio e repetir termina `active`; 3 falhas injetadas → `provisioning_failed` e alerta (`data-model.md` `provisioning_request.attempts`; REQ-TEN-024).
+- [X] T027 [P] [US1] Teste de equivalência no CI em `infra/migrations/src/__tests__/baseline-equivalence.int.test.ts`: aplicar a baseline e aplicar todas as migrações do zero produzem estrutura idêntica (research R5).
+- [X] T028 [P] [US1] Teste de desempenho em `services/tenancy/src/provisioning/latency.int.test.ts`: 20 provisionamentos com p95 < 2 min, registrado a partir de `data-model.md` `provisioning_request.started_at`/`finished_at` (REQ-TEN-020, SC-001).
+- [X] T029 [P] [US1] Teste de que nenhum comando apaga um schema de tenant em `services/tenancy/src/no-drop.test.ts`: varre o código e as migrações: `DROP DATABASE`/`DROP SCHEMA` só é aceito em `services/tenancy/src/restore/cleanup.ts` (T078), sobre os prefixos `r_` e `o_`, e em `services/tenancy/src/lifecycle/purge.ts` (T090); `DROP TABLE` só é aceito no `down` de uma migração `expand` que criou a mesma tabela, ou numa migração `contract`; qualquer outro `DROP` falha (REQ-TEN-013, REQ-TEN-031, SC-007).
 
 ### Implementation for User Story 1
 
-- [ ] T030 [US1] Implementar a geração da baseline por domínio em `infra/migrations/src/baseline.ts`, com DDL consolidado da versão atual e checksum, e o passo do release que a gera (research R5).
-- [ ] T031 [US1] Implementar o fluxo de provisionamento em `services/tenancy/src/provisioning/provision.ts`:
+- [X] T030 [US1] Implementar a geração da baseline por domínio em `infra/migrations/src/baseline.ts`, com DDL consolidado da versão atual e checksum, e o passo do release que a gera (research R5). _Feito: a baseline fica versionada em `infra/migrations/baselines/baselines.json` (entra no bundle do `workers`, que não leva os arquivos de migração); o job `baselines` do `deliver.yml` a gera num MySQL descartável e barra o release se ela diferir da versionada, e o T027 barra o PR._
+- [X] T031 [US1] Implementar o fluxo de provisionamento em `services/tenancy/src/provisioning/provision.ts`:
   1. `CREATE DATABASE IF NOT EXISTS`;
   2. baselines;
   3. registro em `tenant_domain_version`;
@@ -111,10 +111,10 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
   7. evento.
 
   Usa trava `GET_LOCK('koovela:provision:<tenant_id>')`, passos idempotentes e retentativa com backoff (`data-model.md` `provisioning_request.status`, `provisioning_request.attempts`, `provisioning_request.last_error_code`, `tenant_domain_version.domain`).
-- [ ] T032 [US1] Implementar `POST /v1/internal/tenancy/tenants` e `GET /v1/internal/tenancy/tenants/{tenant_id}` em `services/tenancy/src/http/internal.ts`, só com credencial de serviço (research R12; REQ-TEN-023).
-- [ ] T033 [US1] Implementar o job de provisionamento no `workers` em `services/tenancy/src/provisioning/job.ts`, consumindo o pedido e emitindo o evento `tenancy.tenant.lifecycle` (`provisioned`/`provisioning_failed`) conforme `tenancy-events.asyncapi.yaml`.
-- [ ] T034 [US1] Implementar `pnpm koovela tenant provision --tenant-id --key [--time] [--inject-failure N]` em `tools/koovela-cli/src/commands/tenant.ts`, só no perfil SRE (REQ-TEN-023).
-- [ ] T035 [US1] Adicionar a métrica `tenancy_provisioning_duration_seconds` (histograma) e o alerta de falha de provisionamento em `infra/observability/alerts/tenancy.yml` (REQ-TEN-053).
+- [X] T032 [US1] Implementar `POST /v1/internal/tenancy/tenants` e `GET /v1/internal/tenancy/tenants/{tenant_id}` em `services/tenancy/src/http/internal.ts`, só com credencial de serviço (research R12; REQ-TEN-023). _Feito: credencial `TENANCY_SERVICE_TOKEN` (`Authorization: Bearer`), fechada por padrão; operador em `X-Koovela-Operator`._
+- [X] T033 [US1] Implementar o job de provisionamento no `workers` em `services/tenancy/src/provisioning/job.ts`, consumindo o pedido e emitindo o evento `tenancy.tenant.lifecycle` (`provisioned`/`provisioning_failed`) conforme `tenancy-events.asyncapi.yaml`.
+- [X] T034 [US1] Implementar `pnpm koovela tenant provision --tenant-id --key [--time] [--inject-failure N]` em `tools/koovela-cli/src/commands/tenant.ts`, só no perfil SRE (REQ-TEN-023).
+- [X] T035 [US1] Adicionar a métrica `tenancy_provisioning_duration_seconds` (histograma) e o alerta de falha de provisionamento em `infra/observability/alerts/tenancy.yml` (REQ-TEN-053).
 
 **Checkpoint**: provisionamento idempotente em < 2 min, validado pelo quickstart §2.
 
