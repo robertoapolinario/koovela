@@ -20,7 +20,7 @@ export async function ensureSchema(admin: Kysely<unknown>, schema: string): Prom
   await sql`CREATE DATABASE IF NOT EXISTS ${sql.id(schema)} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`.execute(admin);
 }
 
-async function ensureHistory(k: Kysely<unknown>): Promise<void> {
+export async function ensureHistory(k: Kysely<unknown>): Promise<void> {
   await sql`CREATE TABLE IF NOT EXISTS _migrations (
     domain VARCHAR(32) NOT NULL,
     version INT NOT NULL,

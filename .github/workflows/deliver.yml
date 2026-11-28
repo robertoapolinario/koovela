@@ -22,8 +22,22 @@ jobs:
       - id: v
         run: echo "version=$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
+  # Baselines de tenant (spec 002, T030; research R5): o release gera a baseline de cada domínio
+  # num MySQL descartável a partir de todas as migrações e exige que seja idêntica à versionada em
+  # infra/migrations/baselines/baselines.json, que entra no bundle do workers.
+  baselines:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @koovela/migrations baseline:check
+
   build:
-    needs: meta
+    needs: [meta, baselines]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     permissions:

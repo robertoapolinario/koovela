@@ -14,7 +14,9 @@
     "migrate": "node src/cli.ts",
     "test:integration": "vitest run --config ../../vitest.integration.config.ts infra/migrations",
     "lint": "eslint src",
-    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
+    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
+    "baseline": "node src/baseline-cli.ts",
+    "baseline:check": "node src/baseline-cli.ts --check"
   },
   "dependencies": {
     "@koovela/platform-config": "workspace:*",

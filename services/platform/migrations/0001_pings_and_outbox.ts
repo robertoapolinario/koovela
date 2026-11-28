@@ -3,6 +3,8 @@ import { createOutboxTables, dropOutboxTables } from '@koovela/platform-outbox';
 
 /** Fase do executor da spec 002 (expandir → migrar → contrair; REQ-TEN-031). */
 export const phase = 'expand';
+/** Espaço global compartilhado (research R1); tabelas com o prefixo `platform_`. */
+export const space = 'koovela_platform';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
