@@ -26,7 +26,17 @@ paths:
                 phone: { type: string, description: E.164 }
                 tenant_id: { type: string, format: uuid }
       responses:
-        '200': { description: 'consumer_id existente (mesmo celular) ou novo, em pre_registered; nunca devolve dados de outro tenant' }
+        '200':
+          description: 'consumer_id existente (mesmo celular) ou novo, em pre_registered; nunca devolve dados de outro tenant'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [consumer_id]
+                additionalProperties: false
+                properties:
+                  consumer_id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/auth/otp/request:
     post:
       operationId: requestOtp
@@ -83,6 +93,45 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AuthResult' }
         '400': { $ref: '#/components/responses/Problem' }
+  /v1/auth/otp/{challenge_id}/delivery:
+    get:
+      operationId: getOtpDelivery
+      x-koovela-action: public.otp.delivery
+      summary: Estado de entrega do SMS do desafio (edge case "SMS que não chega")
+      security: []
+      parameters:
+        - { name: challenge_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 'Mesmo formato para qualquer desafio; desconhecido responde zero falhas'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [delivery_failures, show_support_contact]
+                properties:
+                  delivery_failures: { type: integer, minimum: 0 }
+                  show_support_contact: { type: boolean, description: A partir de 3 falhas registradas }
+  /v1/webhooks/sms/delivery:
+    post:
+      operationId: smsDeliveryWebhook
+      x-koovela-action: webhook.sms.delivery
+      summary: Status de entrega informado pelo provedor de SMS (métrica de entrega e falhas do desafio)
+      security: []
+      description: 'Autenticado pelo cabeçalho X-Koovela-Webhook-Secret (SMS_WEBHOOK_SECRET).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ref, status]
+              properties:
+                ref: { type: string, description: challenge_id enviado no SMS }
+                status: { type: string }
+      responses:
+        '204': { description: Registrado (ou ignorado se desconhecido) }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/auth/staff/login:
     post:
       operationId: staffLogin
@@ -158,6 +207,16 @@ paths:
       operationId: refreshSession
       x-koovela-action: session.refresh
       security: []
+      requestBody:
+        required: false
+        description: Apps mandam o refresh no corpo; na web ele vem do cookie HttpOnly
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                refresh_token: { type: string }
       responses:
         '200':
           content:
@@ -399,7 +458,8 @@ components:
   responses:
     Problem:
       description: >
-        Problem Details. Códigos — identity.otp_rate_limited, identity.otp_invalid,
+        Problem Details. Códigos — identity.otp_rate_limited, identity.otp_invalid, identity.phone_invalid,
+        identity.turnstile_required, identity.refresh_invalid,
         identity.otp_expired, identity.cpf_invalid, identity.cpf_taken, identity.underage,
         identity.login_failed, identity.account_locked, identity.mfa_required,
         identity.step_up_required, identity.refresh_reused, identity.last_owner,
@@ -417,6 +477,9 @@ components:
         access_token: { type: string, description: Só nos apps; na web vai em cookie HttpOnly }
         refresh_token: { type: string, description: Só nos apps }
         access_expires_at: { type: string, format: date-time }
+        expires_in: { type: integer, description: Segundos de validade do access }
+        refresh_expires_in: { type: integer, description: Segundos até o refresh expirar por inatividade }
+        consumer_id: { type: string, format: uuid, description: Só para consumidor }
         active_tenant_id: { type: [string, 'null'], format: uuid }
         tenants:
           type: array

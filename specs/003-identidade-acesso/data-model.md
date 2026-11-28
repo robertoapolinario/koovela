@@ -35,7 +35,7 @@ Espaço: `koovela_identity` (dono: `identity`). UUIDv7 em `BINARY(16)`, datas `D
 | `state` | `issued` → `verified` \| `expired` \| `exhausted` |
 | `ip_trunc`, `created_at` | IP truncado; retenção 30 dias |
 
-`delivery_failures` (acrescentada na implementação): falhas de entrega informadas pelo webhook do provedor; a partir de 3, a tela mostra o contato do suporte.
+`phone` 🔒 e `pending_name` 🔒 (acrescentadas na implementação): o celular e o nome informados no pedido, cifrados, para criar a conta na confirmação sem nunca guardar o número em claro. `delivery_failures` (acrescentada na implementação): falhas de entrega informadas pelo webhook do provedor; a partir de 3, a tela mostra o contato do suporte.
 
 Limites de pedido em Redis: `otp:rl:phone:{hmac}`, `otp:rl:ip:{ip}`, `otp:rl:prefix:{ddd+4}`.
 

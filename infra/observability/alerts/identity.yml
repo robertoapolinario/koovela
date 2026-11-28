@@ -1,0 +1,36 @@
+# Alertas do domínio identity (spec 003, T032; REQ-IDN-013). Todo alerta tem severity, environment e runbook.
+# Métricas de services/identity/src/metrics.ts (OpenTelemetry → Prometheus).
+groups:
+  - name: identity
+    rules:
+      # Gasto com SMS de OTP nas últimas 24 h (enviados × custo unitário) acima do teto diário.
+      - alert: OtpSmsSpendAboveBudget
+        expr: |
+          sum(increase(identity_otp_sms_sent_total[24h])) * max(identity_otp_sms_unit_cost_cents)
+            > max(identity_otp_sms_daily_budget_cents)
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'gasto com SMS de OTP nas últimas 24 h passou do teto diário (REQ-IDN-013)'
+          runbook: docs/ops/runbooks/alertas/otp-sms-spend.md
+      # Aviso antecipado a 80% do teto.
+      - alert: OtpSmsSpendNearBudget
+        expr: |
+          sum(increase(identity_otp_sms_sent_total[24h])) * max(identity_otp_sms_unit_cost_cents)
+            > 0.8 * max(identity_otp_sms_daily_budget_cents)
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'gasto com SMS de OTP nas últimas 24 h acima de 80% do teto diário'
+          runbook: docs/ops/runbooks/alertas/otp-sms-spend.md
+      # Taxa de entrega abaixo de 90% na última hora (com volume mínimo, para não alertar no ruído).
+      - alert: OtpSmsDeliveryLow
+        expr: |
+          (
+            sum(increase(identity_otp_sms_delivery_total{status="delivered"}[1h]))
+              / sum(increase(identity_otp_sms_delivery_total[1h]))
+          ) < 0.9
+          and sum(increase(identity_otp_sms_delivery_total[1h])) >= 20
+        for: 15m
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'entrega do SMS de OTP abaixo de 90% na última hora (REQ-IDN-013)'
+          runbook: docs/ops/runbooks/alertas/otp-sms-delivery-low.md

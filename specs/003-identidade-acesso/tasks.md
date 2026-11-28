@@ -97,28 +97,37 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T021 [P] [US1] Teste de contrato de `requestOtp`, `verifyOtp` e `refreshSession` em `services/identity/src/http/auth.contract.test.ts`.
-- [ ] T022 [P] [US1] Teste de tempo constante em `services/identity/src/otp/no-enumeration.int.test.ts`: corpo idêntico e diferença de tempo estatisticamente nula entre celular cadastrado e não cadastrado (REQ-IDN-012, SC-002).
-- [ ] T023 [P] [US1] Teste do desafio em `services/identity/src/otp/challenge.int.test.ts`: 6 dígitos, expiração em 5 min, até 5 tentativas e uso único (`data-model.md` `otp_challenge.code_hmac`, `otp_challenge.attempts`, `otp_challenge.expires_at`, `otp_challenge.state`; REQ-IDN-010).
-- [ ] T024 [P] [US1] Teste dos limites em `services/identity/src/otp/rate-limit.int.test.ts`:
+- [X] T021 [P] [US1] Teste de contrato de `requestOtp`, `verifyOtp` e `refreshSession` em `services/identity/src/http/auth.contract.test.ts`.
+- [X] T022 [P] [US1] Teste de tempo constante em `services/identity/src/otp/no-enumeration.int.test.ts`: corpo idêntico e diferença de tempo estatisticamente nula entre celular cadastrado e não cadastrado (REQ-IDN-012, SC-002).
+- [X] T023 [P] [US1] Teste do desafio em `services/identity/src/otp/challenge.int.test.ts`: 6 dígitos, expiração em 5 min, até 5 tentativas e uso único (`data-model.md` `otp_challenge.code_hmac`, `otp_challenge.attempts`, `otp_challenge.expires_at`, `otp_challenge.state`; REQ-IDN-010).
+- [X] T024 [P] [US1] Teste dos limites em `services/identity/src/otp/rate-limit.int.test.ts`:
   - 60 s entre pedidos;
   - 5 por hora e 10 por dia por número;
   - 20 por hora por IP;
   - limite por prefixo;
   - Turnstile a partir do 2º pedido (REQ-IDN-011).
-- [ ] T025 [P] [US1] Teste E2E em `apps/consumer-web/e2e/otp-login.spec.ts` (Playwright e axe) e teste RNTL em `apps/consumer-mobile/__tests__/otp-login.test.tsx`: etapa 1 completa e retorno à ação de origem; "reenviar" só habilita após 60 s; depois de 3 falhas de entrega registradas pelo webhook do provedor, a tela mostra o contato do suporte (edge case "SMS que não chega").
+- [X] T025 [P] [US1] Teste E2E em `apps/consumer-web/e2e/otp-login.spec.ts` (Playwright e axe) e teste RNTL em `apps/consumer-mobile/__tests__/otp-login.test.tsx`: etapa 1 completa e retorno à ação de origem; "reenviar" só habilita após 60 s; depois de 3 falhas de entrega registradas pelo webhook do provedor, a tela mostra o contato do suporte (edge case "SMS que não chega").
 
 ### Implementation for User Story 1
 
-- [ ] T026 [US1] Implementar o desafio OTP em `services/identity/src/otp/challenge.ts`: código CSPRNG, `code_hmac`, `phone_hmac` sem número em claro e IP truncado (`data-model.md` `otp_challenge.phone_hmac`, `otp_challenge.ip_trunc`).
-- [ ] T027 [US1] Implementar os limites Redis de janela deslizante (`otp:rl:phone`, `otp:rl:ip`, `otp:rl:prefix`) e a verificação Turnstile em `services/identity/src/otp/rate-limit.ts`.
-- [ ] T028 [US1] Implementar o envio assíncrono pela fila `identity.otp.send` no `workers`, com resposta HTTP de tempo fixo, em `services/identity/src/otp/send-worker.ts`.
-- [ ] T029 [US1] Implementar a criação ou entrada da conta na confirmação em `services/identity/src/consumer/stage1.ts`: `consumer` com `profile_stage = 1` e sessão `consumer_app` ou `consumer_web` (`data-model.md` `consumer.profile_stage`, `consumer.state`; REQ-IDN-001/002). Se o celular já tiver um consumidor `pre_registered` (pré-cadastro da 009), a verificação do OTP assume essa conta (vira `active`, mantém o `consumer_id` e os agendamentos) em vez de criar outra; o nome informado pela pessoa prevalece.
-- [ ] T030 [US1] Implementar `POST /v1/auth/otp/request`, `POST /v1/auth/otp/verify` e `POST /v1/auth/refresh` em `services/identity/src/http/auth.ts`.
-- [ ] T031 [P] [US1] Implementar as telas C01 e C02 em `apps/consumer-mobile/src/app/(auth)/` (refresh no `expo-secure-store`) e W05 em `apps/consumer-web/src/routes/entrar/`, com Turnstile, contador de 60 s para "reenviar" e contato do suporte após 3 falhas de entrega (lidas do estado de entrega do desafio).
-- [ ] T032 [US1] Adicionar as métricas de gasto diário e taxa de entrega de SMS e os alertas em `infra/observability/alerts/identity.yml`, com o limite de gasto lido do back-office (REQ-IDN-013).
+- [X] T026 [US1] Implementar o desafio OTP em `services/identity/src/otp/challenge.ts`: código CSPRNG, `code_hmac`, `phone_hmac` sem número em claro e IP truncado (`data-model.md` `otp_challenge.phone_hmac`, `otp_challenge.ip_trunc`).
+- [X] T027 [US1] Implementar os limites Redis de janela deslizante (`otp:rl:phone`, `otp:rl:ip`, `otp:rl:prefix`) e a verificação Turnstile em `services/identity/src/otp/rate-limit.ts`.
+- [X] T028 [US1] Implementar o envio assíncrono pela fila `identity.otp.send` no `workers`, com resposta HTTP de tempo fixo, em `services/identity/src/otp/send-worker.ts`.
+- [X] T029 [US1] Implementar a criação ou entrada da conta na confirmação em `services/identity/src/consumer/stage1.ts`: `consumer` com `profile_stage = 1` e sessão `consumer_app` ou `consumer_web` (`data-model.md` `consumer.profile_stage`, `consumer.state`; REQ-IDN-001/002). Se o celular já tiver um consumidor `pre_registered` (pré-cadastro da 009), a verificação do OTP assume essa conta (vira `active`, mantém o `consumer_id` e os agendamentos) em vez de criar outra; o nome informado pela pessoa prevalece.
+- [X] T030 [US1] Implementar `POST /v1/auth/otp/request`, `POST /v1/auth/otp/verify` e `POST /v1/auth/refresh` em `services/identity/src/http/auth.ts`.
+- [X] T031 [P] [US1] Implementar as telas C01 e C02 em `apps/consumer-mobile/src/app/(auth)/` (refresh no `expo-secure-store`) e W05 em `apps/consumer-web/src/routes/entrar/`, com Turnstile, contador de 60 s para "reenviar" e contato do suporte após 3 falhas de entrega (lidas do estado de entrega do desafio).
+- [X] T032 [US1] Adicionar as métricas de gasto diário e taxa de entrega de SMS e os alertas em `infra/observability/alerts/identity.yml`, com o limite de gasto lido do back-office (REQ-IDN-013).
 
 **Checkpoint**: consumidor entra com OTP no app e na web (quickstart §1).
+
+> **Nota da implementação (2026-11-28)**:
+> - Contrato: `refreshSession` ganhou corpo opcional (`refresh_token`, apps); `AuthResult` ganhou `expires_in`, `refresh_expires_in` e `consumer_id`; entraram `GET /v1/auth/otp/{challenge_id}/delivery` (falhas de entrega, mesmo formato para qualquer id) e `POST /v1/webhooks/sms/delivery` (segredo `SMS_WEBHOOK_SECRET`); a resposta do pré-cadastro tem schema (`consumer_id`). Todas aditivas.
+> - O desafio guarda também o celular e o nome informados, cifrados (`otp_challenge.phone`, `pending_name`), para criar a conta na confirmação sem nunca gravar o número em claro. O pedido não consulta se a conta existe e responde depois de um tempo mínimo fixo (400 ms).
+> - Limites com 30/h por prefixo (DDD + 4 dígitos). Chaves globais no Redis passam por `globalKey()` (`@koovela/platform-tenancy`), aceito pela regra `koovela/no-unprefixed-cache`.
+> - Gateway: `/v1/auth/*` e `/v1/webhooks/*` repassados ao `core` (`core-proxy.ts`), com `X-Koovela-Client-Ip` definido pelo gateway; o `kv_csrf` vai no apex da API para o JS da web ler. O SDK web manda cookies e o cabeçalho CSRF (`configureSdk({ web: true })`).
+> - T031: as telas ficaram nos caminhos reais dos apps: `apps/consumer-mobile/app/(auth)/{welcome,entrar}.tsx` (C01, C02) e `apps/consumer-web/app/routes/entrar.tsx` (W05, em `app.koovela.com/entrar`). Turnstile na web pelo script do Cloudflare e no app por WebView, só quando a API pede. O cartão "Convite de {estabelecimento}" da C01 depende da atribuição por slug (J1) e entra com ela. O cinza `neutro/500` do protótipo não passa no contraste AA: textos de apoio usam `color.text.secondary`.
+> - T032: o teto diário e o custo unitário vêm de `OTP_SMS_DAILY_BUDGET_CENTS` e `OTP_SMS_UNIT_COST_CENTS` até o back-office (spec 021) assumir o ajuste; alertas `OtpSmsSpendAboveBudget`, `OtpSmsSpendNearBudget` (80%) e `OtpSmsDeliveryLow`, com testes no promtool e runbooks.
+> - T091: rota interna com `IDENTITY_SERVICE_TOKEN`; o envelope de `identity.consumer.pre_registered.v1` leva `tenant_id` nulo (consumidor é global, como no AsyncAPI).
 
 ---
 
@@ -347,7 +356,7 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 - [ ] T089 Executar o [quickstart.md](./quickstart.md) inteiro em staging e registrar o resultado em `docs/ops/decisions/validacao-003.md`.
 - [ ] T090 [P] Implementar a retenção em `services/identity/src/retention/purge.ts` (job diário no `workers`, em lotes): apaga `otp_challenge` com `created_at` há mais de 30 dias (`data-model.md` `otp_challenge.ip_trunc`, retenção 30 dias) e `session` encerradas ou expiradas há mais de 90 dias, com seus `refresh_token` (`data-model.md` `session.revoked_at`, `session.idle_expires_at`, retenção 90 dias); teste em `services/identity/src/retention/purge.int.test.ts` e métrica de linhas apagadas (CONST IV).
   - Prazos e ação ao vencer lidos da tabela de retenção da 022 (`getRetentionRules`, com cache; categorias registradas em `packages/contracts/privacy/holder-ports.yaml`); os números desta tarefa são só os valores iniciais do seed da 022. O job roda pelo `applyRetention` do `HolderDataPort` do domínio, disparado pela 022 (T040 da 022), e nenhum prazo fica no código (CONST 8; análise da 022, 2026-11-27).
-- [ ] T091 [US1] Implementar o pré-cadastro em `services/identity/src/consumer/pre-register.ts` e a rota interna `POST /v1/internal/identity/consumers/pre-register` (só credencial de serviço; nome e celular, sem OTP): cria `consumer.state = pre_registered` ou devolve o existente do mesmo `phone_hmac`, sem revelar dados de outro tenant; publica `identity.consumer.pre_registered.v1`. Teste em `services/identity/src/consumer/pre-register.int.test.ts`: pré-cadastro não autentica; OTP do mesmo celular assume a conta; dois tenants pré-cadastrando o mesmo celular apontam para o mesmo `consumer_id` (contrato pedido pela spec 009, REQ-AGE-041/042).
+- [X] T091 [US1] Implementar o pré-cadastro em `services/identity/src/consumer/pre-register.ts` e a rota interna `POST /v1/internal/identity/consumers/pre-register` (só credencial de serviço; nome e celular, sem OTP): cria `consumer.state = pre_registered` ou devolve o existente do mesmo `phone_hmac`, sem revelar dados de outro tenant; publica `identity.consumer.pre_registered.v1`. Teste em `services/identity/src/consumer/pre-register.int.test.ts`: pré-cadastro não autentica; OTP do mesmo celular assume a conta; dois tenants pré-cadastrando o mesmo celular apontam para o mesmo `consumer_id` (contrato pedido pela spec 009, REQ-AGE-041/042).
 - [ ] T092 [P] Consumir `backoffice.consumer_block.changed` (021) em `services/identity/src/blocks/consumer-block.ts`: `blocked` impede login de agendamento, novos agendamentos e resgates (resposta `identity.account_blocked` com o motivo genérico e o link de revisão); `unblocked` libera; o bloqueio vale na plataforma inteira, mas nunca altera vínculos de colaborador em tenants. Teste em `services/identity/src/blocks/consumer-block.int.test.ts`.
 - [ ] T093 [P] Publicar `identity.consumer.app_first_seen.v1` em `services/identity/src/sessions/app-first-seen.ts` no primeiro login de um consumidor pelo app (consumer-mobile), com `consumer_id`, `first_booking_channel` (`web` \| `app` \| `none`) e data, sem PII, para a taxa de instalação e o web → app do BI (023). Teste: o segundo login não publica de novo.
 

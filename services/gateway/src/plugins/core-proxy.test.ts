@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { buildGateway } from '../app.ts';
+
+// T030 — repasse de /v1/auth/* ao core: IP definido pelo gateway, actor do cliente descartado, tokens em cookie na web.
+const WEB = 'https://koovela.localhost';
+function core() {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const f = (async (url: URL | string, init: RequestInit = {}) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith('/v1/auth/otp/verify')) {
+      return new Response(JSON.stringify({ session_id: 's', kind: 'consumer', access_token: 'AT', refresh_token: 'RT', expires_in: 900, refresh_expires_in: 2_592_000, access_expires_at: '2026-11-28T12:15:00.000Z' }), { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    }
+    if (String(url).includes('/v1/webhooks/')) return new Response(null, { status: 204 });
+    return new Response(JSON.stringify({ challenge_id: 'c', resend_after_seconds: 60 }), { status: 202, headers: { 'content-type': 'application/json', 'retry-after': '7' } });
+  }) as typeof fetch;
+  return { calls, f };
+}
+
+async function gw(f: typeof fetch) {
+  return buildGateway({
+    version: 't',
+    corsAllowedOrigins: [WEB],
+    probes: [],
+    rateLimit: { max: 1000, windowSeconds: 60 },
+    authn: { jwks: async () => ({ keys: [] }), revoked: { exists: async () => 0 } },
+    core: { coreUrl: 'http://core:3000', fetch: f },
+  });
+}
+
+describe('repasse ao core', () => {
+  it('define o IP do cliente e descarta actor e IP vindos do cliente', async () => {
+    const { calls, f } = core();
+    const app = await gw(f);
+    const r = await app.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '+5511900000000' }, headers: { 'cf-connecting-ip': '198.51.100.7', 'x-koovela-client-ip': '10.0.0.1', 'x-koovela-actor': 'forjado' } });
+    expect(r.statusCode).toBe(202);
+    expect(r.headers['retry-after']).toBe('7');
+    const h = calls[0]?.init.headers as Record<string, string>;
+    expect(calls[0]?.url).toBe('http://core:3000/v1/auth/otp/request');
+    expect(h['x-koovela-client-ip']).toBe('198.51.100.7');
+    expect(h['x-koovela-actor']).toBeUndefined();
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ phone: '+5511900000000' });
+  });
+
+  it('web: tokens da confirmação saem do corpo e vão para cookies', async () => {
+    const { f } = core();
+    const app = await gw(f);
+    const r = await app.inject({ method: 'POST', url: '/v1/auth/otp/verify', payload: { challenge_id: 'c', code: '123456', surface: 'consumer_web' }, headers: { origin: WEB } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).not.toHaveProperty('access_token');
+    expect(String(r.headers['set-cookie'])).toContain('kv_at=AT');
+    // App (sem origem web): tokens no corpo.
+    const app2 = await gw(core().f);
+    expect((await app2.inject({ method: 'POST', url: '/v1/auth/otp/verify', payload: { challenge_id: 'c', code: '123456', surface: 'consumer_app' } })).json()).toHaveProperty('refresh_token', 'RT');
+  });
+
+  it('webhook: 204 e repassa o segredo', async () => {
+    const { calls, f } = core();
+    const app = await gw(f);
+    const r = await app.inject({ method: 'POST', url: '/v1/webhooks/sms/delivery', payload: { ref: 'x', status: 'delivered' }, headers: { 'x-koovela-webhook-secret': 'segredo' } });
+    expect(r.statusCode).toBe(204);
+    expect((calls[0]?.init.headers as Record<string, string>)['x-koovela-webhook-secret']).toBe('segredo');
+  });
+});

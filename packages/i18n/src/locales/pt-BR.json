@@ -172,6 +172,22 @@
       "csrf_failed": {
         "title": "Requisição recusada",
         "detail": "Recarregue a página e tente de novo."
+      },
+      "otp_invalid": {
+        "title": "Código inválido",
+        "detail": "O código está errado ou venceu. Peça um novo código."
+      },
+      "otp_rate_limited": {
+        "title": "Muitos pedidos de código",
+        "detail": "Aguarde {{retry_after}} segundos para pedir outro código."
+      },
+      "phone_invalid": {
+        "title": "Celular inválido",
+        "detail": "Informe um celular brasileiro com DDD."
+      },
+      "turnstile_required": {
+        "title": "Confirme que você não é um robô",
+        "detail": "Conclua a verificação e peça o código de novo."
       }
     }
   },
@@ -319,6 +335,39 @@
       "completed": "concluída",
       "completed_with_failures": "concluída com falhas",
       "failed": "falhou"
+    }
+  },
+  "auth": {
+    "welcome": {
+      "title": "Seu horário sem telefonema.",
+      "subtitle": "Agende, pague o sinal e acompanhe seus pontos de fidelidade em um só lugar.",
+      "start": "Começar",
+      "have_account": "Já tenho conta"
+    },
+    "otp": {
+      "step": "Etapa 1 de 2",
+      "back": "Voltar",
+      "title": "Como podemos te chamar?",
+      "subtitle": "Só o essencial para reservar. O resto pedimos na hora de pagar.",
+      "title_login": "Entre com seu celular",
+      "subtitle_login": "Enviamos um código por SMS. Sem senha.",
+      "name": "Nome",
+      "phone": "Celular",
+      "phone_placeholder": "(11) 98765-4321",
+      "send": "Receber código por SMS",
+      "sent_to": "Enviamos um código por SMS para {{phone}}",
+      "code": "Código de 6 dígitos",
+      "code_digit": "Dígito {{n}} de 6",
+      "resend_in": "Reenviar código em {{time}}",
+      "resend": "Reenviar código",
+      "change_phone": "Trocar número",
+      "verify": "Verificar e continuar",
+      "terms": "Ao continuar você aceita os Termos de uso e a Política de privacidade.",
+      "support": "O SMS não está chegando? Fale com o suporte: suporte@koovela.com",
+      "phone_invalid": "Informe um celular com DDD.",
+      "name_required": "Informe seu nome.",
+      "error": "Não deu certo. Tente de novo.",
+      "loading": "Enviando…"
     }
   }
 }

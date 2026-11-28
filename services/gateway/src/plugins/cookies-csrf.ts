@@ -34,14 +34,23 @@ export function cookieOf(req: FastifyRequest, name: string): string | undefined 
   return m?.[1] ? decodeURIComponent(m[1]) : undefined;
 }
 
-const cookie = (name: string, value: string, attrs: { path?: string; maxAge: number; httpOnly: boolean }) =>
-  `${name}=${encodeURIComponent(value)}; Path=${attrs.path ?? '/'}; Max-Age=${attrs.maxAge}; Secure; SameSite=Lax${attrs.httpOnly ? '; HttpOnly' : ''}`;
+const cookie = (name: string, value: string, attrs: { path?: string; maxAge: number; httpOnly: boolean; domain?: string | undefined }) =>
+  `${name}=${encodeURIComponent(value)}; Path=${attrs.path ?? '/'}; Max-Age=${attrs.maxAge}; Secure; SameSite=Lax${attrs.domain ? `; Domain=${attrs.domain}` : ''}${attrs.httpOnly ? '; HttpOnly' : ''}`;
 
-export function sessionCookies(tokens: { readonly access_token: string; readonly refresh_token: string; readonly expires_in: number }, refreshMaxAge: number): string[] {
+/**
+ * Domínio do `kv_csrf`: o apex da API (api.koovela.com → koovela.com), para o JS da web (outro
+ * subdomínio) ler o valor e devolvê-lo no cabeçalho. Os tokens continuam sem `Domain`.
+ */
+export function csrfDomainOf(host: string | undefined): string | undefined {
+  const h = (host ?? '').split(':')[0] ?? '';
+  return h.startsWith('api.') && h.split('.').length >= 3 ? h.slice(4) : undefined;
+}
+
+export function sessionCookies(tokens: { readonly access_token: string; readonly refresh_token: string; readonly expires_in: number }, refreshMaxAge: number, csrfDomain?: string): string[] {
   return [
     cookie(ACCESS_COOKIE, tokens.access_token, { maxAge: tokens.expires_in, httpOnly: true }),
     cookie(REFRESH_COOKIE, tokens.refresh_token, { path: REFRESH_PATH, maxAge: refreshMaxAge, httpOnly: true }),
-    cookie(CSRF_COOKIE, randomBytes(24).toString('base64url'), { maxAge: refreshMaxAge, httpOnly: false }),
+    cookie(CSRF_COOKIE, randomBytes(24).toString('base64url'), { maxAge: refreshMaxAge, httpOnly: false, domain: csrfDomain }),
   ];
 }
 
@@ -82,7 +91,7 @@ export const cookiesCsrfPlugin = fp(
       }
       if (typeof body.access_token !== 'string' || typeof body.refresh_token !== 'string') return payload;
       const refreshMaxAge = typeof body.refresh_expires_in === 'number' ? body.refresh_expires_in : 30 * 86_400;
-      void reply.header('set-cookie', sessionCookies({ access_token: body.access_token, refresh_token: body.refresh_token, expires_in: Number(body.expires_in ?? 900) }, refreshMaxAge));
+      void reply.header('set-cookie', sessionCookies({ access_token: body.access_token, refresh_token: body.refresh_token, expires_in: Number(body.expires_in ?? 900) }, refreshMaxAge, csrfDomainOf(req.headers.host)));
       const { access_token: _a, refresh_token: _r, ...rest } = body;
       return JSON.stringify(rest);
     });

@@ -2,7 +2,7 @@ import type { Kysely, Transaction } from 'kysely';
 import { newId } from '@koovela/platform-outbox';
 import { uuidToBin } from '@koovela/platform-tenancy';
 import type { IdentityDb, SubjectKind, Surface } from '../db.ts';
-import { idleExpiresAt } from './policy.ts';
+import { IDLE_TIMEOUT_MS, idleExpiresAt } from './policy.ts';
 import { ACCESS_TTL_SECONDS, newRefreshToken, signAccess, type SigningKey } from './tokens.ts';
 
 /**
@@ -27,6 +27,10 @@ export interface IssuedSession {
   readonly access_token: string;
   readonly refresh_token: string;
   readonly expires_in: number;
+  readonly kind: SubjectKind;
+  /** Segundos até o refresh vencer por inatividade (cookie da web). */
+  readonly refresh_expires_in: number;
+  readonly active_tenant_id: string | null;
 }
 
 export async function issueSessionIn(trx: Transaction<IdentityDb> | Kysely<IdentityDb>, key: SigningKey, input: IssueInput): Promise<IssuedSession> {
@@ -57,7 +61,15 @@ export async function issueSessionIn(trx: Transaction<IdentityDb> | Kysely<Ident
     { sub: input.subjectId, sid: sessionId, kind: input.subjectKind, tid: input.activeTenantId, ss_id: input.supportSessionId, auth_time: Math.floor(now.getTime() / 1000) },
     { now },
   );
-  return { session_id: sessionId, access_token: access, refresh_token: refresh.token, expires_in: ACCESS_TTL_SECONDS };
+  return {
+    session_id: sessionId,
+    access_token: access,
+    refresh_token: refresh.token,
+    expires_in: ACCESS_TTL_SECONDS,
+    kind: input.subjectKind,
+    refresh_expires_in: IDLE_TIMEOUT_MS[input.surface] / 1000,
+    active_tenant_id: input.activeTenantId ?? null,
+  };
 }
 
 export const issueSession = (db: Kysely<IdentityDb>, key: SigningKey, input: IssueInput): Promise<IssuedSession> => db.transaction().execute((trx) => issueSessionIn(trx, key, input));
