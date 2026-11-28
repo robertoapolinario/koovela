@@ -130,7 +130,7 @@ switch (cmd) {
     doctor();
     break;
   case 'tenant':
-    process.exitCode = tenantCommand(args.slice(1));
+    process.exitCode = await tenantCommand(args.slice(1));
     break;
   case 'migrate':
     process.exitCode = migrateCommand(args.slice(1));
