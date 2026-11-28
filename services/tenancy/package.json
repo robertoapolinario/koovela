@@ -19,10 +19,18 @@
     "kysely": "0.29.9",
     "@koovela/platform-outbox": "workspace:*",
     "@koovela/platform-errors": "workspace:*",
-    "@koovela/platform-tenancy": "workspace:*"
+    "@koovela/platform-tenancy": "workspace:*",
+    "@koovela/i18n": "workspace:*",
+    "@koovela/platform-tenant-context": "workspace:*",
+    "@koovela/platform-config": "workspace:*",
+    "@koovela/migrations": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@koovela/migrations": "workspace:*",
-    "@koovela/testing": "workspace:*"
+    "@koovela/testing": "workspace:*",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "yaml": "2.9.1"
   }
 }

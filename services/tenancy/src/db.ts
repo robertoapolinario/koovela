@@ -4,6 +4,8 @@ import type { Generated } from 'kysely';
 export const TENANT_STATES = ['provisioning', 'active', 'migration_pending', 'suspended', 'archived', 'provisioning_failed'] as const;
 export type TenantState = (typeof TENANT_STATES)[number];
 export type ActorType = 'system' | 'sre' | 'service';
+export const PROVISIONING_STATUSES = ['pending', 'running', 'succeeded', 'failed'] as const;
+export type ProvisioningStatus = (typeof PROVISIONING_STATUSES)[number];
 
 export interface TenancyDb {
   tenancy_tenant: {
@@ -26,6 +28,33 @@ export interface TenancyDb {
     reason: string;
     correlation_id: Buffer;
     occurred_at: Date;
+  };
+  tenancy_tenant_domain_version: {
+    tenant_id: Buffer;
+    domain: string;
+    version: number;
+    phase: 'expand' | 'migrate' | 'contract';
+    applied_at: Date;
+  };
+  tenancy_provisioning_request: {
+    request_id: Buffer;
+    tenant_id: Buffer;
+    idempotency_key: string;
+    attempts: Generated<number>;
+    status: ProvisioningStatus;
+    last_error_code: string | null;
+    started_at: Date | null;
+    finished_at: Date | null;
+  };
+  tenancy_migration_tenant_result: {
+    run_id: Buffer;
+    tenant_id: Buffer;
+    domain: string;
+    version: number;
+    result: 'succeeded' | 'failed' | 'skipped';
+    error_code: string | null;
+    error_detail: string | null;
+    duration_ms: number;
   };
   tenancy_outbox: {
     event_id: string;

@@ -152,6 +152,12 @@ export const keys = {
     description: 'Token do webhook do Alertmanager para o registro de incidentes (core)',
     secret: true,
   },
+  TENANCY_SERVICE_TOKEN: {
+    schema: z.string().min(32).optional(),
+    group: 'process',
+    description: 'Credencial de serviço da API interna /v1/internal/tenancy (perfil SRE nesta spec; spec 002, R12). Sem ela, a API recusa tudo',
+    secret: true,
+  },
   CORS_ALLOWED_ORIGINS: {
     schema: csv,
     group: 'edge',

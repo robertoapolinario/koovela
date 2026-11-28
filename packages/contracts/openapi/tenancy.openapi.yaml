@@ -3,8 +3,10 @@ info:
   title: Koovela Tenancy — provisionamento, estado e migração
   version: 1.0.0
   description: >
-    Spec 002. `/v1/internal/tenancy` só é chamado por serviços (credencial de serviço,
-    nunca pela borda pública). `/v1/admin/tenancy` é a API da tela G03 do back-office;
+    Spec 002. `/v1/internal/tenancy` só é chamado por serviços (credencial de serviço
+    `Authorization: Bearer <TENANCY_SERVICE_TOKEN>`, nunca pela borda pública; sem ela, 401
+    `platform.unauthorized`). Nesta spec a única credencial é a do perfil SRE, e o operador vai em
+    `X-Koovela-Operator` (id técnico, nunca e-mail). `/v1/admin/tenancy` é a API da tela G03 do back-office;
     até a spec 003 exige o JWT do Cloudflare Access de membro do grupo SRE.
     Erros: Problem Details (../schemas/problem-details.schema.json).
 servers:
@@ -20,6 +22,11 @@ paths:
       tags: [internal]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
+        - name: X-Koovela-Inject-Failure
+          in: header
+          required: false
+          description: Só em local/test (quickstart §2); falhas injetadas no passo de grants. Ignorado em staging e produção.
+          schema: { type: integer, minimum: 1, maximum: 10 }
       requestBody:
         required: true
         content:
@@ -37,6 +44,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProvisioningRequest' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
   /v1/internal/tenancy/tenants/{tenant_id}:
     get:
@@ -157,7 +166,7 @@ components:
     IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, maxLength: 128 } }
   responses:
     Problem:
-      description: Erro (Problem Details). Códigos — tenancy.transition_not_allowed, tenancy.provisioning_in_progress, tenancy.migration_run_in_progress, tenancy.contract_rollback_forbidden, tenancy.tenant_not_found
+      description: Erro (Problem Details). Códigos — tenancy.transition_not_allowed, tenancy.provisioning_in_progress, tenancy.idempotency_conflict, tenancy.migration_run_in_progress, tenancy.contract_rollback_forbidden, tenancy.tenant_not_found, platform.unauthorized, platform.validation_failed
       content:
         application/problem+json:
           schema: { $ref: '../schemas/problem-details.schema.json' }

@@ -852,6 +852,15 @@ importers:
 
   services/tenancy:
     dependencies:
+      '@koovela/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@koovela/migrations':
+        specifier: workspace:*
+        version: link:../../infra/migrations
+      '@koovela/platform-config':
+        specifier: workspace:*
+        version: link:../../packages/platform/config
       '@koovela/platform-errors':
         specifier: workspace:*
         version: link:../../packages/platform/errors
@@ -864,6 +873,12 @@ importers:
       '@koovela/platform-tenancy':
         specifier: workspace:*
         version: link:../../packages/platform/tenancy
+      '@koovela/platform-tenant-context':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenant-context
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -873,13 +888,22 @@ importers:
       kysely:
         specifier: 0.29.9
         version: 0.29.9
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
-      '@koovela/migrations':
-        specifier: workspace:*
-        version: link:../../infra/migrations
       '@koovela/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: 3.0.1
+        version: 3.0.1(ajv@8.20.0)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   tools/arch-check:
     devDependencies:

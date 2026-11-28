@@ -1,0 +1,37 @@
+import type { Kysely } from 'kysely';
+import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
+import type { TenancyDb } from './db.ts';
+import type { TenantView } from './views.ts';
+
+/** Estado e versões de um tenant (`getTenantStatus`; data-model.md `tenant`, `tenant_domain_version`). */
+export async function getTenantView(db: Kysely<TenancyDb>, tenantId: string): Promise<TenantView | undefined> {
+  const id = uuidToBin(tenantId);
+  const t = await db.selectFrom('tenancy_tenant').selectAll().where('tenant_id', '=', id).executeTakeFirst();
+  if (!t) return undefined;
+  const versions = await db.selectFrom('tenancy_tenant_domain_version').select(['domain', 'version']).where('tenant_id', '=', id).orderBy('domain').execute();
+  // Falhas da execução de migração mais recente que alcançou o tenant (US2).
+  const last = await db.selectFrom('tenancy_migration_tenant_result').select('run_id').where('tenant_id', '=', id).orderBy('run_id', 'desc').limit(1).executeTakeFirst();
+  const failures = last
+    ? Number(
+        (
+          await db
+            .selectFrom('tenancy_migration_tenant_result')
+            .select((eb) => eb.fn.countAll<number>().as('n'))
+            .where('tenant_id', '=', id)
+            .where('run_id', '=', last.run_id)
+            .where('result', '=', 'failed')
+            .executeTakeFirstOrThrow()
+        ).n,
+      )
+    : 0;
+  return {
+    tenant_id: binToUuid(t.tenant_id),
+    state: t.state,
+    state_reason: t.state_reason,
+    synthetic: Boolean(t.synthetic),
+    domain_versions: Object.fromEntries(versions.map((v) => [v.domain, Number(v.version)])),
+    pending_failures: failures,
+    created_at: t.created_at.toISOString(),
+    last_migrated_at: t.last_migrated_at ? t.last_migrated_at.toISOString() : null,
+  };
+}

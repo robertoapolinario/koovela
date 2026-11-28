@@ -40,6 +40,32 @@
       "unsupported_media_type": {
         "title": "Tipo de conteúdo não suportado",
         "detail": "Envie o conteúdo no formato esperado."
+      },
+      "unauthorized": {
+        "title": "Credencial ausente ou inválida",
+        "detail": "Envie a credencial de serviço válida."
+      }
+    },
+    "tenancy": {
+      "context_missing": {
+        "title": "Tenant não informado",
+        "detail": "A operação exige o contexto de um tenant."
+      },
+      "tenant_not_found": {
+        "title": "Tenant não encontrado",
+        "detail": "Não existe tenant com o id {{tenant_id}}."
+      },
+      "transition_not_allowed": {
+        "title": "Transição não permitida",
+        "detail": "O tenant não pode passar de {{from}} para {{to}}."
+      },
+      "provisioning_in_progress": {
+        "title": "Provisionamento em andamento",
+        "detail": "Já existe um provisionamento em andamento para este tenant."
+      },
+      "idempotency_conflict": {
+        "title": "Chave de idempotência já usada",
+        "detail": "Esta chave já foi usada para outro tenant."
       }
     }
   },

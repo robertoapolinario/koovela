@@ -63,6 +63,8 @@ export interface TransitionInput {
   readonly stateReason?: string | null;
   /** Obrigatório para `migration_pending` (payload de `tenancy.tenant.migration_failed.v1`). */
   readonly migrationFailure?: MigrationFailure;
+  /** Campos extras do `data` do evento (ex.: `domain_versions`, tenancy-events.asyncapi.yaml). */
+  readonly eventData?: Readonly<Record<string, unknown>>;
 }
 
 export interface TransitionResult {
@@ -100,7 +102,7 @@ async function record(
   const data =
     input.to === 'migration_pending'
       ? { ...(input.migrationFailure as MigrationFailure) }
-      : { from_state: from, state: input.to, reason_code: input.stateReason ?? null };
+      : { from_state: from, state: input.to, reason_code: input.stateReason ?? null, ...input.eventData };
   const env = createEnvelope({ event_type, data, correlation_id: input.correlationId, actor: envelopeActor(input.actor), tenant_id: input.tenantId, occurred_at: now });
   await enqueue(trx, DOMAIN, TENANCY_EXCHANGE, env);
   return { from, to: input.to, eventId: env.event_id };
@@ -109,7 +111,7 @@ async function record(
 /** `— → provisioning`: cria o registro do tenant a partir do pedido de provisionamento. */
 export async function createTenant(
   db: Kysely<TenancyDb> | Transaction<TenancyDb>,
-  input: Omit<TransitionInput, 'to' | 'migrationFailure' | 'stateReason'> & { readonly synthetic?: boolean },
+  input: Omit<TransitionInput, 'to' | 'migrationFailure' | 'stateReason'> & { readonly synthetic?: boolean | undefined },
 ): Promise<TransitionResult> {
   validate(input);
   const run = async (trx: Transaction<TenancyDb>) => {
@@ -124,20 +126,23 @@ export async function createTenant(
 
 /** Transição controlada, com trava da linha do tenant (`FOR UPDATE`). */
 export async function transition(db: Kysely<TenancyDb>, input: TransitionInput): Promise<TransitionResult> {
+  return db.transaction().execute((trx) => transitionIn(trx, input));
+}
+
+/** O mesmo que `transition`, dentro de uma transação já aberta pelo chamador. */
+export async function transitionIn(trx: Transaction<TenancyDb>, input: TransitionInput): Promise<TransitionResult> {
   validate(input);
   if (input.to === 'migration_pending' && !input.migrationFailure) throw new Error('migration_pending exige migrationFailure');
-  return db.transaction().execute(async (trx) => {
-    const row = await trx.selectFrom('tenancy_tenant').select('state').where('tenant_id', '=', uuidToBin(input.tenantId)).forUpdate().executeTakeFirst();
-    if (!row) throw new AppError('tenancy.tenant_not_found', 404, { vars: { tenant_id: input.tenantId } });
-    if (!canTransition(row.state, input.to)) {
-      throw new AppError('tenancy.transition_not_allowed', 409, { vars: { from: row.state, to: input.to } });
-    }
-    await trx
-      .updateTable('tenancy_tenant')
-      .set({ state: input.to, state_reason: input.stateReason ?? null, updated_at: new Date() })
-      .where('tenant_id', '=', uuidToBin(input.tenantId))
-      .execute();
-    return record(trx, row.state, input);
-  });
+  const row = await trx.selectFrom('tenancy_tenant').select('state').where('tenant_id', '=', uuidToBin(input.tenantId)).forUpdate().executeTakeFirst();
+  if (!row) throw new AppError('tenancy.tenant_not_found', 404, { vars: { tenant_id: input.tenantId } });
+  if (!canTransition(row.state, input.to)) {
+    throw new AppError('tenancy.transition_not_allowed', 409, { vars: { from: row.state, to: input.to } });
+  }
+  await trx
+    .updateTable('tenancy_tenant')
+    .set({ state: input.to, state_reason: input.stateReason ?? null, updated_at: new Date() })
+    .where('tenant_id', '=', uuidToBin(input.tenantId))
+    .execute();
+  return record(trx, row.state, input);
 }
 
