@@ -1,0 +1,584 @@
+// Gerado por `pnpm rbac:generate` de packages/contracts/rbac/permissions.yaml. Não edite.
+import type { Matrix } from '../matrix.ts';
+
+export const MATRIX_VERSION = 1;
+
+export const matrix: Matrix = {
+  "version": 1,
+  "roles": [
+    "consumer",
+    "professional",
+    "receptionist",
+    "manager",
+    "owner",
+    "support",
+    "finance_ops",
+    "growth",
+    "sre"
+  ],
+  "grantable": [
+    "manager.billing.view",
+    "manager.loyalty.configure",
+    "manager.care_note.read"
+  ],
+  "actions": {
+    "public.health.read": {
+      "spec": "001",
+      "scope": "public",
+      "description": "Saúde da API",
+      "cells": {}
+    },
+    "internal.tenancy.provision": {
+      "spec": "002",
+      "scope": "internal",
+      "audit": true,
+      "description": "Provisionar schema de tenant (credencial de serviço)",
+      "cells": {}
+    },
+    "internal.tenancy.status": {
+      "spec": "002",
+      "scope": "internal",
+      "description": "Estado do tenant",
+      "cells": {}
+    },
+    "internal.tenancy.transition": {
+      "spec": "002",
+      "scope": "internal",
+      "audit": true,
+      "description": "Transição de estado do tenant",
+      "cells": {}
+    },
+    "ops.tenancy.list": {
+      "spec": "002",
+      "scope": "platform",
+      "description": "Tela G03 — tenants",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "ops.tenancy.action": {
+      "spec": "002",
+      "scope": "platform",
+      "sensitive": true,
+      "audit": true,
+      "description": "Tela G03 — reprocessar, reverter e suspender",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "ops.tenancy.migration_runs": {
+      "spec": "002",
+      "scope": "platform",
+      "description": "Tela G03 — execuções de migração",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "tenant.schema.provision": {
+      "spec": "002",
+      "scope": "platform",
+      "audit": true,
+      "description": "DF 7 — Provisionar schema",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "public.otp.request": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
+    "public.otp.verify": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
+    "public.otp.delivery": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
+    "public.email.confirm": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
+    "public.staff.login": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
+    "public.staff.mfa": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
+    "public.passkey.options": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
+    "public.passkey.verify": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
+    "public.invitation.accept": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
+    "session.refresh": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
+    "webhook.sms.delivery": {
+      "spec": "003",
+      "scope": "public",
+      "description": "Autenticado pelo segredo do webhook",
+      "cells": {}
+    },
+    "internal.identity.jwks": {
+      "spec": "003",
+      "scope": "internal",
+      "cells": {}
+    },
+    "internal.identity.authz_context": {
+      "spec": "003",
+      "scope": "internal",
+      "cells": {}
+    },
+    "internal.identity.privileged_action": {
+      "spec": "003",
+      "scope": "internal",
+      "cells": {}
+    },
+    "internal.identity.consumer.pre_register": {
+      "spec": "003",
+      "scope": "internal",
+      "description": "Pré-cadastro pela equipe (spec 009)",
+      "cells": {}
+    },
+    "consumer.profile.read": {
+      "spec": "003",
+      "scope": "self",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.profile.update": {
+      "spec": "003",
+      "scope": "self",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.account.delete": {
+      "spec": "003",
+      "scope": "self",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "self.sessions.list": {
+      "spec": "003",
+      "scope": "self",
+      "cells": {
+        "consumer": "allow_scoped",
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow_scoped",
+        "support": "allow_scoped",
+        "finance_ops": "allow_scoped",
+        "growth": "allow_scoped",
+        "sre": "allow_scoped"
+      }
+    },
+    "self.sessions.revoke": {
+      "spec": "003",
+      "scope": "self",
+      "cells": {
+        "consumer": "allow_scoped",
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow_scoped",
+        "support": "allow_scoped",
+        "finance_ops": "allow_scoped",
+        "growth": "allow_scoped",
+        "sre": "allow_scoped"
+      }
+    },
+    "session.step_up": {
+      "spec": "003",
+      "scope": "self",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow_scoped",
+        "support": "allow_scoped",
+        "finance_ops": "allow_scoped",
+        "growth": "allow_scoped",
+        "sre": "allow_scoped"
+      }
+    },
+    "session.switch_tenant": {
+      "spec": "003",
+      "scope": "self",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow_scoped"
+      }
+    },
+    "team.invite": {
+      "spec": "003",
+      "scope": "network",
+      "sensitive": true,
+      "audit": true,
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "team.update_role": {
+      "spec": "003",
+      "scope": "network",
+      "sensitive": true,
+      "audit": true,
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "team.remove": {
+      "spec": "003",
+      "scope": "network",
+      "sensitive": true,
+      "audit": true,
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "team.revoke_sessions": {
+      "spec": "003",
+      "scope": "network",
+      "sensitive": true,
+      "audit": true,
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "platform_admin.create": {
+      "spec": "003",
+      "scope": "platform",
+      "sensitive": true,
+      "audit": true,
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "platform_admin.deactivate": {
+      "spec": "003",
+      "scope": "platform",
+      "sensitive": true,
+      "audit": true,
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "support_session.open": {
+      "spec": "003",
+      "scope": "platform",
+      "audit": true,
+      "description": "DF 7 — Impersonar tenant",
+      "cells": {
+        "support": "allow",
+        "sre": "allow"
+      }
+    },
+    "support_session.banner": {
+      "spec": "003",
+      "scope": "network",
+      "description": "Aviso de sessão de suporte ativa no painel",
+      "cells": {
+        "professional": "allow",
+        "receptionist": "allow",
+        "manager": "allow",
+        "owner": "allow"
+      }
+    },
+    "support_session.list_for_tenant": {
+      "spec": "003",
+      "scope": "network",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "support_session.end_by_tenant": {
+      "spec": "003",
+      "scope": "network",
+      "audit": true,
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "appointment.create": {
+      "spec": "009",
+      "scope": "branch",
+      "description": "DF 7 — Agendar",
+      "cells": {
+        "consumer": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "schedule.own.view": {
+      "spec": "008",
+      "scope": "self",
+      "description": "DF 7 — Ver própria agenda",
+      "cells": {
+        "consumer": "allow_scoped",
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow_scoped",
+        "support": "allow_in_support_session"
+      }
+    },
+    "schedule.others.view": {
+      "spec": "008",
+      "scope": "branch",
+      "description": "DF 7 — Ver agenda de terceiros (filial para Recepção e Gerente, rede para o Proprietário)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "appointment.cancel": {
+      "spec": "009",
+      "scope": "branch",
+      "description": "DF 7 — Cancelar e remarcar (o próprio para consumidor e colaborador)",
+      "cells": {
+        "consumer": "allow_scoped",
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "care_note.read": {
+      "spec": "020",
+      "scope": "self",
+      "audit": true,
+      "description": "DF 7 — Ver anotação de atendimento (PEN-10 resolvida pela REQ-IDN-054)",
+      "cells": {
+        "consumer": "allow_scoped",
+        "professional": "allow_scoped",
+        "receptionist": "deny",
+        "manager": {
+          "allow_if_granted": "manager.care_note.read"
+        },
+        "owner": "allow",
+        "support": "deny",
+        "sre": "deny"
+      }
+    },
+    "catalog.service.manage": {
+      "spec": "006",
+      "scope": "branch",
+      "sensitive": true,
+      "description": "DF 7 — Cadastrar serviço e preço",
+      "cells": {
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "billing.branch_revenue.view": {
+      "spec": "018",
+      "scope": "branch",
+      "description": "DF 7 — Ver faturamento da filial (PEN-03 resolvida pela REQ-IDN-053)",
+      "cells": {
+        "manager": {
+          "allow_if_granted": "manager.billing.view"
+        },
+        "owner": "allow",
+        "finance_ops": "allow"
+      }
+    },
+    "billing.network_revenue.view": {
+      "spec": "018",
+      "scope": "network",
+      "description": "DF 7 — Ver faturamento da rede",
+      "cells": {
+        "owner": "allow",
+        "finance_ops": "allow"
+      }
+    },
+    "commission.view": {
+      "spec": "007",
+      "scope": "branch",
+      "description": "DF 7 — Ver comissão (leitura própria para o colaborador)",
+      "cells": {
+        "professional": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "finance_ops": "allow"
+      }
+    },
+    "commission.manage": {
+      "spec": "007",
+      "scope": "branch",
+      "sensitive": true,
+      "audit": true,
+      "description": "DF 7 — Alterar comissão",
+      "cells": {
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "finance_ops": "allow"
+      }
+    },
+    "nfse.issue": {
+      "spec": "017",
+      "scope": "branch",
+      "sensitive": true,
+      "description": "DF 7 — Emitir NFS-e",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "finance_ops": "allow"
+      }
+    },
+    "loyalty.configure": {
+      "spec": "015",
+      "scope": "branch",
+      "sensitive": true,
+      "description": "DF 7 — Configurar fidelidade (PEN-03 resolvida pela REQ-IDN-053)",
+      "cells": {
+        "manager": {
+          "allow_if_granted": "manager.loyalty.configure"
+        },
+        "owner": "allow"
+      }
+    },
+    "discount.grant": {
+      "spec": "009",
+      "scope": "branch",
+      "sensitive": true,
+      "description": "DF 7 — Conceder desconto (limite do Gerente na spec 009)",
+      "cells": {
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "finance_ops": "allow"
+      }
+    },
+    "review.reply": {
+      "spec": "016",
+      "scope": "branch",
+      "description": "DF 7 — Responder avaliação (a própria para o colaborador)",
+      "cells": {
+        "professional": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "payout.recipient.manage": {
+      "spec": "012",
+      "scope": "network",
+      "sensitive": true,
+      "audit": true,
+      "description": "Dados bancários e de recebedor (proibido em sessão de suporte, REQ-IDN-063)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "payment.refund": {
+      "spec": "012",
+      "scope": "branch",
+      "sensitive": true,
+      "audit": true,
+      "description": "Estorno (proibido em sessão de suporte, REQ-IDN-063)",
+      "cells": {
+        "owner": "allow",
+        "finance_ops": "allow"
+      }
+    },
+    "feature_flag.change": {
+      "spec": "004",
+      "scope": "platform",
+      "sensitive": true,
+      "audit": true,
+      "description": "DF 7 — Alterar feature flag",
+      "cells": {
+        "sre": "allow"
+      }
+    }
+  }
+};
+
+export type ActionId =
+  | 'public.health.read'
+  | 'internal.tenancy.provision'
+  | 'internal.tenancy.status'
+  | 'internal.tenancy.transition'
+  | 'ops.tenancy.list'
+  | 'ops.tenancy.action'
+  | 'ops.tenancy.migration_runs'
+  | 'tenant.schema.provision'
+  | 'public.otp.request'
+  | 'public.otp.verify'
+  | 'public.otp.delivery'
+  | 'public.email.confirm'
+  | 'public.staff.login'
+  | 'public.staff.mfa'
+  | 'public.passkey.options'
+  | 'public.passkey.verify'
+  | 'public.invitation.accept'
+  | 'session.refresh'
+  | 'webhook.sms.delivery'
+  | 'internal.identity.jwks'
+  | 'internal.identity.authz_context'
+  | 'internal.identity.privileged_action'
+  | 'internal.identity.consumer.pre_register'
+  | 'consumer.profile.read'
+  | 'consumer.profile.update'
+  | 'consumer.account.delete'
+  | 'self.sessions.list'
+  | 'self.sessions.revoke'
+  | 'session.step_up'
+  | 'session.switch_tenant'
+  | 'team.invite'
+  | 'team.update_role'
+  | 'team.remove'
+  | 'team.revoke_sessions'
+  | 'platform_admin.create'
+  | 'platform_admin.deactivate'
+  | 'support_session.open'
+  | 'support_session.banner'
+  | 'support_session.list_for_tenant'
+  | 'support_session.end_by_tenant'
+  | 'appointment.create'
+  | 'schedule.own.view'
+  | 'schedule.others.view'
+  | 'appointment.cancel'
+  | 'care_note.read'
+  | 'catalog.service.manage'
+  | 'billing.branch_revenue.view'
+  | 'billing.network_revenue.view'
+  | 'commission.view'
+  | 'commission.manage'
+  | 'nfse.issue'
+  | 'loyalty.configure'
+  | 'discount.grant'
+  | 'review.reply'
+  | 'payout.recipient.manage'
+  | 'payment.refund'
+  | 'feature_flag.change';

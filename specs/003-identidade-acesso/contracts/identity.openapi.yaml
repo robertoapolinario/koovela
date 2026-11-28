@@ -37,6 +37,32 @@ paths:
                 properties:
                   consumer_id: { type: string, format: uuid }
         '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/jwks:
+    get:
+      operationId: getIdentityJwks
+      x-koovela-action: internal.identity.jwks
+      summary: Chaves públicas dos JWT (só pela rede dos hosts; o gateway valida os tokens com elas)
+      security: []
+      responses:
+        '200': { description: 'JWKS (Ed25519)' }
+  /v1/internal/identity/authz-context:
+    get:
+      operationId: getAuthzContext
+      x-koovela-action: internal.identity.authz_context
+      summary: Contexto de autorização do ator repassado pelo gateway (credencial do gateway)
+      security: []
+      responses:
+        '200': { description: 'Papéis, filiais, permissões concedidas e sessão de suporte do ator' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/privileged-actions:
+    post:
+      operationId: recordPrivilegedAction
+      x-koovela-action: internal.identity.privileged_action
+      summary: Registro de ação privilegiada pelo gateway (REQ-IDN-080; append-only)
+      security: []
+      responses:
+        '201': { description: Registrado }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/auth/otp/request:
     post:
       operationId: requestOtp

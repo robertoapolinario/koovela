@@ -166,32 +166,34 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T038 [P] [US4] Teste do gerador em `packages/platform/authz/src/__tests__/generator.test.ts`: YAML válido pelo `permissions.schema.json`; um teste por célula `(papel × ação × escopo)`; papel ausente = `deny`; `pending: PEN-##` gera `deny`.
-- [ ] T039 [P] [US4] Teste de `can()` em `packages/platform/authz/src/can.test.ts`:
+- [X] T038 [P] [US4] Teste do gerador em `packages/platform/authz/src/__tests__/generator.test.ts`: YAML válido pelo `permissions.schema.json`; um teste por célula `(papel × ação × escopo)`; papel ausente = `deny`; `pending: PEN-##` gera `deny`.
+- [X] T039 [P] [US4] Teste de `can()` em `packages/platform/authz/src/can.test.ts`:
   - `allow_scoped` respeita `data-model.md` `tenant_membership.branch_scope`;
   - `allow_if_granted` respeita `tenant_membership.grants`;
   - os papéis se somam;
   - recurso de outro escopo → 404 e ação sem permissão → 403 (REQ-IDN-052/056).
-- [ ] T040 [P] [US4] Teste do verificador de contratos em `tools/contracts-check/__tests__/rbac-actions.test.ts`: operação do OpenAPI sem `x-koovela-action`, ou com ação fora da matriz, falha o `pnpm contracts:check`.
+- [X] T040 [P] [US4] Teste do verificador de contratos em `tools/contracts-check/__tests__/rbac-actions.test.ts`: operação do OpenAPI sem `x-koovela-action`, ou com ação fora da matriz, falha o `pnpm contracts:check`.
 
 ### Implementation for User Story 4
 
-- [ ] T041 [US4] Escrever `packages/contracts/rbac/permissions.yaml` (versão 1) derivado da DF 7. Inclui as ações desta spec e das 001/002 com os 9 papéis e as células especiais:
+- [X] T041 [US4] Escrever `packages/contracts/rbac/permissions.yaml` (versão 1) derivado da DF 7. Inclui as ações desta spec e das 001/002 com os 9 papéis e as células especiais:
   - `manager.billing.view` e `manager.loyalty.configure` como `allow_if_granted` (PEN-03, REQ-IDN-053);
   - `care_note.read` conforme REQ-IDN-054;
   - ações `allow_in_support_session` conforme REQ-IDN-063;
   - `team.revoke_sessions` permitida só ao Proprietário (REQ-IDN-032).
-- [ ] T042 [US4] Implementar o gerador `pnpm rbac:generate` em `packages/platform/authz/src/generator/`: tipos TypeScript, `can(actor, action, resource)` e um arquivo Vitest por ação em `packages/platform/authz/src/generated/__tests__/`.
-- [ ] T043 [US4] Implementar o plugin `services/gateway/src/plugins/authz.ts`:
+- [X] T042 [US4] Implementar o gerador `pnpm rbac:generate` em `packages/platform/authz/src/generator/`: tipos TypeScript, `can(actor, action, resource)` e um arquivo Vitest por ação em `packages/platform/authz/src/generated/__tests__/`.
+- [X] T043 [US4] Implementar o plugin `services/gateway/src/plugins/authz.ts`:
   - lê o `x-koovela-action` da rota;
   - monta o contexto de autorização pelo cache `authz:{person_id}:{tenant_id}:v{version}` (`data-model.md` `tenant_membership.version`);
   - aplica 404 ou 403;
   - exige reautenticação nas ações `sensitive` (`data-model.md` `session.auth_time` e `session.mfa_at` há no máximo 5 min, senão `identity.step_up_required`; REQ-IDN-022);
   - registra a negação com a versão da matriz.
-- [ ] T044 [US4] Implementar a regra `rbac-actions` em `tools/contracts-check/` e torná-la parte de `pnpm contracts:check` no `.github/workflows/pr.yml` (REQ-IDN-051, SC-003).
-- [ ] T045 [US4] Implementar a auditoria automática das ações `audit: true` em `privileged_action_log` no plugin `authz`, mais um teste que falha se um endpoint administrativo não registrar (`data-model.md` `privileged_action_log.action`, `privileged_action_log.result`; REQ-IDN-080).
+- [X] T044 [US4] Implementar a regra `rbac-actions` em `tools/contracts-check/` e torná-la parte de `pnpm contracts:check` no `.github/workflows/pr.yml` (REQ-IDN-051, SC-003).
+- [X] T045 [US4] Implementar a auditoria automática das ações `audit: true` em `privileged_action_log` no plugin `authz`, mais um teste que falha se um endpoint administrativo não registrar (`data-model.md` `privileged_action_log.action`, `privileged_action_log.result`; REQ-IDN-080).
 
 **Checkpoint**: autorização declarativa e testada célula por célula.
+
+> **Nota da implementação (2026-11-28)**: matriz v1 com 57 ações (desta spec, das 001/002 e as linhas da DF 7 para as specs seguintes; PEN-03 e PEN-10 resolvidas pelas REQ-IDN-053/054). O schema ganhou o escopo `internal` (só credencial de serviço) e as operações da 001/002 receberam `x-koovela-action`. `pnpm rbac:generate` gera a matriz tipada, o índice rota → ação dos OpenAPI e um arquivo de teste por ação (um caso por célula, mais o caso fora do escopo); `pnpm contracts:check` (no `pr.yml`) junta a regra `rbac-actions` e a conferência de que o gerado está em dia. O contexto de autorização vem do `identity` por `GET /v1/internal/identity/authz-context` (credencial do gateway) e fica 60 s no Redis em `authz:{tipo}:{sujeito}:{tenant}:{sessão de suporte}`, em vez da chave com `v{version}` do data-model (o gateway não conhece a versão sem consultar; a queda de sessão em até 1 min continua pela lista de revogação). O gateway decide pela ação (403/404/401, reautenticação ≤ 5 min); a decisão fina por filial e dono é do domínio com o mesmo `can()`. O registro das ações `audit` vai para `POST /v1/internal/identity/privileged-actions` antes do repasse, e a falha do registro barra a ação (503).
 
 ---
 

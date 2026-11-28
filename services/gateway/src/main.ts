@@ -5,6 +5,7 @@ import { createLogger } from '@koovela/platform-logger';
 import { startOtel } from '@koovela/platform-otel';
 import { currentContext } from '@koovela/platform-tenant-context';
 import { buildGateway } from './app.ts';
+import { authorizer, coreAuthzDeps } from './plugins/authz.ts';
 import { coreProbe, mysqlProbe, rabbitProbe, redisProbe } from './probes.ts';
 
 const cfg = loadConfig();
@@ -36,7 +37,11 @@ const app = await buildGateway({
     },
     revoked: redis,
   },
-  core: { coreUrl: cfg.CORE_URL, gatewayToken: cfg.GATEWAY_SERVICE_TOKEN },
+  core: {
+    coreUrl: cfg.CORE_URL,
+    gatewayToken: cfg.GATEWAY_SERVICE_TOKEN,
+    authorize: authorizer(coreAuthzDeps({ coreUrl: cfg.CORE_URL, gatewayToken: cfg.GATEWAY_SERVICE_TOKEN, redis })),
+  },
   admin: {
     coreUrl: cfg.CORE_URL,
     serviceToken: cfg.TENANCY_SERVICE_TOKEN,

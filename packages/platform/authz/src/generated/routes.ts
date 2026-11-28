@@ -1,0 +1,204 @@
+// Gerado por `pnpm rbac:generate` de packages/contracts/openapi/*.yaml. Não edite.
+
+export const ROUTES: readonly { readonly method: string; readonly path: string; readonly action: string }[] = [
+  {
+    "method": "GET",
+    "path": "/v1/health",
+    "action": "public.health.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/identity/consumers/pre-register",
+    "action": "internal.identity.consumer.pre_register"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/identity/jwks",
+    "action": "internal.identity.jwks"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/identity/authz-context",
+    "action": "internal.identity.authz_context"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/identity/privileged-actions",
+    "action": "internal.identity.privileged_action"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/otp/request",
+    "action": "public.otp.request"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/otp/verify",
+    "action": "public.otp.verify"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/auth/otp/{challenge_id}/delivery",
+    "action": "public.otp.delivery"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/webhooks/sms/delivery",
+    "action": "webhook.sms.delivery"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/staff/login",
+    "action": "public.staff.login"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/staff/mfa",
+    "action": "public.staff.mfa"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/passkey/options",
+    "action": "public.passkey.options"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/passkey/verify",
+    "action": "public.passkey.verify"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/refresh",
+    "action": "session.refresh"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/step-up",
+    "action": "session.step_up"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/switch-tenant",
+    "action": "session.switch_tenant"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/me/sessions",
+    "action": "self.sessions.list"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/me/sessions/{session_id}",
+    "action": "self.sessions.revoke"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/me",
+    "action": "consumer.profile.read"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/consumer/me",
+    "action": "consumer.profile.update"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/email/confirm",
+    "action": "public.email.confirm"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/me/deletion",
+    "action": "consumer.account.delete"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/team/invitations",
+    "action": "team.invite"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/tenant/team/members/{membership_id}",
+    "action": "team.update_role"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/tenant/team/members/{membership_id}",
+    "action": "team.remove"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/tenant/team/members/{membership_id}/sessions",
+    "action": "team.revoke_sessions"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invitations/{token}/accept",
+    "action": "public.invitation.accept"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/support-sessions",
+    "action": "support_session.list_for_tenant"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/support-sessions/active",
+    "action": "support_session.banner"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/support-sessions/{id}/end",
+    "action": "support_session.end_by_tenant"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/support-sessions",
+    "action": "support_session.open"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/platform-admins",
+    "action": "platform_admin.create"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/platform-admins/{account_id}/deactivate",
+    "action": "platform_admin.deactivate"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/tenancy/tenants",
+    "action": "internal.tenancy.provision"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/tenancy/tenants/{tenant_id}",
+    "action": "internal.tenancy.status"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/tenancy/tenants/{tenant_id}/transitions",
+    "action": "internal.tenancy.transition"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/tenancy/tenants",
+    "action": "ops.tenancy.list"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/tenancy/actions",
+    "action": "ops.tenancy.action"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/tenancy/migration-runs",
+    "action": "ops.tenancy.migration_runs"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/tenancy/migration-runs/{run_id}/failures",
+    "action": "ops.tenancy.migration_runs"
+  }
+];

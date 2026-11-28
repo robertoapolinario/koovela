@@ -44,6 +44,8 @@ jobs:
         run: pnpm pin:check
       - name: contratos (mudança incompatível sem nova versão)
         run: pnpm contracts:breaking --base "origin/${{ github.base_ref }}"
+      - name: contratos × matriz de permissões (toda operação com ação da matriz; testes por célula em dia)
+        run: pnpm contracts:check
 
   integration:
     name: integração (Testcontainers)
