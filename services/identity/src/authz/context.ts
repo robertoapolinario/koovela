@@ -25,7 +25,7 @@ export async function authzContextOf(db: Kysely<IdentityDb>, actor: ActorContext
     const s = await db
       .selectFrom('identity_support_session as s')
       .innerJoin('identity_platform_admin_profile as p', 'p.account_id', 's.agent_account_id')
-      .select(['s.agent_account_id', 's.tenant_id', 's.expires_at', 's.ended_at', 'p.profile', 'p.state'])
+      .select(['s.agent_account_id', 's.tenant_id', 's.expires_at', 's.ended_at', 's.read_only', 'p.profile', 'p.state'])
       .where('s.support_session_id', '=', uuidToBin(actor.subject_id))
       .executeTakeFirst();
     const open = s && !s.ended_at && s.expires_at.getTime() > now.getTime() && s.state === 'active' && (s.profile === 'support' || s.profile === 'sre');
@@ -33,6 +33,7 @@ export async function authzContextOf(db: Kysely<IdentityDb>, actor: ActorContext
       subject_id: s ? binToUuid(s.agent_account_id) : actor.subject_id,
       tenant_id: s ? binToUuid(s.tenant_id) : undefined,
       support_session: Boolean(open),
+      read_only: Boolean(s?.read_only),
       roles: open && s ? [{ role: s.profile }] : [],
       version: 0,
     };

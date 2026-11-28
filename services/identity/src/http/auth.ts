@@ -17,7 +17,7 @@ import { parseWith, problemHandler } from './problem.ts';
  */
 export interface AuthService {
   requestOtp(input: { phone: string; name?: string | undefined; turnstileToken?: string | undefined; ip: string }): Promise<{ challenge_id: string; resend_after_seconds: number }>;
-  verifyOtp(input: { challengeId: string; code: string; surface: 'consumer_app' | 'consumer_web'; deviceName?: string | undefined; country?: string | undefined }): Promise<IssuedSession & { consumer_id: string; profile_stage: 1 | 2 }>;
+  verifyOtp(input: { challengeId: string; code: string; surface: 'consumer_app' | 'consumer_web'; deviceName?: string | undefined; country?: string | undefined; birthDate?: string | undefined }): Promise<IssuedSession & { consumer_id: string; profile_stage: 1 | 2 }>;
   delivery(challengeId: string): Promise<{ delivery_failures: number }>;
   refresh(refreshToken: string): Promise<IssuedSession>;
   deliveryStatus(ref: string, status: 'delivered' | 'failed'): Promise<void>;
@@ -84,7 +84,7 @@ export async function authRoutes(app: FastifyInstance, opts: AuthRoutesOptions):
 
   app.post('/v1/auth/otp/verify', async (req, reply) => {
     const b = parseWith(verifyBody, req.body, '/body');
-    const r = await opts.service.verifyOtp({ challengeId: b.challenge_id, code: b.code, surface: b.surface, deviceName: b.device_name, country: country(req) });
+    const r = await opts.service.verifyOtp({ challengeId: b.challenge_id, code: b.code, surface: b.surface, deviceName: b.device_name, country: country(req), birthDate: b.birth_date });
     void reply.header('cache-control', 'no-store');
     return authResult(r, now(), { consumer_id: r.consumer_id, profile_stage: r.profile_stage, requires_birth_date: false, tenants: [] });
   });

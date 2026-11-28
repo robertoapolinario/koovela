@@ -50,6 +50,7 @@ actions:
   consumer.profile.read: { spec: '003', scope: self, cells: { consumer: allow_scoped } }
   consumer.profile.update: { spec: '003', scope: self, cells: { consumer: allow_scoped } }
   consumer.account.delete: { spec: '003', scope: self, cells: { consumer: allow_scoped } }
+  consumer.phone.change: { spec: '003', scope: self, cells: { consumer: allow_scoped } }
   self.sessions.list:
     spec: '003'
     scope: self
@@ -79,7 +80,8 @@ actions:
   platform_admin.me: { spec: '003', scope: self, description: 'Perfil da conta em uso (menu do back-office)', cells: { support: allow_scoped, finance_ops: allow_scoped, growth: allow_scoped, sre: allow_scoped } }
   platform_admin.create: { spec: '003', scope: platform, sensitive: true, audit: true, cells: { sre: allow } }
   platform_admin.deactivate: { spec: '003', scope: platform, sensitive: true, audit: true, cells: { sre: allow } }
-  support_session.open: { spec: '003', scope: platform, audit: true, description: 'DF 7 — Impersonar tenant', cells: { support: allow, sre: allow } }
+  support_session.open: { spec: '003', scope: platform, sensitive: true, audit: true, description: 'DF 7 — Impersonar tenant (G05: confirmar com segundo fator)', cells: { support: allow, sre: allow } }
+  support_session.end_by_agent: { spec: '003', scope: platform, audit: true, cells: { support: allow, sre: allow } }
   support_session.banner:
     spec: '003'
     scope: network

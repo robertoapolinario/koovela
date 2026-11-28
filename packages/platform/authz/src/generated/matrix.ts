@@ -200,6 +200,13 @@ export const matrix: Matrix = {
         "consumer": "allow_scoped"
       }
     },
+    "consumer.phone.change": {
+      "spec": "003",
+      "scope": "self",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
     "self.sessions.list": {
       "spec": "003",
       "scope": "self",
@@ -337,8 +344,18 @@ export const matrix: Matrix = {
     "support_session.open": {
       "spec": "003",
       "scope": "platform",
+      "sensitive": true,
       "audit": true,
-      "description": "DF 7 — Impersonar tenant",
+      "description": "DF 7 — Impersonar tenant (G05: confirmar com segundo fator)",
+      "cells": {
+        "support": "allow",
+        "sre": "allow"
+      }
+    },
+    "support_session.end_by_agent": {
+      "spec": "003",
+      "scope": "platform",
+      "audit": true,
       "cells": {
         "support": "allow",
         "sre": "allow"
@@ -599,6 +616,7 @@ export type ActionId =
   | 'consumer.profile.read'
   | 'consumer.profile.update'
   | 'consumer.account.delete'
+  | 'consumer.phone.change'
   | 'self.sessions.list'
   | 'self.sessions.revoke'
   | 'session.step_up'
@@ -613,6 +631,7 @@ export type ActionId =
   | 'platform_admin.create'
   | 'platform_admin.deactivate'
   | 'support_session.open'
+  | 'support_session.end_by_agent'
   | 'support_session.banner'
   | 'support_session.list_for_tenant'
   | 'support_session.end_by_tenant'

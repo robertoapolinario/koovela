@@ -47,6 +47,7 @@ export interface IdentityDb {
     ip_trunc: string;
     created_at: Generated<Date>;
   };
+  identity_suspended_tenant: { tenant_id: Buffer; since: Date };
   identity_mfa_challenge: {
     challenge_id: Buffer;
     account_id: Buffer | null;

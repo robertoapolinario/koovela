@@ -11,6 +11,13 @@ import { consumerRoutes } from './http/consumer.ts';
 import { gatewayInternalRoutes } from './http/gateway-internal.ts';
 import { staffRoutes } from './http/staff.ts';
 import { platformAdminRoutes } from './http/platform-admins.ts';
+import { supportRoutes } from './http/support.ts';
+import { meRoutes } from './http/me.ts';
+import { mySessions, revokeMine } from './sessions/mine.ts';
+import { deleteAccount, requestDeletionOtp, type FutureAppointments } from './consumer/deletion.ts';
+import { confirmPhoneChange, startPhoneChange } from './consumer/phone-change.ts';
+import { truncateIp } from './otp/request.ts';
+import { endByAgent, endByTenant, listForAgent, listForTenant, openSupportSession, type SupportDeps } from './support-sessions/sessions.ts';
 import { activatePlatformAdmin, createPlatformAdmin, deactivatePlatformAdmin, listPlatformAdmins } from './platform-admins/admins.ts';
 import { confirmTotpEnrollment, login, mfa, passkeyOptions, passkeyVerify, startTotpEnrollment, stepUp, switchTenant, type StaffAuthDeps } from './staff/auth.ts';
 import type { BreachCheck } from './staff/password.ts';
@@ -44,6 +51,8 @@ export interface IdentityPluginOptions {
   /** Credencial do gateway (aceitar `X-Koovela-Actor`). Padrão: GATEWAY_SERVICE_TOKEN. */
   readonly gatewayToken?: string;
   readonly otpMinDurationMs?: number;
+  /** Agendamentos futuros (projeção da 009); padrão: nenhum. */
+  readonly appointments?: FutureAppointments;
   readonly rp?: RelyingParty;
   readonly breached?: BreachCheck;
   /** Apaga chaves do cache de autorização (Redis do gateway). Padrão: Redis da configuração. */
@@ -130,6 +139,39 @@ export const identityPlugin = fp(
         deactivate: async (actor, accountId) => deactivatePlatformAdmin(await adminDeps(), { accountId, actorAccountId: actor }),
         me: async (accountId) => (await listPlatformAdmins(await adminDeps())).find((a) => a.account_id === accountId && a.state === 'active'),
         activate: async (token, password) => activatePlatformAdmin(await adminDeps(), { token, password }),
+      },
+    });
+
+    // US5: sessão de suporte (T074).
+    const supportDeps = async (): Promise<SupportDeps> => ({ ...(await teamDeps()), key: keys()[0] as SigningKey });
+    await app.register(supportRoutes, {
+      gatewayToken: () => opts.gatewayToken ?? gatewayTokenFromConfig(),
+      service: {
+        open: async (agent, i) => openSupportSession(await supportDeps(), { agentAccountId: agent, ...i }),
+        listOwn: async (agent) => listForAgent(await supportDeps(), agent),
+        endByAgent: async (agent, id) => endByAgent(await supportDeps(), { agentAccountId: agent, supportSessionId: id }),
+        listForTenant: async (tenantId) => listForTenant(await supportDeps(), tenantId),
+        active: async (tenantId) => (await listForTenant(await supportDeps(), tenantId, { activeOnly: true }))[0] ?? null,
+        endByTenant: async (tenantId, id) => endByTenant(await supportDeps(), { tenantId, supportSessionId: id }),
+      },
+    });
+
+    // US8: aparelhos conectados, exclusão da conta e troca de número (T081).
+    await app.register(meRoutes, {
+      gatewayToken: () => opts.gatewayToken ?? gatewayTokenFromConfig(),
+      service: {
+        sessions: (actor) => mySessions(opts.db, actor),
+        revoke: (actor, id) => revokeMine({ db: opts.db, revoked: revoked() }, actor, id),
+        deletionOtp: async (consumerId, ip) => {
+          limits ??= limitsFromConfig();
+          return requestDeletionOtp({ db: opts.db, crypto: await crypto(), revoked: revoked(), limits }, consumerId, truncateIp(ip), ip);
+        },
+        deleteAccount: async (consumerId, i) => deleteAccount({ db: opts.db, crypto: await crypto(), revoked: revoked(), ...(opts.appointments ? { appointments: opts.appointments } : {}) }, { consumerId, ...i }),
+        startPhoneChange: async (consumerId, i) => {
+          limits ??= limitsFromConfig();
+          return startPhoneChange({ db: opts.db, crypto: await crypto(), limits }, { consumerId, newPhone: i.newPhone, ipTrunc: truncateIp(i.ip), ip: i.ip });
+        },
+        confirmPhoneChange: async (consumerId, i) => confirmPhoneChange({ db: opts.db, crypto: await crypto() }, { consumerId, ...i }),
       },
     });
 
