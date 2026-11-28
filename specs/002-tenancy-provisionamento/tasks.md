@@ -40,30 +40,30 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 ### Testes da fundação (escrever primeiro; devem falhar)
 
-- [ ] T006 [P] Teste do nome do schema: `t_<hex32>` derivado só do UUIDv7, sem slug ou nome e ≤ 64 caracteres (`data-model.md` `tenant.schema_name`; REQ-TEN-002), em `packages/platform/tenancy/src/schema-name.test.ts`.
-- [ ] T007 [P] Teste do `TenantContext` e de `db.forTenant()` em `packages/platform/tenancy/src/resolver.test.ts`:
+- [X] T006 [P] Teste do nome do schema: `t_<hex32>` derivado só do UUIDv7, sem slug ou nome e ≤ 64 caracteres (`data-model.md` `tenant.schema_name`; REQ-TEN-002), em `packages/platform/tenancy/src/schema-name.test.ts`.
+- [X] T007 [P] Teste do `TenantContext` e de `db.forTenant()` em `packages/platform/tenancy/src/resolver.test.ts`:
   - sem contexto → `tenancy.context_missing` (REQ-TEN-041);
   - com contexto → Kysely com `withSchema('t_…')` e pool por domínio;
   - propagação por chamada entre domínios e por mensagem AMQP (REQ-TEN-042).
-- [ ] T008 [P] Teste dos helpers `redisKey`, `lockKey`, cabeçalho AMQP, chave de objeto e logger, todos com o tenant aplicado automaticamente (REQ-TEN-043), em `packages/platform/tenancy/src/prefixes.test.ts`.
-- [ ] T009 [P] Teste das regras de lint em `packages/eslint-config/rules/__tests__/tenancy-rules.test.ts`: importar `mysql2`, o driver `kysely` ou usar `withSchema`/`sql.raw` com nome de schema fora de `packages/platform` falha; chamar o cliente Redis ou o publicador sem helper falha (REQ-TEN-040/043).
-- [ ] T010 [P] Teste do núcleo do executor em `infra/migrations/src/__tests__/migration-shape.test.ts`:
+- [X] T008 [P] Teste dos helpers `redisKey`, `lockKey`, cabeçalho AMQP, chave de objeto e logger, todos com o tenant aplicado automaticamente (REQ-TEN-043), em `packages/platform/tenancy/src/prefixes.test.ts`.
+- [X] T009 [P] Teste das regras de lint em `packages/eslint-config/rules/__tests__/tenancy-rules.test.ts`: importar `mysql2`, o driver `kysely` ou usar `withSchema`/`sql.raw` com nome de schema fora de `packages/platform` falha; chamar o cliente Redis ou o publicador sem helper falha (REQ-TEN-040/043).
+- [X] T010 [P] Teste do núcleo do executor em `infra/migrations/src/__tests__/migration-shape.test.ts`:
   - migração sem `down` é rejeitada (REQ-TEN-031);
   - `phase` fora de `expand`/`migrate`/`contract` é rejeitada;
   - checksum alterado é detectado;
   - SQL de um domínio que toca tabela de outro prefixo é rejeitado (research R2; REQ-TEN-003).
-- [ ] T011 [P] Teste do gerador de tenants sintéticos em `packages/testing/tenants/src/generator.test.ts`: semente fixa gera os mesmos `tenant_id`, e todos têm `synthetic = true` (`data-model.md` `tenant.synthetic`; REQ-TEN-060).
+- [X] T011 [P] Teste do gerador de tenants sintéticos em `packages/testing/tenants/src/generator.test.ts`: semente fixa gera os mesmos `tenant_id`, e todos têm `synthetic = true` (`data-model.md` `tenant.synthetic`; REQ-TEN-060).
 
 ### Implementação da fundação
 
-- [ ] T012 Implementar `packages/platform/tenancy/src/schema-name.ts` (`schemaNameFor(tenantId)` e `parseSchemaName`) conforme `data-model.md` `tenant.schema_name`.
-- [ ] T013 Implementar o `TenantContext` em `packages/platform/tenancy/src/context.ts`, sobre o AsyncLocalStorage reservado em `packages/platform/tenant-context`, com `runWithTenant`, `currentTenant` e propagação em headers HTTP internos e no envelope AMQP.
-- [ ] T014 Implementar `db.forTenant()` e `db.global(space)` em `packages/platform/tenancy/src/resolver.ts`: um pool por domínio com a credencial `svc_<domínio>`, `withSchema` aplicado só aqui e erro `tenancy.context_missing`.
-- [ ] T015 [P] Implementar os helpers em `packages/platform/tenancy/src/prefixes.ts` e ligá-los no logger (`packages/platform/logger`) e no publicador da 001: `redisKey` → `t:{tenant_id}:…`, `lockKey`, cabeçalho AMQP `x-tenant-id` e objetos `tenants/{tenant_id}/…`.
-- [ ] T016 [P] Implementar as regras `no-raw-db-connection`, `no-schema-literal` e `no-unprefixed-cache` em `packages/eslint-config/rules/` e ligá-las na config base, com exceção só para `packages/platform/**`.
-- [ ] T017 Implementar o núcleo de `@koovela/migrator` em `infra/migrations/src/`: carga de `services/*/migrations/NNNN_*.ts` com `phase`/`up`/`down`/`checksum` (`phase` ∈ `expand`/`migrate`/`contract`, gravada em `data-model.md` `tenant_domain_version.phase`), validação de forma, verificação estática de prefixo de tabela, `space` declarado por migração (`tenant`, o padrão, ou um espaço global: as do `tenancy` desta spec usam `koovela_platform`, no lugar do `koovela_<domínio>` da 001), tabela `_migrations` por schema (`data-model.md` §2 `_migrations`) e aplicação com o usuário `koovela_migrator`.
-- [ ] T018 Implementar a verificação de DDL em `infra/migrations/src/ddl-guard.ts`: em `expand` e `contract`, aceitar só `ALGORITHM=INSTANT` ou `INPLACE, LOCK=NONE`; cópia de dados só em `migrate`, em lotes (REQ-TEN-032).
-- [ ] T019 Criar as migrações de `koovela_platform` do `tenancy` em `services/tenancy/migrations/0001_platform_registry.ts`, com o nome físico prefixado por `tenancy_` (`data-model.md` §1):
+- [X] T012 Implementar `packages/platform/tenancy/src/schema-name.ts` (`schemaNameFor(tenantId)` e `parseSchemaName`) conforme `data-model.md` `tenant.schema_name`.
+- [X] T013 Implementar o `TenantContext` em `packages/platform/tenancy/src/context.ts`, sobre o AsyncLocalStorage reservado em `packages/platform/tenant-context`, com `runWithTenant`, `currentTenant` e propagação em headers HTTP internos e no envelope AMQP.
+- [X] T014 Implementar `db.forTenant()` e `db.global(space)` em `packages/platform/tenancy/src/resolver.ts`: um pool por domínio com a credencial `svc_<domínio>`, `withSchema` aplicado só aqui e erro `tenancy.context_missing`.
+- [X] T015 [P] Implementar os helpers em `packages/platform/tenancy/src/prefixes.ts` e ligá-los no logger (`packages/platform/logger`) e no publicador da 001: `redisKey` → `t:{tenant_id}:…`, `lockKey`, cabeçalho AMQP `x-tenant-id` e objetos `tenants/{tenant_id}/…`.
+- [X] T016 [P] Implementar as regras `no-raw-db-connection`, `no-schema-literal` e `no-unprefixed-cache` em `packages/eslint-config/rules/` e ligá-las na config base, com exceção só para `packages/platform/**`.
+- [X] T017 Implementar o núcleo de `@koovela/migrator` (o pacote `@koovela/migrations` da 001, estendido para não haver dois executores; REQ-TEN-030) em `infra/migrations/src/`: carga de `services/*/migrations/NNNN_*.ts` com `phase`/`up`/`down`/`checksum` (`phase` ∈ `expand`/`migrate`/`contract`, gravada em `data-model.md` `tenant_domain_version.phase`), validação de forma, verificação estática de prefixo de tabela, `space` declarado por migração (`tenant`, o padrão, ou um espaço global: as do `tenancy` desta spec usam `koovela_platform`, no lugar do `koovela_<domínio>` da 001), tabela `_migrations` por schema (`data-model.md` §2 `_migrations`) e aplicação com o usuário `koovela_migrator`.
+- [X] T018 Implementar a verificação de DDL em `infra/migrations/src/ddl-guard.ts`: em `expand` e `contract`, aceitar só `ALGORITHM=INSTANT` ou `INPLACE, LOCK=NONE`; cópia de dados só em `migrate`, em lotes (REQ-TEN-032).
+- [X] T019 Criar as migrações de `koovela_platform` do `tenancy` em `services/tenancy/migrations/0001_platform_registry.ts`, com o nome físico prefixado por `tenancy_` (`data-model.md` §1):
   - `tenant`, com o CHECK de `data-model.md` `tenant.state`;
   - `tenant_suspension`, com o CHECK de `data-model.md` `tenant_suspension.reason` e índice único parcial para um motivo aberto por (`tenant_id`, `reason`, `source`) (`data-model.md` `tenant_suspension.ended_at`);
   - `tenant_domain_version`;
@@ -71,13 +71,13 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
   - `provisioning_request`, com UNIQUE em `data-model.md` `provisioning_request.idempotency_key`;
   - `migration_run`, com índice único parcial para uma `running` por ambiente (`data-model.md` `migration_run.status`);
   - `migration_tenant_result`, `global_space`, `tenant_restore`, `ops_action_log` (append-only) e a outbox (`tenancy_outbox` e `tenancy_inbox`, por `@koovela/platform-outbox`).
-- [ ] T020 Implementar o gerador de grants em `infra/migrations/src/grants.ts`: roles `r_<domínio>`, DML por tabela em cada `t_x` e só `INSERT`/`SELECT` nas tabelas append-only, conforme `data-model.md` §4 e research R3, também em `koovela_platform`: o grant da 001 no schema inteiro (`provisionDomain` em `infra/migrations/src/runner.ts`) passa a ser por tabela, para o `platform` não alcançar as tabelas `tenancy_*` (REQ-TEN-004).
-- [ ] T021 Implementar a máquina de estados em `services/tenancy/src/lifecycle/state-machine.ts`:
+- [X] T020 Implementar o gerador de grants em `infra/migrations/src/grants.ts`: roles `r_<domínio>`, DML por tabela em cada `t_x` e só `INSERT`/`SELECT` nas tabelas append-only, conforme `data-model.md` §4 e research R3, também em `koovela_platform`: o grant da 001 no schema inteiro (`provisionDomain` em `infra/migrations/src/runner.ts`) passa a ser por tabela, para o `platform` não alcançar as tabelas `tenancy_*` (REQ-TEN-004).
+- [X] T021 Implementar a máquina de estados em `services/tenancy/src/lifecycle/state-machine.ts`:
   - tabela de transições permitidas de `data-model.md` §3;
   - `transition()` que grava `tenant_state_transition` e o evento no outbox na mesma transação (REQ-TEN-011/012);
   - erro `tenancy.transition_not_allowed`.
-- [ ] T022 [P] Implementar o gerador determinístico em `packages/testing/tenants/src/generator.ts`, com semente fixa, `synthetic = true` (`data-model.md` `tenant.synthetic`) e helper `seedTenants(n)` que provisiona pelo executor (REQ-TEN-060).
-- [ ] T023 Criar os subcomandos base `tenant` e `migrate` no CLI em `tools/koovela-cli/src/commands/{tenant,migrate}.ts`, com `--help` e conexão ao `core` por credencial de serviço.
+- [X] T022 [P] Implementar o gerador determinístico em `packages/testing/tenants/src/generator.ts`, com semente fixa, `synthetic = true` (`data-model.md` `tenant.synthetic`) e helper `seedTenants(n)` que provisiona pelo executor (REQ-TEN-060).
+- [X] T023 Criar os subcomandos base `tenant` e `migrate` no CLI em `tools/koovela-cli/src/commands/{tenant,migrate}.ts`, com `--help` e conexão ao `core` por credencial de serviço (cliente em `commands/core-client.ts`; a credencial de serviço é definida com a API interna na T032).
 
 **Checkpoint**: resolvedor e executor testados; registro criado; tenants sintéticos podem ser gerados.
 
