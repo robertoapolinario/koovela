@@ -41,6 +41,7 @@ actions:
   internal.identity.jwks: { spec: '003', scope: internal, cells: {} }
   internal.identity.authz_context: { spec: '003', scope: internal, cells: {} }
   internal.identity.privileged_action: { spec: '003', scope: internal, cells: {} }
+  internal.identity.owner_invite: { spec: '003', scope: internal, audit: true, description: 'Primeiro Proprietário (CLI do SRE)', cells: {} }
   internal.identity.consumer.pre_register: { spec: '003', scope: internal, description: 'Pré-cadastro pela equipe (spec 009)', cells: {} }
 
   # ---------------------------------------------------------------- 003 · conta própria
@@ -65,6 +66,7 @@ actions:
     cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow_scoped }
 
   # ---------------------------------------------------------------- 003 · equipe (REQ-IDN-024/025/032)
+  team.view: { spec: '003', scope: network, description: 'Lista da equipe e convites', cells: { owner: allow } }
   team.invite: { spec: '003', scope: network, sensitive: true, audit: true, cells: { owner: allow } }
   team.update_role: { spec: '003', scope: network, sensitive: true, audit: true, cells: { owner: allow } }
   team.remove: { spec: '003', scope: network, sensitive: true, audit: true, cells: { owner: allow } }

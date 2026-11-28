@@ -28,6 +28,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/internal/identity/owners",
+    "action": "internal.identity.owner_invite"
+  },
+  {
+    "method": "POST",
     "path": "/v1/auth/otp/request",
     "action": "public.otp.request"
   },
@@ -54,6 +59,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   {
     "method": "POST",
     "path": "/v1/auth/staff/mfa",
+    "action": "public.staff.mfa"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/staff/mfa/totp/enroll",
+    "action": "public.staff.mfa"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/staff/mfa/totp/confirm",
     "action": "public.staff.mfa"
   },
   {
@@ -110,6 +125,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/consumer/me/deletion",
     "action": "consumer.account.delete"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/team",
+    "action": "team.view"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/tenant/team/invitations/{invitation_id}",
+    "action": "team.invite"
   },
   {
     "method": "POST",

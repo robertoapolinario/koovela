@@ -47,6 +47,19 @@ export interface IdentityDb {
     ip_trunc: string;
     created_at: Generated<Date>;
   };
+  identity_mfa_challenge: {
+    challenge_id: Buffer;
+    account_id: Buffer | null;
+    purpose: 'login' | 'enroll' | 'step_up';
+    surface: Surface;
+    session_id: Buffer | null;
+    webauthn_challenge: string | null;
+    pending_totp_secret: Sealed | null;
+    attempts: Generated<number>;
+    expires_at: Date;
+    used_at: Date | null;
+    created_at: Generated<Date>;
+  };
   identity_email_verification: { token_hash: Buffer; subject_kind: 'consumer' | 'staff'; subject_id: Buffer; email_hmac: Buffer; expires_at: Date; used_at: Date | null; created_at: Generated<Date> };
   identity_erasure_request: { request_id: Buffer; consumer_id: Buffer; requested_at: Date; state: 'registered' | 'in_progress' | 'done'; channel: 'app' | 'web' };
   identity_person: { person_id: Buffer; display_name: Sealed; created_at: Generated<Date> };
@@ -59,6 +72,8 @@ export interface IdentityDb {
     password_hash: string | null;
     mfa_totp_secret: Sealed | null;
     mfa_enrolled_at: Date | null;
+    /** Último passo TOTP aceito (contra reutilização do mesmo código). */
+    mfa_totp_last_step: number | null;
     failed_logins: Generated<number>;
     locked_until: Date | null;
     state: StaffState;
@@ -174,5 +189,13 @@ export const PII_COLUMNS = {
   identity_otp_challenge: ['phone', 'pending_name'],
   identity_person: ['display_name'],
   identity_staff_account: ['email', 'mfa_totp_secret'],
+  identity_mfa_challenge: ['pending_totp_secret'],
   identity_invitation: ['email'],
 } as const;
+
+/** Coluna JSON de lista (o driver pode devolver texto ou já o array). */
+export function jsonList(v: unknown): string[] | null {
+  if (v === null || v === undefined) return null;
+  const parsed = typeof v === 'string' ? (JSON.parse(v) as unknown) : v;
+  return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : null;
+}

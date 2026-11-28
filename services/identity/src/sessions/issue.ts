@@ -19,6 +19,8 @@ export interface IssueInput {
   readonly country?: string | undefined;
   /** Instante do segundo fator (equipe e Gestão). */
   readonly mfaAt?: Date | undefined;
+  /** Última autenticação (troca de tenant mantém a anterior). Padrão: agora. */
+  readonly authTime?: Date | undefined;
   readonly now?: Date | undefined;
 }
 
@@ -47,7 +49,7 @@ export async function issueSessionIn(trx: Transaction<IdentityDb> | Kysely<Ident
       surface: input.surface,
       device_name: input.deviceName?.slice(0, 64) ?? null,
       country: input.country && /^[A-Z]{2}$/.test(input.country) ? input.country : null,
-      auth_time: now,
+      auth_time: input.authTime ?? now,
       mfa_at: input.mfaAt ?? null,
       last_used_at: now,
       idle_expires_at: idleExpiresAt(input.surface, now),
@@ -58,7 +60,7 @@ export async function issueSessionIn(trx: Transaction<IdentityDb> | Kysely<Ident
   await trx.insertInto('identity_refresh_token').values({ token_hash: refresh.hash, session_id: uuidToBin(sessionId), family_id: uuidToBin(sessionId), issued_at: now, rotated_at: null, replaced_by: null }).execute();
   const access = await signAccess(
     key,
-    { sub: input.subjectId, sid: sessionId, kind: input.subjectKind, tid: input.activeTenantId, ss_id: input.supportSessionId, auth_time: Math.floor(now.getTime() / 1000) },
+    { sub: input.subjectId, sid: sessionId, kind: input.subjectKind, tid: input.activeTenantId, ss_id: input.supportSessionId, auth_time: Math.floor((input.authTime ?? now).getTime() / 1000) },
     { now },
   );
   return {

@@ -63,6 +63,25 @@ paths:
       responses:
         '201': { description: Registrado }
         '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/owners:
+    post:
+      operationId: inviteTenantOwner
+      x-koovela-action: internal.identity.owner_invite
+      summary: Convite do primeiro Proprietário (CLI staff create-owner, perfil SRE; credencial de serviço)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant_id, email]
+              properties:
+                tenant_id: { type: string, format: uuid }
+                email: { type: string, format: email }
+      responses:
+        '201': { description: 'Convite de Proprietário enviado por e-mail (7 dias)' }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/auth/otp/request:
     post:
       operationId: requestOtp
@@ -182,10 +201,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [mfa_challenge_id, methods]
+                required: [mfa_challenge_id, methods, enrollment_required]
                 properties:
                   mfa_challenge_id: { type: string, format: uuid }
                   methods: { type: array, items: { type: string, enum: [totp, passkey, recovery_code] } }
+                  enrollment_required: { type: boolean, description: Sem segundo fator cadastrado; o desafio serve para cadastrá-lo }
         '401': { $ref: '#/components/responses/Problem' }
         '423': { $ref: '#/components/responses/Problem' }
   /v1/auth/staff/mfa:
@@ -210,24 +230,113 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AuthResult' }
           description: Autenticado; se houver vários tenants, `tenants` lista as opções
+        '400': { $ref: '#/components/responses/Problem' }
+  /v1/auth/staff/mfa/totp/enroll:
+    post:
+      operationId: startTotpEnrollment
+      x-koovela-action: public.staff.mfa
+      summary: Começa o cadastro do TOTP (desafio de cadastro do login ou do aceite de convite)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mfa_challenge_id]
+              properties:
+                mfa_challenge_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Segredo e URI otpauth para o QR; vale até a confirmação
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [secret, otpauth_uri]
+                properties:
+                  secret: { type: string }
+                  otpauth_uri: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+  /v1/auth/staff/mfa/totp/confirm:
+    post:
+      operationId: confirmTotpEnrollment
+      x-koovela-action: public.staff.mfa
+      summary: Confirma o TOTP com um código; devolve a sessão e os 10 códigos de recuperação (mostrados uma vez)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mfa_challenge_id, code]
+              properties:
+                mfa_challenge_id: { type: string, format: uuid }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+          description: Segundo fator cadastrado
+        '400': { $ref: '#/components/responses/Problem' }
   /v1/auth/passkey/options:
     post:
       operationId: passkeyOptions
       x-koovela-action: public.passkey.options
       security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, surface]
+              properties:
+                purpose: { type: string, enum: [register, authenticate] }
+                mfa_challenge_id: { type: string, format: uuid, description: Só no registro (desafio de cadastro) }
+                surface: { type: string, enum: [tenant_web, pro_app, admin_web] }
       responses:
-        '200': { description: Opções WebAuthn (registro ou autenticação) }
+        '200':
+          description: Opções WebAuthn (registro ou autenticação) e o desafio a devolver na verificação
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfa_challenge_id, options]
+                properties:
+                  mfa_challenge_id: { type: string, format: uuid }
+                  options: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
   /v1/auth/passkey/verify:
     post:
       operationId: passkeyVerify
       x-koovela-action: public.passkey.verify
       security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mfa_challenge_id]
+              properties:
+                mfa_challenge_id: { type: string, format: uuid }
+                registration: { type: object, description: Resposta do navigator.credentials.create }
+                authentication: { type: object, description: Resposta do navigator.credentials.get }
+                name: { type: string, maxLength: 64 }
       responses:
         '200':
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AuthResult' }
           description: Passkey vale como os dois fatores
+        '400': { $ref: '#/components/responses/Problem' }
   /v1/auth/refresh:
     post:
       operationId: refreshSession
@@ -255,8 +364,25 @@ paths:
       operationId: stepUp
       x-koovela-action: session.step_up
       summary: Reautenticação com segundo fator para ações sensíveis (≤ 5 min)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [method, code]
+              properties:
+                method: { type: string, enum: [totp, recovery_code] }
+                code: { type: string }
       responses:
-        '200': { description: auth_time renovado }
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+          description: Nova credencial com auth_time renovado; a anterior cai
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/auth/switch-tenant:
     post:
       operationId: switchTenant
@@ -389,6 +515,53 @@ paths:
       responses:
         '202': { description: Conta desativada; pedido de eliminação registrado (spec 022) }
         '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/team:
+    get:
+      operationId: listTeam
+      x-koovela-action: team.view
+      summary: Equipe do tenant ativo e convites, com quem aceitou e quando
+      responses:
+        '200':
+          description: Membros e convites
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members, invitations]
+                properties:
+                  members:
+                    type: array
+                    items:
+                      type: object
+                      required: [membership_id, person_id, display_name, role, branch_ids, grants]
+                      properties:
+                        membership_id: { type: string, format: uuid }
+                        person_id: { type: string, format: uuid }
+                        display_name: { type: string }
+                        role: { type: string, enum: [owner, manager, receptionist, professional] }
+                        branch_ids: { type: array, items: { type: string } }
+                        grants: { type: array, items: { type: string } }
+                  invitations:
+                    type: array
+                    items:
+                      type: object
+                      required: [invitation_id, email, role, state, expires_at, accepted_by, accepted_at]
+                      properties:
+                        invitation_id: { type: string, format: uuid }
+                        email: { type: string }
+                        role: { type: string, enum: [owner, manager, receptionist, professional] }
+                        state: { type: string, enum: [pending, accepted, expired, revoked] }
+                        expires_at: { type: string, format: date-time }
+                        accepted_by: { type: [string, 'null'] }
+                        accepted_at: { type: [string, 'null'], format: date-time }
+  /v1/tenant/team/invitations/{invitation_id}:
+    delete:
+      operationId: revokeInvitation
+      x-koovela-action: team.invite
+      parameters: [ { name: invitation_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Convite pendente revogado }
+        '404': { $ref: '#/components/responses/Problem' }
   /v1/tenant/team/invitations:
     post:
       operationId: inviteTeamMember
@@ -406,7 +579,17 @@ paths:
                 role: { type: string, enum: [manager, receptionist, professional, owner] }
                 branch_ids: { type: array, items: { type: string, format: uuid } }
       responses:
-        '201': { description: 'Convite enviado, válido por 7 dias' }
+        '201':
+          description: 'Convite enviado, válido por 7 dias'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitation_id, expires_at]
+                properties:
+                  invitation_id: { type: string, format: uuid }
+                  expires_at: { type: string, format: date-time }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/tenant/team/members/{membership_id}:
     patch:
       operationId: updateTeamMember
@@ -424,6 +607,8 @@ paths:
                 grants: { type: array, items: { type: string, enum: [manager.billing.view, manager.loyalty.configure, manager.care_note.read] } }
       responses:
         '200': { description: Vale na próxima requisição }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
     delete:
       operationId: removeTeamMember
       x-koovela-action: team.remove
@@ -444,8 +629,32 @@ paths:
       x-koovela-action: public.invitation.accept
       security: []
       parameters: [ { name: token, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                display_name: { type: string, maxLength: 120, description: Só para conta nova }
+                password: { type: string, minLength: 12, maxLength: 128, description: Só para conta nova }
+                surface: { type: string, enum: [tenant_web, pro_app] }
       responses:
-        '200': { description: Vínculo criado após credencial e segundo fator }
+        '200':
+          description: 'Vínculo criado. Conta nova: cadastrar o segundo fator com mfa_challenge_id. Conta existente: entrar normalmente'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenant_id, enrollment_required]
+                properties:
+                  tenant_id: { type: string, format: uuid }
+                  mfa_challenge_id: { type: string, format: uuid }
+                  enrollment_required: { type: boolean }
+        '400': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/tenant/support-sessions:
     get:
       operationId: listTenantSupportSessions
@@ -523,7 +732,8 @@ components:
         identity.stage2_required,
         identity.login_failed, identity.account_locked, identity.mfa_required,
         identity.step_up_required, identity.refresh_reused, identity.last_owner,
-        identity.invitation_expired, authz.forbidden
+        identity.invitation_expired, identity.mfa_invalid, identity.password_weak,
+        identity.password_breached, identity.role_exists, identity.branch_required, authz.forbidden
       content:
         application/problem+json:
           schema: { $ref: '../../001-fundacao-plataforma/contracts/problem-details.schema.json' }
@@ -551,6 +761,7 @@ components:
               roles: { type: array, items: { type: string } }
         profile_stage: { type: integer, enum: [1, 2] }
         requires_birth_date: { type: boolean }
+        recovery_codes: { type: array, items: { type: string }, description: 'Só ao cadastrar o segundo fator; mostrados uma vez' }
     ConsumerProfile:
       type: object
       required: [consumer_id, name, phone_masked, profile_stage]

@@ -1,15 +1,20 @@
-import type { Kysely } from 'kysely';
-import type { EmailSender } from '@koovela/platform-email';
-import type { Envelope, Topology } from '@koovela/platform-outbox';
+import type { Kysely, Transaction } from 'kysely';
+import type { EmailMessage, EmailSender } from '@koovela/platform-email';
+import { createEnvelope, enqueue, newId, type Envelope, type Topology } from '@koovela/platform-outbox';
 import type { IdentityCrypto } from '../crypto.ts';
 import type { IdentityDb } from '../db.ts';
+import { DOMAIN } from '../domain.ts';
 import { EMAIL_EXCHANGE, EMAIL_SEND_EVENT, EMAIL_TO_AAD, EMAIL_TOKEN_AAD } from './stage2.ts';
 
 /**
- * Envio do link de confirmação de e-mail no `workers` (spec 003, T035): fila `identity.email.send`
- * (com DLQ). O link abre a tela de confirmação da web do consumidor (W12) ou do painel (equipe).
+ * E-mails do `identity` no `workers` (spec 003, T035/T051/T053): fila `identity.email.send` (com
+ * DLQ). Confirmação de e-mail (link de 24 h), aviso de bloqueio e convite de equipe (link de 7 dias).
+ * Destinatário e token vão cifrados na fila; nada do conteúdo vai para log.
  */
-export const emailSendTopology: Topology = { exchange: EMAIL_EXCHANGE, queue: 'identity.email.send', bindings: [EMAIL_SEND_EVENT], dlq: 'identity.email.send.dlq' };
+export const EMAIL_NOTICE_EVENT = 'identity.email.notice_requested.v1';
+export const emailSendTopology: Topology = { exchange: EMAIL_EXCHANGE, queue: 'identity.email.send', bindings: [EMAIL_SEND_EVENT, EMAIL_NOTICE_EVENT], dlq: 'identity.email.send.dlq' };
+
+export type NoticeTemplate = 'lockout' | 'invitation';
 
 export interface EmailWorkerDeps {
   readonly crypto: (db: Kysely<IdentityDb>) => Promise<IdentityCrypto>;
@@ -21,16 +26,52 @@ export interface EmailWorkerDeps {
 export function confirmLink(base: string, token: string): string {
   return `${base.replace(/\/$/, '')}/confirmar-email?token=${encodeURIComponent(token)}`;
 }
+export function invitationLink(base: string, token: string): string {
+  return `${base.replace(/\/$/, '')}/convite?token=${encodeURIComponent(token)}`;
+}
+
+/** Pede um aviso por e-mail na mesma transação da mudança. */
+export async function requestNoticeIn(trx: Transaction<IdentityDb>, crypto: IdentityCrypto, input: { readonly template: NoticeTemplate; readonly to: string; readonly token?: string }): Promise<void> {
+  const env = createEnvelope({
+    event_type: EMAIL_NOTICE_EVENT,
+    data: { template: input.template, to_ciphertext: crypto.seal(EMAIL_TO_AAD, input.to), ...(input.token ? { token_ciphertext: crypto.seal(EMAIL_TOKEN_AAD, input.token) } : {}) },
+    correlation_id: newId(),
+    actor: { type: 'system', id: DOMAIN },
+    tenant_id: null,
+  });
+  await enqueue(trx, DOMAIN, EMAIL_EXCHANGE, env);
+}
+
+function compose(template: NoticeTemplate, link: string | undefined): Pick<EmailMessage, 'subject' | 'text'> {
+  if (template === 'lockout') {
+    return {
+      subject: 'Sua conta na Koovela foi bloqueada por 15 minutos',
+      text: 'Houve 10 tentativas seguidas de entrar com senha errada na sua conta da Koovela. Por segurança, o acesso ficou bloqueado por 15 minutos.\n\nSe não foi você, troque a senha assim que o bloqueio acabar e fale com o suporte.',
+    };
+  }
+  return {
+    subject: 'Você foi convidado para a equipe na Koovela',
+    text: `Você recebeu um convite para entrar na equipe de um estabelecimento na Koovela. Para aceitar, abra o link abaixo (vale por 7 dias e uma única vez):\n\n${link ?? ''}\n\nSe não esperava este convite, ignore esta mensagem.`,
+  };
+}
 
 export function emailSendConsumer(deps: EmailWorkerDeps) {
   return {
     topology: emailSendTopology,
     async handle(db: Kysely<IdentityDb>, env: Envelope): Promise<string> {
-      const d = env.data as { kind?: unknown; to_ciphertext?: unknown; token_ciphertext?: unknown };
-      if ((d.kind !== 'consumer' && d.kind !== 'staff') || typeof d.to_ciphertext !== 'string' || typeof d.token_ciphertext !== 'string') return 'ignored';
+      const d = env.data as { kind?: unknown; template?: unknown; to_ciphertext?: unknown; token_ciphertext?: unknown };
+      if (typeof d.to_ciphertext !== 'string') return 'ignored';
       const crypto = await deps.crypto(db);
       const to = crypto.open(EMAIL_TO_AAD, d.to_ciphertext);
-      const link = confirmLink(deps.links()[d.kind], crypto.open(EMAIL_TOKEN_AAD, d.token_ciphertext));
+      const token = typeof d.token_ciphertext === 'string' ? crypto.open(EMAIL_TOKEN_AAD, d.token_ciphertext) : undefined;
+      if (env.event_type === EMAIL_NOTICE_EVENT) {
+        if (d.template !== 'lockout' && d.template !== 'invitation') return 'ignored';
+        const link = d.template === 'invitation' && token ? invitationLink(deps.links().staff, token) : undefined;
+        await deps.email().send({ to, ...compose(d.template, link), ref: env.event_id });
+        return 'sent';
+      }
+      if ((d.kind !== 'consumer' && d.kind !== 'staff') || !token) return 'ignored';
+      const link = confirmLink(deps.links()[d.kind], token);
       await deps.email().send({
         to,
         subject: 'Confirme seu e-mail na Koovela',

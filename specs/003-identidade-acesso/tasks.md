@@ -205,17 +205,17 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T046 [P] [US3] Teste de contrato de `staffLogin`, `staffMfa`, `passkeyOptions`, `passkeyVerify`, `stepUp`, `switchTenant`, `inviteTeamMember`, `updateTeamMember`, `removeTeamMember` e `acceptInvitation` em `services/identity/src/http/staff.contract.test.ts`.
-- [ ] T047 [P] [US3] Teste de credenciais em `services/identity/src/staff/credentials.int.test.ts`:
+- [X] T046 [P] [US3] Teste de contrato de `staffLogin`, `staffMfa`, `passkeyOptions`, `passkeyVerify`, `stepUp`, `switchTenant`, `inviteTeamMember`, `updateTeamMember`, `removeTeamMember` e `acceptInvitation` em `services/identity/src/http/staff.contract.test.ts`.
+- [X] T047 [P] [US3] Teste de credenciais em `services/identity/src/staff/credentials.int.test.ts`:
   - senha com menos de 12 caracteres ou vazada (HIBP *range*, com lista local de fallback) é recusada;
   - argon2id;
   - 10 falhas → bloqueio de 15 min e e-mail (`data-model.md` `staff_account.failed_logins`, `staff_account.locked_until`; REQ-IDN-020/026).
-- [ ] T048 [P] [US3] Teste do segundo fator em `services/identity/src/staff/mfa.int.test.ts`:
+- [X] T048 [P] [US3] Teste do segundo fator em `services/identity/src/staff/mfa.int.test.ts`:
   - sem `mfa_enrolled_at` não há acesso a dados;
   - TOTP com janela ±1;
   - 10 códigos de recuperação de uso único;
   - passkey conta como dois fatores (`data-model.md` `staff_account.mfa_enrolled_at`, `recovery_code.used_at`; REQ-IDN-021/027, SC-006).
-- [ ] T049 [P] [US3] Teste da equipe em `services/identity/src/team/team.int.test.ts`:
+- [X] T049 [P] [US3] Teste da equipe em `services/identity/src/team/team.int.test.ts`:
   - convite de 7 dias e uso único (`data-model.md` `invitation.expires_at`, `invitation.state`);
   - remover o último Proprietário é recusado (REQ-IDN-025);
   - remover um papel encerra as sessões afetadas em ≤ 1 min (REQ-IDN-032, SC-007);
@@ -226,21 +226,23 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Implementation for User Story 3
 
-- [ ] T051 [US3] Implementar as contas de equipe em `services/identity/src/staff/{account,password,lockout}.ts`: e-mail confirmado, argon2id com parâmetros OWASP (`data-model.md` `staff_account.password_hash`, NULL só quando a conta usa apenas passkey), HIBP *range* com fallback e bloqueio (research R4).
-- [ ] T052 [US3] Implementar o segundo fator em `services/identity/src/staff/{totp,webauthn,recovery}.ts`: TOTP (`otplib`), passkey (`@simplewebauthn/server`) e 10 códigos de recuperação com argon2id (`data-model.md` `staff_account.mfa_totp_secret`, `webauthn_credential.sign_count`).
-- [ ] T053 [US3] Implementar convites, papéis e escopo em `services/identity/src/team/{invitations,memberships}.ts`:
+- [X] T051 [US3] Implementar as contas de equipe em `services/identity/src/staff/{account,password,lockout}.ts`: e-mail confirmado, argon2id com parâmetros OWASP (`data-model.md` `staff_account.password_hash`, NULL só quando a conta usa apenas passkey), HIBP *range* com fallback e bloqueio (research R4).
+- [X] T052 [US3] Implementar o segundo fator em `services/identity/src/staff/{totp,webauthn,recovery}.ts`: TOTP (`otplib`), passkey (`@simplewebauthn/server`) e 10 códigos de recuperação com argon2id (`data-model.md` `staff_account.mfa_totp_secret`, `webauthn_credential.sign_count`).
+- [X] T053 [US3] Implementar convites, papéis e escopo em `services/identity/src/team/{invitations,memberships}.ts`:
   - token de uso único guardado como hash;
   - verificação transacional do último Proprietário com `SELECT … FOR UPDATE`;
   - incremento de `tenant_membership.version`;
   - evento `identity.staff.changed`, que invalida o cache e revoga as sessões (research R10);
   - no aceite, cria a `person` global e a `staff_account` ou reaproveita as existentes do mesmo e-mail verificado (REQ-IDN-007), e grava `invitation.accepted_by_person_id` e `invitation.accepted_at`;
   - revogação das sessões de um membro pelo Proprietário, sem remover o papel (REQ-IDN-032).
-- [ ] T054 [US3] Implementar as rotas `/v1/auth/staff/*`, `/v1/auth/passkey/*`, `/v1/auth/step-up`, `/v1/auth/switch-tenant`, `/v1/tenant/team/*` (inclusive `DELETE /v1/tenant/team/members/{membership_id}/sessions`, ação `team.revoke_sessions`) e `/v1/invitations/{token}/accept` em `services/identity/src/http/staff.ts`.
-- [ ] T055 [US3] Implementar `pnpm koovela staff create-owner --tenant --email` em `tools/koovela-cli/src/commands/staff.ts`, criando `person`, `staff_account` e o vínculo `owner` pelo mesmo caminho do aceite de convite (REQ-IDN-007).
+- [X] T054 [US3] Implementar as rotas `/v1/auth/staff/*`, `/v1/auth/passkey/*`, `/v1/auth/step-up`, `/v1/auth/switch-tenant`, `/v1/tenant/team/*` (inclusive `DELETE /v1/tenant/team/members/{membership_id}/sessions`, ação `team.revoke_sessions`) e `/v1/invitations/{token}/accept` em `services/identity/src/http/staff.ts`.
+- [X] T055 [US3] Implementar `pnpm koovela staff create-owner --tenant --email` em `tools/koovela-cli/src/commands/staff.ts`, criando `person`, `staff_account` e o vínculo `owner` pelo mesmo caminho do aceite de convite (REQ-IDN-007).
 - [ ] T056 [P] [US3] Implementar as telas do `tenant-web`: entrar, segundo fator, recuperação e aceite de convite em `apps/tenant-web/src/routes/auth/`, e equipe e papéis (P15) em `apps/tenant-web/src/routes/equipe/`, com quem aceitou e quando, revogar convite pendente e "encerrar sessões" por membro. As telas sem protótipo seguem os componentes da 001.
 - [ ] T057 [P] [US3] Implementar entrar e segundo fator no `pro-mobile` em `apps/pro-mobile/app/(auth)/`, com passkey via `react-native-passkey` e refresh no `expo-secure-store`.
 
 **Checkpoint**: equipe entra com segundo fator e vê só o que o papel permite.
+
+> **Nota da implementação (2026-11-28, backend)**: entrada em duas etapas com desafio de segundo fator (`identity_mfa_challenge`, 5 min, até 5 tentativas; acrescentada ao data-model), TOTP com janela ±1 e sem reuso do passo (`staff_account.mfa_totp_last_step`), 10 códigos de recuperação com argon2id, passkey pelo `@simplewebauthn/server` (RP = domínio canônico do ambiente). Senha: argon2id OWASP e HIBP *range*, com fallback para as senhas de 12+ caracteres da lista NCSC das 100 mil mais usadas (só esse recorte, porque as menores já são recusadas; guardadas como SHA-1). Contrato ampliado (aditivo): cadastro do TOTP (`/v1/auth/staff/mfa/totp/{enroll,confirm}`), corpos de passkey e step-up, `GET /v1/tenant/team` (ação nova `team.view`), `DELETE /v1/tenant/team/invitations/{id}` e o corpo do aceite. O aceite cria a pessoa e a conta (e-mail confirmado pelo próprio link) e devolve o desafio de cadastro do segundo fator; e-mail com conta só ganha o vínculo. Troca de tenant e step-up emitem nova sessão e derrubam a anterior. Mudança de vínculo apaga o cache de autorização do gateway no Redis. `pnpm koovela staff create-owner` passa pela rota interna `POST /v1/internal/identity/owners` (credencial `IDENTITY_SERVICE_TOKEN`), que cria um convite de Proprietário: o mesmo caminho do aceite. Avisos por e-mail (bloqueio, convite) pela fila `identity.email.send`.
 
 ---
 

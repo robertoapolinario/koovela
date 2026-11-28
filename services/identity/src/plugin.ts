@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { globalKey } from '@koovela/platform-tenancy';
 import fp from 'fastify-plugin';
 import type { Kysely } from 'kysely';
 import { verifyOtpAndSignIn } from './consumer/stage1.ts';
@@ -8,6 +9,12 @@ import { authRoutes } from './http/auth.ts';
 import { internalRoutes } from './http/internal.ts';
 import { consumerRoutes } from './http/consumer.ts';
 import { gatewayInternalRoutes } from './http/gateway-internal.ts';
+import { staffRoutes } from './http/staff.ts';
+import { confirmTotpEnrollment, login, mfa, passkeyOptions, passkeyVerify, startTotpEnrollment, stepUp, switchTenant, type StaffAuthDeps } from './staff/auth.ts';
+import type { BreachCheck } from './staff/password.ts';
+import type { RelyingParty } from './staff/webauthn.ts';
+import { acceptInvitation, createInvitation, revokeInvitation, SYSTEM_INVITER } from './team/invitations.ts';
+import { listTeam, removeMember, revokeMemberSessions, updateMember, type TeamDeps } from './team/memberships.ts';
 import { authzContextOf } from './authz/context.ts';
 import { recordPrivileged } from './authz/privileged.ts';
 import { confirmEmail, getProfile, updateProfile } from './consumer/stage2.ts';
@@ -19,7 +26,7 @@ import { requestOtp } from './otp/request.ts';
 import { refreshSession } from './sessions/refresh.ts';
 import type { RevocationList } from './sessions/revoke.ts';
 import { jwksOf, type SigningKey } from './sessions/tokens.ts';
-import { cryptoFor, gatewayTokenFromConfig, limitsFromConfig, serviceTokenFromConfig, smsBudgetFromConfig, sharedRedis, signingKeysFromConfig, webhookSecretFromConfig } from './wiring.ts';
+import { breachFromConfig, cryptoFor, gatewayTokenFromConfig, rpFromConfig, limitsFromConfig, serviceTokenFromConfig, smsBudgetFromConfig, sharedRedis, signingKeysFromConfig, webhookSecretFromConfig } from './wiring.ts';
 
 export interface IdentityPluginOptions {
   /** Conexão do `identity` em `koovela_identity` (DomainModule.database, com o guarda de PII). */
@@ -35,6 +42,10 @@ export interface IdentityPluginOptions {
   /** Credencial do gateway (aceitar `X-Koovela-Actor`). Padrão: GATEWAY_SERVICE_TOKEN. */
   readonly gatewayToken?: string;
   readonly otpMinDurationMs?: number;
+  readonly rp?: RelyingParty;
+  readonly breached?: BreachCheck;
+  /** Apaga chaves do cache de autorização (Redis do gateway). Padrão: Redis da configuração. */
+  readonly dropCache?: (keys: string[]) => Promise<unknown>;
   /** Medidas do teto de SMS (T032); `false` nos testes que não as usam. Padrão: da configuração. */
   readonly smsBudget?: SmsBudgetSource | false;
 }
@@ -71,6 +82,42 @@ export const identityPlugin = fp(
       },
     });
 
+    // US3: equipe — entrada, segundo fator, troca de tenant, equipe e convites (T054).
+    const staffDeps = async (): Promise<StaffAuthDeps> => ({ db: opts.db, crypto: await crypto(), key: keys()[0] as SigningKey, rp: opts.rp ?? rpFromConfig(), revoked: revoked() });
+    const teamDeps = async (): Promise<TeamDeps> => ({
+      db: opts.db,
+      crypto: await crypto(),
+      revoked: revoked(),
+      dropCache:
+        opts.dropCache ??
+        (async (k) => {
+          for (const x of k) await sharedRedis().unlink(globalKey(x));
+        }),
+    });
+    const invDeps = async () => ({ db: opts.db, crypto: await crypto(), breached: opts.breached ?? breachFromConfig() });
+    await app.register(staffRoutes, {
+      gatewayToken: () => opts.gatewayToken ?? gatewayTokenFromConfig(),
+      service: {
+        login: async (i) => login(await staffDeps(), i),
+        mfa: async (i) => mfa(await staffDeps(), i),
+        startTotp: async (id) => startTotpEnrollment(await staffDeps(), id),
+        confirmTotp: async (id, code) => confirmTotpEnrollment(await staffDeps(), id, code),
+        passkeyOptions: async (i) => passkeyOptions(await staffDeps(), i),
+        passkeyVerify: async (i) => passkeyVerify(await staffDeps(), i as Parameters<typeof passkeyVerify>[1]),
+        stepUp: async (a, i) => stepUp(await staffDeps(), { sessionId: a.session_id, accountId: a.subject_id, method: i.method, code: i.code }),
+        switchTenant: async (a, tenantId) => switchTenant(await staffDeps(), { sessionId: a.session_id, accountId: a.subject_id, tenantId }),
+        team: async (tenantId) => listTeam(await teamDeps(), tenantId),
+        invite: async (a, i) => createInvitation(await invDeps(), { tenantId: a.tenant_id, email: i.email, role: i.role, branchIds: i.branchIds, invitedBy: a.subject_id }),
+        revokeInvitation: async (tenantId, invitationId) => revokeInvitation({ db: opts.db }, { tenantId, invitationId }),
+        updateMember: async (a, membershipId, patch) => updateMember(await teamDeps(), { tenantId: a.tenant_id, membershipId, patch, actorAccountId: a.subject_id }),
+        removeMember: async (a, membershipId) => removeMember(await teamDeps(), { tenantId: a.tenant_id, membershipId, actorAccountId: a.subject_id }),
+        revokeMemberSessions: async (tenantId, membershipId) => {
+          await revokeMemberSessions(await teamDeps(), { tenantId, membershipId });
+        },
+        accept: async (token, i) => acceptInvitation(await invDeps(), { token, displayName: i.displayName, password: i.password, ...(i.surface ? { surface: i.surface } : {}) }),
+      },
+    });
+
     // US2: perfil e etapa 2 do consumidor (T036) e confirmação de e-mail (T035).
     await app.register(consumerRoutes, {
       gatewayToken: () => opts.gatewayToken ?? gatewayTokenFromConfig(),
@@ -84,7 +131,10 @@ export const identityPlugin = fp(
     // T091: pré-cadastro pela equipe (spec 009), com credencial de serviço, num escopo próprio.
     await app.register(internalRoutes, {
       token: () => opts.serviceToken ?? serviceTokenFromConfig(),
-      service: { preRegister: async (input) => preRegisterConsumer({ db: opts.db, crypto: await crypto() }, input) },
+      service: {
+        preRegister: async (input) => preRegisterConsumer({ db: opts.db, crypto: await crypto() }, input),
+        inviteOwner: async (i) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: 'owner', invitedBy: SYSTEM_INVITER }),
+      },
     });
 
     await app.register(authRoutes, {

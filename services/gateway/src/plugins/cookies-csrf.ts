@@ -27,7 +27,7 @@ export interface CookiesCsrfOptions {
 }
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const DEFAULT_TOKEN_ROUTES = ['/v1/auth/otp/verify', '/v1/auth/staff/mfa', '/v1/auth/passkey/verify', '/v1/auth/refresh', '/v1/auth/switch-tenant', '/v1/auth/step-up'];
+const DEFAULT_TOKEN_ROUTES = ['/v1/auth/otp/verify', '/v1/auth/staff/mfa', '/v1/auth/staff/mfa/totp/confirm', '/v1/auth/passkey/verify', '/v1/auth/refresh', '/v1/auth/switch-tenant', '/v1/auth/step-up'];
 
 export function cookieOf(req: FastifyRequest, name: string): string | undefined {
   const m = new RegExp(`(?:^|;\\s*)${name}=([^;]+)`).exec(req.headers.cookie ?? '');
