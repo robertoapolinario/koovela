@@ -330,6 +330,12 @@ importers:
       '@koovela/platform-config':
         specifier: workspace:*
         version: link:../../packages/platform/config
+      '@koovela/platform-outbox':
+        specifier: workspace:*
+        version: link:../../packages/platform/outbox
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenancy
       kysely:
         specifier: 0.29.9
         version: 0.29.9
@@ -408,7 +414,11 @@ importers:
         specifier: 3.0.1
         version: 3.0.1(ajv@8.20.0)
 
-  packages/platform/health: {}
+  packages/platform/health:
+    dependencies:
+      mysql2:
+        specifier: 3.24.6
+        version: 3.24.6(@types/node@24.19.4)
 
   packages/platform/logger:
     dependencies:
@@ -470,6 +480,9 @@ importers:
       '@koovela/platform-otel':
         specifier: workspace:*
         version: link:../otel
+      '@koovela/platform-tenant-context':
+        specifier: workspace:*
+        version: link:../tenant-context
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
@@ -514,7 +527,30 @@ importers:
         specifier: 3.24.6
         version: 3.24.6(@types/node@24.19.4)
 
-  packages/platform/tenancy: {}
+  packages/platform/tenancy:
+    dependencies:
+      '@koovela/platform-config':
+        specifier: workspace:*
+        version: link:../config
+      '@koovela/platform-errors':
+        specifier: workspace:*
+        version: link:../errors
+      '@koovela/platform-tenant-context':
+        specifier: workspace:*
+        version: link:../tenant-context
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+      mysql2:
+        specifier: 3.24.6
+        version: 3.24.6(@types/node@24.19.4)
+    devDependencies:
+      '@koovela/platform-logger':
+        specifier: workspace:*
+        version: link:../logger
+      '@koovela/platform-outbox':
+        specifier: workspace:*
+        version: link:../outbox
 
   packages/platform/tenant-context: {}
 
@@ -567,7 +603,11 @@ importers:
 
   packages/testing/isolation: {}
 
-  packages/testing/tenants: {}
+  packages/testing/tenants:
+    dependencies:
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../platform/tenancy
 
   packages/ui-native:
     dependencies:
@@ -750,9 +790,6 @@ importers:
       ioredis:
         specifier: 6.1.0
         version: 6.1.0
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -815,9 +852,18 @@ importers:
 
   services/tenancy:
     dependencies:
+      '@koovela/platform-errors':
+        specifier: workspace:*
+        version: link:../../packages/platform/errors
+      '@koovela/platform-outbox':
+        specifier: workspace:*
+        version: link:../../packages/platform/outbox
       '@koovela/platform-runtime':
         specifier: workspace:*
         version: link:../../packages/platform/runtime
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenancy
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -827,6 +873,13 @@ importers:
       kysely:
         specifier: 0.29.9
         version: 0.29.9
+    devDependencies:
+      '@koovela/migrations':
+        specifier: workspace:*
+        version: link:../../infra/migrations
+      '@koovela/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
 
   tools/arch-check:
     devDependencies:

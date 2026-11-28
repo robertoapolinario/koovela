@@ -1,6 +1,9 @@
 /**
- * Resolvedor de schema e contexto de tenant (spec 002, R6 e R7): `TenantContext`, `db.forTenant()`,
- * `db.global(space)`, gating por estado e prefixos de tenant em cache, lock, fila, storage e log.
- * Única porta de acesso ao banco para o código de domínio (REQ-TEN-040). Implementado na Fase 2.
+ * Resolvedor de schema e contexto de tenant (spec 002, research R6 e R7). Única porta de acesso ao
+ * banco para o código de domínio (REQ-TEN-040).
  */
-export {};
+export * from './schema-name.ts';
+export * from './context.ts';
+export * from './resolver.ts';
+export * from './prefixes.ts';
+export * from './ids.ts';
