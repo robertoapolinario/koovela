@@ -47,6 +47,7 @@ export interface IdentityDb {
     ip_trunc: string;
     created_at: Generated<Date>;
   };
+  identity_email_verification: { token_hash: Buffer; subject_kind: 'consumer' | 'staff'; subject_id: Buffer; email_hmac: Buffer; expires_at: Date; used_at: Date | null; created_at: Generated<Date> };
   identity_erasure_request: { request_id: Buffer; consumer_id: Buffer; requested_at: Date; state: 'registered' | 'in_progress' | 'done'; channel: 'app' | 'web' };
   identity_person: { person_id: Buffer; display_name: Sealed; created_at: Generated<Date> };
   identity_staff_account: {

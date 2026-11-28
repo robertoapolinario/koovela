@@ -36,7 +36,7 @@ const app = await buildGateway({
     },
     revoked: redis,
   },
-  core: { coreUrl: cfg.CORE_URL },
+  core: { coreUrl: cfg.CORE_URL, gatewayToken: cfg.GATEWAY_SERVICE_TOKEN },
   admin: {
     coreUrl: cfg.CORE_URL,
     serviceToken: cfg.TENANCY_SERVICE_TOKEN,

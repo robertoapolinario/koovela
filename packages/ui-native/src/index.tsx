@@ -102,9 +102,9 @@ export function ApiStatus() {
   );
 }
 
-export function SdkProvider({ children, baseUrl }: { readonly children: ReactNode; readonly baseUrl: string }) {
+export function SdkProvider({ children, baseUrl, accessToken }: { readonly children: ReactNode; readonly baseUrl: string; readonly accessToken?: () => Promise<string | undefined> }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } }));
-  configureSdk({ baseUrl });
+  configureSdk({ baseUrl, ...(accessToken ? { accessToken } : {}) });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 export { LinkButton, OtpInput, TextField } from './auth.tsx';

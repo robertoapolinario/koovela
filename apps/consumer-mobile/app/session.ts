@@ -1,4 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
+import { refreshSession } from '@koovela/sdk/identity';
 
 /**
  * Sessão do app do consumidor (spec 003, T031; research R5): o refresh fica no `expo-secure-store`
@@ -14,6 +15,34 @@ export async function saveSession(s: { readonly access_token?: string | undefine
 
 export const accessToken = (): string | undefined => (access && access.expiresAt > Date.now() ? access.token : undefined);
 export const refreshToken = (): Promise<string | null> => SecureStore.getItemAsync(REFRESH_KEY);
+
+let refreshing: Promise<string | undefined> | undefined;
+
+/**
+ * Access válido para o SDK: o da memória ou um novo pelo refresh do secure-store. Durante o próprio
+ * refresh devolve `undefined` (a rota de refresh é pública), sem recursão.
+ */
+export async function ensureAccess(): Promise<string | undefined> {
+  const current = accessToken();
+  if (current) return current;
+  if (refreshing) return undefined;
+  refreshing = (async () => {
+    const rt = await refreshToken();
+    if (!rt) return undefined;
+    const r = await refreshSession({ refresh_token: rt });
+    if (r.status !== 200) {
+      await clearSession();
+      return undefined;
+    }
+    await saveSession(r.data);
+    return r.data.access_token;
+  })();
+  try {
+    return await refreshing;
+  } finally {
+    refreshing = undefined;
+  }
+}
 
 export async function clearSession(): Promise<void> {
   access = undefined;

@@ -14,6 +14,7 @@ export interface Problem {
   readonly detail?: string;
   readonly instance?: string;
   readonly errors?: readonly FieldError[];
+  readonly return_to?: string;
 }
 
 export type Translate = (key: string, vars?: Record<string, unknown>) => string;
@@ -25,15 +26,18 @@ export class AppError extends Error {
   readonly status: number;
   readonly vars: Record<string, unknown>;
   readonly errors: readonly FieldError[] | undefined;
-  constructor(code: string, status: number, options: { vars?: Record<string, unknown>; errors?: readonly FieldError[]; cause?: unknown } = {}) {
+  /** Caminho relativo de volta depois de resolver o erro (`return_to` no Problem Details). */
+  readonly returnTo: string | undefined;
+  constructor(code: string, status: number, options: { vars?: Record<string, unknown>; errors?: readonly FieldError[]; cause?: unknown; returnTo?: string } = {}) {
     super(code, { cause: options.cause });
-    if (!/^[a-z]+(\.[a-z_]+)+$/.test(code)) throw new Error(`código de erro inválido: ${code}`);
+    if (!/^[a-z]+(\.[a-z][a-z0-9_]*)+$/.test(code)) throw new Error(`código de erro inválido: ${code}`);
     if (status < 400 || status > 599) throw new Error(`status inválido: ${status}`);
     this.name = 'AppError';
     this.code = code;
     this.status = status;
     this.vars = options.vars ?? {};
     this.errors = options.errors;
+    this.returnTo = options.returnTo && /^\/(?!\/)/.test(options.returnTo) ? options.returnTo : undefined;
   }
 }
 
@@ -50,6 +54,7 @@ export function toProblem(err: AppError, requestId: string, t: Translate, instan
     ...(detail && detail !== detailKey ? { detail } : {}),
     ...(instance ? { instance } : {}),
     ...(err.errors && err.errors.length > 0 ? { errors: err.errors } : {}),
+    ...(err.returnTo ? { return_to: err.returnTo } : {}),
   };
 }
 

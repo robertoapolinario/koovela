@@ -88,3 +88,15 @@ a { color: var(--color-text-brand); }
 .kv-otp-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font: var(--font-caption); color: var(--color-text-secondary); }
 .kv-link-button { background: none; border: 0; padding: 0; min-height: var(--size-touch-target); font: var(--font-caption); color: var(--color-text-brand); cursor: pointer; }
 .kv-link-button:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
+
+/* Etapa 2 (spec 003, W12 · Figma 48:750). */
+.kv-stage2 { display: grid; gap: var(--space-4); padding: var(--space-4) var(--space-7); max-width: 900px; }
+.kv-back { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start; min-height: var(--size-touch-target);
+  background: none; border: 0; padding: 0; font: var(--font-small); color: var(--color-text-secondary); cursor: pointer; }
+.kv-stage2-form { display: grid; gap: var(--space-4); }
+.kv-stage2-form h1 { font: var(--font-title-1); margin: 0; }
+.kv-info { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-3); border-radius: var(--radius-lg);
+  background: var(--color-feedback-info-bg); color: var(--color-feedback-info); font: var(--font-small); }
+.kv-stage2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); max-width: 620px; }
+.kv-stage2-actions { display: flex; justify-content: flex-end; }
+.kv-stage2-actions .kv-button { border-radius: var(--radius-pill); }

@@ -75,6 +75,20 @@ export async function up(db: Kysely<any>): Promise<void> {
     .execute();
   await db.schema.createIndex('identity_otp_phone_idx').on('identity_otp_challenge').columns(['phone_hmac', 'created_at']).execute();
 
+  // Confirmação de e-mail por link de uso único, 24 h (T035; acrescentada na implementação).
+  await db.schema
+    .createTable('identity_email_verification')
+    .addColumn('token_hash', sql`BINARY(32)`, (c) => c.primaryKey())
+    .addColumn('subject_kind', 'varchar(16)', (c) => c.notNull())
+    .addColumn('subject_id', id, (c) => c.notNull())
+    .addColumn('email_hmac', hmac, (c) => c.notNull())
+    .addColumn('expires_at', dt, (c) => c.notNull())
+    .addColumn('used_at', dt)
+    .addColumn('created_at', dt, (c) => c.notNull().defaultTo(sql`CURRENT_TIMESTAMP(6)`))
+    .addCheckConstraint('identity_email_verif_kind_ck', sql`subject_kind IN ('consumer', 'staff')`)
+    .execute();
+  await db.schema.createIndex('identity_email_verif_subject_idx').on('identity_email_verification').columns(['subject_kind', 'subject_id']).execute();
+
   // data-model.md `erasure_request.*`
   await db.schema
     .createTable('identity_erasure_request')

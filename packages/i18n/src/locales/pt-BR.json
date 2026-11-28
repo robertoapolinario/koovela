@@ -188,6 +188,34 @@
       "turnstile_required": {
         "title": "Confirme que você não é um robô",
         "detail": "Conclua a verificação e peça o código de novo."
+      },
+      "cpf_invalid": {
+        "title": "CPF não aceito",
+        "detail": "Confira o CPF. Se ele estiver certo e mesmo assim não for aceito, fale com o suporte."
+      },
+      "cpf_locked": {
+        "title": "CPF já cadastrado",
+        "detail": "Para trocar o CPF, fale com o suporte."
+      },
+      "birth_date_locked": {
+        "title": "Data de nascimento já cadastrada",
+        "detail": "Para corrigir a data de nascimento, fale com o suporte."
+      },
+      "underage": {
+        "title": "Conta só para maiores de 18 anos",
+        "detail": "A conta própria na Koovela é para quem tem 18 anos ou mais."
+      },
+      "email_invalid": {
+        "title": "E-mail inválido",
+        "detail": "Confira o e-mail informado."
+      },
+      "email_link_invalid": {
+        "title": "Link inválido ou vencido",
+        "detail": "Peça um novo link de confirmação no seu perfil."
+      },
+      "stage2_required": {
+        "title": "Faltam alguns dados",
+        "detail": "Para continuar, complete seu cadastro com e-mail, CPF e data de nascimento."
       }
     }
   },
@@ -368,6 +396,26 @@
       "name_required": "Informe seu nome.",
       "error": "Não deu certo. Tente de novo.",
       "loading": "Enviando…"
+    },
+    "stage2": {
+      "code": "Etapa 2 de 2",
+      "title": "Faltam só alguns dados para pagar",
+      "subtitle": "Usamos estes dados para o pagamento, a nota fiscal e para creditar seus pontos. Ficam criptografados.",
+      "email": "E-mail",
+      "cpf": "CPF",
+      "birth_date": "Data de nascimento",
+      "birth_date_placeholder": "DD/MM/AAAA",
+      "save": "Salvar e continuar",
+      "saved": "Dados salvos.",
+      "email_pending": "Enviamos um link de confirmação para {{email}}. Abra-o para concluir.",
+      "done": "Cadastro completo.",
+      "cpf_invalid": "Informe um CPF com 11 dígitos.",
+      "birth_invalid": "Informe a data no formato DD/MM/AAAA.",
+      "confirm_title": "Confirmação de e-mail",
+      "confirm_ok": "E-mail confirmado.",
+      "confirm_error": "Link inválido ou vencido. Peça um novo no seu perfil.",
+      "confirm_loading": "Confirmando…",
+      "back": "Voltar"
     }
   }
 }

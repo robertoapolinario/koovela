@@ -16,6 +16,7 @@ export function localDefaults(): Record<string, string> {
     MYSQL_PASSWORD_TENANCY: pw(),
     TENANCY_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
     IDENTITY_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
+    GATEWAY_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
     SMS_WEBHOOK_SECRET: randomBytes(24).toString('base64url'),
     // spec 003: chaves só do ambiente local
     MYSQL_PASSWORD_IDENTITY: pw(),

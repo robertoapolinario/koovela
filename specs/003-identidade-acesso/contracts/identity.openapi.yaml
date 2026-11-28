@@ -291,6 +291,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ConsumerProfile' }
           description: Dados com CPF e telefone mascarados
+        '401': { $ref: '#/components/responses/Problem' }
     patch:
       operationId: updateConsumerProfile
       x-koovela-action: consumer.profile.update
@@ -311,8 +312,39 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ConsumerProfile' }
-          description: Etapa 2 concluída quando os três campos estão presentes
+          description: Etapa 2 concluída quando CPF, data de nascimento e e-mail confirmado estão presentes; e-mail novo recebe link de confirmação
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /v1/auth/email/confirm:
+    post:
+      operationId: confirmEmail
+      x-koovela-action: public.email.confirm
+      summary: Abre o link de confirmação de e-mail (uso único, 24 h)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 20, maxLength: 128 }
+      responses:
+        '200':
+          description: E-mail confirmado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind]
+                properties:
+                  kind: { type: string, enum: [consumer, staff] }
+                  profile_stage: { type: integer, enum: [1, 2] }
+        '400': { $ref: '#/components/responses/Problem' }
   /v1/consumer/me/deletion:
     post:
       operationId: requestAccountDeletion
@@ -461,6 +493,8 @@ components:
         Problem Details. Códigos — identity.otp_rate_limited, identity.otp_invalid, identity.phone_invalid,
         identity.turnstile_required, identity.refresh_invalid,
         identity.otp_expired, identity.cpf_invalid, identity.cpf_taken, identity.underage,
+        identity.cpf_locked, identity.birth_date_locked, identity.email_invalid, identity.email_link_invalid,
+        identity.stage2_required,
         identity.login_failed, identity.account_locked, identity.mfa_required,
         identity.step_up_required, identity.refresh_reused, identity.last_owner,
         identity.invitation_expired, authz.forbidden
