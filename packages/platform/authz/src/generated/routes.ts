@@ -28,6 +28,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/internal/identity/platform-admins",
+    "action": "internal.identity.platform_admin_bootstrap"
+  },
+  {
+    "method": "POST",
     "path": "/v1/internal/identity/owners",
     "action": "internal.identity.owner_invite"
   },
@@ -180,6 +185,21 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/admin/support-sessions",
     "action": "support_session.open"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/me",
+    "action": "platform_admin.me"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/staff/activate",
+    "action": "public.staff.activate"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/platform-admins",
+    "action": "platform_admin.list"
   },
   {
     "method": "POST",

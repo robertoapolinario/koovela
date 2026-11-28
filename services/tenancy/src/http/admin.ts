@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
-import { assertTenantId } from '@koovela/platform-tenancy';
+import { assertTenantId, trustedActor } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
 import type { FailureView, ListQuery, MigrationRunView, OpsActionAccepted, OpsActionCommand } from '../admin/service.ts';
 import { TENANT_STATES } from '../db.ts';
@@ -26,6 +26,11 @@ export interface AdminService {
 export interface AdminRoutesOptions {
   readonly service: AdminService;
   readonly token: string | undefined;
+  /**
+   * Spec 003 (T068): com a credencial do gateway configurada, exige também o ator da Gestão que o
+   * gateway autorizou pela matriz (defesa em profundidade além do Cloudflare Access).
+   */
+  readonly gatewayToken?: () => string | undefined;
 }
 
 const uuidv7 = z.string().refine((s) => {
@@ -75,6 +80,11 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
   app.addHook('onRequest', async (req) => {
     requireBearer(req, opts.token);
     operatorOf(req);
+    const gw = opts.gatewayToken?.();
+    if (gw) {
+      const actor = trustedActor(req.headers, gw);
+      if (!actor || actor.kind !== 'platform_admin') throw new AppError('authz.forbidden', 403);
+    }
   });
 
   app.get('/v1/admin/tenancy/tenants', async (req) => {

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@koovela/i18n": "workspace:*",
+    "@koovela/platform-authz": "workspace:*",
     "@koovela/sdk": "workspace:*",
     "@koovela/ui-web": "workspace:*",
     "@react-router/node": "7.18.7",

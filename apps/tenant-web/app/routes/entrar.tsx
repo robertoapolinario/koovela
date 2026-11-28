@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { t } from '@koovela/i18n';
-import { Button, Field } from '@koovela/ui-web';
+import { AuthCard, Button, Field, passkeyLogin, StepView, useFinish, type Step } from '@koovela/ui-web';
 import { staffLogin } from '@koovela/sdk/identity';
-import { AuthCard, passkeyLogin, StepView, useFinish, type Step } from '../auth/flow.tsx';
+import logo from '../assets/logo.png';
 
 /**
  * Entrar no painel (spec 003, T056; REQ-IDN-020/021): e-mail e senha, depois o segundo fator
@@ -18,7 +18,7 @@ export default function Entrar() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const finish = useFinish(setStep);
-  if (step) return <StepView step={step} setStep={setStep} />;
+  if (step) return <StepView step={step} setStep={setStep} surface="tenant_web" logo={logo} code="W05-staff" />;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,7 +34,7 @@ export default function Entrar() {
   }
 
   return (
-    <AuthCard code="W05-staff-login" title={t('staff.login.title')} subtitle={t('staff.login.subtitle')}>
+    <AuthCard code="W05-staff-login" logo={logo} title={t('staff.login.title')} subtitle={t('staff.login.subtitle')}>
       <form className="kv-stack" onSubmit={submit} noValidate>
         <Field label={t('staff.login.email')} name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label={t('staff.login.password')} name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -42,7 +42,7 @@ export default function Entrar() {
         <Button type="submit" loading={busy} disabled={busy || !email || !password}>
           {t('staff.login.submit')}
         </Button>
-        <Button type="button" variant="secondary" onClick={() => void passkeyLogin().then((r) => (r.ok ? finish(r.data) : setError(r.error))).catch(() => setError(t('staff.login.error')))}>
+        <Button type="button" variant="secondary" onClick={() => void passkeyLogin('tenant_web').then((r) => (r.ok ? finish(r.data) : setError(r.error))).catch(() => setError(t('staff.login.error')))}>
           {t('staff.login.passkey')}
         </Button>
         <p className="kv-auth-terms">{t('staff.login.forgot')}</p>

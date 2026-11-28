@@ -46,6 +46,8 @@ const app = await buildGateway({
   },
   admin: {
     coreUrl: cfg.CORE_URL,
+    gatewayToken: cfg.GATEWAY_SERVICE_TOKEN,
+    authorize: authorizer(coreAuthzDeps({ coreUrl: cfg.CORE_URL, gatewayToken: cfg.GATEWAY_SERVICE_TOKEN, redis })),
     serviceToken: cfg.TENANCY_SERVICE_TOKEN,
     access: cfg.CF_ACCESS_TEAM_DOMAIN && cfg.CF_ACCESS_ADMIN_AUD ? { teamDomain: cfg.CF_ACCESS_TEAM_DOMAIN, audience: cfg.CF_ACCESS_ADMIN_AUD, requiredGroup: cfg.CF_ACCESS_SRE_GROUP } : undefined,
   },

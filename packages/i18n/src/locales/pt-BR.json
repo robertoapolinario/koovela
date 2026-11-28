@@ -256,6 +256,14 @@
       "branch_required": {
         "title": "Escolha as filiais",
         "detail": "Gerente e Recepção precisam de pelo menos uma filial."
+      },
+      "last_sre": {
+        "title": "A Gestão precisa de um SRE ativo",
+        "detail": "Crie ou ative outra conta SRE antes de desativar esta."
+      },
+      "account_exists": {
+        "title": "Já existe uma conta com este e-mail",
+        "detail": "Use outro e-mail ou reative a conta existente."
       }
     },
     "authz": {
@@ -558,6 +566,48 @@
       "title": "Entrar no app do colaborador",
       "subtitle": "Use o e-mail e a senha da sua conta de equipe.",
       "open_authenticator": "Abrir no aplicativo autenticador"
+    }
+  },
+  "admin": {
+    "login": {
+      "title": "Entrar na Gestão",
+      "subtitle": "Conta da Gestão Koovela, com segundo fator obrigatório."
+    },
+    "activate": {
+      "title": "Ativar conta da Gestão",
+      "subtitle": "Defina a senha. Em seguida, cadastre o segundo fator.",
+      "submit": "Definir senha"
+    },
+    "accounts": {
+      "nav": "Contas da Gestão",
+      "title": "Contas da Gestão",
+      "subtitle": "Suporte, Financeiro/Ops, Comercial/Growth e SRE. Só o SRE cria e desativa.",
+      "new": "Nova conta",
+      "profile": "Perfil",
+      "level": "Nível de suporte",
+      "create": "Criar e enviar ativação",
+      "created": "Conta criada. O link de ativação foi por e-mail.",
+      "deactivated": "Conta desativada. As sessões caem em até 1 minuto; revise os segredos a que ela tinha acesso.",
+      "deactivate": "Desativar",
+      "col_account": "Conta",
+      "col_state": "Situação",
+      "no_mfa": "Sem segundo fator",
+      "login_required": "Entre com uma conta SRE para ver as contas."
+    },
+    "profiles": {
+      "support": "Suporte",
+      "finance_ops": "Financeiro/Ops",
+      "growth": "Comercial/Growth",
+      "sre": "SRE"
+    },
+    "states": {
+      "invited": "Convidada",
+      "active": "Ativa",
+      "deactivated": "Desativada"
+    },
+    "levels": {
+      "n1": "N1",
+      "n2": "N2"
     }
   }
 }

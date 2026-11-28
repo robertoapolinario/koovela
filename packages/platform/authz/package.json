@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Matriz de permissões: tipos e can() gerados de packages/contracts/rbac/permissions.yaml (spec 003, research R7).",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./matrix": "./src/browser.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",

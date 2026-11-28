@@ -15,6 +15,8 @@ export interface TenancyPluginOptions {
   /** Conexão do `tenancy` em `koovela_platform` (DomainModule.database). */
   readonly db: Kysely<TenancyDb>;
   readonly serviceToken?: string | undefined;
+  /** Credencial do gateway (G03 exige o ator da Gestão; spec 003, T068). `''` desliga, nos testes da 002. */
+  readonly gatewayToken?: string;
   readonly allowFaultInjection?: boolean;
   /** Ambiente das execuções de migração mostradas na G03 (padrão: KOOVELA_ENV). */
   readonly environment?: string;
@@ -51,6 +53,7 @@ export const tenancyPlugin = fp(
         runAction: (cmd) => runOpsAction(opts.db, environment, cmd),
       },
       token: opts.serviceToken ?? cfg?.TENANCY_SERVICE_TOKEN,
+      gatewayToken: () => opts.gatewayToken ?? loadKeys(['GATEWAY_SERVICE_TOKEN']).GATEWAY_SERVICE_TOKEN,
     });
   },
   { name: 'koovela-tenancy', fastify: '5.x' },

@@ -36,11 +36,13 @@ actions:
   public.passkey.options: { spec: '003', scope: public, cells: {} }
   public.passkey.verify: { spec: '003', scope: public, cells: {} }
   public.invitation.accept: { spec: '003', scope: public, cells: {} }
+  public.staff.activate: { spec: '003', scope: public, cells: {} }
   session.refresh: { spec: '003', scope: public, cells: {} }
   webhook.sms.delivery: { spec: '003', scope: public, description: 'Autenticado pelo segredo do webhook', cells: {} }
   internal.identity.jwks: { spec: '003', scope: internal, cells: {} }
   internal.identity.authz_context: { spec: '003', scope: internal, cells: {} }
   internal.identity.privileged_action: { spec: '003', scope: internal, cells: {} }
+  internal.identity.platform_admin_bootstrap: { spec: '003', scope: internal, audit: true, description: 'Primeiro SRE (CLI)', cells: {} }
   internal.identity.owner_invite: { spec: '003', scope: internal, audit: true, description: 'Primeiro Proprietário (CLI do SRE)', cells: {} }
   internal.identity.consumer.pre_register: { spec: '003', scope: internal, description: 'Pré-cadastro pela equipe (spec 009)', cells: {} }
 
@@ -73,6 +75,8 @@ actions:
   team.revoke_sessions: { spec: '003', scope: network, sensitive: true, audit: true, cells: { owner: allow } }
 
   # ---------------------------------------------------------------- 003 · Gestão e suporte (REQ-IDN-028/055/060..064)
+  platform_admin.list: { spec: '003', scope: platform, cells: { sre: allow } }
+  platform_admin.me: { spec: '003', scope: self, description: 'Perfil da conta em uso (menu do back-office)', cells: { support: allow_scoped, finance_ops: allow_scoped, growth: allow_scoped, sre: allow_scoped } }
   platform_admin.create: { spec: '003', scope: platform, sensitive: true, audit: true, cells: { sre: allow } }
   platform_admin.deactivate: { spec: '003', scope: platform, sensitive: true, audit: true, cells: { sre: allow } }
   support_session.open: { spec: '003', scope: platform, audit: true, description: 'DF 7 — Impersonar tenant', cells: { support: allow, sre: allow } }

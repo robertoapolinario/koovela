@@ -165,3 +165,18 @@ describe('API de operação do tenancy (contrato)', () => {
     expect((await closed.inject({ method: 'GET', url: '/v1/admin/tenancy/tenants', headers: auth })).statusCode).toBe(401);
   });
 });
+
+describe('G03 com a credencial da Gestão (spec 003, T068)', () => {
+  it('com a credencial do gateway configurada, exige o ator da Gestão repassado por ele', async () => {
+    const { encodeActor } = await import('@koovela/platform-tenancy');
+    const GW = 'g'.repeat(40);
+    const f = fake();
+    const app = Fastify({ genReqId: () => newId() });
+    await app.register(adminRoutes, { service: f.service, token: TOKEN, gatewayToken: () => GW });
+    const base = { authorization: `Bearer ${TOKEN}`, 'x-koovela-operator': 'sre-1' };
+    expect((await app.inject({ url: '/v1/admin/tenancy/migration-runs', headers: base })).statusCode).toBe(403);
+    const actor = (kind: string) => encodeActor({ kind: kind as 'platform_admin', subject_id: newId(), session_id: newId(), auth_time: 0 });
+    expect((await app.inject({ url: '/v1/admin/tenancy/migration-runs', headers: { ...base, 'x-koovela-gateway-token': GW, 'x-koovela-actor': actor('staff') } })).statusCode).toBe(403);
+    expect((await app.inject({ url: '/v1/admin/tenancy/migration-runs', headers: { ...base, 'x-koovela-gateway-token': GW, 'x-koovela-actor': actor('platform_admin') } })).statusCode).toBe(200);
+  });
+});

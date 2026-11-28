@@ -352,3 +352,15 @@ describe('staff create-owner (spec 003, T055)', () => {
     expect(await staffCommand(['create-owner', '--tenant', 'x'], (async () => ({})) as CallCore, () => undefined)).toBe(2);
   });
 });
+
+describe('staff create-sre (spec 003, T066)', () => {
+  it('cria a primeira conta SRE pela rota interna', async () => {
+    const calls: unknown[] = [];
+    const call = (async (req: unknown) => {
+      calls.push(req);
+      return { account_id: '0190f0a1-0000-7000-8000-0000000000a1' };
+    }) as CallCore;
+    expect(await staffCommand(['create-sre', '--email', 'sre@sintetico.test', '--name', 'SRE Um'], call, () => 'tok'.repeat(12))).toBe(0);
+    expect(calls).toEqual([{ method: 'POST', path: '/v1/internal/identity/platform-admins', body: { email: 'sre@sintetico.test', display_name: 'SRE Um' }, headers: { authorization: `Bearer ${'tok'.repeat(12)}` } }]);
+  });
+});

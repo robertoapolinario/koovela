@@ -279,8 +279,8 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Tests for User Story 7 ⚠️
 
-- [ ] T063 [P] [US7] Teste de contrato de `createPlatformAdmin` e `deactivatePlatformAdmin` em `services/identity/src/http/platform-admins.contract.test.ts`.
-- [ ] T064 [P] [US7] Teste de integração em `services/identity/src/platform-admins/admins.int.test.ts`:
+- [X] T063 [P] [US7] Teste de contrato de `createPlatformAdmin` e `deactivatePlatformAdmin` em `services/identity/src/http/platform-admins.contract.test.ts`.
+- [X] T064 [P] [US7] Teste de integração em `services/identity/src/platform-admins/admins.int.test.ts`:
   - só o SRE cria e desativa (REQ-IDN-028);
   - perfis de `data-model.md` `platform_admin_profile.profile` e `platform_admin_profile.support_level`;
   - desativação revoga as sessões em ≤ 1 min;
@@ -288,12 +288,14 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Implementation for User Story 7
 
-- [ ] T065 [US7] Implementar as contas da Gestão em `services/identity/src/platform-admins/admins.ts` (`staff_account.kind = platform_admin` e `platform_admin_profile`), com evento `identity.platform_admin.changed` e lembrete de rotação de segredos na desativação.
-- [ ] T066 [US7] Implementar as rotas `/v1/admin/platform-admins*` em `services/identity/src/http/platform-admins.ts` e o comando de bootstrap do primeiro SRE em `tools/koovela-cli/src/commands/staff.ts`.
-- [ ] T067 [P] [US7] Implementar no `admin-web` a entrada com segundo fator em `apps/admin-web/src/routes/auth/`, a tela de contas da Gestão em `apps/admin-web/src/routes/contas/` e o menu filtrado por perfil pela matriz.
-- [ ] T068 [US7] Ligar a tela G03 da 002 à permissão "Provisionar schema" da matriz, além do Cloudflare Access, em `services/tenancy/src/http/admin.ts` (REQ-TEN-052).
+- [X] T065 [US7] Implementar as contas da Gestão em `services/identity/src/platform-admins/admins.ts` (`staff_account.kind = platform_admin` e `platform_admin_profile`), com evento `identity.platform_admin.changed` e lembrete de rotação de segredos na desativação.
+- [X] T066 [US7] Implementar as rotas `/v1/admin/platform-admins*` em `services/identity/src/http/platform-admins.ts` e o comando de bootstrap do primeiro SRE em `tools/koovela-cli/src/commands/staff.ts`.
+- [X] T067 [P] [US7] Implementar no `admin-web` a entrada com segundo fator em `apps/admin-web/src/routes/auth/`, a tela de contas da Gestão em `apps/admin-web/src/routes/contas/` e o menu filtrado por perfil pela matriz.
+- [X] T068 [US7] Ligar a tela G03 da 002 à permissão "Provisionar schema" da matriz, além do Cloudflare Access, em `services/tenancy/src/http/admin.ts` (REQ-TEN-052).
 
 **Checkpoint**: Gestão com contas próprias e perfis.
+
+> **Nota da implementação (2026-11-28)**: a conta da Gestão nasce `invited`, sem senha; o link de ativação (uso único, 72 h, `POST /v1/auth/staff/activate`) define a senha e abre o cadastro obrigatório do segundo fator no back-office. O SRE é conferido de novo no domínio (além da matriz); o último SRE ativo não pode ser desativado (`identity.last_sre`); a desativação derruba as sessões da conta e as de suporte abertas por ela e publica `rotate_secrets_reminder` no evento. Contrato ampliado (aditivo): `GET /v1/admin/platform-admins` (`platform_admin.list`), `GET /v1/admin/me` (`platform_admin.me`, para o menu) e a rota interna de bootstrap `POST /v1/internal/identity/platform-admins` (`pnpm koovela staff create-sre`). Menu do back-office filtrado pela matriz em `apps/admin-web/app/menu.ts` (entrada `@koovela/platform-authz/matrix`, segura para o navegador); telas em `apps/admin-web/app/routes/{entrar,ativar,contas}.tsx`, montadas com os componentes do protótipo (sem frame próprio), e o fluxo de entrada compartilhado com o painel em `packages/ui-web/src/auth/StaffAuth.tsx`. G03: o gateway exige, além do Cloudflare Access, a credencial da Gestão com `ops.tenancy.*` e repassa o ator; o `tenancy` recusa sem o ator da Gestão quando a credencial do gateway está configurada.
 
 ---
 
