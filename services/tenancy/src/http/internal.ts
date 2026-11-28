@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
-import { assertTenantId } from '@koovela/platform-tenancy';
+import { assertTenantId, TENANT_HEADER } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
 import type { ProvisionCommand, ProvisioningRequestView, TenantView } from '../views.ts';
 import { problemHandler, requireBearer, validationError } from './problem.ts';
@@ -69,6 +69,10 @@ export async function internalRoutes(app: FastifyInstance, opts: InternalRoutesO
 
   app.get<{ Params: { tenant_id: string } }>('/v1/internal/tenancy/tenants/:tenant_id', async (req) => {
     const id = parse(uuidv7, req.params.tenant_id, '/path/tenant_id');
+    // Chamada em nome de um tenant (X-Tenant-Id, REQ-TEN-042) só enxerga o próprio: outro → 404,
+    // sem revelar que existe (REQ-TEN-044). Sem o cabeçalho, é operação (perfil SRE).
+    const onBehalf = req.headers[TENANT_HEADER];
+    if (onBehalf !== undefined && onBehalf !== id) throw new AppError('tenancy.tenant_not_found', 404, { vars: { tenant_id: id } });
     const view = await opts.service.status(id);
     if (!view) throw new AppError('tenancy.tenant_not_found', 404, { vars: { tenant_id: id } });
     return view;

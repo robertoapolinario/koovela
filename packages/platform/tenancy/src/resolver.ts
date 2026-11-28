@@ -2,6 +2,7 @@ import { Kysely, MysqlDialect, type Dialect } from 'kysely';
 import { createPool } from 'mysql2';
 import { domainDbCredentials, loadKeys } from '@koovela/platform-config';
 import { requireTenant } from './context.ts';
+import type { Gate } from './gating.ts';
 import { schemaNameFor } from './schema-name.ts';
 
 /** Espaços globais (REQ-TEN-005; research R1). Compartilhados por prefixo de tabela (data-model §1). */
@@ -16,11 +17,19 @@ export interface TenancyDbOptions {
   readonly poolSize?: number;
   /** Só para testes: substitui o dialeto MySQL. */
   readonly dialect?: () => Dialect;
+  /** Gating por estado do tenant (T055). Sem ele, `forActiveTenant` recusa (fechado por padrão). */
+  readonly gate?: Gate;
 }
 
 export interface TenancyDb<DB> {
   /** Conexão do domínio no schema do tenant do contexto. Sem tenant, `tenancy.context_missing`. */
   forTenant(): Kysely<DB>;
+  /**
+   * Como `forTenant`, depois do gating por estado (REQ-TEN-045): é a porta das requisições de
+   * aplicação. `forTenant` sem gating fica para o executor, jobs de operação e consumidores que
+   * precisam alcançar tenant suspenso.
+   */
+  forActiveTenant(): Promise<Kysely<DB>>;
   /** Conexão do domínio num espaço global. */
   global(space: GlobalSpace): Kysely<DB>;
   destroy(): Promise<void>;
@@ -54,6 +63,12 @@ export function createTenancyDb<DB>(options: TenancyDbOptions): TenancyDb<DB> {
   const base = new Kysely<DB>({ dialect });
   return {
     forTenant: () => base.withSchema(schemaNameFor(requireTenant())),
+    forActiveTenant: async () => {
+      const schema = schemaNameFor(requireTenant());
+      if (!options.gate) throw new Error('forActiveTenant exige o gate do tenant (createGate)');
+      await options.gate.check();
+      return base.withSchema(schema);
+    },
     global: (space) => {
       if (!(GLOBAL_SPACES as readonly string[]).includes(space)) throw new Error(`espaço global desconhecido: ${String(space)}`);
       return base.withSchema(space);

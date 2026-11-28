@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --no-error-on-unmatched-pattern src migrations",
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
-    "test:integration": "vitest run --config ../../vitest.integration.config.ts services/tenancy"
+    "test:integration": "vitest run --config ../../vitest.integration.config.ts services/tenancy",
+    "test:isolation": "vitest run --config ../../vitest.isolation.config.ts services/tenancy"
   },
   "dependencies": {
     "@koovela/platform-runtime": "workspace:*",
@@ -31,6 +32,8 @@
     "@koovela/testing": "workspace:*",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "@koovela/testing-isolation": "workspace:*",
+    "@koovela/testing-tenants": "workspace:*"
   }
 }

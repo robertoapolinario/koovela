@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
+import type { TenantGateState } from '@koovela/platform-tenancy';
 import type { TenancyDb } from './db.ts';
 import type { TenantView } from './views.ts';
 
@@ -34,4 +35,17 @@ export async function getTenantView(db: Kysely<TenancyDb>, tenantId: string): Pr
     created_at: t.created_at.toISOString(),
     last_migrated_at: t.last_migrated_at ? t.last_migrated_at.toISOString() : null,
   };
+}
+
+/**
+ * Fonte do gating (T055): estado do tenant e atraso, em versões, do domínio mais atrasado em relação
+ * às versões que o código espera (`expected`, das baselines em uso).
+ */
+export async function gateStateOf(db: Kysely<TenancyDb>, tenantId: string, expected: Readonly<Record<string, number>>): Promise<TenantGateState | undefined> {
+  const id = uuidToBin(tenantId);
+  const t = await db.selectFrom('tenancy_tenant').select('state').where('tenant_id', '=', id).executeTakeFirst();
+  if (!t) return undefined;
+  const versions = await db.selectFrom('tenancy_tenant_domain_version').select(['domain', 'version']).where('tenant_id', '=', id).execute();
+  const lag = Math.max(0, ...Object.entries(expected).map(([d, v]) => v - Number(versions.find((x) => x.domain === d)?.version ?? 0)));
+  return { state: t.state, lag };
 }

@@ -48,7 +48,7 @@ export function runWithTenantFromHeaders<T>(headers: Readonly<Record<string, unk
 }
 
 /** Restaura o tenant de uma mensagem (envelope da 001: `tenant_id` e `correlation_id`). */
-export function runWithTenantFromMessage<T>(env: { readonly tenant_id?: string | null; readonly correlation_id: string }, fn: () => T): T {
+export function runWithTenantFromMessage<T>(env: { readonly tenant_id?: string | null | undefined; readonly correlation_id: string }, fn: () => T): T {
   if (!env.tenant_id) return fn();
   return runWithTenant(env.tenant_id, fn, { correlation_id: env.correlation_id });
 }

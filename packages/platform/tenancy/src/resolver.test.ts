@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AppError } from '@koovela/platform-errors';
 import { currentContext, runWithContext } from '@koovela/platform-tenant-context';
 import { currentTenant, runWithTenant, runWithTenantFromHeaders, runWithTenantFromMessage, tenantHeaders, TENANT_HEADER } from './context.ts';
+import { createGate } from './gating.ts';
 import { createTenancyDb } from './resolver.ts';
 
 // T007 — REQ-TEN-040/041/042.
@@ -99,5 +100,24 @@ describe('resolvedor de schema', () => {
 
   it('recusa tenant_id inválido vindo de cabeçalho', () => {
     expect(() => runWithTenantFromHeaders({ [TENANT_HEADER]: 'salao-agata' }, () => 1)).toThrow(/tenant_id/);
+  });
+});
+
+describe('forActiveTenant (T055)', () => {
+  it('passa pelo gating antes de devolver a conexão do schema do tenant', async () => {
+    const states: Record<string, 'active' | 'suspended'> = { [A]: 'active', [B]: 'suspended' };
+    const gate = createGate({ load: async (id) => ({ state: states[id] ?? 'active', lag: 0 }) });
+    const { dialect, queries } = capturing();
+    const db = createTenancyDb<Db>({ domain: 'catalog', dialect: () => dialect, gate });
+    await runWithTenant(A, async () => (await db.forActiveTenant()).selectFrom('catalog_service').selectAll().execute());
+    expect(queries.at(-1)?.sql).toContain(`\`t_${A.replaceAll('-', '')}\`.\`catalog_service\``);
+    await expect(runWithTenant(B, () => db.forActiveTenant())).rejects.toMatchObject({ code: 'tenancy.tenant_suspended' });
+    await expect(db.forActiveTenant()).rejects.toBeInstanceOf(AppError);
+  });
+
+  it('sem gate configurado, recusa', async () => {
+    const c = capturing();
+    const db = createTenancyDb<Db>({ domain: 'catalog', dialect: () => c.dialect });
+    await expect(runWithTenant(A, () => db.forActiveTenant())).rejects.toThrow(/gate/);
   });
 });

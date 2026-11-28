@@ -28,7 +28,8 @@
     "ops:pii-sweep": "node tools/ops/src/pii-sweep.ts",
     "ops:restore-test": "node tools/ops/src/restore-test.ts",
     "test:a11y": "turbo run test:a11y",
-    "pin:check": "node tools/pin-check/src/cli.ts"
+    "pin:check": "node tools/pin-check/src/cli.ts",
+    "test:isolation": "vitest run --config vitest.isolation.config.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

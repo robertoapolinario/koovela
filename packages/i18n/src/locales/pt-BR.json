@@ -66,6 +66,26 @@
       "idempotency_conflict": {
         "title": "Chave de idempotência já usada",
         "detail": "Esta chave já foi usada para outro tenant."
+      },
+      "version_lag": {
+        "title": "Tenant em atualização",
+        "detail": "Os dados deste tenant estão sendo atualizados. Tente de novo em instantes."
+      },
+      "tenant_provisioning": {
+        "title": "Tenant em preparação",
+        "detail": "O ambiente deste tenant ainda está sendo preparado. Tente de novo em instantes."
+      },
+      "tenant_unavailable": {
+        "title": "Tenant indisponível",
+        "detail": "O ambiente deste tenant não está disponível no momento."
+      },
+      "tenant_suspended": {
+        "title": "Tenant suspenso",
+        "detail": "Este tenant está suspenso e não aceita operações."
+      },
+      "tenant_archived": {
+        "title": "Tenant arquivado",
+        "detail": "Este tenant foi arquivado e não aceita operações."
       }
     }
   },

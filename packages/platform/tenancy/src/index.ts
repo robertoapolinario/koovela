@@ -7,3 +7,4 @@ export * from './context.ts';
 export * from './resolver.ts';
 export * from './prefixes.ts';
 export * from './ids.ts';
+export * from './gating.ts';

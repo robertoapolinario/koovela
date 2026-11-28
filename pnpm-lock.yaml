@@ -601,7 +601,14 @@ importers:
         specifier: 1.65.1
         version: 1.65.1
 
-  packages/testing/isolation: {}
+  packages/testing/isolation:
+    dependencies:
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../platform/tenancy
+      '@koovela/testing-tenants':
+        specifier: workspace:*
+        version: link:../tenants
 
   packages/testing/tenants:
     dependencies:
@@ -895,6 +902,12 @@ importers:
       '@koovela/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+      '@koovela/testing-isolation':
+        specifier: workspace:*
+        version: link:../../packages/testing/isolation
+      '@koovela/testing-tenants':
+        specifier: workspace:*
+        version: link:../../packages/testing/tenants
       ajv:
         specifier: 8.20.0
         version: 8.20.0

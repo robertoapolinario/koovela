@@ -123,6 +123,15 @@ describe('API interna do tenancy (contrato)', () => {
     expect(res.json()).toMatchObject({ code: 'tenancy.tenant_not_found', title: 'Tenant não encontrado' });
   });
 
+  it('em nome de um tenant (X-Tenant-Id), só enxerga o próprio: outro → 404', async () => {
+    const { app } = await build();
+    const own = await app.inject({ method: 'GET', url: `/v1/internal/tenancy/tenants/${TENANT}`, headers: { ...auth, 'x-tenant-id': TENANT } });
+    expect(own.statusCode).toBe(200);
+    const other = await app.inject({ method: 'GET', url: `/v1/internal/tenancy/tenants/${TENANT}`, headers: { ...auth, 'x-tenant-id': '0190f0a1-2b3c-7d4e-8f50-6a7b8c9d0e00' } });
+    expect(other.statusCode).toBe(404);
+    expect(other.json()).toMatchObject({ code: 'tenancy.tenant_not_found' });
+  });
+
   it('conflito do domínio → 409 em Problem Details', async () => {
     const { app } = await build();
     const res = await app.inject({ method: 'POST', url: '/v1/internal/tenancy/tenants', headers: { ...auth, 'idempotency-key': 'k' }, payload: { tenant_id: '0190f0a1-2b3c-7d4e-8f50-6a7b8c9d0e99' } });
