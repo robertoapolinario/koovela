@@ -27,6 +27,15 @@ const app = await buildGateway({
     coreProbe(cfg.CORE_URL),
   ],
   logger,
+  authn: {
+    // JWKS do identity pela rede interna (o core responde em /v1/internal/identity/jwks).
+    jwks: async () => {
+      const res = await fetch(new URL('/v1/internal/identity/jwks', cfg.CORE_URL));
+      if (!res.ok) throw new Error(`JWKS indisponível (${res.status})`);
+      return (await res.json()) as { keys: [] };
+    },
+    revoked: redis,
+  },
   admin: {
     coreUrl: cfg.CORE_URL,
     serviceToken: cfg.TENANCY_SERVICE_TOKEN,

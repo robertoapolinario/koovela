@@ -10,7 +10,9 @@ import { readiness, type Probe } from '@koovela/platform-health';
 import { CORRELATION_HEADER, fastifyMetrics } from '@koovela/platform-otel';
 import { newId } from '@koovela/platform-outbox';
 import { runWithContext } from '@koovela/platform-tenant-context';
+import { authnPlugin, type AuthnOptions } from './plugins/authn.ts';
 import { adminProxy, type AdminProxyOptions } from './plugins/cf-access.ts';
+import { cookiesCsrfPlugin } from './plugins/cookies-csrf.ts';
 import { assertCorsOrigins, securityPlugin, type KoovelaEnv } from './plugins/security.ts';
 
 export interface GatewayOptions {
@@ -22,6 +24,8 @@ export interface GatewayOptions {
   readonly logger?: FastifyServerOptions['loggerInstance'];
   /** API de operação da tela G03 atrás do Cloudflare Access (spec 002, T071). */
   readonly admin?: Omit<AdminProxyOptions, 'env'>;
+  /** Autenticação pelo JWT do `identity` (spec 003, T016) e cookies/CSRF da web (T019). */
+  readonly authn?: AuthnOptions;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -138,6 +142,10 @@ export async function buildGateway(opts: GatewayOptions): Promise<FastifyInstanc
     return { ...health, checks: [...health.checks] };
   });
 
+  if (opts.authn) {
+    await app.register(cookiesCsrfPlugin, { webOrigins: allowed });
+    await app.register(authnPlugin, opts.authn);
+  }
   if (opts.admin) adminProxy(app, { ...opts.admin, env });
 
   // Liveness do contêiner (sem dependências, fora do contrato público).

@@ -1,4 +1,6 @@
+import { piiGuardPlugin } from '@koovela/platform-crypto';
 import type { DomainModule } from '@koovela/platform-runtime';
+import { PII_COLUMNS } from './db.ts';
 import { DOMAIN as name } from './domain.ts';
 import { identityPlugin as plugin } from './plugin.ts';
 
@@ -12,4 +14,6 @@ export const domainModule: DomainModule = {
   database: 'koovela_identity',
   plugin,
   hasOutbox: true,
+  // Nenhum campo 🔒 vai em claro ao banco (T008; CONST IV).
+  dbPlugins: [piiGuardPlugin(PII_COLUMNS)],
 };

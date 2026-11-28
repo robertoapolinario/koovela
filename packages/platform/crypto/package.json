@@ -11,5 +11,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
+  },
+  "dependencies": {
+    "kysely": "0.29.9",
+    "libphonenumber-js": "1.13.17"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
   }
 }

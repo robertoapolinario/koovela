@@ -10,7 +10,9 @@ import { sql, type Kysely } from 'kysely';
  * - Em schema de um domínio só (`koovela_<domínio>` da 001), o DML continua no schema inteiro.
  */
 const DOMAIN = /^[a-z]+$/;
-const SHARED = new Set(['koovela_platform', 'koovela_projections']);
+// Grant por tabela também no `koovela_identity` (dono único): as tabelas append-only do `identity`
+// (ex.: `identity_privileged_action_log`) só recebem INSERT/SELECT (spec 003).
+const SHARED = new Set(['koovela_platform', 'koovela_projections', 'koovela_identity']);
 
 export const roleFor = (domain: string): string => {
   if (!DOMAIN.test(domain)) throw new Error(`domínio inválido: ${domain}`);

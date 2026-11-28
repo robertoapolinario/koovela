@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { compose as composeRaw, envFileFor, run, services, unhealthy } from './docker.ts';
 import { ensureEnv } from './env.ts';
 import { migrateCommand } from './commands/migrate.ts';
+import { otpCommand } from './commands/otp.ts';
 import { tenantCommand } from './commands/tenant.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -135,6 +136,13 @@ switch (cmd) {
   case 'migrate':
     process.exitCode = await migrateCommand(args.slice(1));
     break;
+  case 'otp':
+    process.exitCode = await otpCommand(args.slice(1), async (a) => {
+      const r = compose(FILE, ['exec', '-T', 'redis', 'redis-cli', '--raw', ...a], true);
+      if (r.status !== 0) fail('Redis local fora do ar: rode pnpm koovela up');
+      return r.stdout;
+    });
+    break;
   default:
-    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | migrate …>');
+    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | migrate … | otp last <celular>>');
 }

@@ -237,6 +237,23 @@ export const keys = {
     group: 'queue_cache',
     description: 'Provedor alternativo de SMS (failover)',
   },
+  SMS_HTTP_URL: {
+    schema: z.string().url().optional(),
+    group: 'queue_cache',
+    description: 'Endpoint do provedor de SMS generic-http (POST { to, body, ref })',
+  },
+  SMS_HTTP_TOKEN: {
+    schema: z.string().min(1).optional(),
+    group: 'queue_cache',
+    description: 'Credencial do provedor de SMS generic-http',
+    secret: true,
+  },
+  RESEND_API_KEY: {
+    schema: z.string().min(1).optional(),
+    group: 'queue_cache',
+    description: 'Chave da API do Resend (e-mail transacional em staging e produção)',
+    secret: true,
+  },
   EMAIL_PROVIDER: {
     schema: z.enum(['resend', 'mailpit', 'fake']).default('fake'),
     group: 'queue_cache',

@@ -1,4 +1,4 @@
-import { Kysely, MysqlDialect, type Dialect } from 'kysely';
+import { Kysely, MysqlDialect, type Dialect, type KyselyPlugin } from 'kysely';
 import { createPool } from 'mysql2';
 import { domainDbCredentials, loadKeys } from '@koovela/platform-config';
 import { requireTenant } from './context.ts';
@@ -19,6 +19,8 @@ export interface TenancyDbOptions {
   readonly dialect?: () => Dialect;
   /** Gating por estado do tenant (T055). Sem ele, `forActiveTenant` recusa (fechado por padrão). */
   readonly gate?: Gate;
+  /** Plugins do Kysely em toda conexão do domínio (ex.: o guarda de PII em repouso da 003). */
+  readonly plugins?: readonly KyselyPlugin[];
 }
 
 export interface TenancyDb<DB> {
@@ -60,7 +62,7 @@ export function createTenancyDb<DB>(options: TenancyDbOptions): TenancyDb<DB> {
         }),
       });
     })();
-  const base = new Kysely<DB>({ dialect });
+  const base = new Kysely<DB>({ dialect, plugins: [...(options.plugins ?? [])] });
   return {
     forTenant: () => base.withSchema(schemaNameFor(requireTenant())),
     forActiveTenant: async () => {
