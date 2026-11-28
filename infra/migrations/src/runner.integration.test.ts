@@ -16,13 +16,13 @@ describe('executor de migrações', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mig-'));
     writeFileSync(join(dir, '0001_a.ts'), `export async function up(db){await db.schema.createTable('t').addColumn('id','integer').execute()}\nexport async function down(db){await db.schema.dropTable('t').execute()}\n`);
     const a = db(admin);
-    await provisionDomain(a, 'alpha', 'koovela_alpha', 'pa');
-    await provisionDomain(a, 'beta', 'koovela_beta', 'pb');
+    await provisionDomain(a, 'alpha', 'svc_alpha', 'pa');
+    await provisionDomain(a, 'beta', 'svc_beta', 'pb');
     await a.destroy();
     const up = await migrateTarget(admin, { domain: 'alpha', schema: schemaFor('alpha'), dir });
     expect(up.results?.[0]?.status).toBe('Success');
     // beta não enxerga alpha (REQ-FND-028)
-    const beta = db({ ...admin, user: 'koovela_beta', password: 'pb' }, schemaFor('beta'));
+    const beta = db({ ...admin, user: 'svc_beta', password: 'pb' }, schemaFor('beta'));
     await expect(sql`SELECT * FROM koovela_alpha.t`.execute(beta)).rejects.toThrow(/denied/i);
     await beta.destroy();
     const down = await migrateTarget(admin, { domain: 'alpha', schema: schemaFor('alpha'), dir }, 'down');
