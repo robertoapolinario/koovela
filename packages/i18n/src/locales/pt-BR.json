@@ -216,6 +216,16 @@
       "stage2_required": {
         "title": "Faltam alguns dados",
         "detail": "Para continuar, complete seu cadastro com e-mail, CPF e data de nascimento."
+      },
+      "step_up_required": {
+        "title": "Confirme que é você",
+        "detail": "Esta ação pede uma autenticação recente. Entre de novo e tente outra vez."
+      }
+    },
+    "authz": {
+      "forbidden": {
+        "title": "Sem permissão",
+        "detail": "Seu acesso não permite esta ação."
       }
     }
   },

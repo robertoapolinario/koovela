@@ -20,7 +20,7 @@
     },
     "actions": {
       "type": "object",
-      "propertyNames": { "pattern": "^[a-z_]+(\\.[a-z_]+)+$" },
+      "propertyNames": { "pattern": "^[a-z_]+(\\.[a-z_0-9]+)+$" },
       "additionalProperties": {
         "type": "object",
         "required": ["scope", "cells"],
@@ -28,7 +28,7 @@
         "properties": {
           "description": { "type": "string" },
           "spec": { "type": "string", "pattern": "^[0-9]{3}$", "description": "Spec dona da ação" },
-          "scope": { "enum": ["public", "self", "branch", "network", "platform"] },
+          "scope": { "enum": ["public", "internal", "self", "branch", "network", "platform"], "description": "public: qualquer um, inclusive anônimo (células ignoradas); internal: só credencial de serviço, nenhum papel" },
           "sensitive": { "type": "boolean", "description": "Exige reautenticação ≤ 5 min (REQ-IDN-022)" },
           "audit": { "type": "boolean", "description": "Gera registro de ação privilegiada" },
           "pending": { "type": "string", "pattern": "^PEN-[0-9]{2}$" },

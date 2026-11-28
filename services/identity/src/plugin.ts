@@ -7,6 +7,9 @@ import type { IdentityDb } from './db.ts';
 import { authRoutes } from './http/auth.ts';
 import { internalRoutes } from './http/internal.ts';
 import { consumerRoutes } from './http/consumer.ts';
+import { gatewayInternalRoutes } from './http/gateway-internal.ts';
+import { authzContextOf } from './authz/context.ts';
+import { recordPrivileged } from './authz/privileged.ts';
 import { confirmEmail, getProfile, updateProfile } from './consumer/stage2.ts';
 import { preRegisterConsumer } from './consumer/pre-register.ts';
 import { recordOtpRequest, registerSmsBudgetGauges, type SmsBudgetSource } from './metrics.ts';
@@ -54,6 +57,18 @@ export const identityPlugin = fp(
     app.get('/v1/internal/identity/jwks', async (_req, reply) => {
       void reply.header('cache-control', 'public, max-age=300');
       return jwksOf(keys());
+    });
+
+    // US4: contexto de autorização e registro privilegiado para o gateway (T043/T045).
+    await app.register(gatewayInternalRoutes, {
+      gatewayToken: () => opts.gatewayToken ?? gatewayTokenFromConfig(),
+      service: {
+        context: (actor) => authzContextOf(opts.db, actor),
+        async record(actor, entry) {
+          const ctx = await authzContextOf(opts.db, actor);
+          return recordPrivileged(opts.db, actor, actor.kind === 'support' ? ctx.subject_id : actor.subject_id, entry);
+        },
+      },
     });
 
     // US2: perfil e etapa 2 do consumidor (T036) e confirmação de e-mail (T035).

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CORRELATION_HEADER } from '@koovela/platform-otel';
 import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
+import type { Authorize } from './authz.ts';
 
 /**
  * Repasse ao `core` (spec 003, T030/T036): `/v1/auth/*`, `/v1/webhooks/*` e as rotas do consumidor
@@ -16,6 +17,8 @@ export interface CoreProxyOptions {
   readonly coreUrl: string;
   readonly prefixes?: readonly string[];
   readonly gatewayToken?: string | undefined;
+  /** Autorização pela matriz antes de repassar (T043). */
+  readonly authorize?: Authorize;
   /** Testes: o `fetch` até o core. */
   readonly fetch?: typeof fetch;
 }
@@ -23,11 +26,12 @@ export interface CoreProxyOptions {
 export const CLIENT_IP_HEADER = 'x-koovela-client-ip';
 const FORWARD_REQ = ['content-type', 'accept', 'idempotency-key', 'x-koovela-webhook-secret', 'cf-ipcountry'] as const;
 const FORWARD_RES = ['content-type', 'cache-control', 'retry-after'] as const;
-const DEFAULT_PREFIXES = ['/v1/auth/', '/v1/webhooks/', '/v1/consumer/', '/v1/me/'];
+const DEFAULT_PREFIXES = ['/v1/auth/', '/v1/webhooks/', '/v1/consumer/', '/v1/me/', '/v1/tenant/', '/v1/invitations/', '/v1/admin/support-sessions', '/v1/admin/platform-admins'];
 
 export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
   const doFetch = opts.fetch ?? fetch;
   const handler = async (req: FastifyRequest, reply: FastifyReply) => {
+    if (opts.authorize) await opts.authorize(req);
     const headers: Record<string, string> = { [CLIENT_IP_HEADER]: String(req.headers['cf-connecting-ip'] ?? req.ip), 'x-request-id': req.id };
     const ctx = currentContext();
     if (ctx?.correlation_id) headers[CORRELATION_HEADER] = ctx.correlation_id;
