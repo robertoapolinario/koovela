@@ -16,6 +16,9 @@ http:
     api:
       rule: Host(`api.koovela.localhost`)
       service: gateway
+    mail:
+      rule: Host(`mail.koovela.localhost`)
+      service: mailpit
   services:
     consumer-web:
       loadBalancer:
@@ -29,3 +32,6 @@ http:
     gateway:
       loadBalancer:
         servers: [{ url: 'http://gateway:8080' }]
+    mailpit:
+      loadBalancer:
+        servers: [{ url: 'http://mailpit:8025' }]

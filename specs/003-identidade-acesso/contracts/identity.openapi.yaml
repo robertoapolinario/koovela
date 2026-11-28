@@ -289,7 +289,7 @@ paths:
                 role: { type: string, enum: [manager, receptionist, professional, owner] }
                 branch_ids: { type: array, items: { type: string, format: uuid } }
       responses:
-        '201': { description: Convite enviado, válido por 7 dias }
+        '201': { description: 'Convite enviado, válido por 7 dias' }
   /v1/tenant/team/members/{membership_id}:
     patch:
       operationId: updateTeamMember
@@ -320,7 +320,7 @@ paths:
       x-koovela-action: team.revoke_sessions
       parameters: [ { name: membership_id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses:
-        '204': { description: Sessões do membro no tenant encerradas em até 1 minuto, sem remover o papel (REQ-IDN-032) }
+        '204': { description: 'Sessões do membro no tenant encerradas em até 1 minuto, sem remover o papel (REQ-IDN-032)' }
   /v1/invitations/{token}/accept:
     post:
       operationId: acceptInvitation
@@ -334,7 +334,7 @@ paths:
       operationId: listTenantSupportSessions
       x-koovela-action: support_session.list_for_tenant
       responses:
-        '200': { description: Sessões do tenant com atendente, justificativa, início, fim e ações }
+        '200': { description: 'Sessões do tenant com atendente, justificativa, início, fim e ações' }
   /v1/tenant/support-sessions/active:
     get:
       operationId: getActiveSupportSession

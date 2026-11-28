@@ -24,17 +24,19 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 **Purpose**: criar o domínio `identity`, os pacotes de plataforma novos e as dependências.
 
-- [ ] T001 Criar o domínio `services/identity/`: `package.json`, `tsconfig.json`, plugin Fastify registrado em `KOOVELA_DOMAINS` e as pastas `src/{consumer,otp,staff,team,platform-admins,sessions,support-sessions,http}` e `migrations/`.
-- [ ] T002 [P] Criar os pacotes `packages/platform/crypto/`, `packages/platform/sms/`, `packages/platform/authz/` e `packages/platform/email/` (`package.json`, `tsconfig.json`, `src/index.ts`).
-- [ ] T003 [P] Adicionar as dependências fixadas por versão: `@node-rs/argon2`, `jose`, `@simplewebauthn/server`, `@simplewebauthn/browser`, `otplib` e `libphonenumber-js` nos pacotes de serviço; `react-native-passkey` e `expo-secure-store` nos apps.
-- [ ] T004 [P] Copiar os contratos para `packages/contracts/openapi/identity.openapi.yaml`, `packages/contracts/asyncapi/identity-events.asyncapi.yaml` e `packages/contracts/rbac/permissions.schema.json` (fonte: `specs/003-identidade-acesso/contracts/`) e rodar `pnpm contracts:generate`.
-- [ ] T005 [P] Adicionar ao esquema de `packages/platform/config/` as chaves abaixo e atualizar `.env.example`:
+- [X] T001 Criar o domínio `services/identity/`: `package.json`, `tsconfig.json`, plugin Fastify registrado em `KOOVELA_DOMAINS` e as pastas `src/{consumer,otp,staff,team,platform-admins,sessions,support-sessions,http}` e `migrations/`.
+- [X] T002 [P] Criar os pacotes `packages/platform/crypto/`, `packages/platform/sms/`, `packages/platform/authz/` e `packages/platform/email/` (`package.json`, `tsconfig.json`, `src/index.ts`).
+- [X] T003 [P] Adicionar as dependências fixadas por versão: `@node-rs/argon2`, `jose`, `@simplewebauthn/server`, `@simplewebauthn/browser`, `otplib` e `libphonenumber-js` nos pacotes de serviço; `react-native-passkey` e `expo-secure-store` nos apps.
+- [X] T004 [P] Copiar os contratos para `packages/contracts/openapi/identity.openapi.yaml`, `packages/contracts/asyncapi/identity-events.asyncapi.yaml` e `packages/contracts/rbac/permissions.schema.json` (fonte: `specs/003-identidade-acesso/contracts/`) e rodar `pnpm contracts:generate`.
+- [X] T005 [P] Adicionar ao esquema de `packages/platform/config/` as chaves abaixo e atualizar `.env.example`:
   - `JWT_SIGNING_KEY_REF`, `JWT_KID`, `CRYPTO_KEK_REF`, `CRYPTO_KEK_LOCAL` (só em dev), `HMAC_KEY_PHONE`, `HMAC_KEY_EMAIL`, `HMAC_KEY_CPF`, `HMAC_KEY_OTP`, `TURNSTILE_SECRET` e `HIBP_ENABLED`, com `secret: true` onde couber;
   - `SMS_PRIMARY` e `SMS_FALLBACK`;
   - `EMAIL_PROVIDER` (`resend`, `mailpit` ou `fake`).
-- [ ] T006 [P] Adicionar o Mailpit em `infra/compose/dev.yml`, no endereço `mail.koovela.localhost`.
+- [X] T006 [P] Adicionar o Mailpit em `infra/compose/dev.yml`, no endereço `mail.koovela.localhost`.
 
 ---
+
+> **Nota da implementação (2026-11-28)**: na cópia de `packages/contracts/openapi/identity.openapi.yaml` as operações levam `tags` (`internal` no pré-cadastro, `client` no resto) para o SDK de navegador não levar a API interna; três descrições inline com vírgula foram postas entre aspas (YAML inválido, corrigido também em `contracts/`). O registro do `workers` passou a incluir o `tenancy` (faltava desde a 002).
 
 ## Phase 2: Foundational (pré-requisitos bloqueantes)
 

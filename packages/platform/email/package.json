@@ -1,0 +1,15 @@
+{
+  "name": "@koovela/platform-email",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "EmailSender com adaptadores resend, mailpit e fake (spec 003, research R4).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
+  }
+}

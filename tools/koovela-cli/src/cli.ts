@@ -10,7 +10,7 @@ import { tenantCommand } from './commands/tenant.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const FILE = join(ROOT, 'infra/compose/dev.yml');
-const INFRA = ['mysql', 'redis', 'rabbitmq', 'traefik'];
+const INFRA = ['mysql', 'redis', 'rabbitmq', 'mailpit', 'traefik'];
 const APPS = ['gateway', 'core', 'workers'];
 const WEBS = ['consumer-web', 'tenant-web', 'admin-web'];
 const GB = 1_000_000_000;
