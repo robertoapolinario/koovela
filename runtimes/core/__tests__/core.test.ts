@@ -24,3 +24,15 @@ describe('runtime core', () => {
     await expect(selectDomains({}, ['x'])).rejects.toThrow(/x/);
   });
 });
+
+describe('tenant vindo do gateway (spec 003, T060)', () => {
+  it('X-Tenant-Id só vale com a credencial do gateway', async () => {
+    const { currentContext } = await import('@koovela/platform-tenant-context');
+    const T = '0190f0a1-0000-7000-8000-00000000000a';
+    const probe = { name: 'probe', hasOutbox: false, plugin: async (app: import('fastify').FastifyInstance) => void app.get('/t', async () => ({ tenant: currentContext()?.tenant_id ?? null })) };
+    const app = await buildCore([probe as never], () => undefined as never, undefined, { gatewayToken: 'g'.repeat(40) });
+    expect((await app.inject({ url: '/t', headers: { 'x-tenant-id': T } })).json()).toEqual({ tenant: null });
+    expect((await app.inject({ url: '/t', headers: { 'x-tenant-id': T, 'x-koovela-gateway-token': 'x'.repeat(40) } })).json()).toEqual({ tenant: null });
+    expect((await app.inject({ url: '/t', headers: { 'x-tenant-id': T, 'x-koovela-gateway-token': 'g'.repeat(40) } })).json()).toEqual({ tenant: T });
+  });
+});

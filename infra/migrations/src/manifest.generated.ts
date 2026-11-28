@@ -5,6 +5,7 @@ import * as m_platform_0002_incidents from '../../../services/platform/migration
 import * as m_tenancy_0001_platform_registry from '../../../services/tenancy/migrations/0001_platform_registry.ts';
 import * as m_tenancy_0002_migration_result_from_version from '../../../services/tenancy/migrations/0002_migration_result_from_version.ts';
 import * as m_tenancy_0003_ops_action_idempotency from '../../../services/tenancy/migrations/0003_ops_action_idempotency.ts';
+import * as m_tenancy_0004_business_slug_projection from '../../../services/tenancy/migrations/0004_business_slug_projection.ts';
 import { migrationsFromManifest, type ManifestEntry } from './manifest.ts';
 
 export const MANIFEST: readonly ManifestEntry[] = [
@@ -14,6 +15,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'tenancy', fileName: '0001_platform_registry.ts', path: 'services/tenancy/migrations/0001_platform_registry.ts', checksum: 'a8cc5b8dfc73061c6a4dea4f6aba9926a4b1a37e29c89dbc30f9272e6dd93104', mod: m_tenancy_0001_platform_registry },
   { domain: 'tenancy', fileName: '0002_migration_result_from_version.ts', path: 'services/tenancy/migrations/0002_migration_result_from_version.ts', checksum: '2506f5521145853cd8de0ca65d808eff3455feea89d0ed3705d69fd41e16190e', mod: m_tenancy_0002_migration_result_from_version },
   { domain: 'tenancy', fileName: '0003_ops_action_idempotency.ts', path: 'services/tenancy/migrations/0003_ops_action_idempotency.ts', checksum: '4910d6f4e2f6595083681d06f4a7aeb89ef89338ff76a8a9212c68c8b9f0d95e', mod: m_tenancy_0003_ops_action_idempotency },
+  { domain: 'tenancy', fileName: '0004_business_slug_projection.ts', path: 'services/tenancy/migrations/0004_business_slug_projection.ts', checksum: '85e507e9ede4bb178d6c4886ecffd638f2fa8d03be56a63431733608dd84415a', mod: m_tenancy_0004_business_slug_projection },
 ];
 
 /** Todas as migrações do repositório, embutidas no bundle. */

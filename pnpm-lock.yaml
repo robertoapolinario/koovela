@@ -689,12 +689,18 @@ importers:
 
   packages/testing/isolation:
     dependencies:
+      '@koovela/platform-authz':
+        specifier: workspace:*
+        version: link:../../platform/authz
       '@koovela/platform-tenancy':
         specifier: workspace:*
         version: link:../../platform/tenancy
       '@koovela/testing-tenants':
         specifier: workspace:*
         version: link:../tenants
+      jose:
+        specifier: 6.2.18
+        version: 6.2.18
 
   packages/testing/tenants:
     dependencies:
@@ -793,6 +799,9 @@ importers:
       '@koovela/platform-runtime':
         specifier: workspace:*
         version: link:../../packages/platform/runtime
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenancy
       '@koovela/platform-tenant-context':
         specifier: workspace:*
         version: link:../../packages/platform/tenant-context
@@ -993,6 +1002,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@koovela/gateway':
+        specifier: workspace:*
+        version: link:../gateway
       '@koovela/testing':
         specifier: workspace:*
         version: link:../../packages/testing

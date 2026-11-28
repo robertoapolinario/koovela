@@ -6,6 +6,7 @@ import { startOtel } from '@koovela/platform-otel';
 import { currentContext } from '@koovela/platform-tenant-context';
 import { buildGateway } from './app.ts';
 import { authorizer, coreAuthzDeps } from './plugins/authz.ts';
+import { slugLookup } from './slugs.ts';
 import { coreProbe, mysqlProbe, rabbitProbe, redisProbe } from './probes.ts';
 
 const cfg = loadConfig();
@@ -37,6 +38,7 @@ const app = await buildGateway({
     },
     revoked: redis,
   },
+  tenants: { lookupSlug: slugLookup(redis) },
   core: {
     coreUrl: cfg.CORE_URL,
     gatewayToken: cfg.GATEWAY_SERVICE_TOKEN,

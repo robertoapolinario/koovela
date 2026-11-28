@@ -44,6 +44,18 @@ export function trustedActor(headers: Readonly<Record<string, unknown>>, gateway
   return decodeActor(headers[ACTOR_HEADER]);
 }
 
+/**
+ * Tenant decidido no gateway (spec 003, T060; REQ-IDN-040): `X-Tenant-Id` só vale junto com a
+ * credencial do gateway; sem ela, nenhum tenant entra pelo cabeçalho.
+ */
+export function trustedTenant(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): string | undefined {
+  const got = headers[GATEWAY_TOKEN_HEADER];
+  if (!gatewayToken || typeof got !== 'string' || got.length !== gatewayToken.length) return undefined;
+  if (!timingSafeEqual(Buffer.from(got), Buffer.from(gatewayToken))) return undefined;
+  const t = headers['x-tenant-id'];
+  return typeof t === 'string' && UUID.test(t) ? t.toLowerCase() : undefined;
+}
+
 /** Lê o cabeçalho; qualquer coisa fora do formato é descartada (`undefined`). */
 export function decodeActor(raw: unknown): ActorContext | undefined {
   if (typeof raw !== 'string' || raw.length > 1024) return undefined;

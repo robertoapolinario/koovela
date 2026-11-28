@@ -16,6 +16,7 @@
     "@koovela/platform-otel": "workspace:*",
     "@koovela/platform-outbox": "workspace:*",
     "@koovela/platform-runtime": "workspace:*",
+    "@koovela/platform-tenancy": "workspace:*",
     "@koovela/platform-tenant-context": "workspace:*",
     "@koovela/svc-identity": "workspace:*",
     "@koovela/svc-platform": "workspace:*",

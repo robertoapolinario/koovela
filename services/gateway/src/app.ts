@@ -13,6 +13,7 @@ import { runWithContext } from '@koovela/platform-tenant-context';
 import { authnPlugin, type AuthnOptions } from './plugins/authn.ts';
 import { adminProxy, type AdminProxyOptions } from './plugins/cf-access.ts';
 import { cookiesCsrfPlugin } from './plugins/cookies-csrf.ts';
+import { tenantResolutionPlugin, type TenantResolutionOptions } from './plugins/tenant-resolution.ts';
 import { coreProxy, type CoreProxyOptions } from './plugins/core-proxy.ts';
 import { assertCorsOrigins, securityPlugin, type KoovelaEnv } from './plugins/security.ts';
 
@@ -27,6 +28,8 @@ export interface GatewayOptions {
   readonly admin?: Omit<AdminProxyOptions, 'env'>;
   /** Autenticação pelo JWT do `identity` (spec 003, T016) e cookies/CSRF da web (T019). */
   readonly authn?: AuthnOptions;
+  /** Tenant na borda: credencial ou slug (spec 003, T060). */
+  readonly tenants?: TenantResolutionOptions;
   /** Rotas públicas do identity repassadas ao core (spec 003, T030). */
   readonly core?: CoreProxyOptions;
 }
@@ -148,6 +151,7 @@ export async function buildGateway(opts: GatewayOptions): Promise<FastifyInstanc
   if (opts.authn) {
     await app.register(cookiesCsrfPlugin, { webOrigins: allowed });
     await app.register(authnPlugin, opts.authn);
+    await app.register(tenantResolutionPlugin, opts.tenants ?? { lookupSlug: async () => undefined });
   }
   if (opts.admin) adminProxy(app, { ...opts.admin, env });
   if (opts.core) coreProxy(app, opts.core);
@@ -157,3 +161,5 @@ export async function buildGateway(opts: GatewayOptions): Promise<FastifyInstanc
 
   return app;
 }
+
+export { authorizer, coreAuthzDeps } from './plugins/authz.ts';
