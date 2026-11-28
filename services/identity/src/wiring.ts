@@ -68,11 +68,11 @@ export const smsBudgetFromConfig = (): SmsBudgetSource => ({
 export const gatewayTokenFromConfig = (): string | undefined => config().GATEWAY_SERVICE_TOKEN;
 
 /** Bases das webs para os links de e-mail (domínios canônicos da constituição, seção 3). */
-export function webLinksFromConfig(): { consumer: string; staff: string } {
+export function webLinksFromConfig(): { consumer: string; staff: string; admin: string } {
   const env = String(config().KOOVELA_ENV);
-  if (env === 'production') return { consumer: 'https://app.koovela.com', staff: 'https://painel.koovela.com' };
-  if (env === 'staging') return { consumer: 'https://app.staging.koovela.com', staff: 'https://painel.staging.koovela.com' };
-  return { consumer: 'http://app.koovela.localhost', staff: 'http://painel.koovela.localhost' };
+  if (env === 'production') return { consumer: 'https://app.koovela.com', staff: 'https://painel.koovela.com', admin: 'https://admin.koovela.com' };
+  if (env === 'staging') return { consumer: 'https://app.staging.koovela.com', staff: 'https://painel.staging.koovela.com', admin: 'https://admin.staging.koovela.com' };
+  return { consumer: 'http://app.koovela.localhost', staff: 'http://painel.koovela.localhost', admin: 'http://admin.koovela.localhost' };
 }
 
 let email: EmailSender | undefined;

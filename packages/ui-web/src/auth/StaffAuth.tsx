@@ -3,16 +3,17 @@ import QRCode from 'qrcode';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { t } from '@koovela/i18n';
-import { Button, Field, OtpField } from '@koovela/ui-web';
+import { Button } from '../components/Button.tsx';
+import { Field } from '../components/Field.tsx';
+import { OtpField } from '../components/OtpField.tsx';
 import { confirmTotpEnrollment, passkeyOptions, passkeyVerify, staffMfa, startTotpEnrollment, switchTenant } from '@koovela/sdk/identity';
-import logo from '../assets/logo.png';
 
 /**
- * Etapas da entrada da equipe no painel (spec 003, T056): segundo fator (TOTP, código de recuperação
- * ou passkey), cadastro obrigatório do fator, códigos de recuperação (mostrados uma vez) e escolha do
- * estabelecimento. Telas montadas com os componentes do protótipo (Figma 01 · Fundamentos e
- * Componentes: Logo 2:220, Campo 3:33, Botão 3:19) no cartão de entrada da W05 (47:191).
- * A sessão vira cookie HttpOnly pelo gateway.
+ * Etapas da entrada da equipe e da Gestão (spec 003, T056/T067): segundo fator (TOTP, código de
+ * recuperação ou passkey), cadastro obrigatório do fator, códigos de recuperação (mostrados uma vez) e
+ * escolha do estabelecimento. Telas montadas com os componentes do protótipo (Figma 01 · Fundamentos e
+ * Componentes: Logo 2:220, Campo 3:33, Botão 3:19) no cartão de entrada da W05 (47:191). A sessão
+ * vira cookie HttpOnly pelo gateway. Usado pelo painel (`tenant_web`) e pelo back-office (`admin_web`).
  */
 type Problem = { detail?: string };
 type Session = { tenants?: { tenant_id: string; roles: string[] }[]; active_tenant_id?: string | null; recovery_codes?: string[] };
@@ -22,10 +23,10 @@ export type Step =
   | { kind: 'recovery'; codes: string[]; session: Session }
   | { kind: 'tenant'; tenants: { tenant_id: string; roles: string[] }[] };
 
-const SURFACE = 'tenant_web' as const;
+export type StaffSurface = 'tenant_web' | 'admin_web';
 const problem = (r: { data: unknown }) => (r.data as Problem | undefined)?.detail ?? t('staff.login.error');
 
-export function AuthCard({ code, title, subtitle, children }: { readonly code: string; readonly title: string; readonly subtitle?: string; readonly children: ReactNode }) {
+export function AuthCard({ code, title, subtitle, logo, children }: { readonly code: string; readonly title: string; readonly subtitle?: string; readonly logo: string; readonly children: ReactNode }) {
   return (
     <div className="kv-auth" data-screen-code={code}>
       <header className="kv-auth-nav">
@@ -43,32 +44,40 @@ export function AuthCard({ code, title, subtitle, children }: { readonly code: s
 }
 
 /** Depois da sessão: códigos de recuperação (se vieram), escolha do tenant (se vários) e o painel. */
-export function useFinish(setStep: (s: Step) => void) {
+export function useFinish(setStep: (s: Step) => void, home = '/') {
   const navigate = useNavigate();
   return (s: Session) => {
     if (s.recovery_codes?.length) return setStep({ kind: 'recovery', codes: s.recovery_codes, session: { ...s, recovery_codes: [] } });
     if (!s.active_tenant_id && (s.tenants?.length ?? 0) > 1) return setStep({ kind: 'tenant', tenants: s.tenants ?? [] });
-    void navigate('/', { replace: true });
+    void navigate(home, { replace: true });
   };
 }
 
-export async function passkeyLogin(): Promise<{ ok: true; data: Session } | { ok: false; error: string }> {
-  const o = await passkeyOptions({ purpose: 'authenticate', surface: SURFACE });
+export async function passkeyLogin(surface: StaffSurface): Promise<{ ok: true; data: Session } | { ok: false; error: string }> {
+  const o = await passkeyOptions({ purpose: 'authenticate', surface });
   if (o.status !== 200) return { ok: false, error: problem(o) };
   const assertion: AuthenticationResponseJSON = await startAuthentication({ optionsJSON: o.data.options as never });
   const v = await passkeyVerify({ mfa_challenge_id: o.data.mfa_challenge_id, authentication: assertion as never });
   return v.status === 200 ? { ok: true, data: v.data as Session } : { ok: false, error: problem(v) };
 }
 
-export function StepView({ step, setStep }: { readonly step: Step; readonly setStep: (s: Step) => void }) {
-  const finish = useFinish(setStep);
-  if (step.kind === 'mfa') return <MfaStep step={step} onDone={finish} />;
-  if (step.kind === 'enroll') return <EnrollStep challengeId={step.challengeId} onDone={finish} />;
-  if (step.kind === 'recovery') return <RecoveryStep codes={step.codes} onDone={() => finish(step.session)} />;
-  return <TenantStep tenants={step.tenants} />;
+export interface FlowProps {
+  readonly surface: StaffSurface;
+  readonly logo: string;
+  /** Prefixo do código das telas (ex.: `W05-staff`, `G-admin`). */
+  readonly code: string;
 }
 
-function MfaStep({ step, onDone }: { readonly step: Extract<Step, { kind: 'mfa' }>; readonly onDone: (s: Session) => void }) {
+export function StepView({ step, setStep, surface, logo, code }: FlowProps & { readonly step: Step; readonly setStep: (s: Step) => void }) {
+  const finish = useFinish(setStep);
+  const p = { surface, logo, code };
+  if (step.kind === 'mfa') return <MfaStep {...p} step={step} onDone={finish} />;
+  if (step.kind === 'enroll') return <EnrollStep {...p} challengeId={step.challengeId} onDone={finish} />;
+  if (step.kind === 'recovery') return <RecoveryStep {...p} codes={step.codes} onDone={() => finish(step.session)} />;
+  return <TenantStep {...p} tenants={step.tenants} />;
+}
+
+function MfaStep({ step, onDone, surface, logo, code: screen }: FlowProps & { readonly step: Extract<Step, { kind: 'mfa' }>; readonly onDone: (s: Session) => void }) {
   const [mode, setMode] = useState<'totp' | 'recovery_code'>(step.methods.includes('totp') ? 'totp' : 'recovery_code');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -86,7 +95,7 @@ function MfaStep({ step, onDone }: { readonly step: Extract<Step, { kind: 'mfa' 
     }
   }
   return (
-    <AuthCard code="W05-staff-mfa" title={t('staff.mfa.title')} subtitle={t('staff.mfa.subtitle')}>
+    <AuthCard code={`${screen}-mfa`} logo={logo} title={t('staff.mfa.title')} subtitle={t('staff.mfa.subtitle')}>
       <form className="kv-stack" onSubmit={submit} noValidate>
         {mode === 'totp' ? <OtpField value={code} onChange={setCode} /> : <Field label={t('staff.mfa.recovery')} name="recovery" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />}
         {error ? <p role="alert">{error}</p> : null}
@@ -97,7 +106,7 @@ function MfaStep({ step, onDone }: { readonly step: Extract<Step, { kind: 'mfa' 
           {mode === 'totp' ? t('staff.mfa.use_recovery') : t('staff.mfa.use_totp')}
         </button>
         {step.methods.includes('passkey') ? (
-          <button type="button" className="kv-link-button" onClick={() => void passkeyLogin().then((r) => (r.ok ? onDone(r.data) : setError(r.error)))}>
+          <button type="button" className="kv-link-button" onClick={() => void passkeyLogin(surface).then((r) => (r.ok ? onDone(r.data) : setError(r.error)))}>
             {t('staff.mfa.use_passkey')}
           </button>
         ) : null}
@@ -106,7 +115,7 @@ function MfaStep({ step, onDone }: { readonly step: Extract<Step, { kind: 'mfa' 
   );
 }
 
-function EnrollStep({ challengeId, onDone }: { readonly challengeId: string; readonly onDone: (s: Session) => void }) {
+function EnrollStep({ challengeId, onDone, surface, logo, code: screen }: FlowProps & { readonly challengeId: string; readonly onDone: (s: Session) => void }) {
   const [secret, setSecret] = useState<{ secret: string; uri: string; qr: string }>();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -131,7 +140,7 @@ function EnrollStep({ challengeId, onDone }: { readonly challengeId: string; rea
   }
   async function passkey() {
     setError(undefined);
-    const o = await passkeyOptions({ purpose: 'register', mfa_challenge_id: challengeId, surface: SURFACE });
+    const o = await passkeyOptions({ purpose: 'register', mfa_challenge_id: challengeId, surface });
     if (o.status !== 200) return setError(problem(o));
     try {
       const reg: RegistrationResponseJSON = await startRegistration({ optionsJSON: o.data.options as never });
@@ -143,7 +152,7 @@ function EnrollStep({ challengeId, onDone }: { readonly challengeId: string; rea
     }
   }
   return (
-    <AuthCard code="W05-staff-enroll" title={t('staff.enroll.title')} subtitle={t('staff.enroll.subtitle')}>
+    <AuthCard code={`${screen}-enroll`} logo={logo} title={t('staff.enroll.title')} subtitle={t('staff.enroll.subtitle')}>
       <form className="kv-stack" onSubmit={confirm} noValidate>
         <h2 className="kv-auth-h2">{t('staff.enroll.totp')}</h2>
         <p className="kv-auth-sub">{t('staff.enroll.totp_hint')}</p>
@@ -169,10 +178,10 @@ function EnrollStep({ challengeId, onDone }: { readonly challengeId: string; rea
   );
 }
 
-function RecoveryStep({ codes, onDone }: { readonly codes: string[]; readonly onDone: () => void }) {
+function RecoveryStep({ codes, onDone, logo, code: screen }: FlowProps & { readonly codes: string[]; readonly onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
-    <AuthCard code="W05-staff-recovery" title={t('staff.recovery.title')} subtitle={t('staff.recovery.subtitle')}>
+    <AuthCard code={`${screen}-recovery`} logo={logo} title={t('staff.recovery.title')} subtitle={t('staff.recovery.subtitle')}>
       <ol className="kv-codes" data-testid="recovery-codes">
         {codes.map((c) => (
           <li key={c}>
@@ -191,11 +200,11 @@ function RecoveryStep({ codes, onDone }: { readonly codes: string[]; readonly on
   );
 }
 
-function TenantStep({ tenants }: { readonly tenants: { tenant_id: string; roles: string[] }[] }) {
+function TenantStep({ tenants, logo, code: screen }: FlowProps & { readonly tenants: { tenant_id: string; roles: string[] }[] }) {
   const navigate = useNavigate();
   const [error, setError] = useState<string>();
   return (
-    <AuthCard code="W05-staff-tenant" title={t('staff.tenant.title')} subtitle={t('staff.tenant.subtitle')}>
+    <AuthCard code={`${screen}-tenant`} logo={logo} title={t('staff.tenant.title')} subtitle={t('staff.tenant.subtitle')}>
       <ul className="kv-stack kv-plain">
         {tenants.map((tn) => (
           <li key={tn.tenant_id}>

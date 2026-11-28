@@ -14,13 +14,13 @@ import { EMAIL_EXCHANGE, EMAIL_SEND_EVENT, EMAIL_TO_AAD, EMAIL_TOKEN_AAD } from 
 export const EMAIL_NOTICE_EVENT = 'identity.email.notice_requested.v1';
 export const emailSendTopology: Topology = { exchange: EMAIL_EXCHANGE, queue: 'identity.email.send', bindings: [EMAIL_SEND_EVENT, EMAIL_NOTICE_EVENT], dlq: 'identity.email.send.dlq' };
 
-export type NoticeTemplate = 'lockout' | 'invitation';
+export type NoticeTemplate = 'lockout' | 'invitation' | 'admin_activation';
 
 export interface EmailWorkerDeps {
   readonly crypto: (db: Kysely<IdentityDb>) => Promise<IdentityCrypto>;
   readonly email: () => EmailSender;
   /** Bases das webs: `https://app.koovela.com` e `https://painel.koovela.com`. */
-  readonly links: () => { readonly consumer: string; readonly staff: string };
+  readonly links: () => { readonly consumer: string; readonly staff: string; readonly admin?: string };
 }
 
 export function confirmLink(base: string, token: string): string {
@@ -49,6 +49,12 @@ function compose(template: NoticeTemplate, link: string | undefined): Pick<Email
       text: 'Houve 10 tentativas seguidas de entrar com senha errada na sua conta da Koovela. Por segurança, o acesso ficou bloqueado por 15 minutos.\n\nSe não foi você, troque a senha assim que o bloqueio acabar e fale com o suporte.',
     };
   }
+  if (template === 'admin_activation') {
+    return {
+      subject: 'Ative sua conta da Gestão Koovela',
+      text: `Uma conta da Gestão Koovela foi criada para você. Para ativá-la, defina a senha e cadastre o segundo fator pelo link abaixo (vale por 72 horas e uma única vez):\n\n${link ?? ''}\n\nSe não esperava esta conta, avise o time de SRE.`,
+    };
+  }
   return {
     subject: 'Você foi convidado para a equipe na Koovela',
     text: `Você recebeu um convite para entrar na equipe de um estabelecimento na Koovela. Para aceitar, abra o link abaixo (vale por 7 dias e uma única vez):\n\n${link ?? ''}\n\nSe não esperava este convite, ignore esta mensagem.`,
@@ -65,8 +71,9 @@ export function emailSendConsumer(deps: EmailWorkerDeps) {
       const to = crypto.open(EMAIL_TO_AAD, d.to_ciphertext);
       const token = typeof d.token_ciphertext === 'string' ? crypto.open(EMAIL_TOKEN_AAD, d.token_ciphertext) : undefined;
       if (env.event_type === EMAIL_NOTICE_EVENT) {
-        if (d.template !== 'lockout' && d.template !== 'invitation') return 'ignored';
-        const link = d.template === 'invitation' && token ? invitationLink(deps.links().staff, token) : undefined;
+        if (d.template !== 'lockout' && d.template !== 'invitation' && d.template !== 'admin_activation') return 'ignored';
+        const links = deps.links();
+        const link = !token ? undefined : d.template === 'invitation' ? invitationLink(links.staff, token) : d.template === 'admin_activation' ? `${(links.admin ?? links.staff).replace(/\/$/, '')}/ativar?token=${encodeURIComponent(token)}` : undefined;
         await deps.email().send({ to, ...compose(d.template, link), ref: env.event_id });
         return 'sent';
       }

@@ -10,6 +10,8 @@ import { internalRoutes } from './http/internal.ts';
 import { consumerRoutes } from './http/consumer.ts';
 import { gatewayInternalRoutes } from './http/gateway-internal.ts';
 import { staffRoutes } from './http/staff.ts';
+import { platformAdminRoutes } from './http/platform-admins.ts';
+import { activatePlatformAdmin, createPlatformAdmin, deactivatePlatformAdmin, listPlatformAdmins } from './platform-admins/admins.ts';
 import { confirmTotpEnrollment, login, mfa, passkeyOptions, passkeyVerify, startTotpEnrollment, stepUp, switchTenant, type StaffAuthDeps } from './staff/auth.ts';
 import type { BreachCheck } from './staff/password.ts';
 import type { RelyingParty } from './staff/webauthn.ts';
@@ -118,6 +120,19 @@ export const identityPlugin = fp(
       },
     });
 
+    // US7: contas da Gestão (T066).
+    const adminDeps = async () => ({ db: opts.db, crypto: await crypto(), revoked: revoked(), breached: opts.breached ?? breachFromConfig() });
+    await app.register(platformAdminRoutes, {
+      gatewayToken: () => opts.gatewayToken ?? gatewayTokenFromConfig(),
+      service: {
+        list: async () => listPlatformAdmins(await adminDeps()),
+        create: async (actor, i) => createPlatformAdmin(await adminDeps(), { ...i, actorAccountId: actor }),
+        deactivate: async (actor, accountId) => deactivatePlatformAdmin(await adminDeps(), { accountId, actorAccountId: actor }),
+        me: async (accountId) => (await listPlatformAdmins(await adminDeps())).find((a) => a.account_id === accountId && a.state === 'active'),
+        activate: async (token, password) => activatePlatformAdmin(await adminDeps(), { token, password }),
+      },
+    });
+
     // US2: perfil e etapa 2 do consumidor (T036) e confirmação de e-mail (T035).
     await app.register(consumerRoutes, {
       gatewayToken: () => opts.gatewayToken ?? gatewayTokenFromConfig(),
@@ -133,6 +148,7 @@ export const identityPlugin = fp(
       token: () => opts.serviceToken ?? serviceTokenFromConfig(),
       service: {
         preRegister: async (input) => preRegisterConsumer({ db: opts.db, crypto: await crypto() }, input),
+        bootstrapSre: async (i) => createPlatformAdmin(await adminDeps(), { email: i.email, displayName: i.displayName, profile: 'sre', actorAccountId: null }),
         inviteOwner: async (i) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: 'owner', invitedBy: SYSTEM_INVITER }),
       },
     });

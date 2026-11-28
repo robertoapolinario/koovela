@@ -63,6 +63,25 @@ paths:
       responses:
         '201': { description: Registrado }
         '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/platform-admins:
+    post:
+      operationId: bootstrapPlatformAdmin
+      x-koovela-action: internal.identity.platform_admin_bootstrap
+      summary: Primeira conta SRE (CLI staff create-sre; credencial de serviço)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                display_name: { type: string, maxLength: 120 }
+      responses:
+        '201': { description: 'Conta SRE criada; link de ativação por e-mail' }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/internal/identity/owners:
     post:
       operationId: inviteTenantOwner
@@ -698,7 +717,84 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AuthResult' }
+  /v1/admin/me:
+    get:
+      operationId: getPlatformAdminMe
+      x-koovela-action: platform_admin.me
+      summary: Conta e perfil da Gestão em uso (menu do back-office filtrado pela matriz)
+      responses:
+        '200':
+          description: Perfil da conta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account_id, display_name, email, profile, support_level, state, mfa_enrolled]
+                properties:
+                  account_id: { type: string, format: uuid }
+                  display_name: { type: string }
+                  email: { type: string }
+                  profile: { type: string, enum: [support, finance_ops, growth, sre] }
+                  support_level: { type: [string, 'null'], enum: [n1, n2, null] }
+                  state: { type: string, enum: [invited, active, deactivated] }
+                  mfa_enrolled: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/auth/staff/activate:
+    post:
+      operationId: activatePlatformAdmin
+      x-koovela-action: public.staff.activate
+      summary: Ativação da conta da Gestão pelo link (uso único, 72 h); devolve o desafio de cadastro do segundo fator
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, password]
+              properties:
+                token: { type: string, minLength: 20, maxLength: 128 }
+                password: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        '200':
+          description: Senha definida; cadastrar o segundo fator com o desafio
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfa_challenge_id]
+                properties:
+                  mfa_challenge_id: { type: string, format: uuid }
+        '400': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/admin/platform-admins:
+    get:
+      operationId: listPlatformAdmins
+      x-koovela-action: platform_admin.list
+      responses:
+        '200':
+          description: Contas da Gestão
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accounts]
+                properties:
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, display_name, email, profile, support_level, state, mfa_enrolled]
+                      properties:
+                        account_id: { type: string, format: uuid }
+                        display_name: { type: string }
+                        email: { type: string }
+                        profile: { type: string, enum: [support, finance_ops, growth, sre] }
+                        support_level: { type: [string, 'null'], enum: [n1, n2, null] }
+                        state: { type: string, enum: [invited, active, deactivated] }
+                        mfa_enrolled: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
     post:
       operationId: createPlatformAdmin
       x-koovela-action: platform_admin.create
@@ -711,10 +807,22 @@ paths:
               required: [email, profile]
               properties:
                 email: { type: string, format: email }
+                display_name: { type: string, maxLength: 120 }
                 profile: { type: string, enum: [support, finance_ops, growth, sre] }
                 support_level: { type: string, enum: [n1, n2] }
       responses:
-        '201': { description: Convite enviado }
+        '201':
+          description: Conta criada; link de ativação enviado por e-mail (72 h)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account_id]
+                properties:
+                  account_id: { type: string, format: uuid }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/admin/platform-admins/{account_id}/deactivate:
     post:
       operationId: deactivatePlatformAdmin
@@ -722,6 +830,9 @@ paths:
       parameters: [ { name: account_id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses:
         '204': { description: Sessões encerradas em até 1 minuto; lembrete de rotação de segredos }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
 components:
   responses:
     Problem:
@@ -734,7 +845,8 @@ components:
         identity.login_failed, identity.account_locked, identity.mfa_required,
         identity.step_up_required, identity.refresh_reused, identity.last_owner,
         identity.invitation_expired, identity.mfa_invalid, identity.password_weak,
-        identity.password_breached, identity.role_exists, identity.branch_required, authz.forbidden
+        identity.password_breached, identity.role_exists, identity.branch_required, identity.last_sre,
+        identity.account_exists, authz.forbidden
       content:
         application/problem+json:
           schema: { $ref: '../../001-fundacao-plataforma/contracts/problem-details.schema.json' }

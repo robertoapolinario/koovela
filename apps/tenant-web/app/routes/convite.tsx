@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
-import { Button, Field } from '@koovela/ui-web';
+import { AuthCard, Button, Field, StepView, type Step } from '@koovela/ui-web';
 import { acceptInvitation } from '@koovela/sdk/identity';
-import { AuthCard, StepView, type Step } from '../auth/flow.tsx';
+import logo from '../assets/logo.png';
 
 /**
  * Aceite de convite (spec 003, T056; REQ-IDN-007/024): conta nova define nome e senha e cadastra o
@@ -21,7 +21,7 @@ export default function Convite() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  if (step) return <StepView step={step} setStep={setStep} />;
+  if (step) return <StepView step={step} setStep={setStep} surface="tenant_web" logo={logo} code="W05-staff" />;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -39,7 +39,7 @@ export default function Convite() {
 
   if (existing) {
     return (
-      <AuthCard code="W05-staff-invite" title={t('staff.invite.title')}>
+      <AuthCard code="W05-staff-invite" logo={logo} title={t('staff.invite.title')}>
         <p role="status">{t('staff.invite.existing')}</p>
         <a className="kv-button" href="/entrar">
           {t('staff.invite.login')}
@@ -48,7 +48,7 @@ export default function Convite() {
     );
   }
   return (
-    <AuthCard code="W05-staff-invite" title={t('staff.invite.title')} subtitle={t('staff.invite.subtitle')}>
+    <AuthCard code="W05-staff-invite" logo={logo} title={t('staff.invite.title')} subtitle={t('staff.invite.subtitle')}>
       <form className="kv-stack" onSubmit={submit} noValidate>
         <Field label={t('staff.invite.name')} name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         <Field label={t('staff.invite.password')} name="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby="pw-hint" />

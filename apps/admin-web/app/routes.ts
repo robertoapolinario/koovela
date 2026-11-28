@@ -12,6 +12,11 @@ export default [
     // G03 · Provisionamento e migração de schema (spec 002, T073; Figma 17:686).
     route('schemas', 'routes/schemas/route.tsx', { id: 'G03' }),
     ...screens.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
+    // Contas da Gestão (spec 003, T067).
+    route('contas', 'routes/contas.tsx', { id: 'G-contas' }),
   ]),
+  // Entrada e ativação da conta da Gestão (spec 003, T067): fora do menu.
+  route('entrar', 'routes/entrar.tsx', { id: 'admin-login' }),
+  route('ativar', 'routes/ativar.tsx', { id: 'admin-activate' }),
   route('*', 'routes/not-found.tsx'),
 ] satisfies RouteConfig;

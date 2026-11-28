@@ -128,6 +128,11 @@ export const matrix: Matrix = {
       "scope": "public",
       "cells": {}
     },
+    "public.staff.activate": {
+      "spec": "003",
+      "scope": "public",
+      "cells": {}
+    },
     "session.refresh": {
       "spec": "003",
       "scope": "public",
@@ -152,6 +157,13 @@ export const matrix: Matrix = {
     "internal.identity.privileged_action": {
       "spec": "003",
       "scope": "internal",
+      "cells": {}
+    },
+    "internal.identity.platform_admin_bootstrap": {
+      "spec": "003",
+      "scope": "internal",
+      "audit": true,
+      "description": "Primeiro SRE (CLI)",
       "cells": {}
     },
     "internal.identity.owner_invite": {
@@ -284,6 +296,24 @@ export const matrix: Matrix = {
       "audit": true,
       "cells": {
         "owner": "allow"
+      }
+    },
+    "platform_admin.list": {
+      "spec": "003",
+      "scope": "platform",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "platform_admin.me": {
+      "spec": "003",
+      "scope": "self",
+      "description": "Perfil da conta em uso (menu do back-office)",
+      "cells": {
+        "support": "allow_scoped",
+        "finance_ops": "allow_scoped",
+        "growth": "allow_scoped",
+        "sre": "allow_scoped"
       }
     },
     "platform_admin.create": {
@@ -557,11 +587,13 @@ export type ActionId =
   | 'public.passkey.options'
   | 'public.passkey.verify'
   | 'public.invitation.accept'
+  | 'public.staff.activate'
   | 'session.refresh'
   | 'webhook.sms.delivery'
   | 'internal.identity.jwks'
   | 'internal.identity.authz_context'
   | 'internal.identity.privileged_action'
+  | 'internal.identity.platform_admin_bootstrap'
   | 'internal.identity.owner_invite'
   | 'internal.identity.consumer.pre_register'
   | 'consumer.profile.read'
@@ -576,6 +608,8 @@ export type ActionId =
   | 'team.update_role'
   | 'team.remove'
   | 'team.revoke_sessions'
+  | 'platform_admin.list'
+  | 'platform_admin.me'
   | 'platform_admin.create'
   | 'platform_admin.deactivate'
   | 'support_session.open'

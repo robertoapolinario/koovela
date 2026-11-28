@@ -12,8 +12,11 @@ export interface InternalService {
   preRegister(input: { name: string; phone: string; tenantId: string }): Promise<{ consumer_id: string }>;
   /** Primeiro Proprietário de um tenant (CLI `staff create-owner`, perfil SRE; T055). */
   inviteOwner(input: { tenantId: string; email: string }): Promise<{ invitation_id: string; expires_at: string }>;
+  /** Primeiro SRE (CLI `staff create-sre`; T066). */
+  bootstrapSre(input: { email: string; displayName?: string | undefined }): Promise<{ account_id: string }>;
 }
 
+const sreBody = z.strictObject({ email: z.string().max(254), display_name: z.string().max(120).optional() });
 const ownerBody = z.strictObject({ tenant_id: z.uuid(), email: z.string().max(254) });
 const body = z.strictObject({ name: z.string().trim().min(1).max(80), phone: z.string().min(8).max(20), tenant_id: z.uuid() });
 
@@ -29,6 +32,10 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly serv
   app.post('/v1/internal/identity/consumers/pre-register', async (req) => {
     const b = parseWith(body, req.body, '/body');
     return opts.service.preRegister({ name: b.name, phone: b.phone, tenantId: b.tenant_id });
+  });
+  app.post('/v1/internal/identity/platform-admins', async (req, reply) => {
+    const b = parseWith(sreBody, req.body, '/body');
+    return reply.status(201).send(await opts.service.bootstrapSre({ email: b.email, displayName: b.display_name }));
   });
   app.post('/v1/internal/identity/owners', async (req, reply) => {
     const b = parseWith(ownerBody, req.body, '/body');

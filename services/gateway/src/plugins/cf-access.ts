@@ -2,7 +2,9 @@ import { createPublicKey, verify as verifySignature, type JsonWebKey } from 'nod
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { AppError } from '@koovela/platform-errors';
 import { CORRELATION_HEADER } from '@koovela/platform-otel';
+import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
+import type { Authorize } from './authz.ts';
 
 /**
  * Cloudflare Access na API de operação (spec 002, T071; research R12; REQ-TEN-052; REQ-FND-034).
@@ -89,6 +91,12 @@ export interface AdminProxyOptions {
   readonly env: 'local' | 'test' | 'staging' | 'production';
   /** Testes: o `fetch` até o core. */
   readonly fetch?: typeof fetch;
+  /**
+   * Spec 003 (T068; REQ-TEN-052): além do Cloudflare Access, a credencial da Gestão com a permissão
+   * da matriz (`ops.tenancy.*`, só SRE). O ator segue ao core com a credencial do gateway.
+   */
+  readonly authorize?: Authorize;
+  readonly gatewayToken?: string | undefined;
 }
 
 const FORWARD = ['content-type', 'idempotency-key', 'accept'] as const;
@@ -115,6 +123,7 @@ export function adminProxy(app: FastifyInstance, opts: AdminProxyOptions): void 
     url: '/v1/admin/tenancy/*',
     handler: async (req, reply) => {
       const operator = await operatorOf(req);
+      if (opts.authorize) await opts.authorize(req);
       if (!opts.serviceToken) throw new AppError('platform.dependency_unavailable', 503, { vars: { dependency: 'core' } });
       const headers: Record<string, string> = {
         authorization: `Bearer ${opts.serviceToken}`,
@@ -122,6 +131,8 @@ export function adminProxy(app: FastifyInstance, opts: AdminProxyOptions): void 
         'x-koovela-client-ip': String(req.headers['cf-connecting-ip'] ?? req.ip),
         'x-request-id': req.id,
         [CORRELATION_HEADER]: currentContext()?.correlation_id ?? req.id,
+        ...(opts.gatewayToken ? { [GATEWAY_TOKEN_HEADER]: opts.gatewayToken } : {}),
+        ...(req.actor ? { [ACTOR_HEADER]: encodeActor(req.actor) } : {}),
       };
       for (const h of FORWARD) {
         const v = req.headers[h];
