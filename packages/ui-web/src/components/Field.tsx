@@ -3,7 +3,7 @@ import { useId, type InputHTMLAttributes } from 'react';
 
 export interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   readonly label: string;
-  readonly error?: string;
+  readonly error?: string | undefined;
 }
 
 /** Campo (Figma: Componentes · Campo) com rótulo associado e erro anunciado. */

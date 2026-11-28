@@ -36,12 +36,14 @@ export interface IdentityDb {
   identity_otp_challenge: {
     challenge_id: Buffer;
     phone_hmac: Buffer;
+    phone: Sealed;
     purpose: OtpPurpose;
     code_hmac: Buffer;
     attempts: Generated<number>;
     expires_at: Date;
     state: OtpState;
     delivery_failures: Generated<number>;
+    pending_name: Sealed | null;
     ip_trunc: string;
     created_at: Generated<Date>;
   };
@@ -168,6 +170,7 @@ export interface IdentityDb {
 /** Colunas 🔒 (data-model.md): o guarda de PII recusa valor em claro nelas (T008). */
 export const PII_COLUMNS = {
   identity_consumer: ['name', 'phone', 'email', 'cpf', 'birth_date'],
+  identity_otp_challenge: ['phone', 'pending_name'],
   identity_person: ['display_name'],
   identity_staff_account: ['email', 'mfa_totp_secret'],
   identity_invitation: ['email'],

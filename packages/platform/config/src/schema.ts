@@ -242,6 +242,24 @@ export const keys = {
     group: 'queue_cache',
     description: 'Endpoint do provedor de SMS generic-http (POST { to, body, ref })',
   },
+  SMS_WEBHOOK_SECRET: {
+    schema: z.string().min(16).optional(),
+    group: 'queue_cache',
+    description: 'Segredo do webhook de status de entrega do SMS (X-Koovela-Webhook-Secret)',
+    secret: true,
+  },
+  OTP_SMS_DAILY_BUDGET_CENTS: {
+    schema: z.string().regex(/^\d+$/, 'centavos (inteiro)').default('5000'),
+    group: 'queue_cache',
+    description: 'Teto diário de gasto com SMS de OTP, em centavos (REQ-IDN-013). Valor inicial até o back-office (spec 021) assumir o ajuste',
+    example: '5000',
+  },
+  OTP_SMS_UNIT_COST_CENTS: {
+    schema: z.string().regex(/^\d+$/, 'centavos (inteiro)').default('10'),
+    group: 'queue_cache',
+    description: 'Custo de um SMS de OTP, em centavos, para estimar o gasto diário (REQ-IDN-013)',
+    example: '10',
+  },
   SMS_HTTP_TOKEN: {
     schema: z.string().min(1).optional(),
     group: 'queue_cache',
@@ -259,6 +277,12 @@ export const keys = {
     group: 'queue_cache',
     description: 'Envio de e-mail transacional: resend (staging e produção), mailpit (dev) ou fake (CI)',
     example: 'mailpit',
+  },
+  IDENTITY_SERVICE_TOKEN: {
+    schema: z.string().min(32).optional(),
+    group: 'process',
+    description: 'Credencial de serviço da API interna /v1/internal/identity (pré-cadastro de consumidor pela spec 009). Sem ela, a API recusa tudo',
+    secret: true,
   },
   TENANCY_SERVICE_TOKEN: {
     schema: z.string().min(32).optional(),

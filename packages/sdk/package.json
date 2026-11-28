@@ -9,7 +9,8 @@
     "./tenancy-admin": "./src/generated/tenancy/admin-client.ts",
     "./zod/tenancy": "./src/generated/tenancy/zod.ts",
     "./identity": "./src/generated/identity/client.ts",
-    "./zod/identity": "./src/generated/identity/zod.ts"
+    "./zod/identity": "./src/generated/identity/zod.ts",
+    "./otp": "./src/otp.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

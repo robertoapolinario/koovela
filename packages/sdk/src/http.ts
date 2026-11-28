@@ -3,9 +3,21 @@
  * no código de cliente (regra koovela/no-raw-fetch).
  */
 let baseUrl = '';
+let web = false;
 
-export function configureSdk(opts: { baseUrl: string }): void {
+/**
+ * `web: true` (navegador): manda os cookies da sessão (`credentials: 'include'`) e devolve o `kv_csrf`
+ * no cabeçalho `X-Koovela-CSRF` (spec 003, T019). Apps usam Bearer e não ligam isto.
+ */
+export function configureSdk(opts: { baseUrl: string; web?: boolean }): void {
   baseUrl = opts.baseUrl.replace(/\/$/, '');
+  web = opts.web ?? false;
+}
+
+function csrfFromCookie(): string | undefined {
+  const doc = (globalThis as { document?: { cookie?: string } }).document;
+  const m = /(?:^|;\s*)kv_csrf=([^;]+)/.exec(doc?.cookie ?? '');
+  return m?.[1] ? decodeURIComponent(m[1]) : undefined;
 }
 
 /** api.<ambiente>.koovela.com a partir do host atual da web (app., painel., admin. ou apex). */
@@ -15,7 +27,9 @@ export function apiBaseFromHost(hostname: string, protocol = 'https:'): string {
 }
 
 export async function koovelaFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${baseUrl}${url}`, { ...init, headers: { accept: 'application/json', ...init.headers } });
+  const csrf = web ? csrfFromCookie() : undefined;
+  const headers = { accept: 'application/json', ...(csrf ? { 'x-koovela-csrf': csrf } : {}), ...init.headers };
+  const res = await fetch(`${baseUrl}${url}`, { ...init, headers, ...(web ? { credentials: 'include' as const } : {}) });
   const body = res.status === 204 ? undefined : await res.json().catch(() => undefined);
   return { data: body, status: res.status, headers: res.headers } as T;
 }

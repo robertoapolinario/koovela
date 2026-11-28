@@ -31,6 +31,13 @@ describe('cookies e CSRF', () => {
     expect(cookies.join()).not.toMatch(/Domain=/i);
   });
 
+  it('kv_csrf no apex da API, legível pela web de outro subdomínio; tokens continuam sem Domain', async () => {
+    const res = await (await app()).inject({ method: 'POST', url: '/v1/auth/otp/verify', headers: { origin: WEB, host: 'api.koovela.com' } });
+    const cookies = res.headers['set-cookie'] as string[];
+    expect(cookies[2]).toMatch(/; Domain=koovela\.com$/);
+    expect(cookies.slice(0, 2).join()).not.toMatch(/Domain=/i);
+  });
+
   it('app (sem origem web): tokens no corpo, sem cookie', async () => {
     const res = await (await app()).inject({ method: 'POST', url: '/v1/auth/otp/verify' });
     expect(res.json()).toMatchObject({ access_token: 'AT', refresh_token: 'RT' });

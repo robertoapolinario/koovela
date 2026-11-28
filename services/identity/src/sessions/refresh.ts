@@ -3,7 +3,7 @@ import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid } from '@koovela/platform-tenancy';
 import type { IdentityDb } from '../db.ts';
-import { idleExpiresAt } from './policy.ts';
+import { IDLE_TIMEOUT_MS, idleExpiresAt } from './policy.ts';
 import { markRevoked, revokeSessionsIn, type RevocationList } from './revoke.ts';
 import { ACCESS_TTL_SECONDS, hashRefresh, newRefreshToken, signAccess, type SigningKey } from './tokens.ts';
 import type { IssuedSession } from './issue.ts';
@@ -53,7 +53,15 @@ export async function refreshSession(deps: RefreshDeps, refreshToken: string): P
       },
       { now },
     );
-    return { session_id: sid, access_token: access, refresh_token: next.token, expires_in: ACCESS_TTL_SECONDS };
+    return {
+      session_id: sid,
+      access_token: access,
+      refresh_token: next.token,
+      expires_in: ACCESS_TTL_SECONDS,
+      kind: s.subject_kind,
+      refresh_expires_in: IDLE_TIMEOUT_MS[s.surface] / 1000,
+      active_tenant_id: s.active_tenant_id ? binToUuid(s.active_tenant_id) : null,
+    };
   });
   if (!result) {
     // Fora da transação (já gravada): a revogação vale no gateway na próxima requisição.

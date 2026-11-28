@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@koovela/i18n": "workspace:*",
+    "@koovela/sdk": "workspace:*",
     "@koovela/ui-web": "workspace:*",
     "@react-router/express": "7.18.7",
     "@react-router/node": "7.18.7",

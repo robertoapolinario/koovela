@@ -21,6 +21,16 @@ export function redisKey(...values: string[]): string {
   return ['t', requireTenant(), ...parts(values, /[\s:]/)].join(':');
 }
 
+/**
+ * Chave de Redis de dado global por definição, fora de qualquer tenant (spec 003: limites do OTP do
+ * consumidor global, revogação de sessão). Uso explícito: a regra de lint aceita esta função no lugar
+ * de `redisKey`, e a revisão vê que a chave não tem tenant de propósito.
+ */
+export function globalKey(...values: string[]): string {
+  if (values.length === 0 || values.some((v) => v.length === 0 || /\s/.test(v))) throw new Error('chave global inválida');
+  return values.join(':');
+}
+
 /** Nome de lock (`GET_LOCK` ou Redis), com o tenant e no máximo 64 caracteres. */
 export function lockKey(...values: string[]): string {
   const key = ['t', requireTenant(), ...parts(values, /[\s:]/)].join(':');

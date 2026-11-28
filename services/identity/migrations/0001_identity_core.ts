@@ -57,12 +57,16 @@ export async function up(db: Kysely<any>): Promise<void> {
     .createTable('identity_otp_challenge')
     .addColumn('challenge_id', id, (c) => c.primaryKey())
     .addColumn('phone_hmac', hmac, (c) => c.notNull())
+    // Celular cifrado: para criar a conta na confirmação sem nunca guardar o número em claro.
+    .addColumn('phone', sealed, (c) => c.notNull())
     .addColumn('purpose', 'varchar(24)', (c) => c.notNull())
     .addColumn('code_hmac', hmac, (c) => c.notNull())
     .addColumn('attempts', 'smallint', (c) => c.notNull().defaultTo(0))
     .addColumn('expires_at', dt, (c) => c.notNull())
     .addColumn('state', 'varchar(16)', (c) => c.notNull())
     .addColumn('delivery_failures', 'smallint', (c) => c.notNull().defaultTo(0))
+    // Nome informado no pedido (cadastro novo), cifrado, até a confirmação.
+    .addColumn('pending_name', sealed)
     .addColumn('ip_trunc', 'varchar(45)', (c) => c.notNull())
     .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
     .addCheckConstraint('identity_otp_purpose_ck', sql`purpose IN ('login', 'phone_change_old', 'phone_change_new', 'account_deletion')`)

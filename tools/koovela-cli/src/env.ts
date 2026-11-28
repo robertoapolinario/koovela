@@ -15,6 +15,8 @@ export function localDefaults(): Record<string, string> {
     MYSQL_PASSWORD_GATEWAY: pw(),
     MYSQL_PASSWORD_TENANCY: pw(),
     TENANCY_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
+    IDENTITY_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
+    SMS_WEBHOOK_SECRET: randomBytes(24).toString('base64url'),
     // spec 003: chaves só do ambiente local
     MYSQL_PASSWORD_IDENTITY: pw(),
     JWT_SIGNING_KEY_REF: Buffer.from(generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' })).toString('base64'),
