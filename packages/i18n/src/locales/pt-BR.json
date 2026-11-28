@@ -463,5 +463,101 @@
       "confirm_loading": "Confirmando…",
       "back": "Voltar"
     }
+  },
+  "staff": {
+    "login": {
+      "title": "Entrar no painel",
+      "subtitle": "Use o e-mail e a senha da sua conta de equipe.",
+      "email": "E-mail",
+      "password": "Senha",
+      "submit": "Entrar",
+      "passkey": "Entrar com passkey",
+      "forgot": "Esqueceu a senha? Fale com quem administra a equipe.",
+      "error": "Não deu certo. Tente de novo."
+    },
+    "mfa": {
+      "title": "Confirme que é você",
+      "subtitle": "Digite o código do seu aplicativo autenticador.",
+      "code": "Código de 6 dígitos",
+      "submit": "Confirmar",
+      "use_recovery": "Usar um código de recuperação",
+      "use_totp": "Usar o aplicativo autenticador",
+      "recovery": "Código de recuperação",
+      "use_passkey": "Usar passkey"
+    },
+    "enroll": {
+      "title": "Proteja sua conta",
+      "subtitle": "O segundo fator é obrigatório para toda a equipe. Escolha como confirmar sua identidade.",
+      "totp": "Aplicativo autenticador",
+      "totp_hint": "Escaneie o QR code ou digite a chave no aplicativo (Google Authenticator, 1Password, Authy).",
+      "secret": "Chave",
+      "open_app": "Abrir no aplicativo",
+      "passkey": "Cadastrar passkey",
+      "confirm": "Confirmar e entrar",
+      "qr": "QR code para o aplicativo autenticador"
+    },
+    "recovery": {
+      "title": "Guarde seus códigos de recuperação",
+      "subtitle": "Cada código vale uma vez e serve para entrar se você perder o aplicativo. Eles não serão mostrados de novo.",
+      "copy": "Copiar códigos",
+      "copied": "Códigos copiados.",
+      "done": "Guardei, continuar"
+    },
+    "tenant": {
+      "title": "Escolha o estabelecimento",
+      "subtitle": "Você faz parte de mais de uma equipe. Escolha onde quer entrar agora.",
+      "enter": "Entrar"
+    },
+    "invite": {
+      "title": "Aceitar convite",
+      "subtitle": "Crie sua conta de equipe na Koovela.",
+      "name": "Seu nome",
+      "password": "Crie uma senha",
+      "password_hint": "Pelo menos 12 caracteres. Senhas que aparecem em vazamentos são recusadas.",
+      "submit": "Aceitar convite",
+      "existing": "Convite aceito. Entre com a sua conta de sempre.",
+      "login": "Entrar"
+    },
+    "team": {
+      "title": "Equipe",
+      "subtitle": "{{count}} pessoas na equipe",
+      "invite": "Convidar colaborador",
+      "tab": "Colaboradores",
+      "col_member": "Colaborador",
+      "col_branches": "Filiais",
+      "col_status": "Situação",
+      "col_actions": "Ações",
+      "all_branches": "Todas",
+      "confirmed": "Confirmado",
+      "pending": "Pendente",
+      "expired": "Vencido",
+      "accepted_by": "Aceito por {{name}} em {{date}}",
+      "actions": "Ações de {{name}}",
+      "end_sessions": "Encerrar sessões",
+      "remove": "Remover da equipe",
+      "revoke": "Revogar convite",
+      "sessions_ended": "Sessões encerradas.",
+      "removed": "Removido da equipe.",
+      "revoked": "Convite revogado.",
+      "invited": "Convite enviado.",
+      "note": "Na v1.0 cada colaborador pertence a este negócio. Atender em vários negócios com uma agenda única chega na fase 2.",
+      "form_title": "Convidar para a equipe",
+      "email": "E-mail",
+      "role": "Papel",
+      "branches": "Filiais (IDs separados por vírgula)",
+      "send": "Enviar convite",
+      "cancel": "Cancelar"
+    },
+    "roles": {
+      "owner": "Proprietário",
+      "manager": "Gerente",
+      "receptionist": "Recepção",
+      "professional": "Colaborador"
+    },
+    "app": {
+      "title": "Entrar no app do colaborador",
+      "subtitle": "Use o e-mail e a senha da sua conta de equipe.",
+      "open_authenticator": "Abrir no aplicativo autenticador"
+    }
   }
 }

@@ -11,7 +11,9 @@
     "lint": "eslint app"
   },
   "dependencies": {
+    "@koovela/design-tokens": "workspace:*",
     "@koovela/i18n": "workspace:*",
+    "@koovela/sdk": "workspace:*",
     "@koovela/ui-native": "workspace:*",
     "expo": "58.1.0",
     "expo-constants": "58.0.16",
