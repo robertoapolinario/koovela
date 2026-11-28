@@ -318,3 +318,19 @@ describe('tenant restore e verify', () => {
     expect(log.mock.calls.at(-1)?.[0]).toBe('2 desvio(s); 1 sem correção automática');
   });
 });
+
+// T020 — `otp last`: o código do último SMS do adaptador fake.
+describe('otp last', () => {
+  it('lê o último SMS do celular normalizado e mostra só o código', async () => {
+    const { otpCommand } = await import('../src/commands/otp.ts');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const calls: (readonly string[])[] = [];
+    const read = async (a: readonly string[]) => (calls.push(a), JSON.stringify({ body: 'Koovela: seu código é 482913. Não compartilhe.', at: '2026-11-28T12:00:00Z' }));
+    expect(await otpCommand(['last', '+55 11 90000-0001'], read)).toBe(0);
+    expect(calls[0]).toEqual(['LINDEX', 'sms:fake:+5511900000001', '0']);
+    expect(log.mock.calls[0]?.[0]).toBe('482913');
+    expect(await otpCommand(['last', '123'], read)).toBe(1);
+    expect(await otpCommand(['last', '11900000001'], async () => '')).toBe(1);
+  });
+});

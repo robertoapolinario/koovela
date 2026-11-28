@@ -13,7 +13,7 @@ initSentry({ dsn: cfg.SENTRY_DSN, service: 'core', version: cfg.KOOVELA_VERSION,
 const secretKeys = Object.entries(keys).filter(([, s]) => 'secret' in s && s.secret).map(([k]) => k);
 const logger = createLogger({ service: 'core', level: cfg.LOG_LEVEL, secretKeys, context: currentContext });
 const domains = await selectDomains(registry, cfg.KOOVELA_DOMAINS);
-const app = await buildCore(domains, (d) => domainDb(d, cfg.MYSQL_HOST, cfg.MYSQL_PORT, domains.find((m) => m.name === d)?.database), logger);
+const app = await buildCore(domains, (d) => domainDb(d, cfg.MYSQL_HOST, cfg.MYSQL_PORT, domains.find((m) => m.name === d)?.database, domains.find((m) => m.name === d)?.dbPlugins), logger);
 process.on('SIGTERM', () => void app.close().then(() => process.exit(0)));
 await app.listen({ host: '0.0.0.0', port: cfg.HTTP_PORT });
 logger.info({ domains: cfg.KOOVELA_DOMAINS }, 'core no ar');

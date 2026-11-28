@@ -1,0 +1,51 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+/**
+ * Contexto do ator (spec 003, T016; research R6; REQ-IDN-041): quem faz a requisição, resolvido uma
+ * vez no gateway a partir do access token e repassado ao `core` em `X-Koovela-Actor` (só pela rede
+ * interna, junto com a credencial de serviço do gateway). Nunca vem do cliente.
+ */
+export type ActorKind = 'consumer' | 'staff' | 'platform_admin' | 'support';
+
+export interface ActorContext {
+  readonly kind: ActorKind;
+  /** `consumer_id`, `account_id` ou, para suporte, o `support_session_id`. */
+  readonly subject_id: string;
+  readonly session_id: string;
+  /** Tenant ativo da credencial (equipe e suporte). */
+  readonly tenant_id?: string | undefined;
+  readonly support_session_id?: string | undefined;
+  /** Segundos desde a época: última autenticação (reautenticação ≤ 5 min). */
+  readonly auth_time: number;
+}
+
+export const ACTOR_HEADER = 'x-koovela-actor';
+const KINDS: readonly string[] = ['consumer', 'staff', 'platform_admin', 'support'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const store = new AsyncLocalStorage<ActorContext>();
+
+export const runWithActor = <T>(actor: ActorContext, fn: () => T): T => store.run(actor, fn);
+export const currentActor = (): ActorContext | undefined => store.getStore();
+
+export const encodeActor = (a: ActorContext): string => Buffer.from(JSON.stringify(a), 'utf8').toString('base64url');
+
+/** Lê o cabeçalho; qualquer coisa fora do formato é descartada (`undefined`). */
+export function decodeActor(raw: unknown): ActorContext | undefined {
+  if (typeof raw !== 'string' || raw.length > 1024) return undefined;
+  try {
+    const a = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Record<string, unknown>;
+    const ok =
+      KINDS.includes(a.kind as string) &&
+      typeof a.subject_id === 'string' &&
+      UUID.test(a.subject_id) &&
+      typeof a.session_id === 'string' &&
+      UUID.test(a.session_id) &&
+      typeof a.auth_time === 'number' &&
+      (a.tenant_id === undefined || (typeof a.tenant_id === 'string' && UUID.test(a.tenant_id))) &&
+      (a.support_session_id === undefined || (typeof a.support_session_id === 'string' && UUID.test(a.support_session_id)));
+    return ok ? (a as unknown as ActorContext) : undefined;
+  } catch {
+    return undefined;
+  }
+}

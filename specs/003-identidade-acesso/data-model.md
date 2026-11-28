@@ -35,6 +35,8 @@ Espaço: `koovela_identity` (dono: `identity`). UUIDv7 em `BINARY(16)`, datas `D
 | `state` | `issued` → `verified` \| `expired` \| `exhausted` |
 | `ip_trunc`, `created_at` | IP truncado; retenção 30 dias |
 
+`delivery_failures` (acrescentada na implementação): falhas de entrega informadas pelo webhook do provedor; a partir de 3, a tela mostra o contato do suporte.
+
 Limites de pedido em Redis: `otp:rl:phone:{hmac}`, `otp:rl:ip:{ip}`, `otp:rl:prefix:{ddd+4}`.
 
 ### `erasure_request`
@@ -139,6 +141,10 @@ Redis: `sess:revoked:{sid}` (TTL 15 min), `authz:{person_id}:{tenant_id}:v{versi
 `action_id`, `actor_account_id`, `actor_profile`, `support_session_id` (NULL fora de sessão), `action` (id da matriz), `target_type`, `target_id`, `tenant_id`, `justification`, `ip` (completo), `request_id`, `occurred_at`, `result` (`allowed` \| `denied`).
 
 ---
+
+### `crypto_key` (acrescentada na implementação)
+
+`version` (PK), `wrapped_dek` (DEK cifrada pela KEK do OCI Vault), `created_at`. A versão mais alta cifra; todas decifram (research R9).
 
 ## 5. Matriz de permissões
 

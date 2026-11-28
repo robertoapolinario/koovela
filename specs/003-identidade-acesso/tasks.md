@@ -46,23 +46,23 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Testes da fundação (escrever primeiro; devem falhar)
 
-- [ ] T007 [P] Teste de `packages/platform/crypto` em `packages/platform/crypto/src/envelope.test.ts`:
+- [X] T007 [P] Teste de `packages/platform/crypto` em `packages/platform/crypto/src/envelope.test.ts`:
   - AES-256-GCM envelope `{key_version, nonce, ciphertext}` com ida e volta;
   - nonce único;
   - rotação de DEK lê as versões antigas;
   - HMAC determinístico por tipo de campo normalizado (REQ-IDN-004).
-- [ ] T008 [P] Teste "campo `@pii` em claro" em `services/identity/src/__tests__/pii-at-rest.int.test.ts`: falha se alguma coluna 🔒 de `data-model.md` for gravada sem cifra (`consumer.name`, `consumer.phone`, `consumer.email`, `consumer.cpf`, `consumer.birth_date`, `person.display_name`, `staff_account.email`, `staff_account.mfa_totp_secret`, `invitation.email`) (CONST IV).
-- [ ] T009 [P] Teste de tokens em `services/identity/src/sessions/tokens.test.ts`:
+- [X] T008 [P] Teste "campo `@pii` em claro" em `services/identity/src/__tests__/pii-at-rest.int.test.ts`: falha se alguma coluna 🔒 de `data-model.md` for gravada sem cifra (`consumer.name`, `consumer.phone`, `consumer.email`, `consumer.cpf`, `consumer.birth_date`, `person.display_name`, `staff_account.email`, `staff_account.mfa_totp_secret`, `invitation.email`) (CONST IV).
+- [X] T009 [P] Teste de tokens em `services/identity/src/sessions/tokens.test.ts`:
   - JWT Ed25519 com `sub`, `sid`, `kind`, `tid` e `auth_time`, sem papéis, validade de 15 min;
   - refresh opaco guardado só como hash;
   - reutilização de refresh já trocado revoga a família (`data-model.md` `refresh_token.family_id`, `refresh_token.rotated_at`; REQ-IDN-030).
-- [ ] T010 [P] Teste do plugin `authn` do gateway em `services/gateway/src/plugins/authn.test.ts`: JWT inválido → 401; sessão em `sess:revoked:{sid}` → 401 na requisição seguinte; JWKS em cache.
-- [ ] T011 [P] Teste dos adaptadores em `packages/platform/sms/src/sms.test.ts` e `packages/platform/email/src/email.test.ts`: o `fake` grava a mensagem para leitura; failover do primário para o alternativo; nenhum conteúdo de mensagem nos logs.
+- [X] T010 [P] Teste do plugin `authn` do gateway em `services/gateway/src/plugins/authn.test.ts`: JWT inválido → 401; sessão em `sess:revoked:{sid}` → 401 na requisição seguinte; JWKS em cache.
+- [X] T011 [P] Teste dos adaptadores em `packages/platform/sms/src/sms.test.ts` e `packages/platform/email/src/email.test.ts`: o `fake` grava a mensagem para leitura; failover do primário para o alternativo; nenhum conteúdo de mensagem nos logs.
 
 ### Implementação da fundação
 
-- [ ] T012 Implementar `packages/platform/crypto/src/{envelope,hmac,keys}.ts`: DEK por domínio e versão cifrada pela KEK do OCI Vault (KEK local em dev), HMAC por tipo, normalizadores de celular (E.164), e-mail e CPF, e job de reescrita em lote para rotação (research R9).
-- [ ] T013 Criar a migração `services/identity/migrations/0001_identity_core.ts` no `koovela_identity` com:
+- [X] T012 Implementar `packages/platform/crypto/src/{envelope,hmac,keys}.ts`: DEK por domínio e versão cifrada pela KEK do OCI Vault (KEK local em dev), HMAC por tipo, normalizadores de celular (E.164), e-mail e CPF, e job de reescrita em lote para rotação (research R9).
+- [X] T013 Criar a migração `services/identity/migrations/0001_identity_core.ts` no `koovela_identity` com:
   - `consumer`: UNIQUE em `data-model.md` `consumer.phone` (via `phone_hmac`) e `consumer.cpf` (via `cpf_hmac`); CHECK em `consumer.profile_stage` e `consumer.state`;
   - `otp_challenge`: CHECK em `otp_challenge.purpose` e `otp_challenge.state`;
   - `erasure_request`, `person`;
@@ -72,18 +72,20 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
   - `invitation`, `platform_admin_profile`;
   - `session`: CHECK em `session.subject_kind` e `session.surface`;
   - `refresh_token`, `support_session`, `privileged_action_log` (append-only) e `outbox`.
-- [ ] T014 Implementar a emissão e o refresh em `services/identity/src/sessions/{issue,refresh,revoke}.ts`:
+- [X] T014 Implementar a emissão e o refresh em `services/identity/src/sessions/{issue,refresh,revoke}.ts`:
   - JWT Ed25519 com `kid` rotativo e JWKS interno;
   - refresh rotativo com `family_id`, e reutilização → revogação da família e evento `identity.session.revoked.v1` com `reuse_detected`;
   - revogação grava `sess:revoked:{sid}` com TTL de 15 min (research R5).
-- [ ] T015 Implementar as durações por superfície em `services/identity/src/sessions/policy.ts`, conforme `data-model.md` `session.surface` e `session.idle_expires_at` (REQ-IDN-031).
-- [ ] T016 Implementar o plugin `services/gateway/src/plugins/authn.ts`: validação do JWT pelo JWKS em cache, checagem de revogação no Redis, extração de `kind`/`sub`/`sid`/`tid`/`ss_id` e injeção do `ActorContext` em `packages/platform/tenancy` (REQ-IDN-041).
-- [ ] T017 [P] Implementar `packages/platform/sms/` (`SmsProvider` com adaptadores `fake` e `generic-http` configurável, mais failover e webhook de status) e `packages/platform/email/` (`EmailSender` com `resend`, `mailpit` e `fake`, remetente `notificacoes@mail.koovela.com`) (research R3/R4).
-- [ ] T018 Implementar o outbox e o publicador do `identity` e os eventos do `identity-events.asyncapi.yaml`, sem PII, em `services/identity/src/events.ts` (REQ-IDN-081).
-- [ ] T019 Implementar os cookies web (`HttpOnly`, `Secure`, `SameSite=Lax`, por subdomínio) e o CSRF *double submit* com `X-Koovela-CSRF` em `services/gateway/src/plugins/cookies-csrf.ts` (REQ-IDN-033).
-- [ ] T020 [P] Implementar o subcomando `pnpm koovela otp last <celular>` (leitura do adaptador `fake`) em `tools/koovela-cli/src/commands/otp.ts`.
+- [X] T015 Implementar as durações por superfície em `services/identity/src/sessions/policy.ts`, conforme `data-model.md` `session.surface` e `session.idle_expires_at` (REQ-IDN-031).
+- [X] T016 Implementar o plugin `services/gateway/src/plugins/authn.ts`: validação do JWT pelo JWKS em cache, checagem de revogação no Redis, extração de `kind`/`sub`/`sid`/`tid`/`ss_id` e injeção do `ActorContext` em `packages/platform/tenancy` (REQ-IDN-041).
+- [X] T017 [P] Implementar `packages/platform/sms/` (`SmsProvider` com adaptadores `fake` e `generic-http` configurável, mais failover e webhook de status) e `packages/platform/email/` (`EmailSender` com `resend`, `mailpit` e `fake`, remetente `notificacoes@mail.koovela.com`) (research R3/R4).
+- [X] T018 Implementar o outbox e o publicador do `identity` e os eventos do `identity-events.asyncapi.yaml`, sem PII, em `services/identity/src/events.ts` (REQ-IDN-081).
+- [X] T019 Implementar os cookies web (`HttpOnly`, `Secure`, `SameSite=Lax`, por subdomínio) e o CSRF *double submit* com `X-Koovela-CSRF` em `services/gateway/src/plugins/cookies-csrf.ts` (REQ-IDN-033).
+- [X] T020 [P] Implementar o subcomando `pnpm koovela otp last <celular>` (leitura do adaptador `fake`) em `tools/koovela-cli/src/commands/otp.ts`.
 
 **Checkpoint**: tokens emitidos, validados e revogados; cifra por campo testada.
+
+> **Nota da implementação (2026-11-28)**: o T008 virou guarda na escrita: o plugin `piiGuardPlugin` (`@koovela/platform-crypto`) recusa `INSERT`/`UPDATE` com valor em claro nas colunas 🔒, e o teste prova isso no banco real (a conexão do domínio leva o plugin por `DomainModule.dbPlugins`). A verificação do JWT fica em `@koovela/platform-authz` (o gateway não pode importar `services/identity`); o `identity` só assina. A reutilização de refresh (T009) é testada em `sessions/sessions.int.test.ts`. O `koovela_identity` passou a receber grant por tabela, para a `identity_privileged_action_log` ficar append-only. Tabelas novas além do data-model: `identity_crypto_key` (DEKs cifradas pela KEK) e `otp_challenge.delivery_failures`.
 
 ---
 

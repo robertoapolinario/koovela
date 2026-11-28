@@ -1,2 +1,2 @@
-/** Matriz de permissões: tipos e can() gerados de packages/contracts/rbac/permissions.yaml (spec 003, research R7). */
-export {};
+/** Autenticação e autorização compartilhadas (spec 003): verificação do JWT, matriz e can(). */
+export * from './jwt.ts';

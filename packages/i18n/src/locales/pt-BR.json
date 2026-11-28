@@ -151,6 +151,28 @@
         "title": "Restauração fora de revisão",
         "detail": "A restauração está em {{status}} e não pode ser aprovada nem descartada."
       }
+    },
+    "identity": {
+      "token_invalid": {
+        "title": "Credencial inválida",
+        "detail": "Entre de novo para continuar."
+      },
+      "session_revoked": {
+        "title": "Sessão encerrada",
+        "detail": "Esta sessão foi encerrada. Entre de novo para continuar."
+      },
+      "refresh_invalid": {
+        "title": "Sessão expirada",
+        "detail": "Entre de novo para continuar."
+      },
+      "refresh_reused": {
+        "title": "Sessão encerrada por segurança",
+        "detail": "Detectamos o reuso de uma credencial antiga e encerramos a sessão. Entre de novo."
+      },
+      "csrf_failed": {
+        "title": "Requisição recusada",
+        "detail": "Recarregue a página e tente de novo."
+      }
     }
   },
   "nav": {
