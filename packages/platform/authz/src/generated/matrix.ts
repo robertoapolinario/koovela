@@ -154,6 +154,13 @@ export const matrix: Matrix = {
       "scope": "internal",
       "cells": {}
     },
+    "internal.identity.owner_invite": {
+      "spec": "003",
+      "scope": "internal",
+      "audit": true,
+      "description": "Primeiro Proprietário (CLI do SRE)",
+      "cells": {}
+    },
     "internal.identity.consumer.pre_register": {
       "spec": "003",
       "scope": "internal",
@@ -233,6 +240,14 @@ export const matrix: Matrix = {
         "receptionist": "allow_scoped",
         "manager": "allow_scoped",
         "owner": "allow_scoped"
+      }
+    },
+    "team.view": {
+      "spec": "003",
+      "scope": "network",
+      "description": "Lista da equipe e convites",
+      "cells": {
+        "owner": "allow"
       }
     },
     "team.invite": {
@@ -547,6 +562,7 @@ export type ActionId =
   | 'internal.identity.jwks'
   | 'internal.identity.authz_context'
   | 'internal.identity.privileged_action'
+  | 'internal.identity.owner_invite'
   | 'internal.identity.consumer.pre_register'
   | 'consumer.profile.read'
   | 'consumer.profile.update'
@@ -555,6 +571,7 @@ export type ActionId =
   | 'self.sessions.revoke'
   | 'session.step_up'
   | 'session.switch_tenant'
+  | 'team.view'
   | 'team.invite'
   | 'team.update_role'
   | 'team.remove'

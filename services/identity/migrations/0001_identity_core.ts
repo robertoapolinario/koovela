@@ -75,6 +75,24 @@ export async function up(db: Kysely<any>): Promise<void> {
     .execute();
   await db.schema.createIndex('identity_otp_phone_idx').on('identity_otp_challenge').columns(['phone_hmac', 'created_at']).execute();
 
+  // Desafio de segundo fator (login, cadastro do fator e reautenticação; T052, acrescentada na implementação).
+  await db.schema
+    .createTable('identity_mfa_challenge')
+    .addColumn('challenge_id', id, (c) => c.primaryKey())
+    // Nulo só no login por passkey sem e-mail (a credencial diz a conta).
+    .addColumn('account_id', id)
+    .addColumn('purpose', 'varchar(16)', (c) => c.notNull())
+    .addColumn('surface', 'varchar(16)', (c) => c.notNull())
+    .addColumn('session_id', id)
+    .addColumn('webauthn_challenge', 'varchar(128)')
+    .addColumn('pending_totp_secret', sealed)
+    .addColumn('attempts', 'smallint', (c) => c.notNull().defaultTo(0))
+    .addColumn('expires_at', dt, (c) => c.notNull())
+    .addColumn('used_at', dt)
+    .addColumn('created_at', dt, (c) => c.notNull().defaultTo(sql`CURRENT_TIMESTAMP(6)`))
+    .addCheckConstraint('identity_mfa_purpose_ck', sql`purpose IN ('login', 'enroll', 'step_up')`)
+    .execute();
+
   // Confirmação de e-mail por link de uso único, 24 h (T035; acrescentada na implementação).
   await db.schema
     .createTable('identity_email_verification')
@@ -120,6 +138,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn('password_hash', 'varchar(255)')
     .addColumn('mfa_totp_secret', sealed)
     .addColumn('mfa_enrolled_at', dt)
+    .addColumn('mfa_totp_last_step', 'bigint')
     .addColumn('failed_logins', 'smallint', (c) => c.notNull().defaultTo(0))
     .addColumn('locked_until', dt)
     .addColumn('state', 'varchar(24)', (c) => c.notNull())

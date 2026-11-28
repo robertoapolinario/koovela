@@ -8,7 +8,7 @@ import * as m_tenancy_0003_ops_action_idempotency from '../../../services/tenanc
 import { migrationsFromManifest, type ManifestEntry } from './manifest.ts';
 
 export const MANIFEST: readonly ManifestEntry[] = [
-  { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: '717494b4f906c3e281d8353fb5ae73a3df0f859b61e8b66cb4b5d429aa9637f2', mod: m_identity_0001_identity_core },
+  { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: '5642440ef4675af2a068854b8b2ae07761c60866068b87d7386387050934bbf2', mod: m_identity_0001_identity_core },
   { domain: 'platform', fileName: '0001_pings_and_outbox.ts', path: 'services/platform/migrations/0001_pings_and_outbox.ts', checksum: '63601065eabe3a2fa734780126fa2ed15faf3d03c79d7ef885fca5dbd157b1f1', mod: m_platform_0001_pings_and_outbox },
   { domain: 'platform', fileName: '0002_incidents.ts', path: 'services/platform/migrations/0002_incidents.ts', checksum: '65dfe12399c92d8386e215aaff60d99f7e88ab5f3301e53e95439cc65dcf61ad', mod: m_platform_0002_incidents },
   { domain: 'tenancy', fileName: '0001_platform_registry.ts', path: 'services/tenancy/migrations/0001_platform_registry.ts', checksum: 'a8cc5b8dfc73061c6a4dea4f6aba9926a4b1a37e29c89dbc30f9272e6dd93104', mod: m_tenancy_0001_platform_registry },

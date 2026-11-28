@@ -10,8 +10,11 @@ import { parseWith, problemHandler } from './problem.ts';
  */
 export interface InternalService {
   preRegister(input: { name: string; phone: string; tenantId: string }): Promise<{ consumer_id: string }>;
+  /** Primeiro Proprietário de um tenant (CLI `staff create-owner`, perfil SRE; T055). */
+  inviteOwner(input: { tenantId: string; email: string }): Promise<{ invitation_id: string; expires_at: string }>;
 }
 
+const ownerBody = z.strictObject({ tenant_id: z.uuid(), email: z.string().max(254) });
 const body = z.strictObject({ name: z.string().trim().min(1).max(80), phone: z.string().min(8).max(20), tenant_id: z.uuid() });
 
 export async function internalRoutes(app: FastifyInstance, opts: { readonly service: InternalService; readonly token: () => string | undefined }): Promise<void> {
@@ -26,5 +29,9 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly serv
   app.post('/v1/internal/identity/consumers/pre-register', async (req) => {
     const b = parseWith(body, req.body, '/body');
     return opts.service.preRegister({ name: b.name, phone: b.phone, tenantId: b.tenant_id });
+  });
+  app.post('/v1/internal/identity/owners', async (req, reply) => {
+    const b = parseWith(ownerBody, req.body, '/body');
+    return reply.status(201).send(await opts.service.inviteOwner({ tenantId: b.tenant_id, email: b.email }));
   });
 }

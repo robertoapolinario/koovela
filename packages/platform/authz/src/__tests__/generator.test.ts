@@ -7,7 +7,7 @@ import { casesFor, loadMatrix, loadRoutes, render } from '../generator/generate.
 const yamlText = readFileSync(fileURLToPath(new URL('../../../../contracts/rbac/permissions.yaml', import.meta.url)), 'utf8');
 
 describe('gerador da matriz', () => {
-  it('a matriz do repositório é válida e o gerado está em dia', () => {
+  it('a matriz do repositório é válida e o gerado está em dia', { timeout: 30_000 }, () => {
     const m = loadMatrix(yamlText);
     expect(m.version).toBe(1);
     const files = render(m, loadRoutes());

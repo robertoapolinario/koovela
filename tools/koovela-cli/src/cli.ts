@@ -8,6 +8,7 @@ import { ensureEnv } from './env.ts';
 import { migrateCommand } from './commands/migrate.ts';
 import { otpCommand } from './commands/otp.ts';
 import { tenantCommand } from './commands/tenant.ts';
+import { staffCommand } from './commands/staff.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const FILE = join(ROOT, 'infra/compose/dev.yml');
@@ -133,6 +134,9 @@ switch (cmd) {
   case 'tenant':
     process.exitCode = await tenantCommand(args.slice(1));
     break;
+  case 'staff':
+    process.exitCode = await staffCommand(args.slice(1));
+    break;
   case 'migrate':
     process.exitCode = await migrateCommand(args.slice(1));
     break;
@@ -144,5 +148,5 @@ switch (cmd) {
     });
     break;
   default:
-    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | migrate … | otp last <celular>>');
+    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | staff create-owner … | migrate … | otp last <celular>>');
 }

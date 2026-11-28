@@ -8,6 +8,8 @@ import { openIdentityCrypto, type IdentityCrypto } from './crypto.ts';
 import type { IdentityDb } from './db.ts';
 import type { SmsBudgetSource } from './metrics.ts';
 import { redisFakeSink } from './otp/fake-sink.ts';
+import { hibpCheck, type BreachCheck } from './staff/password.ts';
+import type { RelyingParty } from './staff/webauthn.ts';
 import { cloudflareTurnstile, redisRateStore, type LimitDeps, type TurnstileVerifier } from './otp/rate-limit.ts';
 import { signingKeyFrom, type SigningKey } from './sessions/tokens.ts';
 
@@ -18,7 +20,7 @@ import { signingKeyFrom, type SigningKey } from './sessions/tokens.ts';
  */
 const KEYS = [
   'KOOVELA_ENV', 'REDIS_URL', 'CRYPTO_KEK_REF', 'CRYPTO_KEK_LOCAL', 'HMAC_KEY_PHONE', 'HMAC_KEY_EMAIL', 'HMAC_KEY_CPF', 'HMAC_KEY_OTP',
-  'IDENTITY_SERVICE_TOKEN', 'GATEWAY_SERVICE_TOKEN', 'EMAIL_PROVIDER', 'RESEND_API_KEY', 'JWT_SIGNING_KEY_REF', 'JWT_KID', 'TURNSTILE_SECRET', 'SMS_PRIMARY', 'SMS_FALLBACK', 'SMS_HTTP_URL', 'SMS_HTTP_TOKEN', 'SMS_WEBHOOK_SECRET', 'OTP_SMS_DAILY_BUDGET_CENTS', 'OTP_SMS_UNIT_COST_CENTS',
+  'IDENTITY_SERVICE_TOKEN', 'HIBP_ENABLED', 'GATEWAY_SERVICE_TOKEN', 'EMAIL_PROVIDER', 'RESEND_API_KEY', 'JWT_SIGNING_KEY_REF', 'JWT_KID', 'TURNSTILE_SECRET', 'SMS_PRIMARY', 'SMS_FALLBACK', 'SMS_HTTP_URL', 'SMS_HTTP_TOKEN', 'SMS_WEBHOOK_SECRET', 'OTP_SMS_DAILY_BUDGET_CENTS', 'OTP_SMS_UNIT_COST_CENTS',
 ] as const;
 let cached: ReturnType<typeof load> | undefined;
 const load = () => loadKeys([...KEYS]);
@@ -85,6 +87,16 @@ export function emailFromConfig(): EmailSender {
   else email = fakeEmail();
   return email;
 }
+
+/** Relying party do WebAuthn: o domínio canônico do ambiente; origens do painel e do back-office. */
+export function rpFromConfig(): RelyingParty {
+  const env = String(config().KOOVELA_ENV);
+  const base = env === 'production' ? 'koovela.com' : env === 'staging' ? 'staging.koovela.com' : 'koovela.localhost';
+  const scheme = env === 'production' || env === 'staging' ? 'https' : 'http';
+  return { id: base, name: 'Koovela', origins: [`${scheme}://painel.${base}`, `${scheme}://admin.${base}`] };
+}
+
+export const breachFromConfig = (): BreachCheck => hibpCheck({ enabled: Boolean(config().HIBP_ENABLED) });
 
 export const serviceTokenFromConfig = (): string | undefined => config().IDENTITY_SERVICE_TOKEN;
 

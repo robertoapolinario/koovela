@@ -88,3 +88,9 @@ export function can(matrix: Matrix, ctx: AuthzContext | undefined, action: strin
 
 /** Ação existe, exige reautenticação recente ou gera registro privilegiado. */
 export const ruleOf = (matrix: Matrix, action: string): ActionRule | undefined => matrix.actions[action];
+
+/**
+ * Partes da chave do contexto de autorização no Redis (`globalKey(...authzCacheParts(...))`), a
+ * mesma no gateway (que guarda) e no `identity` (que apaga quando um vínculo muda).
+ */
+export const authzCacheParts = (kind: string, subjectId: string, tenantId?: string, supportSessionId?: string): string[] => ['authz', kind, subjectId, tenantId ?? '-', supportSessionId ?? '-'];

@@ -4,6 +4,8 @@ import { migrateCommand, MIGRATE_HELP } from '../src/commands/migrate.ts';
 import type { CoreRequest } from '../src/commands/core-client.ts';
 import { CoreError } from '../src/commands/core-client.ts';
 import { tenantCommand, TENANT_HELP, type TenantDeps } from '../src/commands/tenant.ts';
+import { staffCommand } from '../src/commands/staff.ts';
+import type { CallCore } from '../src/commands/core-client.ts';
 
 // T023 — subcomandos base `tenant` e `migrate`, com --help.
 afterEach(() => vi.restoreAllMocks());
@@ -332,5 +334,21 @@ describe('otp last', () => {
     expect(log.mock.calls[0]?.[0]).toBe('482913');
     expect(await otpCommand(['last', '123'], read)).toBe(1);
     expect(await otpCommand(['last', '11900000001'], async () => '')).toBe(1);
+  });
+});
+
+describe('staff create-owner (spec 003, T055)', () => {
+  it('chama a API interna do identity com a credencial do identity e o convite de Proprietário', async () => {
+    const calls: unknown[] = [];
+    const call = (async (req: unknown) => {
+      calls.push(req);
+      return { invitation_id: '0190f0a1-0000-7000-8000-0000000000e1', expires_at: '2026-12-05T12:00:00.000Z' };
+    }) as CallCore;
+    const code = await staffCommand(['create-owner', '--tenant', '0190f0a1-0000-7000-8000-00000000000a', '--email', 'dona@sintetico.test'], call, () => 'tok'.repeat(12));
+    expect(code).toBe(0);
+    expect(calls).toEqual([{ method: 'POST', path: '/v1/internal/identity/owners', body: { tenant_id: '0190f0a1-0000-7000-8000-00000000000a', email: 'dona@sintetico.test' }, headers: { authorization: `Bearer ${'tok'.repeat(12)}` } }]);
+  });
+  it('sem --tenant ou --email mostra o uso', async () => {
+    expect(await staffCommand(['create-owner', '--tenant', 'x'], (async () => ({})) as CallCore, () => undefined)).toBe(2);
   });
 });

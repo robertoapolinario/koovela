@@ -1,6 +1,6 @@
 import type { FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
-import { actionFor, can, matrix, MATRIX_VERSION, type AuthzContext } from '@koovela/platform-authz';
+import { actionFor, authzCacheParts, can, matrix, MATRIX_VERSION, type AuthzContext } from '@koovela/platform-authz';
 import { AppError } from '@koovela/platform-errors';
 import { CORRELATION_HEADER } from '@koovela/platform-otel';
 import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, globalKey, type ActorContext } from '@koovela/platform-tenancy';
@@ -68,7 +68,7 @@ export function coreAuthzDeps(opts: { readonly coreUrl: string; readonly gateway
   });
   return {
     async context(actor) {
-      const parts = ['authz', actor.kind, actor.subject_id, actor.tenant_id ?? '-', actor.support_session_id ?? '-'];
+      const parts = authzCacheParts(actor.kind, actor.subject_id, actor.tenant_id, actor.support_session_id);
       const cached = opts.redis ? await opts.redis.get(globalKey(...parts)).catch(() => null) : null;
       if (cached) return JSON.parse(cached) as AuthzContext;
       const res = await f(new URL('/v1/internal/identity/authz-context', opts.coreUrl), { headers: headers(actor) });

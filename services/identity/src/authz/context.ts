@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely';
 import type { AuthzContext, RoleGrant } from '@koovela/platform-authz';
 import { binToUuid, uuidToBin, type ActorContext } from '@koovela/platform-tenancy';
-import type { IdentityDb } from '../db.ts';
+import { jsonList, type IdentityDb } from '../db.ts';
 
 /**
  * Contexto de autorização de um ator (spec 003, T043; data-model.md `tenant_membership.*`,
@@ -16,11 +16,7 @@ export interface AuthzContextView extends AuthzContext {
   readonly version: number;
 }
 
-const list = (json: string | null): string[] | null => {
-  if (!json) return null;
-  const v = (typeof json === 'string' ? JSON.parse(json) : json) as unknown;
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null;
-};
+const list = jsonList;
 
 export async function authzContextOf(db: Kysely<IdentityDb>, actor: ActorContext, now = new Date()): Promise<AuthzContextView> {
   if (actor.kind === 'consumer') return { subject_id: actor.subject_id, roles: [{ role: 'consumer' }], version: 0 };

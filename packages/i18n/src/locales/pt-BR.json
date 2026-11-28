@@ -220,6 +220,42 @@
       "step_up_required": {
         "title": "Confirme que é você",
         "detail": "Esta ação pede uma autenticação recente. Entre de novo e tente outra vez."
+      },
+      "login_failed": {
+        "title": "E-mail ou senha incorretos",
+        "detail": "Confira os dados e tente de novo."
+      },
+      "account_locked": {
+        "title": "Conta bloqueada por 15 minutos",
+        "detail": "Houve muitas tentativas com senha errada. Enviamos um aviso para o seu e-mail."
+      },
+      "mfa_invalid": {
+        "title": "Código inválido",
+        "detail": "Confira o código do aplicativo autenticador ou use um código de recuperação."
+      },
+      "password_weak": {
+        "title": "Senha fraca",
+        "detail": "Use pelo menos 12 caracteres."
+      },
+      "password_breached": {
+        "title": "Senha exposta em vazamentos",
+        "detail": "Esta senha aparece em vazamentos conhecidos. Escolha outra."
+      },
+      "invitation_expired": {
+        "title": "Convite inválido ou vencido",
+        "detail": "Peça um novo convite a quem administra a equipe."
+      },
+      "last_owner": {
+        "title": "O estabelecimento precisa de um Proprietário",
+        "detail": "Promova outra pessoa a Proprietário antes de remover ou alterar este papel."
+      },
+      "role_exists": {
+        "title": "Papel já atribuído",
+        "detail": "Esta pessoa já tem este papel no estabelecimento."
+      },
+      "branch_required": {
+        "title": "Escolha as filiais",
+        "detail": "Gerente e Recepção precisam de pelo menos uma filial."
       }
     },
     "authz": {

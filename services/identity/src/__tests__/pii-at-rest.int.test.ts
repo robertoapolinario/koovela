@@ -25,6 +25,7 @@ const SEALED_COLUMNS = [
   'identity_person.display_name',
   'identity_staff_account.email',
   'identity_staff_account.mfa_totp_secret',
+  'identity_mfa_challenge.pending_totp_secret',
   'identity_invitation.email',
   'identity_otp_challenge.phone',
   'identity_otp_challenge.pending_name',
