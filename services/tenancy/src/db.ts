@@ -23,6 +23,23 @@ export interface TenancyDb {
     updated_at: Generated<Date>;
     last_migrated_at: Date | null;
   };
+  tenancy_tenant_restore: {
+    restore_id: Buffer;
+    tenant_id: Buffer;
+    restore_point: Date;
+    temp_schema: string;
+    status: 'restoring' | 'ready_for_review' | 'approved' | 'swapped' | 'discarded' | 'failed';
+    approved_by: string | null;
+    cleanup_due_at: Date | null;
+  };
+  tenancy_tenant_suspension: {
+    suspension_id: Buffer;
+    tenant_id: Buffer;
+    reason: string;
+    source: string;
+    started_at: Date;
+    ended_at: Date | null;
+  };
   tenancy_tenant_state_transition: {
     transition_id: Buffer;
     tenant_id: Buffer;

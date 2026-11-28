@@ -74,6 +74,16 @@ jobs:
         env:
           MIGRATION_GATE_BASE: origin/${{ github.base_ref }}
 
+  host-scripts:
+    # Scripts dos hosts (koovela-deploy, backup): bats com stubs, sem tocar em host real.
+    name: scripts dos hosts (bats)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sh infra/host/koovela-deploy/__tests__/run-bats.sh
+      - run: sh infra/host/backup/__tests__/run-bats.sh
+
   isolation:
     # Portão de merge da suíte de isolamento (spec 002, T057; REQ-TEN-044; SC-004): tenants A e B
     # provisionados de verdade; todo acesso de A a recurso de B tem que dar "não encontrado".
@@ -154,6 +164,7 @@ jobs:
           - { name: core, dockerfile: runtimes/core/Dockerfile }
           - { name: workers, dockerfile: runtimes/workers/Dockerfile }
           - { name: migrate, dockerfile: infra/migrations/Dockerfile }
+          - { name: restore-tools, dockerfile: infra/host/restore/Dockerfile }
           - { name: consumer-web, dockerfile: apps/consumer-web/Dockerfile }
           - { name: tenant-web, dockerfile: apps/tenant-web/Dockerfile }
           - { name: admin-web, dockerfile: apps/admin-web/Dockerfile }

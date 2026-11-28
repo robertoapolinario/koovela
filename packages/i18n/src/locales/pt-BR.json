@@ -134,6 +134,22 @@
       "migration_domain_unknown": {
         "title": "Domínio sem migrações",
         "detail": "Não há migrações de schema de tenant para o domínio {{domain}}."
+      },
+      "restore_not_found": {
+        "title": "Restauração não encontrada",
+        "detail": "Não existe restauração com o id {{restore_id}}."
+      },
+      "restore_point_invalid": {
+        "title": "Instante inválido",
+        "detail": "Informe um instante no passado para a restauração."
+      },
+      "restore_approval_required": {
+        "title": "Aprovação obrigatória",
+        "detail": "A troca pelo espaço restaurado exige o id técnico de quem aprova."
+      },
+      "restore_not_ready": {
+        "title": "Restauração fora de revisão",
+        "detail": "A restauração está em {{status}} e não pode ser aprovada nem descartada."
       }
     }
   },

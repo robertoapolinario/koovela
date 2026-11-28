@@ -5,6 +5,7 @@ import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { MigrationRunKind, MigrationRunStatus, TenancyDb, TenantState } from '../db.ts';
 import { DOMAIN } from '../domain.ts';
 import { TENANCY_EXCHANGE, transitionIn, type Actor } from '../lifecycle/state-machine.ts';
+import { reactivateIn, suspendIn } from '../lifecycle/suspension.ts';
 import { findByKey, recordAction } from '../ops-log.ts';
 import { requestProvisioningIn } from '../provisioning/provision.ts';
 import type { TenantView } from '../views.ts';
@@ -191,6 +192,13 @@ async function effect(trx: Transaction<TenancyDb>, cmd: OpsActionCommand, action
   }
   const to = TRANSITIONS[cmd.action];
   const tenantId = cmd.tenantId as string;
+  if (cmd.action === 'suspend' || cmd.action === 'reactivate') {
+    // Motivo `manual` da origem `tenancy` (T089): reativar pela tela não fecha fraude nem cobrança.
+    const s = { tenantId, reason: 'manual' as const, source: 'tenancy', actor: cmd.actor, note: cmd.justification.trim().slice(0, 500), correlationId: cmd.correlationId };
+    if (cmd.action === 'suspend') await suspendIn(trx, s);
+    else await reactivateIn(trx, s);
+    return;
+  }
   const row = await trx.selectFrom('tenancy_tenant').select('state').where('tenant_id', '=', uuidToBin(tenantId)).forUpdate().executeTakeFirst();
   if (!row) throw new AppError('tenancy.tenant_not_found', 404, { vars: { tenant_id: tenantId } });
   if (row.state === to) return;

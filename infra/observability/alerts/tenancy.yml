@@ -44,3 +44,17 @@ groups:
         annotations:
           summary: 'execução de migração sem heartbeat há mais de 15 min'
           runbook: docs/ops/runbooks/alertas/migration-run-stalled.md
+      # --- capacidade e verificação diária (spec 002, T083/T081; REQ-TEN-053/054) ---
+      - alert: TenantSchemasNearLimit
+        expr: max(tenancy_tenant_schemas) > 0.8 * max(tenancy_tenant_schema_limit)
+        for: 1h
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'schemas de tenant acima de 80% do limite operacional (TENANT_SCHEMA_LIMIT)'
+          runbook: docs/ops/runbooks/alertas/tenant-schemas-near-limit.md
+      - alert: TenantStructureDrift
+        expr: max(tenancy_verify_drifts{kind="structure"}) > 0
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: '{{ $value }} desvio(s) de estrutura na verificação diária dos schemas (sem correção automática)'
+          runbook: docs/ops/runbooks/alertas/tenant-structure-drift.md

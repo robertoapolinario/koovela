@@ -94,3 +94,37 @@ tests:
             exp_annotations:
               summary: 'execução de migração sem heartbeat há mais de 15 min'
               runbook: docs/ops/runbooks/alertas/migration-run-stalled.md
+
+  # T083/T081 — capacidade e desvio de estrutura.
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      - series: 'tenancy_tenant_schemas{service_name="core"}'
+        values: '700x30 801x120'
+      - series: 'tenancy_tenant_schema_limit{service_name="core"}'
+        values: '1000x150'
+      - series: 'tenancy_verify_drifts{kind="structure",service_name="workers"}'
+        values: '0x10 2x10'
+      - series: 'tenancy_verify_drifts{kind="grant",service_name="workers"}'
+        values: '5x20'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: TenantSchemasNearLimit
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: TenantSchemasNearLimit
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: 'schemas de tenant acima de 80% do limite operacional (TENANT_SCHEMA_LIMIT)'
+              runbook: docs/ops/runbooks/alertas/tenant-schemas-near-limit.md
+      - eval_time: 5m
+        alertname: TenantStructureDrift
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: TenantStructureDrift
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: '2 desvio(s) de estrutura na verificação diária dos schemas (sem correção automática)'
+              runbook: docs/ops/runbooks/alertas/tenant-structure-drift.md

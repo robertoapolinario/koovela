@@ -17,18 +17,17 @@ export const TENANT_HELP = `uso: pnpm koovela tenant <subcomando> [opções]
   list                           lista os tenants, o estado e a versão por domínio
   seed --count <N>               garante os N primeiros tenants sintéticos determinísticos, active
                                  (3 no local e no CI, 50 em staging; recusado em produção)
-  restore <tenant_id> --point <instante>
-                                 restaura um tenant num espaço separado (US7, T079)
-  restore approve <restore_id> --justification <texto>
-                                 aprova a troca pelo espaço restaurado (US7, T079)
-  verify                         confere estrutura e grants de todos os tenants (T081)
+  restore <tenant_id> --point <instante ISO 8601> --dump-dir <pasta>
+                                 restaura num espaço separado r_<hex32>_<ts> (só no host de dados:
+                                 infra/host/restore/restore-tenant.sh traz o dump do restic)
+  restore approve <restore_id> --justification <texto> [--operator <id>]
+                                 aprova e troca o espaço em uso pelo restaurado
+  restore discard <restore_id>   descarta o espaço restaurado (limpo em 7 dias)
+  verify                         confere versão, estrutura e grants de todos os tenants e corrige o que der
 
 Estados: provisioning, active, migration_pending, suspended, archived, provisioning_failed.`;
 
-const TASKS: Record<string, string> = {
-  restore: 'T079',
-  verify: 'T081',
-};
+const TASKS: Record<string, string> = {};
 
 export interface TenantDeps {
   readonly call: CallCore;
@@ -195,6 +194,56 @@ async function list(deps: TenantDeps): Promise<number> {
   });
 }
 
+const show = (r: { restore_id: string; tenant_id: string; temp_schema: string; status: string }) => `${r.restore_id} · tenant ${r.tenant_id} · ${r.temp_schema} · ${r.status}`;
+
+/** `tenant restore …` (T079; quickstart §7). */
+async function restoreCmd(positional: readonly string[], flags: Readonly<Record<string, string | true>>, deps: TenantDeps): Promise<number> {
+  const [, first, second] = positional;
+  const operator = (typeof flags.operator === 'string' ? flags.operator : process.env.KOOVELA_OPERATOR) ?? '';
+  if (first === 'approve' || first === 'discard') {
+    if (!second || !UUID7.test(second)) {
+      console.error(`✖ tenant restore ${first} exige <restore_id> (UUIDv7)`);
+      return 1;
+    }
+    if (first === 'approve') {
+      if (typeof flags.justification !== 'string' || flags.justification.trim().length < 10) {
+        console.error('✖ tenant restore approve exige --justification com 10 caracteres ou mais');
+        return 1;
+      }
+      if (!operator || operator.includes('@')) {
+        console.error('✖ a aprovação exige --operator (id técnico, nunca e-mail) ou KOOVELA_OPERATOR');
+        return 1;
+      }
+    }
+    return withOps(deps, async (ops) => {
+      const r = first === 'approve' ? await ops.approve(second, operator, flags.justification as string) : await ops.discard(second);
+      console.log(`✔ ${show(r)}`);
+      return 0;
+    });
+  }
+  const point = typeof flags.point === 'string' ? new Date(flags.point) : undefined;
+  if (!first || !UUID7.test(first) || !point || Number.isNaN(point.getTime()) || typeof flags['dump-dir'] !== 'string') {
+    console.error('✖ tenant restore exige <tenant_id> (UUIDv7), --point <instante ISO 8601> e --dump-dir <pasta>');
+    return 1;
+  }
+  return withOps(deps, async (ops) => {
+    const r = await ops.restore(first, point, flags['dump-dir'] as string);
+    console.log(`✔ ${show(r)}`);
+    console.log(`  conferir o espaço ${r.temp_schema} e aprovar: pnpm koovela tenant restore approve ${r.restore_id} --justification "…"`);
+    return 0;
+  });
+}
+
+/** `tenant verify` (T081): a verificação diária, sob demanda. */
+async function verifyCmd(deps: TenantDeps): Promise<number> {
+  return withOps(deps, async (ops) => {
+    const drifts = await ops.verify();
+    for (const d of drifts) console.log(`${d.fixed ? '✔ corrigido' : '✖ pendente '} ${d.tenantId} ${d.kind}: ${d.detail}`);
+    console.log(`${drifts.length} desvio(s); ${drifts.filter((d) => !d.fixed).length} sem correção automática`);
+    return drifts.some((d) => !d.fixed) ? 1 : 0;
+  });
+}
+
 export async function tenantCommand(argv: readonly string[], deps: TenantDeps = defaults): Promise<number> {
   const { positional, flags } = parseArgs(argv);
   const sub = positional[0];
@@ -206,6 +255,8 @@ export async function tenantCommand(argv: readonly string[], deps: TenantDeps = 
   if (sub === 'transition') return transitionCmd(positional, flags, deps);
   if (sub === 'seed') return seed(flags, deps);
   if (sub === 'list') return list(deps);
+  if (sub === 'restore') return restoreCmd(positional, flags, deps);
+  if (sub === 'verify') return verifyCmd(deps);
   const task = TASKS[sub];
   if (!task) {
     console.error(`✖ subcomando desconhecido: tenant ${sub}\n\n${TENANT_HELP}`);

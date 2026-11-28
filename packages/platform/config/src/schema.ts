@@ -95,6 +95,23 @@ export const keys = {
     description: 'Percentual dos tenants ativos no grupo canário, mínimo de 1 tenant (REQ-TEN-034)',
     example: '5',
   },
+  MYSQL_ROOT_PASSWORD: {
+    schema: z.string().optional(),
+    group: 'database',
+    description: 'Senha root do MySQL, só no host de dados (restauração de um tenant: binlog e troca de tabelas; spec 002)',
+    secret: true,
+  },
+  RESTORE_TOOLS_IMAGE: {
+    schema: z.string().regex(/@sha256:[a-f0-9]{64}$/).optional(),
+    group: 'database',
+    description: 'Imagem restore-tools por digest (MySQL temporário com mysqlbinlog) para restaurar um tenant (spec 002, R10)',
+  },
+  RESTORE_MYSQL_CONTAINER: {
+    schema: z.string().regex(/^[a-z0-9][a-z0-9_.-]*$/).default('koovela-data-mysql-1'),
+    group: 'database',
+    description: 'Contêiner do MySQL principal no host de dados, alvo da restauração',
+    example: 'koovela-data-mysql-1',
+  },
   TENANT_SCHEMA_LIMIT: {
     schema: z.coerce.number().int().min(1).default(1000),
     group: 'database',

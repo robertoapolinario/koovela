@@ -30,7 +30,8 @@
     "test:a11y": "turbo run test:a11y",
     "pin:check": "node tools/pin-check/src/cli.ts",
     "test:isolation": "vitest run --config vitest.isolation.config.ts",
-    "test:property": "vitest run --config vitest.integration.config.ts .property."
+    "test:property": "vitest run --config vitest.integration.config.ts .property.",
+    "ops:alert-test": "node tools/ops/src/alert-test.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

@@ -2,7 +2,8 @@ import type { Kysely } from 'kysely';
 import { AppError } from '@koovela/platform-errors';
 import { binToUuid, MAX_ACCEPTED_LAG } from '@koovela/platform-tenancy';
 import type { TenancyDb } from '../db.ts';
-import { transition, type Actor } from './state-machine.ts';
+import type { Actor } from './state-machine.ts';
+import { suspend } from './suspension.ts';
 
 /**
  * Suspensão automática por atraso de versão (spec 002, T046; REQ-TEN-037). Um tenant `active` ou
@@ -16,7 +17,7 @@ import { transition, type Actor } from './state-machine.ts';
  * versão nova entra em uso. Depois de `canary_failed` o release para e o código antigo segue, então
  * não há atraso a punir.
  */
-export const VERSION_LAG_REASON = 'version_lag';
+export const VERSION_LAG_REASON = 'version_lag' as const;
 
 export interface LaggingTenant {
   readonly tenantId: string;
@@ -57,13 +58,13 @@ export async function suspendLagging(
   const out: LaggingTenant[] = [];
   for (const t of await laggingTenants(db, target)) {
     try {
-      await transition(db, {
+      await suspend(db, {
         tenantId: t.tenantId,
-        to: 'suspended',
+        reason: VERSION_LAG_REASON,
+        source: 'tenancy',
         actor: ctx.actor,
-        reason: `atraso de ${t.lag} versões em ${t.domain} (máximo ${MAX_ACCEPTED_LAG})`,
+        note: `atraso de ${t.lag} versões em ${t.domain} (máximo ${MAX_ACCEPTED_LAG})`,
         correlationId: ctx.correlationId,
-        stateReason: VERSION_LAG_REASON,
       });
       out.push(t);
     } catch (e) {

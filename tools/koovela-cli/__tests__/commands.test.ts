@@ -27,11 +27,7 @@ describe('CLI tenant e migrate', () => {
     expect(await migrateCommand(['--forcar'])).toBe(1);
   });
 
-  it('subcomando previsto indica a tarefa que o implementa', async () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await tenantCommand(['restore', 'x', '--point', 'y'])).toBe(2);
-    expect(err.mock.calls[0]?.[0]).toMatch(/T079/);
-  });
+
 });
 
 // T034 — `tenant provision`: pede pela API interna e acompanha até active ou provisioning_failed.
@@ -222,6 +218,10 @@ describe('tenant seed e list', () => {
     const o = {
       seed: async (ids: readonly string[], op: string) => (calls.push(['seed', ids, op]), over.seed ? over.seed(ids, op) : { created: ids.slice(1), existing: ids.slice(0, 1), failed: [] }),
       list: async () => (calls.push(['list']), over.list ? over.list() : [{ tenant_id: TENANT, state: 'active', state_reason: null, synthetic: true, domain_versions: { catalog: 2 } }]),
+      restore: async (...a: unknown[]) => (calls.push(['restore', ...a]), restoreView('ready_for_review')),
+      approve: async (...a: unknown[]) => (calls.push(['approve', ...a]), restoreView('swapped')),
+      discard: async (...a: unknown[]) => (calls.push(['discard', ...a]), restoreView('discarded')),
+      verify: async () => (calls.push(['verify']), [{ tenantId: TENANT, kind: 'grant', detail: 'catalog_service: faltava UPDATE', fixed: true }, { tenantId: TENANT, kind: 'structure', detail: 'catalog v1: catalog_category', fixed: false }]),
       close: async () => void closed++,
     };
     const d: TenantDeps = { call: async () => Promise.reject(new Error('sem core')), sleep: async () => {}, now: () => 0, timeoutMs: 1, openOps: async () => o as never };
@@ -259,5 +259,62 @@ describe('tenant seed e list', () => {
     expect(await tenantCommand(['list'], d)).toBe(0);
     expect(log.mock.calls[0]?.[0]).toMatch(new RegExp(`^${TENANT}  active .* sintético  catalog@2$`));
     expect(log.mock.calls.at(-1)?.[0]).toBe('1 tenant(s)');
+  });
+});
+
+// T079/T081 — `tenant restore` e `tenant verify`.
+const RESTORE = '0190f0a1-2b3c-7d4e-8f50-6a7b8c9d0e3b';
+function restoreView(status: string) {
+  return { restore_id: RESTORE, tenant_id: TENANT, restore_point: '2026-12-01T16:37:00.000Z', temp_schema: `r_${'a'.repeat(32)}_1`, status, approved_by: null, cleanup_due_at: null };
+}
+
+describe('tenant restore e verify', () => {
+  function opsDeps() {
+    const calls: unknown[][] = [];
+    const o = {
+      seed: async () => ({ created: [], existing: [], failed: [] }),
+      list: async () => [],
+      restore: async (...a: unknown[]) => (calls.push(['restore', ...a]), restoreView('ready_for_review')),
+      approve: async (...a: unknown[]) => (calls.push(['approve', ...a]), restoreView('swapped')),
+      discard: async (...a: unknown[]) => (calls.push(['discard', ...a]), restoreView('discarded')),
+      verify: async () => [
+        { tenantId: TENANT, kind: 'grant', detail: 'catalog_service: faltava UPDATE', fixed: true },
+        { tenantId: TENANT, kind: 'structure', detail: 'catalog v1: catalog_category', fixed: false },
+      ],
+      close: async () => undefined,
+    };
+    const d: TenantDeps = { call: async () => Promise.reject(new Error('sem core')), sleep: async () => {}, now: () => 0, timeoutMs: 1, openOps: async () => o as never };
+    return { calls, d };
+  }
+
+  it('restaura com instante e pasta do dump; aprova com justificativa e operador; descarta', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { calls, d } = opsDeps();
+    expect(await tenantCommand(['restore', TENANT, '--point', '2026-12-01T13:37:00-03:00', '--dump-dir', '/srv/koovela/restore/dump-2026-12-01'], d)).toBe(0);
+    expect(calls[0]).toEqual(['restore', TENANT, new Date('2026-12-01T16:37:00.000Z'), '/srv/koovela/restore/dump-2026-12-01']);
+    expect(log.mock.calls[1]?.[0]).toContain(`tenant restore approve ${RESTORE}`);
+    expect(await tenantCommand(['restore', 'approve', RESTORE, '--justification', 'teste de restauração', '--operator', 'sre-rafael'], d)).toBe(0);
+    expect(calls[1]).toEqual(['approve', RESTORE, 'sre-rafael', 'teste de restauração']);
+    expect(await tenantCommand(['restore', 'discard', RESTORE], d)).toBe(0);
+    expect(calls[2]).toEqual(['discard', RESTORE]);
+  });
+
+  it.each([
+    [['restore', TENANT, '--point', 'ontem', '--dump-dir', '/x']],
+    [['restore', TENANT, '--point', '2026-12-01T13:37:00Z']],
+    [['restore', 'approve', RESTORE, '--justification', 'curta', '--operator', 'sre']],
+    [['restore', 'approve', RESTORE, '--justification', 'teste de restauração', '--operator', 'ana@koovela.com']],
+  ])('opções inválidas %j → saída 1, nada executado', async (argv) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { calls, d } = opsDeps();
+    expect(await tenantCommand(argv, d)).toBe(1);
+    expect(calls).toEqual([]);
+  });
+
+  it('verify lista os desvios e sai com 1 se sobrou algum sem correção', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { d } = opsDeps();
+    expect(await tenantCommand(['verify'], d)).toBe(1);
+    expect(log.mock.calls.at(-1)?.[0]).toBe('2 desvio(s); 1 sem correção automática');
   });
 });

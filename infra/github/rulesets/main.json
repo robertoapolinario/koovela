@@ -54,6 +54,9 @@
             "context": "isolamento de tenant (A → B = 404)"
           },
           {
+            "context": "scripts dos hosts (bats)"
+          },
+          {
             "context": "migrações novas × 3 tenants sintéticos (up · down · up)"
           },
           {
@@ -73,6 +76,9 @@
           },
           {
             "context": "build linux/arm64 (sem publicar) + Trivy (migrate)"
+          },
+          {
+            "context": "build linux/arm64 (sem publicar) + Trivy (restore-tools)"
           },
           {
             "context": "build linux/arm64 (sem publicar) + Trivy (consumer-web)"

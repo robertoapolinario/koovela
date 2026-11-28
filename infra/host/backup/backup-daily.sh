@@ -1,7 +1,7 @@
 #!/bin/sh
 # Dump diário do MySQL (MySQL Shell util.dumpInstance) cifrado com restic na OCI e no R2 (REQ-FND-050/051).
 # Só é `completed` quando a cópia externa (R2) termina (data-model §1.3).
-. /usr/local/bin/lib.sh
+. "${KOOVELA_LIB:-/usr/local/bin/lib.sh}"
 DAY=$(date -u +%Y-%m-%d)
 DIR=/srv/koovela/backup/dump-$DAY
 KIND_TAGS="--tag kind=daily"
@@ -9,12 +9,26 @@ KIND_TAGS="--tag kind=daily"
 trap 'write_metrics daily 0 0; log_event platform.backup.failed.v1 "{\"kind\":\"daily\",\"date\":\"$DAY\"}"; rm -rf "$DIR"' EXIT INT TERM
 rm -rf "$DIR"; mkdir -p "$(dirname "$DIR")"
 log_event platform.backup.started.v1 "{\"kind\":\"daily\",\"date\":\"$DAY\"}"
+MYSQL="mysql -h 127.0.0.1 -uroot -p$(cat $S/mysql_root_password) -N"
+
+# Versão por domínio de cada tenant no instante do dump (spec 002, T088): lida antes e depois. Se uma
+# migração mudou alguma no meio, o snapshot leva a marca `tenant-versions=migrating` e nenhuma versão
+# (a restauração confia só no _migrations copiado). O backup não pega a trava de migração: não a interrompe.
+VERSIONS_SQL="SELECT t.schema_name, v.domain, v.version FROM koovela_platform.tenancy_tenant t JOIN koovela_platform.tenancy_tenant_domain_version v ON v.tenant_id = t.tenant_id ORDER BY 1, 2"
+versions_before=$($MYSQL -e "$VERSIONS_SQL" 2>/dev/null || echo unavailable)
 
 mysqlsh --no-wizard --uri "root@127.0.0.1:3306" --passwords-from-stdin --js \
   -e "util.dumpInstance('$DIR', {threads: 2, consistent: true, compression: 'zstd', ocimds: false})" < $S/mysql_root_password
 
+versions_after=$($MYSQL -e "$VERSIONS_SQL" 2>/dev/null || echo unavailable)
+if [ "$versions_before" = "$versions_after" ] && [ "$versions_after" != unavailable ]; then
+  printf '%s\n' "$versions_after" > "$DIR/tenant-versions.tsv"
+  KIND_TAGS="$KIND_TAGS --tag tenant-versions=ok"
+else
+  KIND_TAGS="$KIND_TAGS --tag tenant-versions=migrating"
+fi
+
 # Manifesto exato por tabela no instante do dump (contagem + CHECKSUM TABLE), usado pelo teste de restauração.
-MYSQL="mysql -h 127.0.0.1 -uroot -p$(cat $S/mysql_root_password) -N"
 $MYSQL -e "SELECT CONCAT(table_schema,'.',table_name) FROM information_schema.tables WHERE table_schema LIKE 'koovela\\_%' AND table_type='BASE TABLE'" |
 while read -r t; do
   printf '%s\t%s\t%s\n' "$t" "$($MYSQL -e "SELECT COUNT(*) FROM $t")" "$($MYSQL -e "CHECKSUM TABLE $t" | cut -f2)"

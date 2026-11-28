@@ -17,7 +17,7 @@
         "additionalProperties": false,
         "required": ["service", "image", "digest", "platform"],
         "properties": {
-          "service": { "enum": ["gateway", "core", "workers", "migrate", "consumer-web", "tenant-web", "admin-web", "bi-placeholder"] },
+          "service": { "enum": ["gateway", "core", "workers", "migrate", "restore-tools", "consumer-web", "tenant-web", "admin-web", "bi-placeholder"] },
           "image": { "type": "string", "pattern": "^ghcr\\.io/[a-z0-9._/-]+$" },
           "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
           "platform": { "const": "linux/arm64" }

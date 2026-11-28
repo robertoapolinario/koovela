@@ -926,6 +926,9 @@ importers:
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
+      testcontainers:
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)
       yaml:
         specifier: 2.9.1
         version: 2.9.1

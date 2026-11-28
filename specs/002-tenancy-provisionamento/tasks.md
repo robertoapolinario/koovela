@@ -260,19 +260,21 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 ### Tests for User Story 7 ⚠️
 
-- [ ] T075 [P] [US7] Teste de integração em `services/tenancy/src/restore/restore.int.test.ts`:
+- [X] T075 [P] [US7] Teste de integração em `services/tenancy/src/restore/restore.int.test.ts`:
   - dump mais binlog até o instante gera `r_<hex32>_<ts>`;
   - outros tenants não são tocados;
   - troca sem `approved_by` é recusada (`data-model.md` `tenant_restore.approved_by`, `tenant_restore.status`);
   - limpeza remove só `o_*` e `r_*`, nunca `t_*` (REQ-TEN-013/055).
 
+> **Nota da implementação (2026-11-28)**: o motor da restauração (`restore/engine.ts`) roda com as ferramentas reais do MySQL e foi testado de ponta a ponta com dois MySQL (dump com o ponto do binlog, `mysqlbinlog --database --stop-datetime`, cópia para `r_…`, troca e limpeza). O MySQL temporário vem da imagem nova `restore-tools` (`infra/host/restore/Dockerfile`: a imagem oficial não traz o `mysqlbinlog`, extraído do RPM oficial com assinatura e SHA-256 conferidos). No host de dados, o `infra/host/restore/restore-tenant.sh` busca o snapshot no restic e chama o CLI pela imagem `migrate` (agora com o Docker CLI). A carga do dump do MySQL Shell (`util.loadDump`) só é exercitada no ensaio em staging (T080, pendente).
+
 ### Implementation for User Story 7
 
-- [ ] T076 [US7] Implementar a restauração em `services/tenancy/src/restore/restore.ts` (MySQL temporário, dump `includeSchemas`, `mysqlbinlog --database --stop-datetime`, cópia para o schema de `data-model.md` `tenant_restore.temp_schema` no formato `r_<hex32>_<ts>`), executada no `workers` (research R10); lê, da tag do snapshot, as versões por domínio do tenant no instante da cópia (T088) e aplica as migrações que faltam até a versão atual antes de liberar para revisão.
-- [ ] T077 [US7] Implementar a aprovação e a troca em `services/tenancy/src/restore/swap.ts`: recusar sem `data-model.md` `tenant_restore.approved_by`, suspender o tenant, fazer `RENAME TABLE` atômico (`t_x.a → o_<hex32>_<ts>.a`, `r_….a → t_x.a`), reaplicar os grants, reativar, marcar `data-model.md` `tenant_restore.status` = `swapped` e registrar em `ops_action_log` (`restore_approve`).
-- [ ] T078 [US7] Implementar a limpeza das cópias em até 7 dias em `services/tenancy/src/restore/cleanup.ts` (`data-model.md` `tenant_restore.cleanup_due_at`).
-- [ ] T079 [US7] Implementar `pnpm koovela tenant restore <id> --point` e `restore approve <restore_id> --justification` em `tools/koovela-cli/src/commands/tenant.ts`.
-- [ ] T080 [US7] Escrever o runbook `docs/ops/runbooks/restaurar-tenant.md` e registrar o ensaio em staging, com tempo total ≤ 4 h (SC-006).
+- [X] T076 [US7] Implementar a restauração em `services/tenancy/src/restore/restore.ts` (MySQL temporário, dump `includeSchemas`, `mysqlbinlog --database --stop-datetime`, cópia para o schema de `data-model.md` `tenant_restore.temp_schema` no formato `r_<hex32>_<ts>`), executada no `workers` (research R10); lê, da tag do snapshot, as versões por domínio do tenant no instante da cópia (T088) e aplica as migrações que faltam até a versão atual antes de liberar para revisão.
+- [X] T077 [US7] Implementar a aprovação e a troca em `services/tenancy/src/restore/swap.ts`: recusar sem `data-model.md` `tenant_restore.approved_by`, suspender o tenant, fazer `RENAME TABLE` atômico (`t_x.a → o_<hex32>_<ts>.a`, `r_….a → t_x.a`), reaplicar os grants, reativar, marcar `data-model.md` `tenant_restore.status` = `swapped` e registrar em `ops_action_log` (`restore_approve`).
+- [X] T078 [US7] Implementar a limpeza das cópias em até 7 dias em `services/tenancy/src/restore/cleanup.ts` (`data-model.md` `tenant_restore.cleanup_due_at`).
+- [X] T079 [US7] Implementar `pnpm koovela tenant restore <id> --point` e `restore approve <restore_id> --justification` em `tools/koovela-cli/src/commands/tenant.ts`.
+- [ ] T080 [US7] *(runbook escrito em 2026-11-28; falta o ensaio em staging)* Escrever o runbook `docs/ops/runbooks/restaurar-tenant.md` e registrar o ensaio em staging, com tempo total ≤ 4 h (SC-006).
 
 **Checkpoint**: restauração de um tenant ensaiada em staging.
 
@@ -280,15 +282,15 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T081 Implementar a verificação diária em `services/tenancy/src/verify/verify.ts` (job no `workers`): estrutura de cada `t_x` contra a versão registrada, `t_x._migrations` contra `tenant_domain_version` e `information_schema.TABLE_PRIVILEGES` contra os grants esperados, com registro e correção dos desvios (REQ-TEN-054). Comando `pnpm koovela tenant verify`.
-- [ ] T082 [P] Teste de integração da verificação em `services/tenancy/src/verify/verify.int.test.ts`: grant revogado à mão → desvio registrado e corrigido.
-- [ ] T083 [P] Adicionar o alerta de quantidade de schemas acima de 80% de `TENANT_SCHEMA_LIMIT` e a regra de teste `pnpm ops:alert-test --rule tenancy.*` em `infra/observability/alerts/tenancy.yml` (REQ-TEN-053).
-- [ ] T084 [P] Painel Grafana "Tenancy" em `infra/observability/dashboards/tenancy.json`: estados, p95 de provisionamento, execuções, pendentes e desvios.
-- [ ] T085 [P] Escrever os runbooks `docs/ops/runbooks/{provisionamento-falhou,migracao-pendente,canario-falhou}.md`.
+- [X] T081 Implementar a verificação diária em `services/tenancy/src/verify/verify.ts` (job no `workers`): estrutura de cada `t_x` contra a versão registrada, `t_x._migrations` contra `tenant_domain_version` e `information_schema.TABLE_PRIVILEGES` contra os grants esperados, com registro e correção dos desvios (REQ-TEN-054). Comando `pnpm koovela tenant verify`.
+- [X] T082 [P] Teste de integração da verificação em `services/tenancy/src/verify/verify.int.test.ts`: grant revogado à mão → desvio registrado e corrigido.
+- [X] T083 [P] Adicionar o alerta de quantidade de schemas acima de 80% de `TENANT_SCHEMA_LIMIT` e a regra de teste `pnpm ops:alert-test --rule tenancy.*` em `infra/observability/alerts/tenancy.yml` (REQ-TEN-053).
+- [X] T084 [P] Painel Grafana "Tenancy" em `infra/observability/grafana/dashboards/tenancy.json` (pasta real dos painéis): estados, p95 de provisionamento, execuções, pendentes e desvios.
+- [X] T085 [P] Escrever os runbooks `docs/ops/runbooks/{provisionamento-falhou,migracao-pendente,canario-falhou}.md`.
 - [ ] T086 Teste de carga dos schemas em staging com 1.000 tenants sintéticos, confirmando o limite operacional, registrado em `docs/ops/decisions/limite-schemas-002.md` (research R11).
 - [ ] T087 Executar o [quickstart.md](./quickstart.md) inteiro em staging e registrar o resultado em `docs/ops/decisions/validacao-002.md`, incluindo o tempo para o SRE responder "em que versão está cada tenant e quais falharam?" pela G03 (meta < 1 min, SC-005).
-- [ ] T088 [P] Gravar a versão de cada tenant no backup: o `infra/host/backup/backup-daily.sh` da 001 exporta `koovela_platform.tenancy_tenant_domain_version` no mesmo instante do dump e anexa como tag/arquivo do snapshot restic; teste em `infra/host/backup/__tests__/tenant-versions.test.sh` (bats) confere que o snapshot traz as versões e que um backup durante uma migração não a interrompe (edge case "backup durante migração").
-- [ ] T089 [P] Guardar os motivos de suspensão como conjunto (`data-model.md` `tenant_suspension.reason`, `tenant_suspension.source`, `tenant_suspension.started_at`, `tenant_suspension.ended_at`) em `services/tenancy/src/lifecycle/suspension.ts`: `suspend(reason, source)` abre um motivo; `reactivate(reason, source)` fecha só o próprio; o tenant só volta a `active` sem nenhum motivo aberto; `tenant.state_reason` mostra o principal. Consumir `backoffice.fraud_action.changed` (021) para `suspend_tenant` com o motivo `fraud`. Teste em `services/tenancy/src/lifecycle/suspension.int.test.ts`: suspenso por `billing_overdue` e `fraud`, o pagamento (019) não reativa até a 021 reverter.
+- [X] T088 [P] Gravar a versão de cada tenant no backup: o `infra/host/backup/backup-daily.sh` da 001 exporta `koovela_platform.tenancy_tenant_domain_version` no mesmo instante do dump e anexa como tag/arquivo do snapshot restic; teste em `infra/host/backup/__tests__/tenant-versions.test.sh` (bats) confere que o snapshot traz as versões e que um backup durante uma migração não a interrompe (edge case "backup durante migração").
+- [X] T089 [P] Guardar os motivos de suspensão como conjunto (`data-model.md` `tenant_suspension.reason`, `tenant_suspension.source`, `tenant_suspension.started_at`, `tenant_suspension.ended_at`) em `services/tenancy/src/lifecycle/suspension.ts`: `suspend(reason, source)` abre um motivo; `reactivate(reason, source)` fecha só o próprio; o tenant só volta a `active` sem nenhum motivo aberto; `tenant.state_reason` mostra o principal. Consumir `backoffice.fraud_action.changed` (021) para `suspend_tenant` com o motivo `fraud`. Teste em `services/tenancy/src/lifecycle/suspension.int.test.ts`: suspenso por `billing_overdue` e `fraud`, o pagamento (019) não reativa até a 021 reverter.
 - [ ] T090 [P] **[NEEDS CLARIFICATION: PEN-35]** Implementar o passo `tenancy` do `purge` em `services/tenancy/src/lifecycle/purge.ts`, consumindo `privacy.holder.command.v1` com `op = tenant_purge` e `domain = tenancy`, só para tenant `archived`, depois de `reactivable_until` da 019 e com `dual_control_id` aprovado (021). O `tenancy` não lê, não exporta e não grava tabela de outro domínio (CONST VII): cada domínio trata a própria guarda legal no seu passo `tenant_purge` (`HolderDataPort` da 022), e o comando para `domain = tenancy` é o último da sequência da 022 (022 T047). Executa a remoção definida pela PEN-35, apaga as cópias `o_`/`r_`, grava em `ops_action_log` (`data-model.md` `ops_action_log.action` = `purge`), publica `tenancy.tenant.purged.v1` e responde `privacy.step.completed.v1` (`domain = tenancy`). Teste em `services/tenancy/src/lifecycle/purge.int.test.ts`: tenant não arquivado, antes da data ou sem aprovação é recusado (REQ-TEN-013).
 
 ---
