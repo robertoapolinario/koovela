@@ -165,16 +165,16 @@ description: "Lista de tarefas da spec 002 — Tenancy e provisionamento de sche
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T052 [P] [US3] Teste do harness em `packages/testing/isolation/src/harness.test.ts`: um caso registrado que vaza dado de B faz a suíte falhar.
-- [ ] T053 [P] [US3] Teste do gating em `packages/platform/tenancy/src/gating.test.ts`: cada estado de `data-model.md` `tenant.state` gera o `code` da tabela de gating de `data-model.md` §3; `migration_pending` passa só com atraso ≤ 1 versão (REQ-TEN-045).
+- [X] T052 [P] [US3] Teste do harness em `packages/testing/isolation/src/harness.test.ts`: um caso registrado que vaza dado de B faz a suíte falhar.
+- [X] T053 [P] [US3] Teste do gating em `packages/platform/tenancy/src/gating.test.ts`: cada estado de `data-model.md` `tenant.state` gera o `code` da tabela de gating de `data-model.md` §3; `migration_pending` passa só com atraso ≤ 1 versão (REQ-TEN-045).
 
 ### Implementation for User Story 3
 
-- [ ] T054 [US3] Implementar o harness em `packages/testing/isolation/src/harness.ts`: cria os tenants A e B pelo gerador (T022) e expõe `registerIsolationCase({ endpoint | consumer | cacheRead })` e a matriz "contexto A → recurso B = 404" (REQ-TEN-044).
-- [ ] T055 [US3] Implementar o gating no resolvedor em `packages/platform/tenancy/src/gating.ts`, com cache Redis `t:{tenant_id}:state` (TTL 30 s) invalidado pelos eventos de estado e Problem Details `tenancy.tenant_*` (research R6).
-- [ ] T056 [US3] Registrar os casos de isolamento do `tenancy` e do resolvedor em `services/tenancy/src/isolation.cases.ts`: internal API, cache, lock, mensagem e objeto.
-- [ ] T057 [US3] Adicionar `pnpm test:isolation` ao `package.json` raiz e torná-lo portão obrigatório no `.github/workflows/pr.yml` (REQ-TEN-044, SC-004).
-- [ ] T058 [US3] Documentar em `docs/dev/isolamento.md` como cada spec futura registra os seus casos de isolamento.
+- [X] T054 [US3] Implementar o harness em `packages/testing/isolation/src/harness.ts`: cria os tenants A e B pelo gerador (T022) e expõe `registerIsolationCase({ endpoint | consumer | cacheRead })` e a matriz "contexto A → recurso B = 404" (REQ-TEN-044).
+- [X] T055 [US3] Implementar o gating no resolvedor em `packages/platform/tenancy/src/gating.ts`, com cache Redis `t:{tenant_id}:state` (TTL 30 s) invalidado pelos eventos de estado e Problem Details `tenancy.tenant_*` (research R6).
+- [X] T056 [US3] Registrar os casos de isolamento do `tenancy` e do resolvedor em `services/tenancy/src/isolation.cases.ts`: internal API, cache, lock, mensagem e objeto.
+- [X] T057 [US3] Adicionar `pnpm test:isolation` ao `package.json` raiz e torná-lo portão obrigatório no `.github/workflows/pr.yml` (REQ-TEN-044, SC-004).
+- [X] T058 [US3] Documentar em `docs/dev/isolamento.md` como cada spec futura registra os seus casos de isolamento.
 
 **Checkpoint**: isolamento como portão de merge.
 
