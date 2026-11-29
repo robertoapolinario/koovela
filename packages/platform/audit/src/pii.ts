@@ -1,4 +1,4 @@
-import { AuditRecordInvalid } from './record.ts';
+import { AuditRecordInvalid } from './errors.ts';
 
 /**
  * A trilha guarda identificadores, nunca nome, e-mail, celular, CPF ou conteúdo de negócio

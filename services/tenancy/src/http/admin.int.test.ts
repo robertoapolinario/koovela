@@ -5,14 +5,16 @@ import addFormats from 'ajv-formats';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newId, type Envelope } from '@koovela/platform-outbox';
-import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
+import { uuidToBin } from '@koovela/platform-tenancy';
 import { runWithContext } from '@koovela/platform-tenant-context';
 import { opsActionConsumer } from '../admin/actions-job.ts';
 import { OPS_ACTION_EVENT } from '../admin/service.ts';
 import { startMigrationEnv, type MigrationEnv } from '../migration-runs/__tests__/migration-env.ts';
 import { runMigrations } from '../migration-runs/orchestrator.ts';
 import { InjectedMigrationFailure } from '../migration-runs/tenant-result.ts';
-import { exportActions } from '../ops-log.ts';
+import { readAuditOutbox } from '@koovela/platform-audit';
+import { actorUuid } from '../audit.ts';
+import { exportActions, publishProvisionalAudit } from '../ops-log.ts';
 import { tenancyPlugin } from '../plugin.ts';
 
 /**
@@ -42,7 +44,8 @@ afterAll(async () => {
 
 const act = (key: string | undefined, payload: object, headers: Record<string, string> = auth) =>
   app.inject({ method: 'POST', url: '/v1/admin/tenancy/actions', headers: { ...headers, ...(key ? { 'idempotency-key': key } : {}) }, payload });
-const logRows = () => env.db.selectFrom('tenancy_ops_action_log').selectAll().orderBy('occurred_at').orderBy('action_id').execute();
+// Spec 004 (T018): a ação vai para a trilha de auditoria pelo `tenancy_outbox`, não mais para o `tenancy_ops_action_log`.
+const logRows = () => readAuditOutbox(env.db, 'tenancy');
 const transitions = async (tenantId: string) => (await env.db.selectFrom('tenancy_tenant_state_transition').select('transition_id').where('tenant_id', '=', uuidToBin(tenantId)).execute()).length;
 
 describe('ações da tela G03', () => {
@@ -60,12 +63,13 @@ describe('ações da tela G03', () => {
     expect(res.statusCode).toBe(202);
     expect(res.json()).toMatchObject({ status: 'accepted' });
     const [row] = await logRows();
-    expect(row).toMatchObject({ actor_id: OPERATOR, action: 'suspend', justification: 'pedido do cliente por telefone', ip: '203.0.113.7', idempotency_key: 'k1' });
-    expect(binToUuid(row?.action_id as Buffer)).toBe(res.json().action_id);
-    expect(binToUuid(row?.target_tenant_id as Buffer)).toBe(ids[0]);
+    expect(row).toMatchObject({ action: 'ops.tenancy.action', category: 'management', result: 'allowed', actor: { id: actorUuid(OPERATOR), profile: 'sre' }, justification: 'pedido do cliente por telefone', ip: '203.0.113.7', idempotency_key: `${OPERATOR}:k1`, details: { operation: 'suspend' }, source_domain: 'tenancy' });
+    expect(row?.audit_id).toBe(res.json().action_id);
+    expect(row?.target).toEqual({ type: 'tenant', id: ids[0] });
+    expect(row?.tenant_id).toBe(ids[0]);
     expect(row?.request_id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(row?.correlation_id).toBeInstanceOf(Buffer);
-    expect(Date.now() - (row?.occurred_at as Date).getTime()).toBeLessThan(60_000);
+    expect(row?.correlation_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(Date.now() - new Date(row?.occurred_at as string).getTime()).toBeLessThan(60_000);
     expect(await env.stateOf(ids[0] as string)).toEqual({ state: 'suspended', state_reason: 'manual' });
     expect(await transitions(ids[0] as string)).toBe(before + 1);
   });
@@ -75,7 +79,7 @@ describe('ações da tela G03', () => {
     const t = await transitions(ids[0] as string);
     const again = await act('k1', { action: 'suspend', tenant_id: ids[0], justification: 'pedido do cliente por telefone' });
     expect(again.statusCode).toBe(202);
-    expect(again.json()).toEqual({ action_id: binToUuid(first?.action_id as Buffer), status: 'duplicate' });
+    expect(again.json()).toEqual({ action_id: first?.audit_id, status: 'duplicate' });
     expect(await logRows()).toHaveLength(1);
     expect(await transitions(ids[0] as string)).toBe(t);
   });
@@ -103,7 +107,7 @@ describe('ações da tela G03', () => {
     const res = await act('k3', { action: 'reprocess', run_id: run.run_id, justification: 'causa corrigida, reprocessar' });
     expect(res.json()).toMatchObject({ status: 'accepted' });
     const row = (await logRows()).at(-1);
-    expect(binToUuid(row?.target_run_id as Buffer)).toBe(run.run_id);
+    expect(row?.target).toEqual({ type: 'migration_run', id: run.run_id });
     const out = await env.db.selectFrom('tenancy_outbox').select('payload').where('event_type', '=', OPS_ACTION_EVENT).executeTakeFirstOrThrow();
     const envelope = (typeof out.payload === 'string' ? JSON.parse(out.payload) : out.payload) as Envelope;
     expect(envelope.data).toEqual({ action_id: res.json().action_id, action: 'reprocess', run_id: run.run_id, operator: OPERATOR });
@@ -144,14 +148,31 @@ describe('ações da tela G03', () => {
     expect(await logRows()).toHaveLength(n);
   });
 
-  it('exporta no formato da trilha da spec 004 (audit-record.v1), na ordem original', async () => {
+  it('registros provisórios (anteriores à 004) exportados no formato audit-record.v1, na ordem original, e publicados sem duplicar (T019)', async () => {
     const schema = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../specs/004-auditoria-flags/contracts/audit-record.schema.json', import.meta.url)), 'utf8'));
     const ajv = new Ajv2020({ strict: false });
     addFormats.default(ajv);
     const validate = ajv.compile(schema);
+    // Linhas como as da 002, gravadas antes da trilha existir.
+    const legacy = [
+      { action: 'suspend' as const, at: new Date('2026-11-01T10:00:00Z'), tenant: ids[1], run: null },
+      { action: 'reactivate' as const, at: new Date('2026-11-01T11:00:00Z'), tenant: ids[1], run: null },
+      { action: 'reprocess' as const, at: new Date('2026-11-01T12:00:00Z'), tenant: null, run: newId() },
+    ];
+    for (const l of legacy) {
+      await env.db
+        .insertInto('tenancy_ops_action_log')
+        .values({ action_id: uuidToBin(newId()), actor_id: OPERATOR, action: l.action, target_tenant_id: l.tenant ? uuidToBin(l.tenant) : null, target_run_id: l.run ? uuidToBin(l.run) : null, justification: 'registro anterior à trilha', ip: '203.0.113.7', request_id: newId(), correlation_id: uuidToBin(newId()), idempotency_key: null, occurred_at: l.at })
+        .execute();
+    }
     const records = await exportActions(env.db);
     expect(records.map((r) => r.action)).toEqual(['tenancy.suspend', 'tenancy.reactivate', 'tenancy.reprocess']);
     for (const r of records) expect(validate(r), JSON.stringify(validate.errors)).toBe(true);
     expect(records[2]?.target).toEqual({ type: 'migration_run', id: expect.any(String) });
+    const before = (await logRows()).length;
+    expect(await publishProvisionalAudit(env.db)).toEqual({ exported: 3 });
+    expect(await publishProvisionalAudit(env.db)).toEqual({ exported: 3 });
+    const published = (await logRows()).slice(before);
+    expect(published.map((r) => r.audit_id)).toEqual(records.map((r) => r.audit_id));
   });
 });

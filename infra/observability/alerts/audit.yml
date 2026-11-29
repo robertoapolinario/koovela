@@ -1,0 +1,36 @@
+# Alertas da trilha de auditoria (spec 004, T021/T024/T027; REQ-AUD-012, REQ-FND-045). Métricas de
+# services/backoffice/src/metrics.ts (OpenTelemetry → Prometheus). Todo alerta tem severity, environment e runbook.
+groups:
+  - name: audit
+    rules:
+      # A trilha central deve ficar no máximo 30 s atrás da ação (p95); acima de 2 min, algo travou.
+      - alert: AuditIngestLagHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(backoffice_audit_ingest_lag_seconds_bucket[10m]))) > 120
+        for: 10m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'trilha de auditoria {{ $value | humanizeDuration }} atrás das ações (p95)'
+          runbook: docs/ops/runbooks/alertas/audit-ingest-lag.md
+      # Registro na DLQ da trilha é registro fora da trilha: crítico (REQ-AUD-001).
+      - alert: AuditIngestDeadLetter
+        expr: sum(rabbitmq_detailed_queue_messages{queue="backoffice.audit.ingest.dlq"}) > 0
+        for: 1m
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: '{{ $value }} registro(s) de auditoria na DLQ backoffice.audit.ingest.dlq'
+          runbook: docs/ops/runbooks/alertas/audit-ingest-dead-letter.md
+      # Quebra da cadeia na verificação diária (REQ-AUD-012; US2 cenário 3).
+      - alert: AuditChainBroken
+        expr: increase(backoffice_audit_chain_verifications_total{result="broken"}[1d]) > 0
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'cadeia da trilha de auditoria quebrada (pnpm koovela audit verify aponta o primeiro seq)'
+          runbook: docs/ops/runbooks/alertas/audit-chain-broken.md
+      # Selo do dia fora do banco e fora da OCI há mais de 24 h (edge case "selo diário não gravado").
+      - alert: AuditSealMissing
+        expr: time() - max(backoffice_audit_last_seal_written_timestamp_seconds) > 48 * 3600
+        for: 30m
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'nenhum selo diário da trilha gravado fora da OCI há mais de 24 h'
+          runbook: docs/ops/runbooks/alertas/audit-seal-missing.md

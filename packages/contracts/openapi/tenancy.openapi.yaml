@@ -15,6 +15,23 @@ servers:
   - url: https://api.koovela.com
     description: Só /v1/admin/tenancy (atrás do Cloudflare Access)
 paths:
+  /v1/internal/tenancy/audit/export-provisional:
+    post:
+      operationId: exportProvisionalAudit
+      tags: [internal]
+      x-koovela-action: internal.tenancy.audit_export
+      summary: 'Spec 004 (T019): publica os registros provisórios na trilha de auditoria, na ordem original (credencial de serviço)'
+      responses:
+        '200':
+          description: Registros enviados ao canal audit.records (repetir não duplica)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exported]
+                properties:
+                  exported: { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/internal/tenancy/tenants:
     post:
       operationId: provisionTenant

@@ -73,6 +73,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/internal/identity/audit/export-provisional",
+    "action": "internal.identity.audit_export"
+  },
+  {
+    "method": "POST",
     "path": "/v1/internal/identity/consumers/pre-register",
     "action": "internal.identity.consumer.pre_register"
   },
@@ -305,6 +310,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/admin/platform-admins/{account_id}/deactivate",
     "action": "platform_admin.deactivate"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/tenancy/audit/export-provisional",
+    "action": "internal.tenancy.audit_export"
   },
   {
     "method": "POST",

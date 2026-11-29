@@ -16,6 +16,7 @@
   "dependencies": {
     "@koovela/i18n": "workspace:*",
     "@koovela/migrations": "workspace:*",
+    "@koovela/platform-audit": "workspace:*",
     "@koovela/platform-config": "workspace:*",
     "@koovela/platform-errors": "workspace:*",
     "@koovela/platform-outbox": "workspace:*",

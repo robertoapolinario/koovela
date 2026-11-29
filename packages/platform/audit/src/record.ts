@@ -4,6 +4,7 @@ import type { Kysely, Transaction } from 'kysely';
 import { v5 as uuidv5, v7 as uuidv7 } from 'uuid';
 import { createEnvelope, envelopeSchema, TENANT_AMQP_HEADER } from '@koovela/platform-outbox';
 import schema from '@koovela/contracts/schemas/audit-record.schema.json' with { type: 'json' };
+import { AuditRecordInvalid } from './errors.ts';
 import { assertNoPersonalData } from './pii.ts';
 
 /**
@@ -22,7 +23,7 @@ export const AUDIT_EXCHANGE = 'audit.records';
 export const AUDIT_EVENT = 'audit.record.appended.v1';
 
 export type AuditCategory = 'management' | 'financial' | 'support' | 'tenant_admin' | 'audit_access';
-export type AuditProfile = 'owner' | 'manager' | 'receptionist' | 'professional' | 'support' | 'finance_ops' | 'growth' | 'sre' | 'system';
+export type AuditProfile = 'owner' | 'manager' | 'receptionist' | 'professional' | 'support' | 'finance_ops' | 'growth' | 'sre' | 'consumer' | 'system' | 'none';
 
 /** Registro no formato `audit-record.v1` (packages/contracts/schemas/audit-record.schema.json). */
 export interface AuditRecordV1 {
@@ -61,14 +62,7 @@ export interface AuditEntry {
   readonly occurredAt?: Date | undefined;
 }
 
-export class AuditRecordInvalid extends Error {
-  readonly problems: readonly string[];
-  constructor(problems: readonly string[]) {
-    super(`registro de auditoria inválido: ${problems.join('; ')}`);
-    this.problems = problems;
-    this.name = 'AuditRecordInvalid';
-  }
-}
+export { AuditRecordInvalid } from './errors.ts';
 
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 addFormats.default(ajv);
@@ -120,7 +114,7 @@ type AnyTrx = Transaction<any> | Kysely<any>;
  * Grava um registro já pronto no outbox do domínio, de forma idempotente (`INSERT IGNORE` pelo
  * `event_id` = `audit_id`): a mesma ação reprocessada não falha nem duplica (REQ-AUD-004).
  */
-export async function enqueueAuditRecord(trx: AnyTrx, domain: string, record: AuditRecordV1): Promise<string> {
+export async function enqueueAuditRecord(trx: AnyTrx, domain: string, record: AuditRecordV1, options: RecordOptions = {}): Promise<string> {
   validateAuditRecord(record);
   const base = createEnvelope({
     event_type: AUDIT_EVENT,
@@ -132,15 +126,23 @@ export async function enqueueAuditRecord(trx: AnyTrx, domain: string, record: Au
   });
   const env = envelopeSchema.parse({ ...base, event_id: record.audit_id });
   const headers = env.tenant_id ? { [TENANT_AMQP_HEADER]: env.tenant_id } : {};
-  await trx
-    .insertInto(`${domain}_outbox`)
-    .ignore()
+  const insert = trx.insertInto(`${domain}_outbox`);
+  await (options.onDuplicate === 'error' ? insert : insert.ignore())
     .values({ event_id: env.event_id, event_type: env.event_type, exchange: AUDIT_EXCHANGE, payload: JSON.stringify(env), headers: JSON.stringify(headers) })
     .execute();
   return record.audit_id;
 }
 
+export interface RecordOptions {
+  /**
+   * Mesma chave de idempotência já gravada: `ignore` (padrão) não falha nem duplica (REQ-AUD-004);
+   * `error` deixa o `ER_DUP_ENTRY` subir, para o domínio usar o registro como trava de idempotência
+   * da própria ação (duas requisições iguais ao mesmo tempo: só uma executa).
+   */
+  readonly onDuplicate?: 'ignore' | 'error';
+}
+
 /** Registro de auditoria na transação da ação (T010). Devolve o `audit_id`. */
-export async function record(trx: AnyTrx, domain: string, entry: AuditEntry): Promise<string> {
-  return enqueueAuditRecord(trx, domain, toAuditRecord(domain, entry));
+export async function record(trx: AnyTrx, domain: string, entry: AuditEntry, options: RecordOptions = {}): Promise<string> {
+  return enqueueAuditRecord(trx, domain, toAuditRecord(domain, entry), options);
 }

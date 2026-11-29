@@ -17,6 +17,7 @@
     "@aws-sdk/client-s3": "3.1179.0",
     "@aws-sdk/s3-request-presigner": "3.1179.0",
     "@koovela/contracts": "workspace:*",
+    "@koovela/i18n": "workspace:*",
     "@koovela/migrations": "workspace:*",
     "@koovela/platform-audit": "workspace:*",
     "@koovela/platform-authz": "workspace:*",

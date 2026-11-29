@@ -19,7 +19,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "format": "uuid" },
-        "profile": { "enum": ["owner", "manager", "receptionist", "professional", "support", "finance_ops", "growth", "sre", "system"] }
+        "profile": { "enum": ["owner", "manager", "receptionist", "professional", "support", "finance_ops", "growth", "sre", "consumer", "system", "none"], "description": "none: ator autenticado sem papel no contexto (tentativa negada no gateway)" }
       }
     },
     "tenant_id": { "type": ["string", "null"], "format": "uuid" },

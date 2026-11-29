@@ -10,6 +10,7 @@ import { jsonList, type IdentityDb, type Surface, type TenantRole } from '../db.
 import { publish } from '../events.ts';
 import { assertStrongPassword, hashSecret, type BreachCheck } from '../staff/password.ts';
 import { CHALLENGE_TTL_MS } from '../staff/auth.ts';
+import { recordIdentityAudit, type IdentityAudit } from '../audit.ts';
 
 /**
  * Convites da equipe (spec 003, T053; REQ-IDN-007/024; data-model.md `invitation.*`): o token de uso
@@ -37,7 +38,7 @@ const invalid = () => new AppError('identity.invitation_expired', 410);
 
 export async function createInvitation(
   deps: InvitationDeps,
-  input: { readonly tenantId: string; readonly email: string; readonly role: TenantRole; readonly branchIds?: readonly string[] | undefined; readonly invitedBy: string },
+  input: { readonly tenantId: string; readonly email: string; readonly role: TenantRole; readonly branchIds?: readonly string[] | undefined; readonly invitedBy: string; readonly audit?: IdentityAudit | undefined; readonly auditAction?: 'team.invite' | 'internal.identity.owner_invite' },
 ): Promise<{ invitation_id: string; expires_at: string }> {
   const now = deps.now?.() ?? new Date();
   const email = normalizeEmail(input.email);
@@ -69,6 +70,7 @@ export async function createInvitation(
       })
       .execute();
     await requestNoticeIn(trx, deps.crypto, { template: 'invitation', to: email, token });
+    await recordIdentityAudit(trx, input.audit, { action: input.auditAction ?? 'team.invite', tenantId: input.tenantId, target: { type: 'invitation', id }, details: { role: input.role } });
     await publish(trx, 'identity.staff.invited.v1', { invitation_id: id, role: input.role }, { correlationId: newId(), tenantId: input.tenantId, ...(input.invitedBy !== SYSTEM_INVITER ? { actor: { type: 'user' as const, id: input.invitedBy } } : {}) });
     return { invitation_id: id, expires_at: expires.toISOString() };
   });

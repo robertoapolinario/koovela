@@ -197,4 +197,6 @@ actions:
   feature_flag.read: { spec: '004', scope: platform, description: 'G09 — ver flags e histórico', cells: { sre: allow } }
   feature_flag.change: { spec: '004', scope: platform, audit_category: management, justification_required: true, sensitive: true, description: 'DF 7 — Alterar feature flag', cells: { sre: allow } }
   public.flags.evaluate: { spec: '004', scope: public, description: 'Flags avaliadas para o contexto (tenant da credencial ou do slug)', cells: {} }
+  internal.tenancy.audit_export: { spec: '004', scope: internal, description: 'Migração dos registros provisórios da 002 para a trilha (T019)', cells: {} }
+  internal.identity.audit_export: { spec: '004', scope: internal, description: 'Migração dos registros provisórios da 003 para a trilha (T019)', cells: {} }
   internal.backoffice.audit_record: { spec: '004', scope: internal, description: 'Registro de auditoria decidido no gateway (negadas e sessão de suporte)', cells: {} }

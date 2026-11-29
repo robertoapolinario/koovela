@@ -664,6 +664,18 @@ export const matrix: Matrix = {
       "description": "Flags avaliadas para o contexto (tenant da credencial ou do slug)",
       "cells": {}
     },
+    "internal.tenancy.audit_export": {
+      "spec": "004",
+      "scope": "internal",
+      "description": "Migração dos registros provisórios da 002 para a trilha (T019)",
+      "cells": {}
+    },
+    "internal.identity.audit_export": {
+      "spec": "004",
+      "scope": "internal",
+      "description": "Migração dos registros provisórios da 003 para a trilha (T019)",
+      "cells": {}
+    },
     "internal.backoffice.audit_record": {
       "spec": "004",
       "scope": "internal",
@@ -747,4 +759,6 @@ export type ActionId =
   | 'feature_flag.read'
   | 'feature_flag.change'
   | 'public.flags.evaluate'
+  | 'internal.tenancy.audit_export'
+  | 'internal.identity.audit_export'
   | 'internal.backoffice.audit_record';

@@ -16,11 +16,13 @@
   "dependencies": {
     "@koovela/i18n": "workspace:*",
     "@koovela/migrations": "workspace:*",
+    "@koovela/platform-audit": "workspace:*",
     "@koovela/platform-authz": "workspace:*",
     "@koovela/platform-config": "workspace:*",
     "@koovela/platform-crypto": "workspace:*",
     "@koovela/platform-email": "workspace:*",
     "@koovela/platform-errors": "workspace:*",
+    "@koovela/platform-otel": "workspace:*",
     "@koovela/platform-outbox": "workspace:*",
     "@koovela/platform-runtime": "workspace:*",
     "@koovela/platform-sms": "workspace:*",

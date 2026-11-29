@@ -9,6 +9,22 @@ info:
 servers:
   - url: https://api.koovela.com
 paths:
+  /v1/internal/identity/audit/export-provisional:
+    post:
+      operationId: exportProvisionalIdentityAudit
+      x-koovela-action: internal.identity.audit_export
+      summary: 'Spec 004 (T019): publica os registros provisórios na trilha de auditoria, na ordem original (credencial de serviço)'
+      responses:
+        '200':
+          description: Registros enviados ao canal audit.records (repetir não duplica)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exported]
+                properties:
+                  exported: { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/internal/identity/consumers/pre-register:
     post:
       operationId: preRegisterConsumer
@@ -56,6 +72,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
   /v1/internal/identity/privileged-actions:
     post:
+      deprecated: true
       operationId: recordPrivilegedAction
       x-koovela-action: internal.identity.privileged_action
       summary: Registro de ação privilegiada pelo gateway (REQ-IDN-080; append-only)

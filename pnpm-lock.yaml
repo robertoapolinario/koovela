@@ -463,6 +463,9 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
     devDependencies:
+      '@koovela/migrations':
+        specifier: workspace:*
+        version: link:../../../infra/migrations
       '@koovela/testing':
         specifier: workspace:*
         version: link:../../testing
@@ -945,6 +948,9 @@ importers:
       '@koovela/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@koovela/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@koovela/migrations':
         specifier: workspace:*
         version: link:../../infra/migrations
@@ -1027,6 +1033,9 @@ importers:
       '@koovela/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@koovela/platform-audit':
+        specifier: workspace:*
+        version: link:../../packages/platform/audit
       '@koovela/platform-authz':
         specifier: workspace:*
         version: link:../../packages/platform/authz
@@ -1097,6 +1106,9 @@ importers:
       '@koovela/migrations':
         specifier: workspace:*
         version: link:../../infra/migrations
+      '@koovela/platform-audit':
+        specifier: workspace:*
+        version: link:../../packages/platform/audit
       '@koovela/platform-authz':
         specifier: workspace:*
         version: link:../../packages/platform/authz
@@ -1112,6 +1124,9 @@ importers:
       '@koovela/platform-errors':
         specifier: workspace:*
         version: link:../../packages/platform/errors
+      '@koovela/platform-otel':
+        specifier: workspace:*
+        version: link:../../packages/platform/otel
       '@koovela/platform-outbox':
         specifier: workspace:*
         version: link:../../packages/platform/outbox
@@ -1240,6 +1255,9 @@ importers:
       '@koovela/migrations':
         specifier: workspace:*
         version: link:../../infra/migrations
+      '@koovela/platform-audit':
+        specifier: workspace:*
+        version: link:../../packages/platform/audit
       '@koovela/platform-config':
         specifier: workspace:*
         version: link:../../packages/platform/config

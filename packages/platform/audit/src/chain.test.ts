@@ -25,8 +25,8 @@ const rec = (seq: number, action = 'team.invite'): ChainedRecord => ({
 });
 
 function build(n: number) {
-  const rows = [];
-  let prev = GENESIS_HASH;
+  const rows: { record: ChainedRecord; prev_hash: Buffer; hash: Buffer }[] = [];
+  let prev: Buffer = GENESIS_HASH;
   for (let i = 1; i <= n; i++) {
     const record = rec(i);
     const hash = chainHash(prev, record);

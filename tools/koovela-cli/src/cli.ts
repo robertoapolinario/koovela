@@ -9,10 +9,11 @@ import { migrateCommand } from './commands/migrate.ts';
 import { otpCommand } from './commands/otp.ts';
 import { tenantCommand } from './commands/tenant.ts';
 import { staffCommand } from './commands/staff.ts';
+import { auditCommand } from './commands/audit.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const FILE = join(ROOT, 'infra/compose/dev.yml');
-const INFRA = ['mysql', 'redis', 'rabbitmq', 'mailpit', 'traefik'];
+const INFRA = ['mysql', 'redis', 'rabbitmq', 'mailpit', 'audit-s3', 'traefik'];
 const APPS = ['gateway', 'core', 'workers'];
 const WEBS = ['consumer-web', 'tenant-web', 'admin-web'];
 const GB = 1_000_000_000;
@@ -137,6 +138,9 @@ switch (cmd) {
   case 'staff':
     process.exitCode = await staffCommand(args.slice(1));
     break;
+  case 'audit':
+    process.exitCode = await auditCommand(args.slice(1));
+    break;
   case 'migrate':
     process.exitCode = await migrateCommand(args.slice(1));
     break;
@@ -148,5 +152,5 @@ switch (cmd) {
     });
     break;
   default:
-    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | staff create-owner … | migrate … | otp last <celular>>');
+    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | staff create-owner … | audit import-provisional | verify … | migrate … | otp last <celular>>');
 }
