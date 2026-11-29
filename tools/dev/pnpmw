@@ -1,0 +1,5 @@
+#!/bin/sh
+# pnpm de onde houver: o do PATH (contêiner, CI) ou, no host sem Node, o do contêiner (tools/dev/kn).
+set -eu
+if command -v pnpm >/dev/null 2>&1; then exec pnpm "$@"; fi
+exec "$(cd "$(dirname "$0")" && pwd)/kn" pnpm "$@"

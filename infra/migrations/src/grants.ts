@@ -10,7 +10,17 @@ import { sql, type Kysely } from 'kysely';
  * - Em schema de um domínio só (`koovela_<domínio>` da 001), o DML continua no schema inteiro.
  */
 const DOMAIN = /^[a-z]+$/;
-const SHARED = new Set(['koovela_platform', 'koovela_projections']);
+// Grant por tabela também no `koovela_identity` (dono único): as tabelas append-only do `identity`
+// (ex.: `identity_privileged_action_log`) só recebem INSERT/SELECT (spec 003).
+const SHARED = new Set(['koovela_platform', 'koovela_projections', 'koovela_identity']);
+
+/**
+ * Leitura concedida a outro domínio, tabela a tabela (só `SELECT`): o gateway lê a projeção de slug
+ * para resolver o tenant na borda (spec 003, T061; REQ-IDN-040).
+ */
+export const READERS: Readonly<Record<string, readonly string[]>> = {
+  tenancy_business_slug: ['gateway'],
+};
 
 export const roleFor = (domain: string): string => {
   if (!DOMAIN.test(domain)) throw new Error(`domínio inválido: ${domain}`);
@@ -46,6 +56,7 @@ export function tableGrantStatements(schema: string, tables: readonly TableInfo[
     } else {
       out.push(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${on} TO ${role}`);
     }
+    for (const reader of READERS[t.name] ?? []) out.push(`GRANT SELECT ON ${on} TO ${account(roleFor(reader))}`);
   }
   return out;
 }
@@ -77,6 +88,7 @@ export async function applyTableGrants(
   const tables = rows.rows.map((r) => ({ name: r.name, appendOnly: options.appendOnly?.has(r.name) ?? false }));
   const owners = new Set(tables.map((t) => ownerOf(t.name, options.domains)).filter((d): d is string => !!d));
   for (const d of owners) await ensureRole(admin, d);
+  for (const t of tables) for (const reader of READERS[t.name] ?? []) await ensureRole(admin, reader);
   const statements = tableGrantStatements(schema, tables, options.domains);
   for (const s of statements) await sql.raw(s).execute(admin);
   return statements;

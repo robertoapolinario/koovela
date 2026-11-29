@@ -31,7 +31,10 @@
     "pin:check": "node tools/pin-check/src/cli.ts",
     "test:isolation": "vitest run --config vitest.isolation.config.ts",
     "test:property": "vitest run --config vitest.integration.config.ts .property.",
-    "ops:alert-test": "node tools/ops/src/alert-test.ts"
+    "ops:alert-test": "node tools/ops/src/alert-test.ts",
+    "rbac:generate": "node packages/platform/authz/src/generator/generate.ts",
+    "rbac:check": "node packages/platform/authz/src/generator/generate.ts --check",
+    "contracts:check": "node tools/contracts-check/src/rbac-actions.ts && node packages/platform/authz/src/generator/generate.ts --check"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

@@ -25,6 +25,6 @@ export function ApiStatus() {
 /** Provider do TanStack Query + base da API do ambiente (api.<ambiente>.koovela.com). */
 export function SdkProvider({ children }: { readonly children: ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } }));
-  if (typeof window !== 'undefined') configureSdk({ baseUrl: apiBaseFromHost(window.location.hostname, window.location.protocol) });
+  if (typeof window !== 'undefined') configureSdk({ baseUrl: apiBaseFromHost(window.location.hostname, window.location.protocol), web: true });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }

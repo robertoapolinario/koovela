@@ -1,0 +1,23 @@
+{
+  "name": "@koovela/platform-authz",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Matriz de permissões: tipos e can() gerados de packages/contracts/rbac/permissions.yaml (spec 003, research R7).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./matrix": "./src/browser.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
+    "generate": "node src/generator/generate.ts"
+  },
+  "dependencies": {
+    "@koovela/platform-errors": "workspace:*",
+    "ajv": "8.20.0",
+    "jose": "6.2.18",
+    "yaml": "2.9.1"
+  }
+}

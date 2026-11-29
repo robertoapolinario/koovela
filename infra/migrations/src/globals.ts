@@ -1,7 +1,7 @@
 import { sql, type Kysely } from 'kysely';
 import type { GlobalSpace } from '@koovela/platform-tenancy';
 import { applyPending, ensureHistory, ensureSchema, onSchema, type AppliedMigration, type SchemaTarget } from './apply.ts';
-import { applyTableGrants, ensureRole, isSharedSchema, roleFor } from './grants.ts';
+import { applyTableGrants, isSharedSchema } from './grants.ts';
 import { MigrationError, type LoadedMigration } from './migration.ts';
 import { db, schemaFor, type DbAccess } from './runner.ts';
 
@@ -10,7 +10,7 @@ import { db, schemaFor, type DbAccess } from './runner.ts';
  * três espaços globais, sempre antes de qualquer tenant (research R4):
  *   - `koovela_platform`: compartilhado por prefixo de tabela (`tenancy_*`, `platform_*`, …), grant
  *     por tabela ao role do dono;
- *   - `koovela_identity`: dono único `identity` (conteúdo na 003), DML no schema inteiro para `r_identity`;
+ *   - `koovela_identity`: dono único `identity` (conteúdo na 003), grant por tabela como os outros (append-only respeitadas);
  *   - `koovela_projections`: compartilhado por prefixo, como o `koovela_platform`.
  * Registra cada espaço em `koovela_platform.tenancy_global_space` (data-model.md `global_space.name`,
  * `global_space.owner_domain`, `global_space.version`), com a versão = quantidade de migrações
@@ -78,14 +78,10 @@ async function adoptLegacy(target: SchemaTarget, admin: Kysely<unknown>, space: 
   });
 }
 
+/** Grant por tabela ao dono do prefixo, nos três espaços (só INSERT/SELECT nas append-only). */
 async function grantSpace(admin: Kysely<unknown>, space: GlobalSpace, options: GlobalsOptions, migrations: readonly LoadedMigration[]): Promise<void> {
-  if (isSharedSchema(space)) {
-    await applyTableGrants(admin, space, { domains: options.domains, appendOnly: new Set(migrations.flatMap((m) => m.appendOnly)) });
-    return;
-  }
-  const owner = GLOBAL_OWNER[space];
-  await ensureRole(admin, owner);
-  await sql.raw(`GRANT SELECT, INSERT, UPDATE, DELETE ON \`${space}\`.* TO '${roleFor(owner)}'`).execute(admin);
+  if (!isSharedSchema(space)) throw new Error(`${space} sem grant por tabela`);
+  await applyTableGrants(admin, space, { domains: options.domains, appendOnly: new Set(migrations.flatMap((m) => m.appendOnly)) });
 }
 
 async function register(admin: Kysely<unknown>, space: GlobalSpace, version: number): Promise<void> {

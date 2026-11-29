@@ -1,0 +1,33 @@
+// Gerado por `pnpm rbac:generate` de packages/contracts/rbac/permissions.yaml. Não edite.
+import { describe, expect, it } from 'vitest';
+import { decide } from '../../__tests__/cell-harness.ts';
+
+describe("team.remove (network)", () => {
+  it("consumer (absent) — negado", () => {
+    expect(decide("team.remove", {"role":"consumer","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("professional (absent) — negado", () => {
+    expect(decide("team.remove", {"role":"professional","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("receptionist (absent) — negado", () => {
+    expect(decide("team.remove", {"role":"receptionist","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("manager (absent) — negado", () => {
+    expect(decide("team.remove", {"role":"manager","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("owner (allow) — permitido", () => {
+    expect(decide("team.remove", {"role":"owner","granted":false,"support":false,"inScope":true})).toBe('allow');
+  });
+  it("support (absent) — negado", () => {
+    expect(decide("team.remove", {"role":"support","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("finance_ops (absent) — negado", () => {
+    expect(decide("team.remove", {"role":"finance_ops","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("growth (absent) — negado", () => {
+    expect(decide("team.remove", {"role":"growth","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("sre (absent) — negado", () => {
+    expect(decide("team.remove", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+});

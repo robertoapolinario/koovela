@@ -61,3 +61,109 @@ a { color: var(--color-text-brand); }
 .kv-empty .kv-code { font: var(--font-number); color: var(--color-text-brand); }
 .kv-footer { padding: var(--space-3) var(--space-5); font: var(--font-small); color: var(--color-text-secondary); border-top: 1px solid var(--color-border-default); }
 .kv-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Entrada por OTP (spec 003, W05 · Figma 47:182). O cinza neutro/500 do protótipo não passa no contraste AA
+   sobre branco/creme: os textos de apoio usam color.text.secondary. */
+.kv-auth { min-height: 100vh; display: grid; grid-template-rows: auto 1fr; background: var(--color-brand-creme-50); }
+.kv-auth-nav { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-3) var(--space-6); background: var(--color-surface-card); border-bottom: 1px solid var(--color-border-default); }
+.kv-auth-nav img { height: var(--space-5); width: auto; }
+.kv-auth-nav .kv-flex { flex: 1; }
+.kv-auth-nav a.kv-auth-link { font: var(--font-body-strong); color: var(--color-brand-oliveira); text-decoration: none; }
+.kv-auth-main { display: grid; place-items: center; padding: var(--space-6) var(--space-4); }
+.kv-auth-card { width: min(100%, 520px); display: grid; gap: var(--space-4); padding: var(--space-6); border-radius: var(--radius-lg);
+  background: var(--color-surface-card); box-shadow: 0 var(--space-3) var(--space-6) calc(-1 * var(--space-2)) color-mix(in srgb, var(--color-neutral-900) 14%, transparent); }
+.kv-auth-card h1 { font: var(--font-title-1); margin: 0; }
+.kv-auth-step { font: var(--font-caption); color: var(--color-brand-terracota); margin: 0; }
+.kv-auth-sub { color: var(--color-text-secondary); margin: 0; }
+.kv-auth-card .kv-button { width: 100%; border-radius: var(--radius-pill); }
+.kv-auth-terms { font: var(--font-caption); color: var(--color-text-secondary); text-align: center; margin: 0; }
+.kv-otp { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-brand-creme-50); }
+.kv-otp p { font: var(--font-small); color: var(--color-text-secondary); margin: 0; }
+.kv-otp-boxes { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--space-2); }
+.kv-otp-box { display: grid; place-items: center; height: calc(var(--space-7) + var(--space-2)); border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default); background: var(--color-surface-card); font: var(--font-title-2); }
+.kv-otp-box[data-active='true'] { border: 2px solid var(--color-surface-brand); }
+.kv-otp-boxes input { position: absolute; inset: 0; opacity: 0; width: 100%; font-size: var(--space-4); }
+.kv-otp-boxes:focus-within .kv-otp-box[data-active='true'] { outline: var(--state-focus-ring-width) solid var(--state-focus-ring); }
+.kv-otp-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-link-button { background: none; border: 0; padding: 0; min-height: var(--size-touch-target); font: var(--font-caption); color: var(--color-text-brand); cursor: pointer; }
+.kv-link-button:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
+
+/* Etapa 2 (spec 003, W12 · Figma 48:750). */
+.kv-stage2 { display: grid; gap: var(--space-4); padding: var(--space-4) var(--space-7); max-width: 900px; }
+.kv-back { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start; min-height: var(--size-touch-target);
+  background: none; border: 0; padding: 0; font: var(--font-small); color: var(--color-text-secondary); cursor: pointer; }
+.kv-stage2-form { display: grid; gap: var(--space-4); }
+.kv-stage2-form h1 { font: var(--font-title-1); margin: 0; }
+.kv-info { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-3); border-radius: var(--radius-lg);
+  background: var(--color-feedback-info-bg); color: var(--color-feedback-info); font: var(--font-small); }
+.kv-stage2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); max-width: 620px; }
+.kv-stage2-actions { display: flex; justify-content: flex-end; }
+.kv-stage2-actions .kv-button { border-radius: var(--radius-pill); }
+
+/* Entrada da equipe e P15 (spec 003; Figma 47:191 e 13:1926). */
+.kv-stack { display: grid; gap: var(--space-3); }
+.kv-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.kv-plain { list-style: none; margin: 0; padding: 0; }
+.kv-muted { color: var(--color-text-secondary); font: var(--font-small); margin: 0; }
+.kv-block { display: block; color: var(--color-text-secondary); font: var(--font-caption); }
+.kv-auth-h2 { font: var(--font-title-3); margin: 0; }
+.kv-enroll { display: grid; justify-items: start; gap: var(--space-2); font: var(--font-small); }
+.kv-enroll code, .kv-codes code { font-family: ui-monospace, monospace; letter-spacing: 0.08em; }
+.kv-codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); margin: 0; padding-left: var(--space-5); }
+.kv-team { display: grid; gap: var(--space-4); }
+.kv-team-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.kv-team-head h1 { font: var(--font-title-1); margin: 0; }
+.kv-team-head .kv-button { border-radius: var(--radius-pill); }
+.kv-tabs { display: flex; gap: var(--space-5); border-bottom: 1px solid var(--color-border-default); }
+.kv-tabs [aria-current='page'] { font: var(--font-body-strong); padding: var(--space-1) 0 var(--space-2); border-bottom: 3px solid var(--color-surface-brand); }
+.kv-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--color-surface-card); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); overflow: hidden; }
+.kv-table th { text-align: left; font: var(--font-caption); color: var(--color-text-secondary); background: var(--color-surface-page); padding: var(--space-3) var(--space-4); }
+.kv-table td { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-surface-muted); vertical-align: middle; }
+.kv-table td:first-child { display: flex; align-items: center; gap: var(--space-2); }
+.kv-avatar { display: inline-grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-pill); background: var(--color-brand-terracota-100); color: var(--color-text-brand); font: var(--font-caption); }
+.kv-cell-text { display: grid; }
+.kv-cell-text small { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); font: var(--font-caption); }
+.kv-badge { color: var(--color-text-primary); }
+.kv-badge::before { content: ''; width: 6px; height: 6px; border-radius: var(--radius-pill); background: currentColor; }
+.kv-badge[data-status='confirmed'] { background: var(--color-feedback-success-bg); }
+.kv-badge[data-status='confirmed']::before { background: var(--color-feedback-success); }
+.kv-badge[data-status='pending'] { background: var(--color-feedback-warning-bg); }
+.kv-badge[data-status='pending']::before { background: var(--color-feedback-warning); }
+.kv-actions { position: relative; text-align: right; }
+.kv-icon-button { display: inline-grid; place-items: center; min-width: var(--size-touch-target); min-height: var(--size-touch-target); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+.kv-menu { position: absolute; right: 0; z-index: 5; display: grid; min-width: 200px; padding: var(--space-1); background: var(--color-surface-card); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); }
+.kv-menu button { min-height: var(--size-touch-target); text-align: left; padding: 0 var(--space-3); background: none; border: 0; font: var(--font-small); cursor: pointer; border-radius: var(--radius-sm); }
+.kv-menu button:hover { background: var(--state-hover-neutral); }
+.kv-panel { padding: var(--space-4); background: var(--color-surface-card); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); max-width: 520px; }
+.kv-panel h2 { font: var(--font-title-3); margin: 0; }
+
+/* G05 · Impersonation (spec 003; Figma 17:1166). */
+.kv-support { display: grid; gap: var(--space-4); }
+.kv-support h1 { font: var(--font-title-1); margin: 0; }
+.kv-support-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--space-4); align-items: start; }
+.kv-support .kv-panel { max-width: none; }
+.kv-support .kv-button { width: 100%; border-radius: var(--radius-pill); }
+.kv-textarea { padding: var(--space-3); font: var(--font-body); border: 1px solid var(--color-border-input); border-radius: var(--radius-lg); background: var(--color-surface-card); color: var(--color-text-primary); resize: vertical; }
+.kv-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); border: 0; padding: 0; margin: 0; }
+.kv-chips legend { font: var(--font-body-strong); margin-bottom: var(--space-2); padding: 0; }
+.kv-warning { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-feedback-warning-bg); color: var(--color-text-primary); font: var(--font-small); }
+.kv-remaining { display: flex; align-items: center; gap: var(--space-1); margin: 0; font: var(--font-caption); color: var(--color-text-primary); }
+.kv-support-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4);
+  border-radius: var(--radius-md); background: var(--color-feedback-warning-bg); border: 1px solid var(--color-feedback-warning); color: var(--color-text-primary); font: var(--font-small); }
+.kv-support-banner a { font: var(--font-body-strong); color: var(--color-text-primary); }
+
+/* W20 · Perfil (spec 003; Figma 50:980). */
+.kv-profile { display: grid; gap: var(--space-4); max-width: 720px; }
+.kv-profile-head { display: flex; align-items: center; gap: var(--space-4); }
+.kv-profile-head h1 { font: var(--font-title-1); margin: 0; }
+.kv-avatar-lg { width: calc(var(--space-7) + var(--space-4)); height: calc(var(--space-7) + var(--space-4)); font: var(--font-title-2); }
+.kv-profile .kv-panel { max-width: none; }
+.kv-profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-3); margin: 0; }
+.kv-profile-grid dt { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-profile-grid dd { margin: var(--space-1) 0 0; font: var(--font-body); }
+.kv-device { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.kv-privacy { display: flex; align-items: center; gap: var(--space-2); }
+.kv-privacy span { flex: 1; font: var(--font-small); color: var(--color-text-secondary); }
+.kv-danger { color: var(--color-feedback-error); font: var(--font-body-strong); }

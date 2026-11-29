@@ -151,6 +151,162 @@
         "title": "Restauração fora de revisão",
         "detail": "A restauração está em {{status}} e não pode ser aprovada nem descartada."
       }
+    },
+    "identity": {
+      "token_invalid": {
+        "title": "Credencial inválida",
+        "detail": "Entre de novo para continuar."
+      },
+      "session_revoked": {
+        "title": "Sessão encerrada",
+        "detail": "Esta sessão foi encerrada. Entre de novo para continuar."
+      },
+      "refresh_invalid": {
+        "title": "Sessão expirada",
+        "detail": "Entre de novo para continuar."
+      },
+      "refresh_reused": {
+        "title": "Sessão encerrada por segurança",
+        "detail": "Detectamos o reuso de uma credencial antiga e encerramos a sessão. Entre de novo."
+      },
+      "csrf_failed": {
+        "title": "Requisição recusada",
+        "detail": "Recarregue a página e tente de novo."
+      },
+      "otp_invalid": {
+        "title": "Código inválido",
+        "detail": "O código está errado ou venceu. Peça um novo código."
+      },
+      "otp_rate_limited": {
+        "title": "Muitos pedidos de código",
+        "detail": "Aguarde {{retry_after}} segundos para pedir outro código."
+      },
+      "phone_invalid": {
+        "title": "Celular inválido",
+        "detail": "Informe um celular brasileiro com DDD."
+      },
+      "turnstile_required": {
+        "title": "Confirme que você não é um robô",
+        "detail": "Conclua a verificação e peça o código de novo."
+      },
+      "cpf_invalid": {
+        "title": "CPF não aceito",
+        "detail": "Confira o CPF. Se ele estiver certo e mesmo assim não for aceito, fale com o suporte."
+      },
+      "cpf_locked": {
+        "title": "CPF já cadastrado",
+        "detail": "Para trocar o CPF, fale com o suporte."
+      },
+      "birth_date_locked": {
+        "title": "Data de nascimento já cadastrada",
+        "detail": "Para corrigir a data de nascimento, fale com o suporte."
+      },
+      "underage": {
+        "title": "Conta só para maiores de 18 anos",
+        "detail": "A conta própria na Koovela é para quem tem 18 anos ou mais."
+      },
+      "email_invalid": {
+        "title": "E-mail inválido",
+        "detail": "Confira o e-mail informado."
+      },
+      "email_link_invalid": {
+        "title": "Link inválido ou vencido",
+        "detail": "Peça um novo link de confirmação no seu perfil."
+      },
+      "stage2_required": {
+        "title": "Faltam alguns dados",
+        "detail": "Para continuar, complete seu cadastro com e-mail, CPF e data de nascimento."
+      },
+      "step_up_required": {
+        "title": "Confirme que é você",
+        "detail": "Esta ação pede uma autenticação recente. Entre de novo e tente outra vez."
+      },
+      "login_failed": {
+        "title": "E-mail ou senha incorretos",
+        "detail": "Confira os dados e tente de novo."
+      },
+      "account_locked": {
+        "title": "Conta bloqueada por 15 minutos",
+        "detail": "Houve muitas tentativas com senha errada. Enviamos um aviso para o seu e-mail."
+      },
+      "mfa_invalid": {
+        "title": "Código inválido",
+        "detail": "Confira o código do aplicativo autenticador ou use um código de recuperação."
+      },
+      "password_weak": {
+        "title": "Senha fraca",
+        "detail": "Use pelo menos 12 caracteres."
+      },
+      "password_breached": {
+        "title": "Senha exposta em vazamentos",
+        "detail": "Esta senha aparece em vazamentos conhecidos. Escolha outra."
+      },
+      "invitation_expired": {
+        "title": "Convite inválido ou vencido",
+        "detail": "Peça um novo convite a quem administra a equipe."
+      },
+      "last_owner": {
+        "title": "O estabelecimento precisa de um Proprietário",
+        "detail": "Promova outra pessoa a Proprietário antes de remover ou alterar este papel."
+      },
+      "role_exists": {
+        "title": "Papel já atribuído",
+        "detail": "Esta pessoa já tem este papel no estabelecimento."
+      },
+      "branch_required": {
+        "title": "Escolha as filiais",
+        "detail": "Gerente e Recepção precisam de pelo menos uma filial."
+      },
+      "last_sre": {
+        "title": "A Gestão precisa de um SRE ativo",
+        "detail": "Crie ou ative outra conta SRE antes de desativar esta."
+      },
+      "account_exists": {
+        "title": "Já existe uma conta com este e-mail",
+        "detail": "Use outro e-mail ou reative a conta existente."
+      },
+      "justification_too_short": {
+        "title": "Justificativa curta",
+        "detail": "Escreva pelo menos 20 caracteres explicando o motivo."
+      },
+      "justification_pii": {
+        "title": "Justificativa com dado pessoal",
+        "detail": "Não coloque e-mail, CPF ou CNPJ na justificativa: use o número do chamado."
+      },
+      "future_appointments": {
+        "title": "Você tem agendamentos marcados",
+        "detail": "Você tem {{count}} agendamento(s) futuro(s). Confirme que quer excluir a conta mesmo assim."
+      },
+      "birth_date_required": {
+        "title": "Confirme sua data de nascimento",
+        "detail": "Faz tempo que esta conta não é usada. Para sua segurança, informe a data de nascimento cadastrada."
+      },
+      "birth_date_mismatch": {
+        "title": "Não foi possível confirmar",
+        "detail": "Os dados não conferem. Fale com o suporte para recuperar a conta."
+      },
+      "phone_taken": {
+        "title": "Celular já usado",
+        "detail": "Este celular já está em outra conta da Koovela."
+      },
+      "phone_unchanged": {
+        "title": "Mesmo número",
+        "detail": "Informe um celular diferente do atual."
+      },
+      "phone_change_unverified": {
+        "title": "Confirme que a conta é sua",
+        "detail": "Use o código enviado ao número antigo ou, sem acesso a ele, o e-mail confirmado e a data de nascimento. Sem isso, fale com o suporte."
+      }
+    },
+    "authz": {
+      "forbidden": {
+        "title": "Sem permissão",
+        "detail": "Seu acesso não permite esta ação."
+      },
+      "read_only": {
+        "title": "Sessão só de leitura",
+        "detail": "O estabelecimento está suspenso: durante a sessão de suporte só é possível consultar."
+      }
     }
   },
   "nav": {
@@ -298,5 +454,269 @@
       "completed_with_failures": "concluída com falhas",
       "failed": "falhou"
     }
+  },
+  "auth": {
+    "welcome": {
+      "title": "Seu horário sem telefonema.",
+      "subtitle": "Agende, pague o sinal e acompanhe seus pontos de fidelidade em um só lugar.",
+      "start": "Começar",
+      "have_account": "Já tenho conta"
+    },
+    "otp": {
+      "step": "Etapa 1 de 2",
+      "back": "Voltar",
+      "title": "Como podemos te chamar?",
+      "subtitle": "Só o essencial para reservar. O resto pedimos na hora de pagar.",
+      "title_login": "Entre com seu celular",
+      "subtitle_login": "Enviamos um código por SMS. Sem senha.",
+      "name": "Nome",
+      "phone": "Celular",
+      "phone_placeholder": "(11) 98765-4321",
+      "send": "Receber código por SMS",
+      "sent_to": "Enviamos um código por SMS para {{phone}}",
+      "code": "Código de 6 dígitos",
+      "code_digit": "Dígito {{n}} de 6",
+      "resend_in": "Reenviar código em {{time}}",
+      "resend": "Reenviar código",
+      "change_phone": "Trocar número",
+      "verify": "Verificar e continuar",
+      "terms": "Ao continuar você aceita os Termos de uso e a Política de privacidade.",
+      "support": "O SMS não está chegando? Fale com o suporte: suporte@koovela.com",
+      "phone_invalid": "Informe um celular com DDD.",
+      "name_required": "Informe seu nome.",
+      "error": "Não deu certo. Tente de novo.",
+      "loading": "Enviando…"
+    },
+    "stage2": {
+      "code": "Etapa 2 de 2",
+      "title": "Faltam só alguns dados para pagar",
+      "subtitle": "Usamos estes dados para o pagamento, a nota fiscal e para creditar seus pontos. Ficam criptografados.",
+      "email": "E-mail",
+      "cpf": "CPF",
+      "birth_date": "Data de nascimento",
+      "birth_date_placeholder": "DD/MM/AAAA",
+      "save": "Salvar e continuar",
+      "saved": "Dados salvos.",
+      "email_pending": "Enviamos um link de confirmação para {{email}}. Abra-o para concluir.",
+      "done": "Cadastro completo.",
+      "cpf_invalid": "Informe um CPF com 11 dígitos.",
+      "birth_invalid": "Informe a data no formato DD/MM/AAAA.",
+      "confirm_title": "Confirmação de e-mail",
+      "confirm_ok": "E-mail confirmado.",
+      "confirm_error": "Link inválido ou vencido. Peça um novo no seu perfil.",
+      "confirm_loading": "Confirmando…",
+      "back": "Voltar"
+    }
+  },
+  "staff": {
+    "login": {
+      "title": "Entrar no painel",
+      "subtitle": "Use o e-mail e a senha da sua conta de equipe.",
+      "email": "E-mail",
+      "password": "Senha",
+      "submit": "Entrar",
+      "passkey": "Entrar com passkey",
+      "forgot": "Esqueceu a senha? Fale com quem administra a equipe.",
+      "error": "Não deu certo. Tente de novo."
+    },
+    "mfa": {
+      "title": "Confirme que é você",
+      "subtitle": "Digite o código do seu aplicativo autenticador.",
+      "code": "Código de 6 dígitos",
+      "submit": "Confirmar",
+      "use_recovery": "Usar um código de recuperação",
+      "use_totp": "Usar o aplicativo autenticador",
+      "recovery": "Código de recuperação",
+      "use_passkey": "Usar passkey"
+    },
+    "enroll": {
+      "title": "Proteja sua conta",
+      "subtitle": "O segundo fator é obrigatório para toda a equipe. Escolha como confirmar sua identidade.",
+      "totp": "Aplicativo autenticador",
+      "totp_hint": "Escaneie o QR code ou digite a chave no aplicativo (Google Authenticator, 1Password, Authy).",
+      "secret": "Chave",
+      "open_app": "Abrir no aplicativo",
+      "passkey": "Cadastrar passkey",
+      "confirm": "Confirmar e entrar",
+      "qr": "QR code para o aplicativo autenticador"
+    },
+    "recovery": {
+      "title": "Guarde seus códigos de recuperação",
+      "subtitle": "Cada código vale uma vez e serve para entrar se você perder o aplicativo. Eles não serão mostrados de novo.",
+      "copy": "Copiar códigos",
+      "copied": "Códigos copiados.",
+      "done": "Guardei, continuar"
+    },
+    "tenant": {
+      "title": "Escolha o estabelecimento",
+      "subtitle": "Você faz parte de mais de uma equipe. Escolha onde quer entrar agora.",
+      "enter": "Entrar"
+    },
+    "invite": {
+      "title": "Aceitar convite",
+      "subtitle": "Crie sua conta de equipe na Koovela.",
+      "name": "Seu nome",
+      "password": "Crie uma senha",
+      "password_hint": "Pelo menos 12 caracteres. Senhas que aparecem em vazamentos são recusadas.",
+      "submit": "Aceitar convite",
+      "existing": "Convite aceito. Entre com a sua conta de sempre.",
+      "login": "Entrar"
+    },
+    "team": {
+      "title": "Equipe",
+      "subtitle": "{{count}} pessoas na equipe",
+      "invite": "Convidar colaborador",
+      "tab": "Colaboradores",
+      "col_member": "Colaborador",
+      "col_branches": "Filiais",
+      "col_status": "Situação",
+      "col_actions": "Ações",
+      "all_branches": "Todas",
+      "confirmed": "Confirmado",
+      "pending": "Pendente",
+      "expired": "Vencido",
+      "accepted_by": "Aceito por {{name}} em {{date}}",
+      "actions": "Ações de {{name}}",
+      "end_sessions": "Encerrar sessões",
+      "remove": "Remover da equipe",
+      "revoke": "Revogar convite",
+      "sessions_ended": "Sessões encerradas.",
+      "removed": "Removido da equipe.",
+      "revoked": "Convite revogado.",
+      "invited": "Convite enviado.",
+      "note": "Na v1.0 cada colaborador pertence a este negócio. Atender em vários negócios com uma agenda única chega na fase 2.",
+      "form_title": "Convidar para a equipe",
+      "email": "E-mail",
+      "role": "Papel",
+      "branches": "Filiais (IDs separados por vírgula)",
+      "send": "Enviar convite",
+      "cancel": "Cancelar"
+    },
+    "roles": {
+      "owner": "Proprietário",
+      "manager": "Gerente",
+      "receptionist": "Recepção",
+      "professional": "Colaborador"
+    },
+    "app": {
+      "title": "Entrar no app do colaborador",
+      "subtitle": "Use o e-mail e a senha da sua conta de equipe.",
+      "open_authenticator": "Abrir no aplicativo autenticador"
+    },
+    "support": {
+      "banner": "O suporte da Koovela ({{name}}) está acessando o painel até {{until}}.",
+      "banner_read_only": "Somente leitura.",
+      "see": "Ver e encerrar",
+      "title": "Sessões de suporte",
+      "subtitle": "Quem do suporte da Koovela acessou o painel, por quê e o que fez.",
+      "none": "Nenhuma sessão de suporte.",
+      "agent": "Atendente",
+      "justification": "Motivo",
+      "period": "Período",
+      "actions": "Ações",
+      "end": "Encerrar agora",
+      "ended": "Sessão encerrada.",
+      "active": "Em andamento",
+      "reasons": {
+        "expired": "Expirou",
+        "agent": "Encerrada pelo suporte",
+        "tenant": "Encerrada pelo estabelecimento",
+        "tenant_suspended": "Estabelecimento suspenso"
+      },
+      "actions_count": "{{count}} ações"
+    }
+  },
+  "admin": {
+    "login": {
+      "title": "Entrar na Gestão",
+      "subtitle": "Conta da Gestão Koovela, com segundo fator obrigatório."
+    },
+    "activate": {
+      "title": "Ativar conta da Gestão",
+      "subtitle": "Defina a senha. Em seguida, cadastre o segundo fator.",
+      "submit": "Definir senha"
+    },
+    "accounts": {
+      "nav": "Contas da Gestão",
+      "title": "Contas da Gestão",
+      "subtitle": "Suporte, Financeiro/Ops, Comercial/Growth e SRE. Só o SRE cria e desativa.",
+      "new": "Nova conta",
+      "profile": "Perfil",
+      "level": "Nível de suporte",
+      "create": "Criar e enviar ativação",
+      "created": "Conta criada. O link de ativação foi por e-mail.",
+      "deactivated": "Conta desativada. As sessões caem em até 1 minuto; revise os segredos a que ela tinha acesso.",
+      "deactivate": "Desativar",
+      "col_account": "Conta",
+      "col_state": "Situação",
+      "no_mfa": "Sem segundo fator",
+      "login_required": "Entre com uma conta SRE para ver as contas."
+    },
+    "profiles": {
+      "support": "Suporte",
+      "finance_ops": "Financeiro/Ops",
+      "growth": "Comercial/Growth",
+      "sre": "SRE"
+    },
+    "states": {
+      "invited": "Convidada",
+      "active": "Ativa",
+      "deactivated": "Desativada"
+    },
+    "levels": {
+      "n1": "N1",
+      "n2": "N2"
+    },
+    "support": {
+      "title": "Impersonation",
+      "subtitle": "Acesso temporário, justificado, logado e visível ao tenant",
+      "new": "Nova sessão de suporte",
+      "tenant": "Tenant (ID)",
+      "ticket": "Chamado",
+      "justification": "Justificativa (obrigatória)",
+      "scope": "Escopo",
+      "scope_read": "Somente leitura",
+      "scope_write": "Leitura e escrita",
+      "duration": "Duração",
+      "minutes": "{{n}} min",
+      "warning": "Anotações de atendimento ficam bloqueadas em qualquer sessão. A proprietária recebe aviso no painel enquanto a sessão estiver ativa.",
+      "start": "Confirmar com MFA e iniciar",
+      "mfa": "Código do aplicativo autenticador",
+      "confirm": "Confirmar e iniciar",
+      "active": "Sessões ativas",
+      "none": "Nenhuma sessão ativa.",
+      "remaining": "{{time}} restantes",
+      "end": "Encerrar sessão",
+      "scope_label_read": "Escopo: leitura",
+      "scope_label_write": "Escopo: leitura e escrita",
+      "started": "Sessão iniciada. Use a credencial de suporte no painel do tenant.",
+      "ended": "Sessão encerrada."
+    }
+  },
+  "profile": {
+    "account": "CONTA",
+    "privacy": "PRIVACIDADE",
+    "personal": "Dados pessoais",
+    "devices": "Aparelhos conectados",
+    "delete": "Excluir minha conta",
+    "verified": "{{phone}} · verificado",
+    "logged_out": "Entre para ver o seu perfil.",
+    "login": "Entrar",
+    "devices_title": "Aparelhos conectados",
+    "devices_subtitle": "Onde sua conta está aberta. Encerre o que você não reconhece.",
+    "this_device": "Este aparelho",
+    "unknown_device": "Aparelho sem nome",
+    "last_used": "Último uso: {{date}}",
+    "end": "Encerrar",
+    "ended": "Sessão encerrada.",
+    "delete_title": "Excluir minha conta",
+    "delete_text": "Sua conta é desativada na hora e as sessões caem em todos os aparelhos. Os dados são eliminados conforme a LGPD. Para confirmar, digite o código que enviamos por SMS.",
+    "delete_send": "Enviar código",
+    "delete_confirm": "Excluir conta",
+    "delete_future": "Você tem agendamentos marcados. Excluir a conta mesmo assim?",
+    "delete_future_confirm": "Excluir mesmo assim",
+    "deleted": "Conta excluída. Sentiremos sua falta.",
+    "privacy_bar": "Privacidade: exclua sua conta quando quiser.",
+    "title": "Perfil"
   }
 }

@@ -16,6 +16,7 @@ paths:
   /v1/health:
     get:
       operationId: getHealth
+      x-koovela-action: public.health.read
       summary: Estado agregado do gateway e das dependências
       tags: [platform]
       security: []

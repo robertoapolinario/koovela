@@ -1,0 +1,1112 @@
+openapi: 3.1.0
+info:
+  title: Koovela Identity — autenticação, conta, equipe e suporte
+  version: 1.0.0
+  description: >
+    Spec 003. Todas as rotas passam pelo gateway (api.koovela.com/v1). Cada operação declara
+    `x-koovela-action` (id da matriz RBAC). Web usa cookies HttpOnly + cabeçalho X-Koovela-CSRF;
+    apps usam Authorization: Bearer. Erros: Problem Details da spec 001.
+servers:
+  - url: https://api.koovela.com
+paths:
+  /v1/internal/identity/consumers/pre-register:
+    post:
+      operationId: preRegisterConsumer
+      tags: [internal]
+      x-koovela-action: internal.identity.consumer.pre_register
+      summary: Pré-cadastro pela equipe (spec 009), sem OTP; só credencial de serviço
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, phone, tenant_id]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                phone: { type: string, description: E.164 }
+                tenant_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 'consumer_id existente (mesmo celular) ou novo, em pre_registered; nunca devolve dados de outro tenant'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [consumer_id]
+                additionalProperties: false
+                properties:
+                  consumer_id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/jwks:
+    get:
+      operationId: getIdentityJwks
+      tags: [internal]
+      x-koovela-action: internal.identity.jwks
+      summary: Chaves públicas dos JWT (só pela rede dos hosts; o gateway valida os tokens com elas)
+      security: []
+      responses:
+        '200': { description: 'JWKS (Ed25519)' }
+  /v1/internal/identity/authz-context:
+    get:
+      operationId: getAuthzContext
+      tags: [internal]
+      x-koovela-action: internal.identity.authz_context
+      summary: Contexto de autorização do ator repassado pelo gateway (credencial do gateway)
+      security: []
+      responses:
+        '200': { description: 'Papéis, filiais, permissões concedidas e sessão de suporte do ator' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/privileged-actions:
+    post:
+      operationId: recordPrivilegedAction
+      tags: [internal]
+      x-koovela-action: internal.identity.privileged_action
+      summary: Registro de ação privilegiada pelo gateway (REQ-IDN-080; append-only)
+      security: []
+      responses:
+        '201': { description: Registrado }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/platform-admins:
+    post:
+      operationId: bootstrapPlatformAdmin
+      tags: [internal]
+      x-koovela-action: internal.identity.platform_admin_bootstrap
+      summary: Primeira conta SRE (CLI staff create-sre; credencial de serviço)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                display_name: { type: string, maxLength: 120 }
+      responses:
+        '201': { description: 'Conta SRE criada; link de ativação por e-mail' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/owners:
+    post:
+      operationId: inviteTenantOwner
+      tags: [internal]
+      x-koovela-action: internal.identity.owner_invite
+      summary: Convite do primeiro Proprietário (CLI staff create-owner, perfil SRE; credencial de serviço)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant_id, email]
+              properties:
+                tenant_id: { type: string, format: uuid }
+                email: { type: string, format: email }
+      responses:
+        '201': { description: 'Convite de Proprietário enviado por e-mail (7 dias)' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/auth/otp/request:
+    post:
+      operationId: requestOtp
+      tags: [client]
+      x-koovela-action: public.otp.request
+      summary: Pede código por SMS (resposta idêntica para número cadastrado ou não)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone]
+              properties:
+                phone: { type: string, description: 'E.164, +55' }
+                name: { type: string, maxLength: 120, description: Só no primeiro cadastro; ignorado se a conta existe }
+                turnstile_token: { type: string, description: Exigido a partir do 2º pedido da origem }
+      responses:
+        '202':
+          description: Sempre igual
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge_id, resend_after_seconds]
+                properties:
+                  challenge_id: { type: string, format: uuid }
+                  resend_after_seconds: { type: integer, example: 60 }
+        '429': { $ref: '#/components/responses/Problem' }
+  /v1/auth/otp/verify:
+    post:
+      operationId: verifyOtp
+      tags: [client]
+      x-koovela-action: public.otp.verify
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [challenge_id, code, surface]
+              properties:
+                challenge_id: { type: string, format: uuid }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+                surface: { type: string, enum: [consumer_app, consumer_web] }
+                device_name: { type: string, maxLength: 80 }
+                birth_date: { type: string, format: date, description: Só quando exigido (celular reciclado) }
+      responses:
+        '200':
+          description: Autenticado (cria a conta se o celular é novo)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/auth/otp/{challenge_id}/delivery:
+    get:
+      operationId: getOtpDelivery
+      tags: [client]
+      x-koovela-action: public.otp.delivery
+      summary: Estado de entrega do SMS do desafio (edge case "SMS que não chega")
+      security: []
+      parameters:
+        - { name: challenge_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 'Mesmo formato para qualquer desafio; desconhecido responde zero falhas'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [delivery_failures, show_support_contact]
+                properties:
+                  delivery_failures: { type: integer, minimum: 0 }
+                  show_support_contact: { type: boolean, description: A partir de 3 falhas registradas }
+  /v1/webhooks/sms/delivery:
+    post:
+      operationId: smsDeliveryWebhook
+      tags: [webhook]
+      x-koovela-action: webhook.sms.delivery
+      summary: Status de entrega informado pelo provedor de SMS (métrica de entrega e falhas do desafio)
+      security: []
+      description: 'Autenticado pelo cabeçalho X-Koovela-Webhook-Secret (SMS_WEBHOOK_SECRET).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ref, status]
+              properties:
+                ref: { type: string, description: challenge_id enviado no SMS }
+                status: { type: string }
+      responses:
+        '204': { description: Registrado (ou ignorado se desconhecido) }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/auth/staff/login:
+    post:
+      operationId: staffLogin
+      tags: [client]
+      x-koovela-action: public.staff.login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password, surface]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 12 }
+                surface: { type: string, enum: [tenant_web, pro_app, admin_web] }
+      responses:
+        '200':
+          description: Primeiro fator aceito; exige segundo fator
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfa_challenge_id, methods, enrollment_required]
+                properties:
+                  mfa_challenge_id: { type: string, format: uuid }
+                  methods: { type: array, items: { type: string, enum: [totp, passkey, recovery_code] } }
+                  enrollment_required: { type: boolean, description: Sem segundo fator cadastrado; o desafio serve para cadastrá-lo }
+        '401': { $ref: '#/components/responses/Problem' }
+        '423': { $ref: '#/components/responses/Problem' }
+  /v1/auth/staff/mfa:
+    post:
+      operationId: staffMfa
+      tags: [client]
+      x-koovela-action: public.staff.mfa
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mfa_challenge_id, method]
+              properties:
+                mfa_challenge_id: { type: string, format: uuid }
+                method: { type: string, enum: [totp, recovery_code] }
+                code: { type: string }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+          description: Autenticado; se houver vários tenants, `tenants` lista as opções
+        '400': { $ref: '#/components/responses/Problem' }
+  /v1/auth/staff/mfa/totp/enroll:
+    post:
+      operationId: startTotpEnrollment
+      tags: [client]
+      x-koovela-action: public.staff.mfa
+      summary: Começa o cadastro do TOTP (desafio de cadastro do login ou do aceite de convite)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mfa_challenge_id]
+              properties:
+                mfa_challenge_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Segredo e URI otpauth para o QR; vale até a confirmação
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [secret, otpauth_uri]
+                properties:
+                  secret: { type: string }
+                  otpauth_uri: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+  /v1/auth/staff/mfa/totp/confirm:
+    post:
+      operationId: confirmTotpEnrollment
+      tags: [client]
+      x-koovela-action: public.staff.mfa
+      summary: Confirma o TOTP com um código; devolve a sessão e os 10 códigos de recuperação (mostrados uma vez)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mfa_challenge_id, code]
+              properties:
+                mfa_challenge_id: { type: string, format: uuid }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+          description: Segundo fator cadastrado
+        '400': { $ref: '#/components/responses/Problem' }
+  /v1/auth/passkey/options:
+    post:
+      operationId: passkeyOptions
+      tags: [client]
+      x-koovela-action: public.passkey.options
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, surface]
+              properties:
+                purpose: { type: string, enum: [register, authenticate] }
+                mfa_challenge_id: { type: string, format: uuid, description: Só no registro (desafio de cadastro) }
+                surface: { type: string, enum: [tenant_web, pro_app, admin_web] }
+      responses:
+        '200':
+          description: Opções WebAuthn (registro ou autenticação) e o desafio a devolver na verificação
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfa_challenge_id, options]
+                properties:
+                  mfa_challenge_id: { type: string, format: uuid }
+                  options: { type: object }
+        '400': { $ref: '#/components/responses/Problem' }
+  /v1/auth/passkey/verify:
+    post:
+      operationId: passkeyVerify
+      tags: [client]
+      x-koovela-action: public.passkey.verify
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mfa_challenge_id]
+              properties:
+                mfa_challenge_id: { type: string, format: uuid }
+                registration: { type: object, description: Resposta do navigator.credentials.create }
+                authentication: { type: object, description: Resposta do navigator.credentials.get }
+                name: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+          description: Passkey vale como os dois fatores
+        '400': { $ref: '#/components/responses/Problem' }
+  /v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      tags: [client]
+      x-koovela-action: session.refresh
+      security: []
+      requestBody:
+        required: false
+        description: Apps mandam o refresh no corpo; na web ele vem do cookie HttpOnly
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                refresh_token: { type: string }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+          description: Novo par; o refresh anterior fica inválido (reutilização revoga a família)
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/auth/step-up:
+    post:
+      operationId: stepUp
+      tags: [client]
+      x-koovela-action: session.step_up
+      summary: Reautenticação com segundo fator para ações sensíveis (≤ 5 min)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [method, code]
+              properties:
+                method: { type: string, enum: [totp, recovery_code] }
+                code: { type: string }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+          description: Nova credencial com auth_time renovado; a anterior cai
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/auth/switch-tenant:
+    post:
+      operationId: switchTenant
+      tags: [client]
+      x-koovela-action: session.switch_tenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tenant_id]
+              properties:
+                tenant_id: { type: string, format: uuid, description: Só tenants em que a pessoa tem vínculo ativo }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+          description: Nova credencial com o tenant ativo
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/me/sessions:
+    get:
+      operationId: listMySessions
+      tags: [client]
+      x-koovela-action: self.sessions.list
+      responses:
+        '200':
+          description: Aparelhos conectados
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [session_id, surface, device_name, country, last_used_at, current]
+                      properties:
+                        session_id: { type: string, format: uuid }
+                        surface: { type: string }
+                        device_name: { type: [string, 'null'] }
+                        country: { type: [string, 'null'] }
+                        last_used_at: { type: string, format: date-time }
+                        current: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/me/sessions/{session_id}:
+    delete:
+      operationId: revokeMySession
+      tags: [client]
+      x-koovela-action: self.sessions.revoke
+      parameters: [ { name: session_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Revogada em até 1 minuto }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/me:
+    get:
+      operationId: getConsumerProfile
+      tags: [client]
+      x-koovela-action: consumer.profile.read
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerProfile' }
+          description: Dados com CPF e telefone mascarados
+        '401': { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: updateConsumerProfile
+      tags: [client]
+      x-koovela-action: consumer.profile.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, maxLength: 120 }
+                email: { type: string, format: email }
+                cpf: { type: string, pattern: '^[0-9]{11}$' }
+                birth_date: { type: string, format: date }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerProfile' }
+          description: Etapa 2 concluída quando CPF, data de nascimento e e-mail confirmado estão presentes; e-mail novo recebe link de confirmação
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/auth/email/confirm:
+    post:
+      operationId: confirmEmail
+      tags: [client]
+      x-koovela-action: public.email.confirm
+      summary: Abre o link de confirmação de e-mail (uso único, 24 h)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 20, maxLength: 128 }
+      responses:
+        '200':
+          description: E-mail confirmado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind]
+                properties:
+                  kind: { type: string, enum: [consumer, staff] }
+                  profile_stage: { type: integer, enum: [1, 2] }
+        '400': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/me/deletion/otp:
+    post:
+      operationId: requestDeletionOtp
+      tags: [client]
+      x-koovela-action: consumer.account.delete
+      summary: Envia o código de confirmação da exclusão para o próprio celular
+      responses:
+        '202':
+          description: Código enviado por SMS
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge_id, resend_after_seconds]
+                properties:
+                  challenge_id: { type: string, format: uuid }
+                  resend_after_seconds: { type: integer }
+        '429': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/me/phone:
+    post:
+      operationId: startPhoneChange
+      tags: [client]
+      x-koovela-action: consumer.phone.change
+      summary: Começa a troca de número (código no número novo e no antigo)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone]
+              properties:
+                phone: { type: string, description: 'Novo celular, E.164' }
+      responses:
+        '202':
+          description: Códigos enviados
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [old_challenge_id, new_challenge_id, resend_after_seconds]
+                properties:
+                  old_challenge_id: { type: string, format: uuid }
+                  new_challenge_id: { type: string, format: uuid }
+                  resend_after_seconds: { type: integer }
+        '400': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/me/phone/confirm:
+    post:
+      operationId: confirmPhoneChange
+      tags: [client]
+      x-koovela-action: consumer.phone.change
+      summary: 'Confirma a troca: código do número novo e, além dele, código do antigo ou e-mail confirmado + data de nascimento'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [new_challenge_id, new_code]
+              properties:
+                new_challenge_id: { type: string, format: uuid }
+                new_code: { type: string, pattern: '^[0-9]{6}$' }
+                old_challenge_id: { type: string, format: uuid }
+                old_code: { type: string, pattern: '^[0-9]{6}$' }
+                birth_date: { type: string, format: date }
+      responses:
+        '204': { description: Número trocado }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/me/deletion:
+    post:
+      operationId: requestAccountDeletion
+      tags: [client]
+      x-koovela-action: consumer.account.delete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge_id, code]
+              properties:
+                challenge_id: { type: string, format: uuid }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+                acknowledge_future_appointments: { type: boolean }
+      responses:
+        '202': { description: Conta desativada; pedido de eliminação registrado (spec 022) }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/team:
+    get:
+      operationId: listTeam
+      tags: [client]
+      x-koovela-action: team.view
+      summary: Equipe do tenant ativo e convites, com quem aceitou e quando
+      responses:
+        '200':
+          description: Membros e convites
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members, invitations]
+                properties:
+                  members:
+                    type: array
+                    items:
+                      type: object
+                      required: [membership_id, person_id, display_name, role, branch_ids, grants]
+                      properties:
+                        membership_id: { type: string, format: uuid }
+                        person_id: { type: string, format: uuid }
+                        display_name: { type: string }
+                        role: { type: string, enum: [owner, manager, receptionist, professional] }
+                        branch_ids: { type: array, items: { type: string } }
+                        grants: { type: array, items: { type: string } }
+                  invitations:
+                    type: array
+                    items:
+                      type: object
+                      required: [invitation_id, email, role, state, expires_at, accepted_by, accepted_at]
+                      properties:
+                        invitation_id: { type: string, format: uuid }
+                        email: { type: string }
+                        role: { type: string, enum: [owner, manager, receptionist, professional] }
+                        state: { type: string, enum: [pending, accepted, expired, revoked] }
+                        expires_at: { type: string, format: date-time }
+                        accepted_by: { type: [string, 'null'] }
+                        accepted_at: { type: [string, 'null'], format: date-time }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/team/invitations/{invitation_id}:
+    delete:
+      operationId: revokeInvitation
+      tags: [client]
+      x-koovela-action: team.invite
+      parameters: [ { name: invitation_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Convite pendente revogado }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/team/invitations:
+    post:
+      operationId: inviteTeamMember
+      tags: [client]
+      x-koovela-action: team.invite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, role]
+              properties:
+                email: { type: string, format: email }
+                role: { type: string, enum: [manager, receptionist, professional, owner] }
+                branch_ids: { type: array, items: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: 'Convite enviado, válido por 7 dias'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitation_id, expires_at]
+                properties:
+                  invitation_id: { type: string, format: uuid }
+                  expires_at: { type: string, format: date-time }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/team/members/{membership_id}:
+    patch:
+      operationId: updateTeamMember
+      tags: [client]
+      x-koovela-action: team.update_role
+      parameters: [ { name: membership_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: { type: string, enum: [owner, manager, receptionist, professional] }
+                branch_ids: { type: array, items: { type: string, format: uuid } }
+                grants: { type: array, items: { type: string, enum: [manager.billing.view, manager.loyalty.configure, manager.care_note.read] } }
+      responses:
+        '200': { description: Vale na próxima requisição }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: removeTeamMember
+      tags: [client]
+      x-koovela-action: team.remove
+      parameters: [ { name: membership_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Sessões no tenant encerradas em até 1 minuto }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/team/members/{membership_id}/sessions:
+    delete:
+      operationId: revokeTeamMemberSessions
+      tags: [client]
+      x-koovela-action: team.revoke_sessions
+      parameters: [ { name: membership_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: 'Sessões do membro no tenant encerradas em até 1 minuto, sem remover o papel (REQ-IDN-032)' }
+  /v1/invitations/{token}/accept:
+    post:
+      operationId: acceptInvitation
+      tags: [client]
+      x-koovela-action: public.invitation.accept
+      security: []
+      parameters: [ { name: token, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                display_name: { type: string, maxLength: 120, description: Só para conta nova }
+                password: { type: string, minLength: 12, maxLength: 128, description: Só para conta nova }
+                surface: { type: string, enum: [tenant_web, pro_app] }
+      responses:
+        '200':
+          description: 'Vínculo criado. Conta nova: cadastrar o segundo fator com mfa_challenge_id. Conta existente: entrar normalmente'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenant_id, enrollment_required]
+                properties:
+                  tenant_id: { type: string, format: uuid }
+                  mfa_challenge_id: { type: string, format: uuid }
+                  enrollment_required: { type: boolean }
+        '400': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/support-sessions:
+    get:
+      operationId: listTenantSupportSessions
+      tags: [client]
+      x-koovela-action: support_session.list_for_tenant
+      responses:
+        '200':
+          description: 'Sessões do tenant com atendente, justificativa, início, fim e ações'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions: { type: array, items: { $ref: '#/components/schemas/SupportSession' } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/support-sessions/active:
+    get:
+      operationId: getActiveSupportSession
+      tags: [client]
+      x-koovela-action: support_session.banner
+      responses:
+        '200':
+          description: Sessão em andamento (nome do atendente e fim) ou null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session]
+                properties:
+                  session:
+                    oneOf:
+                      - { $ref: '#/components/schemas/SupportSession' }
+                      - { type: 'null' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/support-sessions/{id}/end:
+    post:
+      operationId: endSupportSessionByTenant
+      tags: [client]
+      x-koovela-action: support_session.end_by_tenant
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Encerrada }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/admin/support-sessions:
+    post:
+      operationId: openSupportSession
+      tags: [client]
+      x-koovela-action: support_session.open
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant_id, justification]
+              properties:
+                tenant_id: { type: string, format: uuid }
+                justification: { type: string, minLength: 20, maxLength: 500 }
+                ticket_ref: { type: string, maxLength: 64 }
+                duration_minutes: { type: integer, minimum: 5, maximum: 60, default: 30 }
+                scope: { type: string, enum: [read, read_write], default: read, description: 'Somente leitura (padrão) ou leitura e escrita (G05); tenant suspenso força leitura' }
+      responses:
+        '201':
+          description: Sessão aberta; credencial kind=support
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    get:
+      operationId: listOwnSupportSessions
+      tags: [client]
+      x-koovela-action: support_session.open
+      summary: Sessões abertas pelo atendente (tela G05)
+      responses:
+        '200':
+          description: Sessões do atendente
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions: { type: array, items: { $ref: '#/components/schemas/SupportSession' } }
+  /v1/admin/support-sessions/{id}/end:
+    post:
+      operationId: endSupportSessionByAgent
+      tags: [client]
+      x-koovela-action: support_session.end_by_agent
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Encerrada pelo atendente; a credencial de suporte cai na hora }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/admin/me:
+    get:
+      operationId: getPlatformAdminMe
+      tags: [client]
+      x-koovela-action: platform_admin.me
+      summary: Conta e perfil da Gestão em uso (menu do back-office filtrado pela matriz)
+      responses:
+        '200':
+          description: Perfil da conta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account_id, display_name, email, profile, support_level, state, mfa_enrolled]
+                properties:
+                  account_id: { type: string, format: uuid }
+                  display_name: { type: string }
+                  email: { type: string }
+                  profile: { type: string, enum: [support, finance_ops, growth, sre] }
+                  support_level: { type: [string, 'null'], enum: [n1, n2, null] }
+                  state: { type: string, enum: [invited, active, deactivated] }
+                  mfa_enrolled: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/admin/staff/{account_id}/mfa-reset:
+    post:
+      operationId: resetStaffMfa
+      tags: [client]
+      x-koovela-action: staff.mfa.reset
+      summary: 'Recupera o segundo fator sem os códigos (suporte ou SRE, com segundo fator recente e justificativa; REQ-IDN-027)'
+      parameters:
+        - { name: account_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [justification]
+              properties:
+                justification: { type: string, minLength: 20, maxLength: 500 }
+      responses:
+        '204': { description: Segundo fator apagado e sessões encerradas; a pessoa cadastra de novo na próxima entrada }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/auth/staff/activate:
+    post:
+      operationId: activatePlatformAdmin
+      tags: [client]
+      x-koovela-action: public.staff.activate
+      summary: Ativação da conta da Gestão pelo link (uso único, 72 h); devolve o desafio de cadastro do segundo fator
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, password]
+              properties:
+                token: { type: string, minLength: 20, maxLength: 128 }
+                password: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        '200':
+          description: Senha definida; cadastrar o segundo fator com o desafio
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfa_challenge_id]
+                properties:
+                  mfa_challenge_id: { type: string, format: uuid }
+        '400': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/admin/platform-admins:
+    get:
+      operationId: listPlatformAdmins
+      tags: [client]
+      x-koovela-action: platform_admin.list
+      responses:
+        '200':
+          description: Contas da Gestão
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accounts]
+                properties:
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, display_name, email, profile, support_level, state, mfa_enrolled]
+                      properties:
+                        account_id: { type: string, format: uuid }
+                        display_name: { type: string }
+                        email: { type: string }
+                        profile: { type: string, enum: [support, finance_ops, growth, sre] }
+                        support_level: { type: [string, 'null'], enum: [n1, n2, null] }
+                        state: { type: string, enum: [invited, active, deactivated] }
+                        mfa_enrolled: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createPlatformAdmin
+      tags: [client]
+      x-koovela-action: platform_admin.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, profile]
+              properties:
+                email: { type: string, format: email }
+                display_name: { type: string, maxLength: 120 }
+                profile: { type: string, enum: [support, finance_ops, growth, sre] }
+                support_level: { type: string, enum: [n1, n2] }
+      responses:
+        '201':
+          description: Conta criada; link de ativação enviado por e-mail (72 h)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account_id]
+                properties:
+                  account_id: { type: string, format: uuid }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/admin/platform-admins/{account_id}/deactivate:
+    post:
+      operationId: deactivatePlatformAdmin
+      tags: [client]
+      x-koovela-action: platform_admin.deactivate
+      parameters: [ { name: account_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Sessões encerradas em até 1 minuto; lembrete de rotação de segredos }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+components:
+  responses:
+    Problem:
+      description: >
+        Problem Details. Códigos — identity.otp_rate_limited, identity.otp_invalid, identity.phone_invalid,
+        identity.turnstile_required, identity.refresh_invalid,
+        identity.otp_expired, identity.cpf_invalid, identity.cpf_taken, identity.underage,
+        identity.cpf_locked, identity.birth_date_locked, identity.email_invalid, identity.email_link_invalid,
+        identity.stage2_required,
+        identity.login_failed, identity.account_locked, identity.mfa_required,
+        identity.step_up_required, identity.refresh_reused, identity.last_owner,
+        identity.invitation_expired, identity.mfa_invalid, identity.password_weak,
+        identity.password_breached, identity.role_exists, identity.branch_required, identity.last_sre,
+        identity.account_exists, identity.justification_too_short, identity.justification_pii,
+        identity.future_appointments, identity.birth_date_required, identity.birth_date_mismatch,
+        identity.phone_taken, identity.phone_unchanged, identity.phone_change_unverified,
+        authz.read_only, authz.forbidden
+      content:
+        application/problem+json:
+          schema: { $ref: '../schemas/problem-details.schema.json' }
+  schemas:
+    AuthResult:
+      type: object
+      required: [session_id, kind, access_expires_at]
+      properties:
+        session_id: { type: string, format: uuid }
+        kind: { type: string, enum: [consumer, staff, platform_admin, support] }
+        access_token: { type: string, description: Só nos apps; na web vai em cookie HttpOnly }
+        refresh_token: { type: string, description: Só nos apps }
+        access_expires_at: { type: string, format: date-time }
+        expires_in: { type: integer, description: Segundos de validade do access }
+        refresh_expires_in: { type: integer, description: Segundos até o refresh expirar por inatividade }
+        consumer_id: { type: string, format: uuid, description: Só para consumidor }
+        active_tenant_id: { type: [string, 'null'], format: uuid }
+        tenants:
+          type: array
+          description: Tenants em que a pessoa tem vínculo (equipe)
+          items:
+            type: object
+            properties:
+              tenant_id: { type: string, format: uuid }
+              roles: { type: array, items: { type: string } }
+        profile_stage: { type: integer, enum: [1, 2] }
+        requires_birth_date: { type: boolean }
+        recovery_codes: { type: array, items: { type: string }, description: 'Só ao cadastrar o segundo fator; mostrados uma vez' }
+        support_session_id: { type: string, format: uuid, description: Só na sessão de suporte }
+        expires_at: { type: string, format: date-time, description: 'Fim da sessão de suporte (a credencial não renova além dele)' }
+        read_only: { type: boolean, description: 'Sessão de suporte em tenant suspenso' }
+    SupportSession:
+      type: object
+      required: [support_session_id, agent_name, justification, started_at, expires_at, ended_at, end_reason, read_only, actions]
+      properties:
+        support_session_id: { type: string, format: uuid }
+        tenant_id: { type: string, format: uuid }
+        agent_name: { type: string }
+        justification: { type: string }
+        ticket_ref: { type: [string, 'null'] }
+        started_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        ended_at: { type: [string, 'null'], format: date-time }
+        end_reason: { type: [string, 'null'], enum: [expired, agent, tenant, tenant_suspended, null] }
+        read_only: { type: boolean }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [action, result, occurred_at]
+            properties:
+              action: { type: string }
+              result: { type: string, enum: [allowed, denied] }
+              occurred_at: { type: string, format: date-time }
+    ConsumerProfile:
+      type: object
+      required: [consumer_id, name, phone_masked, profile_stage]
+      properties:
+        consumer_id: { type: string, format: uuid }
+        name: { type: string }
+        phone_masked: { type: string, example: '+55 11 9****-4321' }
+        email: { type: [string, 'null'] }
+        email_verified: { type: boolean }
+        cpf_masked: { type: [string, 'null'], example: '***.456.789-**' }
+        birth_date: { type: [string, 'null'], format: date }
+        profile_stage: { type: integer, enum: [1, 2] }

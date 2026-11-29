@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 import { CORRELATION_HEADER, fastifyMetrics } from '@koovela/platform-otel';
 import { newId } from '@koovela/platform-outbox';
 import type { DomainModule } from '@koovela/platform-runtime';
+import { trustedTenant } from '@koovela/platform-tenancy';
 import { runWithContext } from '@koovela/platform-tenant-context';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,6 +14,7 @@ export async function buildCore(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   dbFor: (domain: string) => Kysely<any>,
   logger?: FastifyServerOptions['loggerInstance'],
+  opts: { readonly gatewayToken?: string | undefined } = {},
 ): Promise<FastifyInstance> {
   const app = Fastify({ ...(logger ? { loggerInstance: logger } : { logger: false }), genReqId: () => newId() });
   fastifyMetrics(app);
@@ -21,7 +23,9 @@ export async function buildCore(
     const h = req.headers[CORRELATION_HEADER];
     const correlationId = typeof h === 'string' && UUID.test(h) ? h : newId();
     reply.header('X-Correlation-Id', correlationId);
-    runWithContext({ request_id: req.id, correlation_id: correlationId }, done);
+    // Tenant decidido no gateway (spec 003, REQ-IDN-040): só com a credencial do gateway.
+    const tenantId = trustedTenant(req.headers, opts.gatewayToken);
+    runWithContext({ request_id: req.id, correlation_id: correlationId, ...(tenantId ? { tenant_id: tenantId } : {}) }, done);
   });
   app.get('/livez', { logLevel: 'silent' }, async () => ({ status: 'ok', domains: domains.map((d) => d.name) }));
   for (const d of domains) {

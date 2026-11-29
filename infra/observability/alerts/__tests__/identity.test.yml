@@ -1,0 +1,66 @@
+# Alertas do identity (spec 003, T032). promtool test rules identity.test.yml
+rule_files: [../identity.yml]
+evaluation_interval: 1m
+tests:
+  # Teto de R$ 50,00 (5000 centavos), SMS a 10 centavos: 500 SMS por dia. 10 SMS por minuto.
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      - series: 'identity_otp_sms_sent_total{provider="primary"}'
+        values: '0+10x90'
+      - series: 'identity_otp_sms_unit_cost_cents'
+        values: '10x90'
+      - series: 'identity_otp_sms_daily_budget_cents'
+        values: '5000x90'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: OtpSmsSpendAboveBudget
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: OtpSmsSpendNearBudget
+        exp_alerts: []
+      - eval_time: 42m
+        alertname: OtpSmsSpendNearBudget
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: 'gasto com SMS de OTP nas últimas 24 h acima de 80% do teto diário'
+              runbook: docs/ops/runbooks/alertas/otp-sms-spend.md
+      - eval_time: 55m
+        alertname: OtpSmsSpendAboveBudget
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: 'gasto com SMS de OTP nas últimas 24 h passou do teto diário (REQ-IDN-013)'
+              runbook: docs/ops/runbooks/alertas/otp-sms-spend.md
+
+  # Entrega: 1ª hora a 95%; depois 80%. Volume baixo não alerta.
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      - series: 'identity_otp_sms_delivery_total{status="delivered"}'
+        values: '0+19x60 1140+16x90'
+      - series: 'identity_otp_sms_delivery_total{status="failed"}'
+        values: '0+1x60 60+4x90'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: OtpSmsDeliveryLow
+        exp_alerts: []
+      - eval_time: 150m
+        alertname: OtpSmsDeliveryLow
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: 'entrega do SMS de OTP abaixo de 90% na última hora (REQ-IDN-013)'
+              runbook: docs/ops/runbooks/alertas/otp-sms-delivery-low.md
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      - series: 'identity_otp_sms_delivery_total{status="delivered"}'
+        values: '0+0.1x120'
+      - series: 'identity_otp_sms_delivery_total{status="failed"}'
+        values: '0+0.1x120'
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: OtpSmsDeliveryLow
+        exp_alerts: []

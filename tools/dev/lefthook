@@ -1,0 +1,20 @@
+#!/bin/sh
+# Lefthook certo para cada lugar (lefthook.yml → `lefthook:`), para os hooks do Git rodarem no host e no contêiner:
+#   - macOS (host sem Node): binário oficial fixado por versão e SHA-256 em ~/.koovela/bin (tools/dev/install-hooks.sh);
+#   - Linux (contêiner do tools/dev/kn, CI): o binário que o pnpm instalou em node_modules.
+# Se nenhum for encontrado, FALHA: hook que não roda não pode deixar o commit passar em silêncio.
+set -eu
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+VERSION=2.2.4
+case "$(uname -s)" in
+  Darwin) BIN="$HOME/.koovela/bin/lefthook-$VERSION" ;;
+  Linux)
+    case "$(uname -m)" in aarch64|arm64) A=arm64 ;; *) A=x64 ;; esac
+    BIN="$ROOT/node_modules/.pnpm/lefthook-linux-$A@$VERSION/node_modules/lefthook-linux-$A/bin/lefthook" ;;
+  *) BIN="" ;;
+esac
+if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
+  echo "✖ lefthook $VERSION não encontrado ($BIN). Rode: sh tools/dev/install-hooks.sh" >&2
+  exit 1
+fi
+exec "$BIN" "$@"
