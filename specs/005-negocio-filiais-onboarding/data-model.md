@@ -33,7 +33,6 @@ Dono: `tenancy`. Tabelas no schema do tenant `t_<hex32>` com prefixo `tenancy_`,
 | `logo_media_id`, `cover_media_id` | Mídia em `cdn.koovela.com` |
 | `geo_point` | `POINT SRID 4326` (principal) |
 | `price_display` | `public` \| `never` (copiado da vertical) |
-| `booking_fee_cents`, `booking_fee_currency` | Só saúde; dentro da faixa do back-office |
 | `payee_level` | `business` (padrão) \| `branch` (futuro, PEN-11) |
 | `state` | `draft` → `published` ↔ `unpublished` |
 | `published_at` | — |
@@ -79,9 +78,9 @@ Dono: `tenancy`. Tabelas no schema do tenant `t_<hex32>` com prefixo `tenancy_`,
 
 `business_id`, `branch_id` (NULL = página do negócio), `source` (`link` \| `qr` \| `direct`), `date`, `visits`. PK com os quatro primeiros + `date`.
 
-### `tenancy_audit_outbox`
+### `tenancy_outbox` e `tenancy_inbox`
 
-Conforme a spec 004.
+Outbox e inbox do `tenancy` **dentro do schema do tenant** (`createOutboxTables` da 001), criados pela migração de tenant. Eventos de domínio e registros de auditoria (`audit.record(trx, 'tenancy', …)` da 004, canal `audit.records`) são gravados na mesma transação do estado, sem sair do schema do tenant; um relay percorre os tenants ativos (análise de 2026-11-29, H1). Substitui a `tenancy_audit_outbox`, que contradizia a 004.
 
 ## 2. Espaço global `koovela_platform` (dono `tenancy`)
 
@@ -95,6 +94,7 @@ Conforme a spec 004.
 | `state` | `reserved` \| `active` \| `redirect` \| `blocked` |
 | `redirect_to` | Slug atual quando `redirect` |
 | `changed_by`, `change_reason`, `changed_at` | Troca pelo Suporte |
+| `reserved_at` | Quando foi reservado; reserva `reserved` sem negócio criado depois de 30 min é apagada por um job (só `reserved`; `active`, `redirect` e `blocked` nunca) |
 
 Um slug com estado `redirect` ou `blocked` nunca volta a `reserved` para outro negócio (REQ-NEG-042).
 
@@ -110,11 +110,7 @@ Um slug com estado `redirect` ou `blocked` nunca volta a `reserved` para outro n
 
 `document_type`, `version`, `url`, `sha256`, `effective_at`; PK `(document_type, version)`.
 
-### `platform_setting` (chave `health_booking_fee`)
-
-`{ default_cents, min_cents, max_cents, currency }`, versionado, editado no back-office.
-
-## 3. `koovela_projections.business_slug` (dono `tenancy`, alimentada por evento)
+## 3. `koovela_projections.tenancy_business_slug` (dono `tenancy`, alimentada por evento; já criada pela 003 em `services/tenancy/migrations/0004_business_slug_projection.ts`)
 
 `slug` (PK), `tenant_id`, `business_id`, `state`, `redirect_to`, `updated_at`. Lida pelo gateway (cache Redis `slug:{slug}`, TTL 5 min, invalidado por evento).
 

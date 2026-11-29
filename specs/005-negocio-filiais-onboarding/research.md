@@ -14,6 +14,7 @@ Base: 001 (borda, CDN, R2, SSR), 002 (`tenancy`, provisionamento, schema por ten
 ## R2. Slug único na plataforma
 
 - **Decisão**: `tenancy_slug_registry` global com `UNIQUE(slug)`; reservar um slug é um `INSERT` (a constraint resolve a corrida de dois negócios, edge case). Estados: `reserved` (rascunho) → `active` (publicado) → `redirect` (substituído, aponta para o atual, nunca liberado) e `blocked` (retirado por marca ou ofensa). Normalização: NFD sem acentos, minúsculas, `[a-z0-9-]`, 3 a 50 caracteres, sem hífen duplo nas pontas. Listas de reservados (rotas, subdomínios e `.well-known`) e de termos ofensivos no banco, editáveis pela Gestão. Troca depois de publicado só pela API de suporte, com justificativa e auditoria (REQ-NEG-041). A projeção `business_slug` é atualizada por evento e invalida o cache do gateway e o da Cloudflare.
+- **Ordem das gravações** (análise de 2026-11-29, H3): o registro global e o schema do tenant não estão na mesma transação. Reservar é o primeiro passo (`INSERT` no registro, com `reserved_at`); o negócio é criado depois no schema do tenant. Uma reserva `reserved` sem negócio há mais de 30 minutos é apagada por um job; `active`, `redirect` e `blocked` nunca são apagados. A ativação na publicação é idempotente (`reserved` → `active` só para o mesmo `business_id`) e repetida pelo consumidor do evento `tenancy.business.published.v1` se a primeira tentativa falhar.
 - **Alternativas**: unicidade checada só na aplicação (corrida); slug dentro do schema do tenant (impossível garantir unicidade global).
 
 ## R3. Orquestração do onboarding
@@ -32,7 +33,7 @@ Base: 001 (borda, CDN, R2, SSR), 002 (`tenancy`, provisionamento, schema por ten
 
 ## R5. Página pública e desempenho
 
-- **Decisão**: `consumer-web` (React Router 7 com SSR) renderiza `koovela.com/{slug}` e `/{slug}/{filial}` a partir de `GET /v1/public/businesses/{slug}` (gateway resolve o tenant pelo slug). Cache na Cloudflare (`s-maxage=60, stale-while-revalidate`) com *purge* pela API gratuita da Cloudflare ao publicar ou editar. Imagens: no envio, o `sharp` converte para AVIF e WebP em 3 larguras, grava no R2 e serve por `cdn.koovela.com` (domínio próprio do R2, gratuito). Meta tags Open Graph e Twitter com nome, cidade e capa (REQ-NEG-047). Mensagem neutra para despublicado, suspenso ou filial encerrada (REQ-NEG-053), com 200 e `noindex`.
+- **Decisão**: `consumer-web` (React Router 7 com SSR) renderiza `koovela.com/{slug}` e `/{slug}/{filial}` a partir de `GET /v1/public/{slug}` (`?branch=` para a filial); o gateway resolve o tenant pelo primeiro segmento depois de `/v1/public/` (003). `businesses` entra na lista de termos reservados. Cache na Cloudflare (`s-maxage=60, stale-while-revalidate`) com *purge* pela API gratuita da Cloudflare ao publicar ou editar. Imagens: no envio, o `sharp` converte para AVIF e WebP em 3 larguras, grava no R2 e serve por `cdn.koovela.com` (domínio próprio do R2, gratuito). Meta tags Open Graph e Twitter com nome, cidade e capa (REQ-NEG-047). Mensagem neutra para despublicado, suspenso ou filial encerrada (REQ-NEG-053), com 200 e `noindex`.
 - **Meta**: LCP < 2,5 s em 4G (REQ-NEG-054) e WCAG AA (REQ-NEG-055), medidos no CI (Lighthouse CI e axe).
 - **Alternativas**: Cloudflare Images ou Image Resizing (pagos); SPA sem SSR (SEO e LCP ruins).
 
@@ -59,7 +60,7 @@ Base: 001 (borda, CDN, R2, SSR), 002 (`tenancy`, provisionamento, schema por ten
 
 ## R11. Verticais e saúde
 
-- **Decisão**: `tenancy_vertical` global (cluster, categoria, vocabulário, campos padrão, `price_display` = `public` \| `never`, flags de restrição de saúde) semeada com as categorias da DF 4.1 (clusters A e B) e já com os registros das fases 2 e 3 desativados (REQ-NEG-002). Em saúde (PEN-06): `price_display = never` e **taxa de agendamento fixa**: padrão e faixa permitida configuráveis no back-office (`platform_setting.health_booking_fee`), valor do negócio dentro da faixa (`business.booking_fee_cents`), em centavos (CONST III). Todas as superfícies leem `price_display` do negócio, nunca decidem por conta própria.
+- **Decisão**: `tenancy_vertical` global (cluster, categoria, vocabulário, campos padrão, `price_display` = `public` \| `never`, flags de restrição de saúde) semeada com as categorias da DF 4.1 (clusters A e B) e já com os registros das fases 2 e 3 desativados (REQ-NEG-002). Em saúde (CONST 9, `[PEN-06]` decidido): `price_display = never`. A taxa de agendamento fixa saiu desta spec em 2026-11-30 (o conceito não tem origem no DF v0.7). Todas as superfícies leem `price_display` do negócio, nunca decidem por conta própria.
 
 ## R12. Termos de uso
 
@@ -75,3 +76,9 @@ Base: 001 (borda, CDN, R2, SSR), 002 (`tenancy`, provisionamento, schema por ten
 | App do consumidor | Página do estabelecimento | C04 |
 
 O03 é da spec 006 e O05 das specs 012/017; esta spec entrega o fluxo que os encadeia.
+
+## R14. Outbox no schema do tenant (análise de 2026-11-29, H1)
+
+- **Decisão**: a 005 é o primeiro domínio a gravar estado no schema do tenant. O `tenancy` ganha `tenancy_outbox` e `tenancy_inbox` em cada schema de tenant (migração de tenant), e eventos e auditoria (`audit.record` da 004) entram na mesma transação do estado. O relay do `tenancy` percorre os tenants `active` (lista do registro da 002) com `relayOnce` sobre a conexão de cada schema pelo resolvedor, em lotes, com métrica de atraso por tenant; o tenant vai no cabeçalho AMQP como hoje.
+- **Por quê**: a transação nunca atravessa schemas (CONST II) e continua válida se os schemas de tenant forem para outro servidor.
+- **Alternativas**: gravar no `koovela_platform.tenancy_outbox` na mesma transação (cruza schemas e amarra tudo ao mesmo servidor); outbox só global com escrita depois do commit (perde a garantia do outbox, CONST IX).

@@ -12,9 +12,9 @@
 
 **Superfícies afetadas**: painel do cliente (onboarding, filiais, configurações, link e QR) · web do consumidor (página pública `koovela.com/{slug}` e `koovela.com/{slug}/{slug-da-filial}`) · app do consumidor (página do estabelecimento via link universal) · back-office (troca de slug publicado, pelo Suporte)
 
-**Depende de**: 002 `tenancy-provisionamento` · 003 `identidade-acesso`
+**Depende de**: 002 `tenancy-provisionamento` · 003 `identidade-acesso` (inclusive a correção da 003 com o cadastro de conta de equipe pela própria pessoa e a sessão sem tenant, decidida no `/speckit-analyze` de 2026-11-29) · 004 `auditoria-flags`
 
-**Documentos-fonte**: Constituição v1.0.0 (`.specify/memory/constitution.md`), Princípios II, IV, V, VI, XI, seções 2, 3, 5, 8 e 10 · Documento Fundamental v0.5 (`.specify/docs/fundamental/koovela-inicioII.md`), seções 1.1, 2.2, 2.4, 3.2, 3.4.4, 4, 6, 7, 8 (J3, J4), 9.1 a 9.3, 9.8, 12, 14 e 18. Abreviações usadas nas origens: **CONST** = constituição, **DF** = Documento Fundamental.
+**Documentos-fonte**: Constituição v1.0.0 (`.specify/memory/constitution.md`), Princípios II, IV, V, VI, XI, seções 2, 3, 5, 8 e 10 · Documento Fundamental v0.7 (`docs/fundamental/koovela-inicioII.md`), seções 1.1, 2.2, 2.4, 3.2, 3.4.4, 4, 6, 7, 8 (J3, J4), 9.1 a 9.3, 9.8, 12, 14 e 18. Abreviações usadas nas origens: **CONST** = constituição, **DF** = Documento Fundamental.
 
 ---
 
@@ -50,6 +50,12 @@ Personas: prestador autônomo; Proprietário de rede; Gerente de filial; consumi
 - Q: O que o negócio precisa ter para publicar a página e aceitar agendamentos? → A: Catálogo e agenda: termos aceitos, 1 serviço e 1 profissional com horário. Sem KYC aprovado, só aceita pagamento no local; sem assinatura ativa, entra no período de teste.
 - Q: Como tratar preço e publicidade nas verticais de saúde? (PEN-06) → A: O preço nunca aparece, em nenhum lugar (vitrine, página, app, confirmações). Contra a falta, existe uma taxa de agendamento fixa (por exemplo R$ 20 ou R$ 30), parametrizável pelo back-office e pelo cliente: paga no agendamento, abatida do valor cobrado no atendimento, devolvida no cancelamento dentro do prazo gratuito e retida na falta ou no cancelamento tardio. Fica restrito só o que mostra preço: sem promoção de preço, horário ocioso com desconto, vale-presente com valor nem benchmark de preço; avaliações privadas; fidelidade sem desconto em dinheiro; destaque pago permitido sem preço.
 - Q: O recebedor do split é por negócio ou por filial? (PEN-11) → A: Por negócio: uma conta e um KYC por negócio, usados por todas as filiais; o modelo fica pronto para recebedor por filial no futuro.
+
+### Session 2026-11-29 (`/speckit-analyze`)
+
+- Q: A conta de equipe que o onboarding cria existe no `identity`? → A: Não; hoje ela só nasce por convite. Uma correção da 003 (cadastro de conta de equipe pela própria pessoa, sessão sem tenant restrita ao onboarding e vínculo de Proprietário direto) entra e é integrada antes da 005.
+- Q: Onde ficam os eventos e a auditoria das gravações no schema do tenant? → A: No outbox do `tenancy` dentro de cada schema de tenant (`tenancy_outbox`), com um relay que percorre os tenants ativos; a transação nunca sai do schema do tenant.
+- Q: A taxa de agendamento de saúde fica nesta spec? → A: Não. O conceito não tem origem no DF v0.7: lá a `[PEN-06]` segue aberta e só restringe a divulgação de preço (DF 2.4 e tabela de pendências); a taxa só aparece na constituição (CONST 9, `[PEN-06]`), que registra a resposta do clarify de 2026-11-25 desta própria spec. Por decisão do Roberto (2026-11-30), a taxa sai da 005 até ter origem no DF; ficam o preço oculto e as restrições de saúde, que têm origem na constituição. A resposta de 2026-11-25 acima continua registrada como histórico.
 
 ---
 
@@ -126,7 +132,7 @@ Como estabelecimento, quero uma página pública com nome, logo, foto de capa, d
 1. **Given** um negócio, **When** o Proprietário abre o painel, **Then** vê uma lista de passos com estado (feito, pendente, opcional), com o tempo estimado de cada um e o que falta para publicar.
 2. **Given** os requisitos mínimos de publicação, **When** todos estão cumpridos, **Then** o Proprietário pode publicar: bastam aceite dos termos, 1 serviço com preço (em saúde, sem preço público) e 1 profissional com horário; sem recebedor com KYC aprovado (spec 012), o negócio só aceita pagamento no local; sem assinatura ativa (spec 019), entra no período de teste.
 3. **Given** a página publicada, **When** um consumidor a abre, **Then** vê nome, logo, capa, descrição, categoria, endereço (ou só o bairro, se o autônomo escolheu), mapa, horário de cada filial e, a partir das specs 006 e 009, serviços e o botão de agendar.
-4. **Given** um negócio numa vertical de saúde, **When** a página é exibida, **Then** nenhum preço aparece (nem na página, nem na vitrine, nem no app, nem nas confirmações); a página mostra que há taxa de agendamento fixa, abatida do valor do atendimento; não há conteúdo promocional com preço.
+4. **Given** um negócio numa vertical de saúde, **When** a página é exibida, **Then** nenhum preço aparece (nem na página, nem na vitrine, nem no app, nem nas confirmações); não há conteúdo promocional com preço.
 5. **Given** um negócio despublicado pelo Proprietário, **When** alguém abre o link, **Then** vê "este estabelecimento não está recebendo agendamentos pela Koovela no momento", com a identidade visual, e não um erro.
 6. **Given** um tenant `suspenso` (spec 002), **When** alguém abre o link, **Then** vê a mesma mensagem, sem revelar o motivo.
 7. **Given** a página pública, **When** medida em 4G, **Then** carrega com LCP abaixo de 2,5 s (CONST 6).
@@ -238,7 +244,7 @@ Formato: `REQ-NEG-NNN (origem: …)`.
 
 - **REQ-NEG-050** (origem: DF 9.1 "Página do estabelecimento" | DF 9.8): A página pública do negócio DEVE mostrar nome, logo, foto de capa, descrição, categoria, filiais com endereço (ou bairro), mapa e horário; serviços e botão de agendar são acrescentados pelas specs 006 e 009.
 - **REQ-NEG-051** (origem: CONST IV | edge case): O autônomo DEVE poder ocultar o endereço exato publicamente, mostrando só o bairro; o endereço completo vai ao consumidor só após a confirmação do agendamento.
-- **REQ-NEG-052** (origem: PEN-06 | CONST 5): Nas verticais de saúde, o preço NÃO DEVE aparecer em nenhuma superfície (página, vitrine, app, confirmações, campanhas); DEVE existir taxa de agendamento fixa, com valor padrão no back-office (por exemplo R$ 20 ou R$ 30) e ajuste pelo negócio dentro da faixa permitida, abatida do valor do atendimento, devolvida no cancelamento dentro do prazo gratuito e retida na falta ou no cancelamento tardio. Promoções de preço, horário ocioso com desconto, vale-presente com valor e benchmark de preço ficam desligados; avaliações são privadas; fidelidade não dá desconto em dinheiro; destaque pago é permitido sem preço.
+- **REQ-NEG-052** (origem: CONST 9 `[PEN-06]`, decidido em 2026-11-25 | CONST 5): Nas verticais de saúde, o preço NÃO DEVE aparecer em nenhuma superfície (página, vitrine, app, confirmações, campanhas). A taxa de agendamento fixa fica fora desta spec até ter origem no DF (decisão de 2026-11-30). Promoções de preço, horário ocioso com desconto, vale-presente com valor e benchmark de preço ficam desligados; avaliações são privadas; fidelidade não dá desconto em dinheiro; destaque pago é permitido sem preço.
 - **REQ-NEG-053** (origem: edge case | REQ-TEN-045): Negócio despublicado, tenant suspenso ou filial encerrada DEVEM mostrar mensagem neutra com a identidade visual, sem revelar o motivo e sem erro técnico.
 - **REQ-NEG-054** (origem: CONST 6): A página pública DEVE ter LCP abaixo de 2,5 s em 4G e ser indexável por buscadores (pré-renderizada).
 - **REQ-NEG-055** (origem: CONST XI): A página pública DEVE cumprir WCAG 2.1 AA.
@@ -335,14 +341,17 @@ Recorte da matriz RBAC (DF 7), ações novas:
 
 ### Eventos de domínio
 
+Nomes conforme o contrato [business-events.asyncapi.yaml](./contracts/business-events.asyncapi.yaml), já usados pelas specs 006 a 009 (alinhados na análise de 2026-11-29).
+
 | Evento | Quando |
 |---|---|
-| `tenancy.client.created.v1` | Cliente criado (dispara o provisionamento) |
-| `tenancy.business.created.v1` / `.published.v1` / `.unpublished.v1` | Ciclo do negócio |
-| `tenancy.business.slug_changed.v1` | Troca de slug (com o anterior) |
-| `tenancy.branch.created.v1` / `.cloned.v1` / `.activated.v1` / `.paused.v1` / `.closed.v1` | Ciclo da filial |
-| `tenancy.branch.opening_hours_changed.v1` | Mudança de horário ou exceção (consumido pela spec 008) |
-| `tenancy.client.terms_accepted.v1` | Aceite de termos |
+| `tenancy.client.onboarded.v1` | Cliente criado no onboarding, com o caminho (`solo` ou `network`); dispara o registro de colaborador da 007 no caminho solo |
+| `tenancy.business.published.v1` / `.unpublished.v1` / `.updated.v1` | Ciclo do negócio |
+| `tenancy.slug.changed.v1` | Troca de slug pelo Suporte (com o anterior e se ficou `redirect` ou `blocked`) |
+| `tenancy.branch.created.v1` / `.state_changed.v1` | Ciclo da filial (ativar, pausar, encerrar) |
+| `tenancy.branch.cloned.v1` | Clonagem (consumido pela spec 006) |
+| `tenancy.branch.hours_changed.v1` | Mudança de horário ou exceção (consumido pela spec 008) |
+| `tenancy.terms.accepted.v1` | Aceite de termos |
 
 ### Eventos de produto e métricas
 
@@ -380,7 +389,7 @@ Recorte da matriz RBAC (DF 7), ações novas:
 | Item | Impacto | Situação |
 |---|---|---|
 | **PEN-11** — recebedor por negócio ou por filial | Modelo do negócio e da filial; passo de recebedor no onboarding; spec 012 | **Resolvido (clarify 2026-11-25)**: por negócio |
-| **PEN-06** — preço e publicidade em saúde | Página pública e catálogo nas verticais de saúde | **Resolvido (clarify 2026-11-25)**: preço nunca aparece; taxa de agendamento fixa abatida |
+| **PEN-06** — preço e publicidade em saúde | Página pública e catálogo nas verticais de saúde | **Resolvido (clarify 2026-11-25, CONST 9)**: preço nunca aparece. A taxa de agendamento fixa saiu da 005 (2026-11-30): o conceito não tem origem no DF v0.7, e os valores dependeriam da `[PEN-08]` |
 | Requisitos de publicação (REQ-NEG-016) | Tempo de ativação; dependência das specs 012 e 019 | **Resolvido (clarify 2026-11-25)**: catálogo + agenda |
 
 ### Assumidos
@@ -391,6 +400,7 @@ Recorte da matriz RBAC (DF 7), ações novas:
 | **PEN-02** | ASSUMIDO (spec 001): koovela.com pertence a esta plataforma |
 | **PEN-04** | Não afeta esta spec; a ligação colaborador × filial é da spec 007 |
 | **PEN-30** | O critério de "tenant ativado" para parceiros (fase 3) usa os eventos desta spec; a definição fica para a spec 038 |
+| Taxa de agendamento de saúde | FORA DESTA SPEC (2026-11-30): sem origem do conceito no DF v0.7; se voltar, valores pendentes da `[PEN-08]`, configurados no back-office, sem padrão no código; sem configuração, a taxa não se aplica. Registrada na issue de pendências da 005 |
 | Troca de slug publicado | ASSUMIDO: só pelo Suporte, com redirecionamento permanente (CONST 3: "imutável depois de publicado, com redirecionamento a partir de slugs antigos") |
 
 ---

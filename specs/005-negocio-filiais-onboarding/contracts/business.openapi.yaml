@@ -80,20 +80,20 @@ paths:
                 trade_name: { type: string }
                 fiscal_address: { $ref: '#/components/schemas/AddressInput' }
       responses:
-        '200': { description: Salvo (documento cifrado) }
+        '200': { description: 'Salvo (documento cifrado)' }
   /v1/tenant/cnpj-lookup/{cnpj}:
     get:
       operationId: lookupCnpj
       x-koovela-action: tenant.cnpj.lookup
       parameters: [ { name: cnpj, in: path, required: true, schema: { type: string } } ]
       responses:
-        '200': { description: Razão social e endereço da consulta pública, para confirmar }
+        '200': { description: 'Razão social e endereço da consulta pública, para confirmar' }
   /v1/tenant/terms:
     get:
       operationId: getCurrentTerms
       x-koovela-action: tenant.terms.read
       responses:
-        '200': { description: Versões vigentes de termos e privacidade e se já foram aceitas }
+        '200': { description: 'Versões vigentes de termos e privacidade e se já foram aceitas' }
     post:
       operationId: acceptTerms
       x-koovela-action: tenant.terms.accept
@@ -109,13 +109,13 @@ paths:
                 version: { type: string }
                 document_sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
       responses:
-        '201': { description: Aceite registrado com IP, aparelho e horário }
+        '201': { description: 'Aceite registrado com IP, aparelho e horário' }
   /v1/tenant/businesses:
     get:
       operationId: listBusinesses
       x-koovela-action: business.read
       responses:
-        '200': { description: Negócios do tenant }
+        '200': { description: 'Negócios do tenant' }
     post:
       operationId: createBusiness
       x-koovela-action: business.create
@@ -125,7 +125,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/BusinessInput' }
       responses:
-        '201': { description: Negócio em draft }
+        '201': { description: 'Negócio em draft' }
   /v1/tenant/businesses/{business_id}:
     patch:
       operationId: updateBusiness
@@ -136,7 +136,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/BusinessInput' }
       responses:
-        '200': { description: Atualizado; slug só editável em draft }
+        '200': { description: 'Atualizado; slug só editável em draft' }
   /v1/tenant/businesses/{business_id}/readiness:
     get:
       operationId: getReadiness
@@ -154,15 +154,15 @@ paths:
       x-koovela-action: business.publish
       parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
       responses:
-        '200': { description: Publicado; slug ativo }
-        '409': { description: Requisitos pendentes (tenancy.publication_not_ready) }
+        '200': { description: 'Publicado; slug ativo' }
+        '409': { description: 'Requisitos pendentes (tenancy.publication_not_ready)' }
   /v1/tenant/businesses/{business_id}/unpublish:
     post:
       operationId: unpublishBusiness
       x-koovela-action: business.unpublish
       parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
       responses:
-        '200': { description: Despublicado }
+        '200': { description: 'Despublicado' }
   /v1/tenant/businesses/{business_id}/media:
     post:
       operationId: uploadBusinessMedia
@@ -177,7 +177,7 @@ paths:
                 kind: { type: string, enum: [logo, cover] }
                 file: { type: string, format: binary, description: Até 5 MB; JPG, PNG ou WebP }
       responses:
-        '201': { description: Convertida para AVIF/WebP em 3 larguras e servida por cdn.koovela.com }
+        '201': { description: 'Convertida para AVIF/WebP em 3 larguras e servida por cdn.koovela.com' }
   /v1/tenant/businesses/{business_id}/qr:
     get:
       operationId: getQr
@@ -187,8 +187,23 @@ paths:
         - { name: branch_id, in: query, schema: { type: string, format: uuid } }
         - { name: format, in: query, schema: { type: string, enum: [svg, pdf] } }
       responses:
-        '200': { description: QR apontando para koovela.com/{slug}[/{filial}]?src=qr }
+        '200': { description: 'QR apontando para koovela.com/{slug}[/{filial}]?src=qr' }
   /v1/tenant/branches:
+    get:
+      operationId: listBranches
+      x-koovela-action: branch.read
+      summary: Filiais do negócio (P25); o Gerente vê só as do próprio escopo
+      parameters: [ { name: business_id, in: query, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200':
+          description: Filiais com estado, fuso e slug (sem endereço completo para quem não é Proprietário ou Gerente da filial)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object } }
     post:
       operationId: createBranch
       x-koovela-action: branch.create
@@ -198,7 +213,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/BranchInput' }
       responses:
-        '201': { description: Filial em draft }
+        '201': { description: 'Filial em draft' }
   /v1/tenant/branches/{branch_id}:
     patch:
       operationId: updateBranch
@@ -209,14 +224,14 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/BranchInput' }
       responses:
-        '200': { description: Atualizada (Gerente: só contato da própria filial) }
+        '200': { description: 'Atualizada (Gerente: só contato da própria filial)' }
   /v1/tenant/branches/{branch_id}/clone:
     post:
       operationId: cloneBranch
       x-koovela-action: branch.clone
       parameters: [ { $ref: '#/components/parameters/BranchId' } ]
       responses:
-        '201': { description: Nova filial em draft; catálogo e comissão copiados pelas specs 006 e 007 via evento }
+        '201': { description: 'Nova filial em draft; o catálogo é copiado pela spec 006 via evento (a comissão da 007 é por negócio e não é copiada)' }
   /v1/tenant/branches/{branch_id}/state:
     post:
       operationId: changeBranchState
@@ -231,8 +246,8 @@ paths:
               properties:
                 to_state: { type: string, enum: [active, paused, closed] }
       responses:
-        '200': { description: Estado alterado }
-        '409': { description: Agendamentos futuros impedem o encerramento (tenancy.branch_has_future_appointments) }
+        '200': { description: 'Estado alterado' }
+        '409': { description: 'Agendamentos futuros impedem o encerramento (tenancy.branch_has_future_appointments)' }
   /v1/tenant/branches/{branch_id}/opening-hours:
     get:
       operationId: getOpeningHours
@@ -270,14 +285,17 @@ paths:
         - { $ref: '#/components/parameters/BranchId' }
         - { name: year, in: query, schema: { type: integer } }
       responses:
-        '200': { description: Feriados nacionais (e estaduais/municipais opcionais) para confirmar }
-  /v1/public/businesses/{slug}:
+        '200': { description: 'Feriados nacionais (e estaduais/municipais opcionais) para confirmar' }
+  # Caminho /v1/public/{slug} porque o gateway da 003 resolve o tenant pelo primeiro segmento depois
+  # de /v1/public/ (services/gateway/src/plugins/tenant-resolution.ts; análise de 2026-11-29, H2).
+  /v1/public/{slug}:
     get:
       operationId: getPublicBusiness
       x-koovela-action: public.business.read
       security: []
       parameters:
         - { name: slug, in: path, required: true, schema: { type: string } }
+        - { name: branch, in: query, schema: { type: string }, description: 'Slug da filial (página /{slug}/{filial})' }
         - { name: src, in: query, schema: { type: string, enum: [link, qr] } }
       responses:
         '200':
@@ -285,8 +303,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PublicBusiness' }
           description: Página pública; status unavailable para despublicado, suspenso ou encerrado
-        '301': { description: Slug antigo → atual }
-        '404': { description: Slug inexistente }
+        '301': { description: 'Slug antigo → atual' }
+        '404': { description: 'Slug inexistente' }
+  /v1/tenant/businesses/{business_id}/visits:
+    get:
+      operationId: getPageVisits
+      x-koovela-action: business.read
+      summary: Visitas à página pública por origem e por filial (P26; REQ-NEG-045)
+      parameters:
+        - { $ref: '#/components/parameters/BusinessId' }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Contagem diária agregada, sem identificação de visitante
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, source, visits]
+                      properties:
+                        date: { type: string, format: date }
+                        branch_id: { type: [string, 'null'], format: uuid }
+                        source: { type: string, enum: [link, qr, direct] }
+                        visits: { type: integer, minimum: 0 }
   /v1/admin/slugs/{slug}/change:
     post:
       operationId: supportChangeSlug
@@ -304,7 +350,7 @@ paths:
                 justification: { type: string, minLength: 10 }
                 block_old: { type: boolean, description: Marca, ofensa — o antigo fica blocked em vez de redirect }
       responses:
-        '200': { description: Slug trocado; antigo redireciona (301) ou é bloqueado }
+        '200': { description: 'Slug trocado; antigo redireciona (301) ou é bloqueado' }
 components:
   parameters:
     BusinessId: { name: business_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -330,7 +376,6 @@ components:
         vertical_code: { type: string }
         slug: { type: string }
         description: { type: string, maxLength: 1000 }
-        booking_fee_cents: { type: integer, minimum: 0, description: Só saúde, dentro da faixa do back-office }
     BranchInput:
       type: object
       properties:
@@ -408,7 +453,6 @@ components:
         logo_url: { type: string }
         cover_url: { type: string }
         price_display: { type: string, enum: [public, never] }
-        booking_fee: { type: [object, 'null'], properties: { amount_cents: { type: integer }, currency: { type: string } } }
         payment_mode: { type: string, enum: [online_and_on_site, on_site_only] }
         branches:
           type: array
