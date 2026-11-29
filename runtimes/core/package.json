@@ -19,6 +19,7 @@
     "fastify": "5.12.8",
     "kysely": "0.29.9",
     "@koovela/platform-outbox": "workspace:*",
-    "@koovela/platform-errors": "workspace:*"
+    "@koovela/platform-errors": "workspace:*",
+    "@koovela/svc-tenancy": "workspace:*"
   }
 }

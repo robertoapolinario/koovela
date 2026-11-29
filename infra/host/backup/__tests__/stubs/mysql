@@ -1,0 +1,9 @@
+#!/bin/sh
+# stub: versões dos tenants (uma resposta por chamada, de $STUB_DIR/versions.N), resto vazio.
+echo "mysql $*" >> "$STUB_DIR/calls"
+case "$*" in
+  *tenancy_tenant_domain_version*)
+    n=$(cat "$STUB_DIR/vcount" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "$STUB_DIR/vcount"
+    cat "$STUB_DIR/versions.$n" 2>/dev/null || cat "$STUB_DIR/versions.1" ;;
+esac
+exit 0

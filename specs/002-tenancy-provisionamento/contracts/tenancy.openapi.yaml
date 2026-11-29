@@ -112,8 +112,22 @@ paths:
                 run_id: { type: string, format: uuid, description: Para reprocess e rollback }
                 justification: { type: string, minLength: 10, maxLength: 500 }
       responses:
-        '202': { description: Ação aceita e registrada em ops_action_log }
+        '202':
+          description: Ação aceita e registrada em ops_action_log (a mesma Idempotency-Key devolve a mesma ação, com status duplicate)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [action_id, status]
+                properties:
+                  action_id: { type: string, format: uuid }
+                  status: { type: string, enum: [accepted, duplicate] }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/admin/tenancy/migration-runs:
     get:
       operationId: listMigrationRuns
@@ -157,7 +171,7 @@ components:
     IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, maxLength: 128 } }
   responses:
     Problem:
-      description: Erro (Problem Details). Códigos — tenancy.transition_not_allowed, tenancy.provisioning_in_progress, tenancy.migration_run_in_progress, tenancy.contract_rollback_forbidden, tenancy.tenant_not_found
+      description: Erro (Problem Details). Códigos — tenancy.transition_not_allowed, tenancy.provisioning_in_progress, tenancy.migration_run_in_progress, tenancy.contract_rollback_forbidden, tenancy.tenant_not_found, tenancy.contract_gate_blocked, tenancy.migration_run_not_found, tenancy.migration_rollback_not_latest, tenancy.operator_required, tenancy.justification_required, tenancy.justification_pii
       content:
         application/problem+json:
           schema: { $ref: '../../001-fundacao-plataforma/contracts/problem-details.schema.json' }

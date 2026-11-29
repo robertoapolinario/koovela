@@ -15,11 +15,11 @@ beforeAll(async () => {
   mysql = await startMysql();
   const admin = { host: mysql.getHost(), port: mysql.getPort(), user: 'root', password: 'test-root' };
   const a = connect(admin);
-  await provisionDomain(a, 'platform', 'koovela_platform', 'pw');
+  await provisionDomain(a, 'platform', 'svc_platform', 'pw');
   await a.destroy();
   const r = await migrateTarget(admin, { domain: 'platform', schema: schemaFor('platform'), dir: fileURLToPath(new URL('../../migrations/', import.meta.url)) });
   expect(r.error).toBeUndefined();
-  db = connect({ ...admin, user: 'koovela_platform', password: 'pw' }, schemaFor('platform')) as typeof db;
+  db = connect({ ...admin, user: 'svc_platform', password: 'pw' }, schemaFor('platform')) as typeof db;
   process.env.ALERTMANAGER_WEBHOOK_TOKEN = TOKEN;
 });
 afterAll(async () => {

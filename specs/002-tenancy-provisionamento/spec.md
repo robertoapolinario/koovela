@@ -74,7 +74,7 @@ Como desenvolvedor, quero escrever uma migração uma única vez e que o executo
 
 **Acceptance Scenarios**:
 
-1. **Given** uma migração nova de um domínio, **When** o executor roda, **Then** ela é aplicada em todos os schemas de tenant ativos e o registro de cada tenant passa a mostrar a nova versão daquele domínio.
+1. **Given** uma migração nova de um domínio, **When** o executor roda, **Then** ela é aplicada em todos os schemas de tenant em `ativo`, `migração_pendente`, `suspenso` e `arquivado`, e o registro de cada tenant passa a mostrar a nova versão daquele domínio.
 2. **Given** a migração aplicada sob carga, **When** a execução termina, **Then** nenhuma requisição falhou por causa dela (padrão expandir → migrar → contrair).
 3. **Given** um tenant em que a migração falha, **When** o executor continua, **Then** os demais tenants recebem a migração, o tenant com falha fica marcado como `migração_pendente` com o erro registrado, e um alerta é emitido.
 4. **Given** tenants marcados `migração_pendente`, **When** o SRE pede o reprocessamento, **Then** só esses tenants são reprocessados, e a migração é idempotente (aplicar duas vezes não muda o resultado).
@@ -150,7 +150,7 @@ Como desenvolvedor, quero que os espaços de dados globais (identidade, platafor
 
 1. **Given** um ambiente vazio, **When** o executor roda, **Then** cria os espaços globais `koovela_identity`, `koovela_platform` e o de projeções, na versão atual, antes de qualquer tenant.
 2. **Given** uma migração de um espaço global, **When** o executor roda, **Then** é aplicada uma única vez, com o mesmo registro de versão e o mesmo rollback dos tenants.
-3. **Given** código de domínio, **When** acessa um espaço global, **Then** só o domínio dono daquele espaço tem permissão de escrita.
+3. **Given** código de domínio, **When** acessa um espaço global, **Then** só o domínio dono de cada tabela tem permissão de escrita nela.
 
 ---
 
@@ -196,7 +196,7 @@ Formato: `REQ-TEN-NNN (origem: …)`.
 - **REQ-TEN-002** (origem: CONST 4.3 | edge case): O nome do schema DEVE derivar do identificador interno do tenant (UUIDv7), nunca do nome, do slug ou de qualquer dado do negócio.
 - **REQ-TEN-003** (origem: CONST 4.4 | CONST VII): Cada domínio DEVE ser dono exclusivo das próprias tabelas dentro do espaço do tenant; nenhum domínio lê ou escreve tabela de outro, e não há join entre domínios.
 - **REQ-TEN-004** (origem: CONST 5 | REQ-FND-028): Cada domínio DEVE acessar o banco com credencial própria, com permissão apenas sobre os próprios objetos, em todos os tenants. A concessão faz parte do provisionamento e da migração.
-- **REQ-TEN-005** (origem: C5 | CONST II): DEVEM existir os espaços globais `koovela_identity`, `koovela_platform` e um espaço de projeções entre tenants, criados e migrados pelo mesmo executor, cada um com domínio dono definido.
+- **REQ-TEN-005** (origem: C5 | CONST II): DEVEM existir os espaços globais `koovela_identity`, `koovela_platform` e um espaço de projeções entre tenants, criados e migrados pelo mesmo executor, com domínio dono definido para cada tabela (em `koovela_identity`, o `identity`; em `koovela_platform` e no de projeções, o dono do prefixo da tabela).
 
 **Registro de tenants**
 
@@ -219,7 +219,7 @@ Formato: `REQ-TEN-NNN (origem: …)`.
 - **REQ-TEN-031** (origem: CONST X): Toda migração DEVE ser versionada, reversível e idempotente, e seguir o padrão expandir → migrar → contrair. Migração sem passo de reversão DEVE ser rejeitada no PR.
 - **REQ-TEN-032** (origem: CONST X | DF 13): A aplicação de migrações a todos os schemas NÃO DEVE causar indisponibilidade.
 - **REQ-TEN-033** (origem: CONST X): A falha num tenant NÃO DEVE interromper os demais; o tenant com falha DEVE ficar `migração_pendente`, com o erro registrado, e ser reprocessável individualmente.
-- **REQ-TEN-034** (origem: CONST X | C3): O executor DEVE aplicar primeiro num grupo canário de tenants e só seguir para os demais se o canário passar; o tamanho do canário é configurável, com padrão de 5% dos tenants ativos (mínimo 1).
+- **REQ-TEN-034** (origem: CONST X | C3): O executor DEVE aplicar primeiro num grupo canário de tenants e só seguir para os demais se o canário passar; o tamanho do canário é configurável, com padrão de 5% dos tenants ativos (mínimo 1). O canário é escolhido entre os tenants `ativo`; o alvo da execução inclui também `migração_pendente`, `suspenso` e `arquivado`. Só `provisionando` e `falha_provisionamento` ficam fora, porque recebem a versão atual pela baseline.
 - **REQ-TEN-035** (origem: CONST X): Só uma execução de migração por ambiente DEVE rodar por vez.
 - **REQ-TEN-036** (origem: CONST X | edge case): O código DEVE funcionar com a versão atual e a anterior de cada domínio. A etapa de contrair só DEVE rodar quando 100% dos tenants estiverem na versão nova.
 - **REQ-TEN-037** (origem: CONST X | edge case): Um tenant com mais de uma versão de atraso em qualquer domínio DEVE ser suspenso automaticamente, com alerta crítico.
@@ -266,7 +266,7 @@ Formato: `REQ-TEN-NNN (origem: …)`.
 
 | Superfície | Tela | Código |
 |---|---|---|
-| Back-office | Provisionamento e migração de schema (DF 9.5) | Código do Figma registrado no plano |
+| Back-office | Provisionamento e migração de schema (DF 9.5) | G03 |
 
 A tela "Tenants" do back-office (DF 9.5) fica para a spec 021; aqui só a lista operacional, dentro da tela de provisionamento.
 
@@ -289,10 +289,12 @@ A tela "Tenants" do back-office (DF 9.5) fica para a spec 021; aqui só a lista 
 | `suspenso` | `arquivado` | Comando de arquivamento |
 | `arquivado` | `suspenso` | Comando explícito de reativação |
 
+Correspondência com o código (`data-model.md` §3): provisionando = `provisioning` · ativo = `active` · migração_pendente = `migration_pending` · suspenso = `suspended` · arquivado = `archived` · falha_provisionamento = `provisioning_failed`.
+
 **Regras:**
 
-- O espaço de dados nunca é apagado por esta spec (REQ-TEN-013).
-- Um tenant `arquivado` continua em backup e em migração.
+- O espaço de dados só é apagado pelo `purge` pedido pela spec 022, nas condições do REQ-TEN-013.
+- Tenants `suspenso` e `arquivado` continuam em backup e em migração.
 - Contrair só depois que 100% dos tenants estão na versão nova.
 - Uma execução de migração por ambiente, um provisionamento por tenant.
 
@@ -343,6 +345,7 @@ Nenhum perfil de tenant (Proprietário, Gerente, Recepção, Colaborador) nem o 
 | `tenancy.migration_run.started.v1` / `.completed.v1` / `.failed.v1` | Início e fim de execução |
 | `tenancy.tenant.migration_failed.v1` | Tenant vai para `migração_pendente` |
 | `tenancy.tenant.restored.v1` | Troca para o espaço restaurado |
+| `tenancy.tenant.purged.v1` | Espaço de dados eliminado pelo `purge` pedido pela spec 022 (REQ-TEN-013; forma da remoção na PEN-35) |
 
 Todos seguem a CONST IX (outbox, `tenant_id`, `correlation_id`, sem PII).
 
@@ -371,7 +374,7 @@ Todos seguem a CONST IX (outbox, `tenant_id`, `correlation_id`, sem PII).
 - **SC-004**: A suíte de isolamento passa em 100% das execuções do CI, e nenhum caso de dado de um tenant visto a partir de outro é registrado em produção (meta 0).
 - **SC-005**: O SRE responde "em que versão está cada tenant e quais falharam?" em menos de 1 minuto, pela tela do back-office, sem acessar o banco.
 - **SC-006**: Um único tenant é restaurado para um instante escolhido em até 4 horas, sem que outros tenants percebam.
-- **SC-007**: Nenhum espaço de dados de tenant é apagado por qualquer comando desta spec, verificado por teste.
+- **SC-007**: Nenhum espaço de dados de tenant é apagado por qualquer comando desta spec, exceto o `purge` pedido pela spec 022 nas condições do REQ-TEN-013, verificado por teste.
 
 ---
 
@@ -390,8 +393,9 @@ Todos seguem a CONST IX (outbox, `tenant_id`, `correlation_id`, sem PII).
 | Fronteira do tenant | ASSUMIDO: tenant = Cliente (DF 19). Um Cliente com vários negócios e filiais tem um único espaço de dados; negócios e filiais são linhas dentro dele (DF 4.1: "um Cliente pode ter mais de um negócio") |
 | **C3** / D44 (proposta) | Segue a decisão da spec 001: dois hosts, sem orquestrador; o executor roda como tarefa do deploy |
 | **C5** | Os espaços globais nascem aqui, vazios; o conteúdo vem nas specs 003 e 009 |
-| **C4** | Esta spec nunca apaga espaço de dados; eliminação fica para a spec 022 |
+| **C4** | Decidido (CONST, 2026-11-25): esta spec só apaga espaço de dados pelo `purge` do REQ-TEN-013, pedido pela 022; a decisão de eliminar é da 022 |
 | **PEN-20** | Decidida na spec 001 (proposta D44) |
+| **PEN-35** (aberta em 2026-11-27, não bloqueante para a 002) | Onde ficam os dados com guarda legal (pagamentos e notas, 5 anos) quando o `purge` do REQ-TEN-013 elimina o espaço `t_<hex32>`: (A) remoção em duas etapas, mantendo só as tabelas sob guarda em modo somente leitura até a última guarda vencer; ou (B) cada domínio move os próprios dados sob guarda para um armazenamento de retenção seu no passo `tenant_purge` da 022. ASSUMIDO até a decisão: a T090 não é implementada; nada mais nesta spec depende dela |
 
 ---
 

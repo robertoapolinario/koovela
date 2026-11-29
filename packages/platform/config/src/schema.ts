@@ -68,14 +68,55 @@ export const keys = {
   MYSQL_MIGRATOR_USER: {
     schema: z.string().optional(),
     group: 'database',
-    description: 'Usuário administrativo usado só pelo executor de migrações',
-    example: 'root',
+    description: 'Usuário do executor de migrações (koovela_migrator, com DDL só em t_*, r_*, o_* e koovela_*; spec 002)',
+    example: 'koovela_migrator',
   },
   MYSQL_MIGRATOR_PASSWORD: {
     schema: z.string().optional(),
     group: 'database',
     description: 'Senha do usuário de migrações',
     secret: true,
+  },
+  MIGRATION_PARALLELISM: {
+    schema: z.coerce.number().int().min(1).max(64).default(8),
+    group: 'database',
+    description: 'Schemas de tenant migrados em paralelo pelo executor (spec 002, R4)',
+    example: '8',
+  },
+  MIGRATION_TENANT_TIMEOUT_MS: {
+    schema: z.coerce.number().int().min(1000).default(300_000),
+    group: 'database',
+    description: 'Tempo limite da migração por tenant, em ms; ao estourar, o tenant fica migration_pending (spec 002)',
+    example: '300000',
+  },
+  MIGRATION_CANARY_PCT: {
+    schema: z.coerce.number().int().min(1).max(100).default(5),
+    group: 'database',
+    description: 'Percentual dos tenants ativos no grupo canário, mínimo de 1 tenant (REQ-TEN-034)',
+    example: '5',
+  },
+  MYSQL_ROOT_PASSWORD: {
+    schema: z.string().optional(),
+    group: 'database',
+    description: 'Senha root do MySQL, só no host de dados (restauração de um tenant: binlog e troca de tabelas; spec 002)',
+    secret: true,
+  },
+  RESTORE_TOOLS_IMAGE: {
+    schema: z.string().regex(/@sha256:[a-f0-9]{64}$/).optional(),
+    group: 'database',
+    description: 'Imagem restore-tools por digest (MySQL temporário com mysqlbinlog) para restaurar um tenant (spec 002, R10)',
+  },
+  RESTORE_MYSQL_CONTAINER: {
+    schema: z.string().regex(/^[a-z0-9][a-z0-9_.-]*$/).default('koovela-data-mysql-1'),
+    group: 'database',
+    description: 'Contêiner do MySQL principal no host de dados, alvo da restauração',
+    example: 'koovela-data-mysql-1',
+  },
+  TENANT_SCHEMA_LIMIT: {
+    schema: z.coerce.number().int().min(1).default(1000),
+    group: 'database',
+    description: 'Limite operacional de schemas de tenant por instância; alerta em 80% (REQ-TEN-053, R11)',
+    example: '1000',
   },
   RABBITMQ_URL: {
     schema: z.string().url(),
@@ -126,6 +167,28 @@ export const keys = {
     schema: z.string().min(24).optional(),
     group: 'observability',
     description: 'Token do webhook do Alertmanager para o registro de incidentes (core)',
+    secret: true,
+  },
+  CF_ACCESS_TEAM_DOMAIN: {
+    schema: z.string().regex(/^[a-z0-9-]+\.cloudflareaccess\.com$/).optional(),
+    group: 'edge',
+    description: 'Time do Cloudflare Access que assina o JWT da API de operação /v1/admin (spec 002, R12). Vazio só em local/test',
+    example: 'koovela.cloudflareaccess.com',
+  },
+  CF_ACCESS_ADMIN_AUD: {
+    schema: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    group: 'edge',
+    description: 'AUD da aplicação de operação no Cloudflare Access (política com MFA e grupo SRE; REQ-TEN-052)',
+  },
+  CF_ACCESS_SRE_GROUP: {
+    schema: z.string().min(1).optional(),
+    group: 'edge',
+    description: 'Grupo exigido na claim groups do JWT do Access, além da política da aplicação (opcional)',
+  },
+  TENANCY_SERVICE_TOKEN: {
+    schema: z.string().min(32).optional(),
+    group: 'process',
+    description: 'Credencial de serviço da API interna /v1/internal/tenancy (perfil SRE nesta spec; spec 002, R12). Sem ela, a API recusa tudo',
     secret: true,
   },
   CORS_ALLOWED_ORIGINS: {

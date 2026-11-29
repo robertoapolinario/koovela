@@ -83,3 +83,6 @@ coverage/
 *.tfstate*
 *.tfvars
 .claude/settings.local.json
+
+# fixtures temporárias dos testes do executor (infra/migrations)
+.fixtures-*/

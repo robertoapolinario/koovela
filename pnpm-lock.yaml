@@ -53,12 +53,18 @@ importers:
       '@koovela/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@koovela/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@koovela/ui-web':
         specifier: workspace:*
         version: link:../../packages/ui-web
       '@react-router/node':
         specifier: 7.18.7
         version: 7.18.7(react-router@7.18.7(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@5.9.3)
+      '@tanstack/react-query':
+        specifier: 5.108.4
+        version: 5.108.4(@types/react@19.3.3)(react@19.3.0)
       isbot:
         specifier: 5.2.4
         version: 5.2.4
@@ -330,6 +336,12 @@ importers:
       '@koovela/platform-config':
         specifier: workspace:*
         version: link:../../packages/platform/config
+      '@koovela/platform-outbox':
+        specifier: workspace:*
+        version: link:../../packages/platform/outbox
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenancy
       kysely:
         specifier: 0.29.9
         version: 0.29.9
@@ -408,7 +420,11 @@ importers:
         specifier: 3.0.1
         version: 3.0.1(ajv@8.20.0)
 
-  packages/platform/health: {}
+  packages/platform/health:
+    dependencies:
+      mysql2:
+        specifier: 3.24.6
+        version: 3.24.6(@types/node@24.19.4)
 
   packages/platform/logger:
     dependencies:
@@ -470,6 +486,9 @@ importers:
       '@koovela/platform-otel':
         specifier: workspace:*
         version: link:../otel
+      '@koovela/platform-tenant-context':
+        specifier: workspace:*
+        version: link:../tenant-context
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
@@ -513,6 +532,31 @@ importers:
       mysql2:
         specifier: 3.24.6
         version: 3.24.6(@types/node@24.19.4)
+
+  packages/platform/tenancy:
+    dependencies:
+      '@koovela/platform-config':
+        specifier: workspace:*
+        version: link:../config
+      '@koovela/platform-errors':
+        specifier: workspace:*
+        version: link:../errors
+      '@koovela/platform-tenant-context':
+        specifier: workspace:*
+        version: link:../tenant-context
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+      mysql2:
+        specifier: 3.24.6
+        version: 3.24.6(@types/node@24.19.4)
+    devDependencies:
+      '@koovela/platform-logger':
+        specifier: workspace:*
+        version: link:../logger
+      '@koovela/platform-outbox':
+        specifier: workspace:*
+        version: link:../outbox
 
   packages/platform/tenant-context: {}
 
@@ -562,6 +606,21 @@ importers:
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
+
+  packages/testing/isolation:
+    dependencies:
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../platform/tenancy
+      '@koovela/testing-tenants':
+        specifier: workspace:*
+        version: link:../tenants
+
+  packages/testing/tenants:
+    dependencies:
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../platform/tenancy
 
   packages/ui-native:
     dependencies:
@@ -660,6 +719,9 @@ importers:
       '@koovela/svc-platform':
         specifier: workspace:*
         version: link:../../services/platform
+      '@koovela/svc-tenancy':
+        specifier: workspace:*
+        version: link:../../services/tenancy
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -741,9 +803,6 @@ importers:
       ioredis:
         specifier: 6.1.0
         version: 6.1.0
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -804,6 +863,76 @@ importers:
         specifier: 3.24.6
         version: 3.24.6(@types/node@24.19.4)
 
+  services/tenancy:
+    dependencies:
+      '@koovela/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@koovela/migrations':
+        specifier: workspace:*
+        version: link:../../infra/migrations
+      '@koovela/platform-config':
+        specifier: workspace:*
+        version: link:../../packages/platform/config
+      '@koovela/platform-errors':
+        specifier: workspace:*
+        version: link:../../packages/platform/errors
+      '@koovela/platform-outbox':
+        specifier: workspace:*
+        version: link:../../packages/platform/outbox
+      '@koovela/platform-runtime':
+        specifier: workspace:*
+        version: link:../../packages/platform/runtime
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenancy
+      '@koovela/platform-tenant-context':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenant-context
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      fastify:
+        specifier: 5.12.8
+        version: 5.12.8
+      fastify-plugin:
+        specifier: 6.0.1
+        version: 6.0.1
+      ioredis:
+        specifier: 6.1.0
+        version: 6.1.0
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@koovela/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@koovela/testing-isolation':
+        specifier: workspace:*
+        version: link:../../packages/testing/isolation
+      '@koovela/testing-tenants':
+        specifier: workspace:*
+        version: link:../../packages/testing/tenants
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: 3.0.1
+        version: 3.0.1(ajv@8.20.0)
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+      testcontainers:
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+
   tools/arch-check:
     devDependencies:
       dependency-cruiser:
@@ -841,9 +970,15 @@ importers:
       '@koovela/svc-platform':
         specifier: workspace:*
         version: link:../../services/platform
+      '@koovela/svc-tenancy':
+        specifier: workspace:*
+        version: link:../../services/tenancy
       '@koovela/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+      '@koovela/testing-tenants':
+        specifier: workspace:*
+        version: link:../../packages/testing/tenants
       kysely:
         specifier: 0.29.9
         version: 0.29.9

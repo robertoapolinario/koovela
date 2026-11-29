@@ -22,11 +22,19 @@ services:
       - --binlog-expire-logs-seconds=3024000 # 35 dias (REQ-FND-053)
       - --innodb-buffer-pool-size=3G
       - --require-secure-transport=ON
+      # Caches de tabela para 1.000 tenants por instância (research R11). Ponto de partida:
+      # o teste de carga com 1.000 tenants sintéticos (T086) confirma ou ajusta.
+      - --table-open-cache=8000
+      - --table-definition-cache=20000
+      - --innodb-open-files=20000
+      - --open-files-limit=65535
     environment:
       MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
-    secrets: [mysql_root_password]
+      KOOVELA_MIGRATOR_PASSWORD_FILE: /run/secrets/mysql_migrator_password
+    secrets: [mysql_root_password, mysql_migrator_password]
+    ulimits: { nofile: { soft: 65535, hard: 65535 } }
     ports: ['${PRIVATE_IP:?}:3306:3306']
-    volumes: ['/srv/koovela/mysql:/var/lib/mysql', '/srv/koovela/binlog-ship:/binlog-ship']
+    volumes: ['/srv/koovela/mysql:/var/lib/mysql', '/srv/koovela/binlog-ship:/binlog-ship', './mysql-init:/docker-entrypoint-initdb.d:ro']
     healthcheck: { test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '--silent'], interval: 10s, timeout: 3s, retries: 10 }
     deploy: { resources: { limits: { memory: 4g } } }
 
@@ -131,6 +139,7 @@ services:
 
 secrets:
   mysql_root_password: { file: /etc/koovela/secrets/mysql_root_password }
+  mysql_migrator_password: { file: /etc/koovela/secrets/mysql_migrator_password }
   redis_password: { file: /etc/koovela/secrets/redis_password }
   rabbitmq_password: { file: /etc/koovela/secrets/rabbitmq_password }
   grafana_admin_password: { file: /etc/koovela/secrets/grafana_admin_password }

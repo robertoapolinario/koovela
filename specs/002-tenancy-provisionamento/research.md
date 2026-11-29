@@ -8,13 +8,13 @@ Base técnica herdada da spec 001 (Node 24, TypeScript strict, Fastify, Kysely, 
 
 ## R1. Nome do schema e espaços globais
 
-- **Decisão**: schema de tenant `t_<uuidv7 sem hífens>` (34 caracteres, dentro do limite de 64 do MySQL), derivado só do `tenant_id` (REQ-TEN-002). Espaços globais: `koovela_platform` (dono: `tenancy`), `koovela_identity` (dono: `identity`, conteúdo na 003) e `koovela_projections` (dono por tabela: cada projeção tem um domínio dono; `consumer_appointments_index` será de `scheduling`).
+- **Decisão**: schema de tenant `t_<uuidv7 sem hífens>` (34 caracteres, dentro do limite de 64 do MySQL), derivado só do `tenant_id` (REQ-TEN-002). Espaços globais: `koovela_platform` (compartilhado por prefixo de tabela: `tenancy_*` desta spec, `platform_*` da 001 e os das specs seguintes), `koovela_identity` (dono: `identity`, conteúdo na 003) e `koovela_projections` (dono por tabela: cada projeção tem um domínio dono; `consumer_appointments_index` será de `scheduling`).
 - **Por quê**: nome estável, sem dado do negócio, sem caractere inválido, e o prefixo `t_` permite grants e filtros por padrão.
 - **Alternativas**: nome pelo slug (muda e vaza dado do negócio); número sequencial (expõe contagem, CONST 4.3).
 
 ## R2. Dono das tabelas dentro do schema do tenant
 
-- **Decisão**: toda tabela leva o prefixo do domínio dono (`catalog_service`, `scheduling_appointment`, …). O executor rejeita migração de um domínio que crie, altere ou leia tabela de outro prefixo (verificação estática do SQL gerado + teste).
+- **Decisão**: toda tabela, em todo schema compartilhado (o do tenant, `koovela_platform` e `koovela_projections`), leva o prefixo do domínio dono (`catalog_service`, `scheduling_appointment`, …). O executor rejeita migração de um domínio que crie, altere ou leia tabela de outro prefixo (verificação estática do SQL gerado + teste).
 - **Por quê**: REQ-TEN-003 com um schema compartilhado (decisão do clarify); torna a propriedade visível e verificável.
 - **Alternativas**: schema por domínio (rejeitado no clarify por causa do `[C3]`).
 
@@ -32,7 +32,7 @@ Base técnica herdada da spec 001 (Node 24, TypeScript strict, Fastify, Kysely, 
 
 - **Decisão**: um pacote único `@koovela/migrator` em `infra/migrations`, com CLI (`pnpm koovela migrate …`) e API interna para o domínio `tenancy`.
   - Migrações em `services/<domínio>/migrations/NNNN_<nome>.ts`, cada uma com `phase` (`expand` | `migrate` | `contract`), `up`, `down` e `checksum`. PR sem `down` falha (REQ-TEN-031).
-  - Por schema, a tabela `_migrations` (domínio, versão, fase, checksum, aplicada em). No `koovela_platform`, `tenant_domain_version` (registro consultado pela tela e pelo gating).
+  - Por schema, a tabela `_migrations` (domínio, versão, fase, checksum, aplicada em). No `koovela_platform`, `tenancy_tenant_domain_version` (registro consultado pela tela e pelo gating).
   - Execução: trava global por ambiente (`GET_LOCK('koovela:migration:<env>')` + linha `migration_run` em andamento, REQ-TEN-035); canário (5%, mínimo 1, REQ-TEN-034) e depois o resto, em paralelo de 8 tenants; tempo limite por tenant de 5 minutos; falha → `migração_pendente`, segue para o próximo (REQ-TEN-033); reprocessamento só dos pendentes.
   - DDL sem indisponibilidade: o executor só aceita `ALGORITHM=INSTANT` ou `INPLACE, LOCK=NONE` na fase `expand`/`contract`; cópia de dados vai para a fase `migrate`, em lotes. `contract` só roda com 100% dos tenants na versão nova (REQ-TEN-036); `down` de uma `contract` já aplicada é recusado (edge case).
   - Ordem de aplicação em cada release: globais → canário → demais tenants → troca de versão dos processos (passo do deploy da spec 001).
@@ -89,4 +89,4 @@ Base técnica herdada da spec 001 (Node 24, TypeScript strict, Fastify, Kysely, 
 ## R12. Contratos e tela
 
 - **Decisão**: API interna do domínio `tenancy` em `/v1/internal/tenancy/*` (só chamada por serviços, com credencial de serviço, nunca pela borda pública) e API de operação em `/v1/admin/tenancy/*` para o back-office. Até a 003, o gateway aceita a API de operação só com o JWT do Cloudflare Access válido (`Cf-Access-Jwt-Assertion`) de membro do grupo SRE (REQ-TEN-052). Tela: **G03 · Provisionamento e migração de schema** (Figma, página "05 · Back-office Gestão + BI"), no item de menu "Schemas" do `admin-web`.
-- **Registro de ações** (REQ-TEN-051): `koovela_platform.ops_action_log`, só `INSERT`/`SELECT`, migrado sem perda para a trilha da spec 004.
+- **Registro de ações** (REQ-TEN-051): `koovela_platform.tenancy_ops_action_log`, só `INSERT`/`SELECT`, migrado sem perda para a trilha da spec 004.

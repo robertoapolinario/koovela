@@ -46,7 +46,8 @@ services:
     <<: *app
     image: ${IMAGE_GATEWAY:?}
     environment: { KOOVELA_PROCESS: gateway, KOOVELA_DOMAINS: '' }
-    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_gateway]
+    # tenancy_service_token: o gateway repassa /v1/admin/tenancy ao core depois do Cloudflare Access (spec 002)
+    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_gateway, tenancy_service_token]
     deploy: { resources: { limits: { memory: 512m, cpus: '0.5' } } }
 
   core:
@@ -54,15 +55,28 @@ services:
     image: ${IMAGE_CORE:?}
     environment: { KOOVELA_PROCESS: core, KOOVELA_DOMAINS: '${CORE_DOMAINS:-platform}' }
     ports: ['${PRIVATE_IP:?}:8081:8080'] # só VCN: webhook do Alertmanager (incidentes, T130)
-    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_platform, alertmanager_webhook_token]
+    # tenancy (spec 002): credencial do domínio e token da API interna /v1/internal/tenancy
+    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_platform, alertmanager_webhook_token, mysql_password_tenancy, tenancy_service_token]
     deploy: { resources: { limits: { memory: 1536m, cpus: '1.0' } } }
 
   workers:
     <<: *app
     image: ${IMAGE_WORKERS:?}
     environment: { KOOVELA_PROCESS: workers, KOOVELA_DOMAINS: '${WORKER_DOMAINS:-platform}' }
-    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_platform]
+    # tenancy (spec 002): o job de provisionamento usa a credencial do executor (koovela_migrator)
+    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_platform, mysql_password_tenancy, mysql_migrator_password]
     deploy: { resources: { limits: { memory: 1024m, cpus: '0.5' } } }
+
+  # Executor de migrações (spec 002, T049): tarefa pontual do koovela-deploy, antes da troca de
+  # versão dos processos. Não sobe com os processos (perfil tasks).
+  migrate:
+    <<: *app
+    image: ${IMAGE_MIGRATE:?}
+    profiles: [tasks]
+    restart: 'no'
+    environment: { KOOVELA_PROCESS: migrate, KOOVELA_DOMAINS: '' }
+    secrets: [sentry_dsn, mysql_migrator_password, mysql_password_tenancy]
+    deploy: { resources: { limits: { memory: 768m, cpus: '1.0' } } }
 
   consumer-web:
     <<: *app
@@ -100,6 +114,9 @@ secrets:
   sentry_dsn: { file: /etc/koovela/secrets/sentry_dsn }
   mysql_password_gateway: { file: /etc/koovela/secrets/mysql_password_gateway }
   mysql_password_platform: { file: /etc/koovela/secrets/mysql_password_platform }
+  mysql_migrator_password: { file: /etc/koovela/secrets/mysql_migrator_password }
+  mysql_password_tenancy: { file: /etc/koovela/secrets/mysql_password_tenancy }
+  tenancy_service_token: { file: /etc/koovela/secrets/tenancy_service_token }
   alertmanager_webhook_token: { file: /etc/koovela/secrets/alertmanager_webhook_token }
 
 networks:

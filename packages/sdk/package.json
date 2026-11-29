@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./zod": "./src/generated/zod/gateway.ts"
+    "./zod": "./src/generated/zod/gateway.ts",
+    "./tenancy-admin": "./src/generated/tenancy/admin-client.ts",
+    "./zod/tenancy": "./src/generated/tenancy/zod.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

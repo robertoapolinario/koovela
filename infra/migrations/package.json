@@ -3,17 +3,32 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "bin": { "koovela-migrate": "./src/cli.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./bundled": "./src/manifest.generated.ts"
+  },
+  "bin": {
+    "koovela-migrate": "./src/cli.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "migrate": "node src/cli.ts",
-    "test:integration": "vitest run --config ../../vitest.integration.config.ts infra/migrations"
+    "test:integration": "vitest run --config ../../vitest.integration.config.ts infra/migrations",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
+    "baseline": "node src/baseline-cli.ts",
+    "baseline:check": "node src/baseline-cli.ts --check",
+    "manifest": "node src/manifest-cli.ts",
+    "manifest:check": "node src/manifest-cli.ts --check"
   },
   "dependencies": {
     "@koovela/platform-config": "workspace:*",
     "kysely": "0.29.9",
-    "mysql2": "3.24.6"
+    "mysql2": "3.24.6",
+    "@koovela/platform-outbox": "workspace:*",
+    "@koovela/platform-tenancy": "workspace:*"
   },
-  "devDependencies": { "@koovela/testing": "workspace:*" }
+  "devDependencies": {
+    "@koovela/testing": "workspace:*"
+  }
 }
