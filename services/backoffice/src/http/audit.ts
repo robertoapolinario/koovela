@@ -1,10 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '@koovela/platform-errors';
-import { newId } from '@koovela/platform-outbox';
-import { CORRELATION_HEADER } from '@koovela/platform-otel';
-import { trustedActor, trustedRoles, trustedTenant } from '@koovela/platform-tenancy';
-import type { AuditFilters, AuditPage, QueryView, SearchOutcome, Viewer, ViewerProfile } from '../audit/search.ts';
+import type { AuditFilters, AuditPage, QueryView, SearchOutcome, Viewer } from '../audit/search.ts';
+import { adminViewer, ownerViewer } from './viewer.ts';
 import { parseWith, problemHandler } from './problem.ts';
 
 /**
@@ -49,32 +47,11 @@ const tenantQuery = z.strictObject({
 });
 const exportBody = z.strictObject({ from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }), filters: adminQuery.omit({ from: true, to: true, cursor: true }).optional(), justification: z.string().min(10).max(500) });
 const dpoBody = z.strictObject({ account_id: uuid, hours: z.number().int().min(1).max(72), justification: z.string().min(10).max(500) });
-const PROFILES: readonly ViewerProfile[] = ['sre', 'finance_ops', 'support', 'growth'];
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function auditRoutes(app: FastifyInstance, opts: { readonly service: AuditService; readonly gatewayToken: () => string | undefined }): Promise<void> {
   problemHandler(app);
-  const meta = (req: FastifyRequest) => {
-    const requestId = UUID.test(req.id) ? req.id : newId();
-    const corr = req.headers[CORRELATION_HEADER];
-    const ip = req.headers['x-koovela-client-ip'];
-    return { requestId, correlationId: typeof corr === 'string' && UUID.test(corr) ? corr : requestId, ip: typeof ip === 'string' ? ip.slice(0, 45) : req.ip };
-  };
-  const admin = (req: FastifyRequest): Viewer => {
-    const a = trustedActor(req.headers, opts.gatewayToken());
-    if (!a || a.kind !== 'platform_admin') throw new AppError('identity.token_invalid', 401);
-    const roles = trustedRoles(req.headers, opts.gatewayToken());
-    const profile = PROFILES.find((p) => roles.includes(p));
-    if (!profile) throw new AppError('authz.forbidden', 403);
-    return { accountId: a.subject_id, profile, ...meta(req) };
-  };
-  const owner = (req: FastifyRequest): Viewer => {
-    const a = trustedActor(req.headers, opts.gatewayToken());
-    if (!a || a.kind !== 'staff') throw new AppError('identity.token_invalid', 401);
-    const tenantId = trustedTenant(req.headers, opts.gatewayToken()) ?? a.tenant_id;
-    if (!tenantId || !trustedRoles(req.headers, opts.gatewayToken()).includes('owner')) throw new AppError('authz.forbidden', 403);
-    return { accountId: a.subject_id, profile: 'owner', tenantId, ...meta(req) };
-  };
+  const admin = (req: FastifyRequest) => adminViewer(req, opts.gatewayToken());
+  const owner = (req: FastifyRequest) => ownerViewer(req, opts.gatewayToken());
   const filtersOf = (q: z.infer<typeof adminQuery>): AuditFilters => {
     const { cursor: _c, ...f } = q;
     return f;

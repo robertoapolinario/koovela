@@ -180,3 +180,7 @@ a { color: var(--color-text-brand); }
 .kv-action[data-result='denied'] { background: var(--color-feedback-error-bg); }
 .kv-row { display: flex; align-items: center; gap: var(--space-3); }
 .kv-check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--size-touch-target); font: var(--font-body); }
+/* G09 · Feature flags (spec 004; Figma 18:1236). */
+.kv-rollout { display: inline-flex; align-items: center; gap: var(--space-2); }
+.kv-rollout-bar { display: inline-block; width: 64px; height: 6px; border-radius: var(--radius-pill); background: var(--color-surface-muted); overflow: hidden; }
+.kv-rollout-bar > span { display: block; height: 100%; background: var(--color-surface-brand); }

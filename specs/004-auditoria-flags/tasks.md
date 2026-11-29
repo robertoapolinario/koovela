@@ -214,8 +214,9 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T050 [P] [US5] Teste de contrato de `listFlags`, `changeFlag`, `revertFlag` e `evaluateFlagsForClient` em `services/backoffice/src/http/flags.contract.test.ts`.
-- [ ] T051 [P] [US5] Teste de integração em `services/backoffice/src/flags/change.int.test.ts`:
+- [X] T050 [P] [US5] Teste de contrato de `listFlags`, `changeFlag`, `revertFlag` e `evaluateFlagsForClient` em `services/backoffice/src/http/flags.contract.test.ts`.
+  - Nota: `evaluateFlagsForClient` é da borda e tem teste próprio (`services/gateway/src/plugins/flags.test.ts`); aqui entram `listFlags`, `listFlagVersions` (acrescentada), `changeFlag` e `revertFlag`.
+- [X] T051 [P] [US5] Teste de integração em `services/backoffice/src/flags/change.int.test.ts`:
   - perfil diferente de SRE → 403 (REQ-FLG-007);
   - produção sem justificativa ou sem reautenticação recente → recusado;
   - `dry_run` devolve os tenants afetados (REQ-FLG-008);
@@ -225,10 +226,12 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 
 ### Implementation for User Story 5
 
-- [ ] T052 [US5] Implementar a mudança e a reversão em `services/backoffice/src/flags/change.ts` (`data-model.md` `backoffice_feature_flag.version` para a concorrência otimista, `backoffice_feature_flag_version.config` e `backoffice_feature_flag_version.reverted_from`): versões imutáveis, contagem de tenants afetados, `audit.record()` com `details` antes e depois, e evento `backoffice.feature_flag.changed.v1`. Acionar o interruptor gera uma anotação no Grafana.
-- [ ] T053 [US5] Implementar as rotas `/v1/admin/flags*` em `services/backoffice/src/http/flags.ts`, com as ações `feature_flag.read` e `feature_flag.change` da matriz (a segunda com `sensitive: true` e `justification_required`).
-- [ ] T054 [P] [US5] Implementar a tela G09 (Feature flags) em `apps/admin-web/app/routes/flags.tsx`: lista com tipo, estado por ambiente, regras, tenants afetados, responsável, data de remoção e último uso; edição com prévia, justificativa e reautenticação; histórico e reverter (REQ-FLG-011).
-- [ ] T055 [P] [US5] Teste E2E em `apps/admin-web/e2e/flags.spec.ts`: criar, alterar, reverter e acionar o interruptor, com axe.
+- [X] T052 [US5] Implementar a mudança e a reversão em `services/backoffice/src/flags/change.ts` (`data-model.md` `backoffice_feature_flag.version` para a concorrência otimista, `backoffice_feature_flag_version.config` e `backoffice_feature_flag_version.reverted_from`): versões imutáveis, contagem de tenants afetados, `audit.record()` com `details` antes e depois, e evento `backoffice.feature_flag.changed.v1`. Acionar o interruptor gera uma anotação no Grafana.
+  - Nota: a prévia de afetados usa uma projeção de tenants do próprio `backoffice` (`backoffice_tenant_projection`, migração 0002), alimentada pelos eventos `tenancy.tenant.*.v1`, sem ler tabela do `tenancy`; a vertical chega com a 005. A anotação no Grafana ao acionar o interruptor sai pela métrica `flags_kill_switch_triggered_total` (painel T061).
+- [X] T053 [US5] Implementar as rotas `/v1/admin/flags*` em `services/backoffice/src/http/flags.ts`, com as ações `feature_flag.read` e `feature_flag.change` da matriz (a segunda com `sensitive: true` e `justification_required`).
+- [X] T054 [P] [US5] Implementar a tela G09 (Feature flags) em `apps/admin-web/app/routes/flags.tsx`: lista com tipo, estado por ambiente, regras, tenants afetados, responsável, data de remoção e último uso; edição com prévia, justificativa e reautenticação; histórico e reverter (REQ-FLG-011).
+  - Nota: `apps/admin-web/app/routes/flags.tsx`. O "Nova flag" do protótipo virou orientação: flags nascem no `flags.yaml` (research R9). O segundo fator recente é pedido pela borda (`sensitive`).
+- [X] T055 [P] [US5] Teste E2E em `apps/admin-web/e2e/flags.spec.ts`: criar, alterar, reverter e acionar o interruptor, com axe.
 
 **Checkpoint**: mudança de flag controlada, auditada e reversível.
 

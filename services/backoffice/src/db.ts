@@ -86,6 +86,7 @@ export interface BackofficeDb {
     reverted_from: number | null;
     created_at: Generated<Date>;
   };
+  backoffice_tenant_projection: { tenant_id: Buffer; state: string; vertical: string | null; updated_at: Date };
   backoffice_outbox: {
     event_id: string;
     event_type: string;

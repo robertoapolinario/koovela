@@ -11,6 +11,8 @@ import { listQueries, queryPage, searchAudit } from './audit/search.ts';
 import { downloadExport, requestExport, type ExportStore } from './audit/export.ts';
 import { grantDpoAccess } from './audit/dpo.ts';
 import { auditRoutes } from './http/audit.ts';
+import { flagsRoutes } from './http/flags.ts';
+import { changeFlag, listFlags, listVersions, revertFlag } from './flags/change.ts';
 import { cryptoFor, type BackofficeCrypto } from './crypto.ts';
 import type { SealWriter } from './audit/seal-writer.ts';
 import { registerSealGauge } from './metrics.ts';
@@ -66,6 +68,18 @@ export const backofficePlugin = fp(
         download: (v, id) => downloadExport({ db: opts.db, store, crypto }, v, id),
         seals: (from, to) => listSeals(opts.db, from, to),
         grantDpo: (v, i) => grantDpoAccess(opts.db, v, i),
+      },
+    });
+    // US5 (T053): G09 — mudança controlada, histórico e reversão das flags.
+    const flagStore = snapshots ?? { write: async () => undefined };
+    const changeDeps = { db: opts.db, snapshots: flagStore, koovelaEnv: environment };
+    await app.register(flagsRoutes, {
+      gatewayToken,
+      service: {
+        list: () => listFlags(opts.db),
+        versions: (k) => listVersions(opts.db, k),
+        change: (v, i) => changeFlag(changeDeps, v, i),
+        revert: (v, i) => revertFlag(changeDeps, v, i),
       },
     });
   },

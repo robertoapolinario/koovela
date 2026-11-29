@@ -3,6 +3,7 @@ import { DOMAIN as name } from './domain.ts';
 import { backofficePlugin as plugin } from './plugin.ts';
 import type { Kysely } from 'kysely';
 import { auditIngestConsumer } from './audit/ingest.ts';
+import { tenantProjectionConsumer } from './flags/tenants.ts';
 import { sealPending } from './audit/verify.ts';
 import type { BackofficeDb } from './db.ts';
 import { environmentFromConfig, exportStoreFromConfig, maxSyncDaysFromConfig, sealWriterFromConfig } from './wiring.ts';
@@ -22,7 +23,7 @@ export const domainModule: DomainModule = {
   plugin,
   hasOutbox: true,
   // Único escritor da trilha central (T017).
-  consumers: [auditIngestConsumer()],
+  consumers: [auditIngestConsumer(), tenantProjectionConsumer()],
   // Verificação diária e selo (T025/T026): a cada hora sela o dia anterior e tenta de novo os pendentes.
   jobs: [
     {

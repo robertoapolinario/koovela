@@ -16,7 +16,7 @@ afterAll(async () => env?.stop());
 describe('sincronização da definição', () => {
   it('flag nova: release desligada; interruptor no valor seguro; snapshot publicado', async () => {
     const r = await syncDefinitions(env.db, snapshots, 'production');
-    expect(r.added.sort()).toEqual(['payments.checkout_kill', 'platform.example_banner']);
+    expect(r.added.sort()).toEqual(['discovery.home_tab', 'payments.checkout_kill', 'platform.example_banner']);
     const s = written.at(-1) as FlagSnapshot;
     expect(s.flags['platform.example_banner']).toMatchObject({ type: 'release', client: true, state: 'active', config: { default: false } });
     expect(s.flags['payments.checkout_kill']).toMatchObject({ type: 'kill_switch', config: { default: true } });
