@@ -50,7 +50,8 @@ describe('contexto de autorização', () => {
       ]),
     );
     expect(ctx.roles).toHaveLength(2);
-    expect((await authzContextOf(env.db, actor(s.account))).roles).toEqual([]);
+    // Sem tenant ativo: só o papel técnico `staff_no_tenant` (correção de 2026-11-29, REQ-IDN-083).
+    expect((await authzContextOf(env.db, actor(s.account))).roles).toEqual([{ role: 'staff_no_tenant' }]);
   });
 
   it('consumidor tem só o papel consumer', async () => {

@@ -1,5 +1,9 @@
 /** Tipos da matriz de permissões (packages/contracts/rbac/permissions.schema.json). */
-export const ROLES = ['consumer', 'professional', 'receptionist', 'manager', 'owner', 'support', 'finance_ops', 'growth', 'sre'] as const;
+/**
+ * `staff_no_tenant` (correção de 2026-11-29, REQ-IDN-083): papel técnico da conta de equipe sem tenant
+ * ativo; só as próprias sessões, a troca de tenant e o onboarding da 005. Não é papel de tenant nem da Gestão.
+ */
+export const ROLES = ['consumer', 'professional', 'receptionist', 'manager', 'owner', 'support', 'finance_ops', 'growth', 'sre', 'staff_no_tenant'] as const;
 export type Role = (typeof ROLES)[number];
 export type TenantRole = 'professional' | 'receptionist' | 'manager' | 'owner';
 export type PlatformRole = 'support' | 'finance_ops' | 'growth' | 'sre';

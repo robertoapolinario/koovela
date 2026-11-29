@@ -17,7 +17,7 @@ export default function Entrar() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const finish = useFinish(setStep);
+  const finish = useFinish(setStep, '/', '/onboarding/o01');
   if (step) return <StepView step={step} setStep={setStep} surface="tenant_web" logo={logo} code="W05-staff" />;
 
   async function submit(e: React.FormEvent) {
@@ -46,6 +46,9 @@ export default function Entrar() {
           {t('staff.login.passkey')}
         </Button>
         <p className="kv-auth-terms">{t('staff.login.forgot')}</p>
+        <p className="kv-auth-terms">
+          {t('staff.signup.no_account')} <a href="/criar-conta">{t('staff.signup.title')}</a>
+        </p>
       </form>
     </AuthCard>
   );

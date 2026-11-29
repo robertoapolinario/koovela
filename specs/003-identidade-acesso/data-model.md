@@ -92,6 +92,10 @@ Limites de pedido em Redis: `otp:rl:phone:{hmac}`, `otp:rl:ip:{ip}`, `otp:rl:pre
 
 `invitation_id`, `tenant_id`, `email` 🔒 🔎, `role`, `branch_scope`, `invited_by`, `token_hash`, `expires_at` (+7 dias), `state` (`pending` → `accepted` \| `expired` \| `revoked`), `accepted_by_person_id`, `accepted_at`.
 
+### `staff_signup` (correção de 2026-11-29; REQ-IDN-082)
+
+Cadastro de conta de equipe pela própria pessoa, antes da confirmação do e-mail: `signup_id` PK, `email` 🔒, `email_hmac` 🔎, `display_name` 🔒, `password_hash` (argon2id), `token_hash` (SHA-256 do link), `expires_at` (+7 dias, como o convite), `state` (`pending` → `confirmed` \| `expired`), `created_at`, `confirmed_at`. Um pedido novo do mesmo e-mail substitui o pendente. Na confirmação nascem `person` e `staff_account` (`kind = tenant_staff`, `state = active`, `email_verified_at` = agora) na mesma transação, com o desafio de cadastro do segundo fator. Pendentes vencidos são apagados pela retenção (T090).
+
 ### `platform_admin_profile`
 
 `account_id` (PK, FK `staff_account` com `kind=platform_admin`), `profile` (`support` \| `finance_ops` \| `growth` \| `sre`), `support_level` (`n1` \| `n2`, só Suporte), `created_by`, `state`.

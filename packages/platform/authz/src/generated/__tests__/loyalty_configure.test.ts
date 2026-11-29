@@ -33,4 +33,7 @@ describe("loyalty.configure (branch)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("loyalty.configure", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("loyalty.configure", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

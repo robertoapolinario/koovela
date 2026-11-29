@@ -30,4 +30,7 @@ describe("internal.backoffice.audit_verify (internal)", () => {
   it("sre (internal) — nenhum papel", () => {
     expect(decide("internal.backoffice.audit_verify", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (internal) — nenhum papel", () => {
+    expect(decide("internal.backoffice.audit_verify", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('forbidden');
+  });
 });

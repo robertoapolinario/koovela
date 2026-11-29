@@ -33,4 +33,7 @@ describe("catalog.service.manage (branch)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("catalog.service.manage", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("catalog.service.manage", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

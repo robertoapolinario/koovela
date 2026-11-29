@@ -57,4 +57,10 @@ describe("self.sessions.list (self)", () => {
   it("sre (allow_scoped) — fora do escopo", () => {
     expect(decide("self.sessions.list", {"role":"sre","granted":false,"support":false,"inScope":false})).toBe('forbidden');
   });
+  it("staff_no_tenant (allow_scoped) — dentro do escopo", () => {
+    expect(decide("self.sessions.list", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('allow');
+  });
+  it("staff_no_tenant (allow_scoped) — fora do escopo", () => {
+    expect(decide("self.sessions.list", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":false})).toBe('forbidden');
+  });
 });

@@ -7,7 +7,7 @@ import type { AcceptResult } from '../team/invitations.ts';
 import type { MemberPatch, TeamView } from '../team/memberships.ts';
 import { authResult } from './auth.ts';
 import { parseWith, problemHandler } from './problem.ts';
-import { auditOf } from './audit-context.ts';
+import { auditOf, clientIp } from './audit-context.ts';
 import type { IdentityAudit } from '../audit.ts';
 
 /**
@@ -34,6 +34,9 @@ export interface StaffService {
   removeMember(actor: ActorContext & { tenant_id: string }, membershipId: string, audit?: IdentityAudit): Promise<void>;
   revokeMemberSessions(tenantId: string, membershipId: string, audit?: IdentityAudit): Promise<void>;
   accept(token: string, i: { displayName?: string | undefined; password?: string | undefined; surface?: 'tenant_web' | 'pro_app' | undefined }): Promise<AcceptResult>;
+  /** Correção de 2026-11-29 (T098; REQ-IDN-082): cadastro pela própria pessoa e confirmação do e-mail. */
+  signup?(i: { email: string; displayName: string; password: string; ip: string; turnstileToken?: string | undefined }): Promise<void>;
+  confirmSignup?(token: string, surface?: 'tenant_web' | 'pro_app' | undefined): Promise<{ mfa_challenge_id: string }>;
 }
 
 const uuid = z.uuid();
@@ -51,6 +54,8 @@ const b = {
   switch: z.strictObject({ tenant_id: uuid }),
   invite: z.strictObject({ email: z.string().max(254), role, branch_ids: z.array(uuid).max(200).optional() }),
   update: z.strictObject({ role: role.optional(), branch_ids: z.array(uuid).max(200).optional(), grants: grants.optional() }),
+  signup: z.strictObject({ email: z.string().max(254), display_name: z.string().trim().min(1).max(120), password: z.string().max(128), turnstile_token: z.string().max(2048).optional() }),
+  signupConfirm: z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{20,128}$/), surface: z.enum(['tenant_web', 'pro_app']).optional() }),
   accept: z.strictObject({ display_name: z.string().max(120).optional(), password: z.string().max(128).optional(), surface: z.enum(['tenant_web', 'pro_app']).optional() }).optional(),
 };
 
@@ -141,6 +146,18 @@ export async function staffRoutes(app: FastifyInstance, opts: { readonly service
     const owner = inTenant(req);
     await opts.service.revokeMemberSessions(owner.tenant_id, req.params.membership_id, auditOf(req, owner, 'owner'));
     return reply.status(204).send();
+  });
+  app.post('/v1/auth/staff/signup', async (req, reply) => {
+    if (!opts.service.signup) throw new AppError('platform.not_found', 404);
+    const i = parseWith(b.signup, req.body, '/body');
+    await opts.service.signup({ email: i.email, displayName: i.display_name, password: i.password, ip: clientIp(req), turnstileToken: i.turnstile_token });
+    return reply.status(202).headers(noStore).send();
+  });
+  app.post('/v1/auth/staff/signup/confirm', async (req, reply) => {
+    if (!opts.service.confirmSignup) throw new AppError('platform.not_found', 404);
+    const i = parseWith(b.signupConfirm, req.body, '/body');
+    void reply.headers(noStore);
+    return opts.service.confirmSignup(i.token, i.surface);
   });
   app.post<{ Params: { token: string } }>('/v1/invitations/:token/accept', async (req, reply) => {
     const i = parseWith(b.accept, req.body ?? undefined, '/body');

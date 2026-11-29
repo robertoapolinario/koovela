@@ -50,6 +50,10 @@ Personas: consumidor; Proprietário, Gerente de filial, Recepção, Colaborador 
 - Q: O Gerente de filial vê o faturamento e configura a fidelidade da própria filial? (PEN-03) → A: Sim, só da própria filial; o Proprietário pode retirar essas permissões.
 - Q: Quem acessa a anotação de atendimento? (PEN-10) → A: Os profissionais que atendem o cliente e o Proprietário; o Gerente só se o Proprietário liberar; a Recepção nunca; todo acesso é registrado na trilha.
 
+### Session 2026-11-29 (correção pedida pelo `/speckit-analyze` da 005)
+
+- Q: A conta de equipe que o onboarding da 005 cria existe? → A: Não existia: a conta só nascia de convite. Esta correção acrescenta o cadastro de conta de equipe pela própria pessoa (REQ-IDN-082), a sessão de equipe sem tenant restrita ao onboarding e à troca de tenant (REQ-IDN-083) e o vínculo de Proprietário criado direto pelo `tenancy` no onboarding (REQ-IDN-084). Decisão do Roberto (2026-11-29): correção da 003 integrada antes da 005.
+
 ---
 
 ## User Scenarios & Testing *(mandatory)*
@@ -111,6 +115,9 @@ Como Proprietário, Gerente, Recepção ou Colaborador, quero entrar no painel e
 5. **Given** uma ação financeira ou administrativa, **When** a última autenticação tem mais de 5 minutos, **Then** é pedida reautenticação com segundo fator.
 6. **Given** um Proprietário, **When** remove o papel de alguém, **Then** todas as sessões daquela pessoa naquele tenant são encerradas em até 1 minuto.
 7. **Given** a forma de entrar do Colaborador no app, **When** ele faz login, **Then** entra como o resto da equipe: e-mail com senha forte ou passkey, mais segundo fator (CONST 5).
+8. **Given** uma pessoa sem conta que vai cadastrar o próprio negócio, **When** informa nome, e-mail e senha forte no painel, **Then** recebe um link de confirmação por e-mail; a resposta é a mesma se o e-mail já tiver conta (quem já tem conta recebe um e-mail avisando para entrar), e só ao confirmar o link a conta existe e o cadastro do segundo fator é exigido (REQ-IDN-082).
+9. **Given** uma pessoa de equipe sem vínculo com tenant ou sem tenant ativo, **When** entra, **Then** só alcança o onboarding da 005, a escolha ou troca de tenant e as próprias sessões; nenhum dado de tenant (REQ-IDN-083).
+10. **Given** o onboarding da 005 criando um tenant, **When** o `tenancy` pede o vínculo da pessoa autenticada, **Then** ela vira Proprietária (e Colaboradora, no caminho solo) do tenant novo sem convite, e passa a usá-lo com a troca de tenant (REQ-IDN-084).
 
 ---
 
@@ -252,6 +259,9 @@ Formato: `REQ-IDN-NNN (origem: …)`.
 - **REQ-IDN-026** (origem: CONST 5): Após 10 falhas de senha seguidas, a conta DEVE ser bloqueada por 15 minutos, com aviso ao titular.
 - **REQ-IDN-027** (origem: CONST 5): Cada conta com segundo fator DEVE receber 10 códigos de recuperação de uso único; recuperação sem eles é feita pelo suporte e registrada como ação privilegiada.
 - **REQ-IDN-028** (origem: DF 2.5 | DF 7): Contas da Gestão DEVEM ser criadas, alteradas e desativadas apenas pelo SRE, com perfis Suporte, Financeiro/Ops, Comercial/Growth e SRE.
+- **REQ-IDN-082** (origem: DF 8 J3 | DF 2.4 | REQ-IDN-020 | decisão de 2026-11-29): A pessoa DEVE poder criar a própria conta de equipe no painel, com nome, e-mail e senha forte (REQ-IDN-020). A conta só existe depois que o e-mail é confirmado por link de uso único, válido pelo mesmo prazo do convite (7 dias, REQ-IDN-024); na confirmação, o cadastro do segundo fator é exigido (REQ-IDN-021). O pedido DEVE ter resposta idêntica para e-mail com e sem conta (quem já tem conta recebe um aviso para entrar) e DEVE seguir os limites e o desafio anti-robô do pedido de OTP (REQ-IDN-011), com o e-mail no lugar do celular.
+- **REQ-IDN-083** (origem: REQ-IDN-023 | decisão de 2026-11-29): A sessão de equipe sem tenant ativo (pessoa sem vínculo, ou com mais de um tenant antes de escolher) DEVE alcançar só o onboarding da 005, a escolha ou troca de tenant e as próprias sessões; nunca dado de tenant.
+- **REQ-IDN-084** (origem: DF 8 J3 | REQ-IDN-025 | decisão de 2026-11-29): O `tenancy` DEVE poder criar, por contrato interno com credencial de serviço, o vínculo de Proprietário (e de Colaborador, no caminho solo) da conta de equipe autenticada no tenant que o onboarding acabou de criar, sem convite, de forma idempotente e auditada; só para tenant sem nenhum Proprietário ainda. O convite do `staff create-owner` continua como está.
 
 **Sessões e credenciais**
 
@@ -319,6 +329,7 @@ Formato: `REQ-IDN-NNN (origem: …)`.
 | App do consumidor | Abertura e instalação · Login e cadastro etapa 1 com OTP · Cadastro etapa 2 · Perfil (dados, aparelhos, excluir conta) | Códigos `9.1.x` do Figma registrados no plano |
 | Web do consumidor | Entrar e cadastro etapa 1 (OTP) · Cadastro etapa 2 · Perfil | Códigos `W..` do Figma registrados no plano |
 | Painel do cliente | Entrar, segundo fator, recuperação · Aceite de convite · Equipe e papéis (convites, escopo) · Aviso e lista de sessões de suporte | Telas de acesso do Figma; registrar no plano |
+| Painel do cliente | Criar a própria conta de equipe (parte da conta da O01) e confirmar o e-mail (correção de 2026-11-29) | O01 (`9:2`: nome e e-mail); senha e confirmação sem protótipo, registradas em `docs/design/telas-sem-prototipo-003.md` |
 | App do colaborador e `/pro` | Entrar e segundo fator · Perfil (parte de acesso) | Códigos do Figma registrados no plano |
 | Back-office | Entrar e segundo fator · Impersonation (DF 9.5) · Contas da Gestão | Códigos `G..` do Figma registrados no plano |
 
@@ -362,6 +373,7 @@ Recorte da matriz RBAC (DF 7) que esta spec cria ou usa:
 | Ação | Usuário | Colaborador | Recepção | Gerente | Proprietário | Suporte | Fin/Ops | SRE |
 |---|---|---|---|---|---|---|---|---|
 | Gerir a própria conta e sessões | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Criar a própria conta de equipe (público, com anti-robô) | — | ✔ | ✔ | ✔ | ✔ | — | — | — |
 | Convidar e remover equipe, mudar papel e escopo | — | — | — | — | ✔ | — | — | — |
 | Ver e encerrar sessões de suporte do tenant | — | — | — | — | ✔ | — | — | — |
 | Impersonar tenant | — | — | — | — | — | ✔ auditado | — | ✔ auditado |
@@ -369,6 +381,8 @@ Recorte da matriz RBAC (DF 7) que esta spec cria ou usa:
 | Recuperar segundo fator de terceiro | — | — | — | — | — | ✔ auditado | — | ✔ auditado |
 | Ver faturamento da filial / configurar fidelidade | — | — | — | ✔ filial | ✔ | — | ✔ (faturamento) | — |
 | Ver anotação de atendimento | ✔ própria | ✔ própria | — | ✔ se liberado | ✔ | — | — | ✖ |
+
+A conta de equipe sem tenant ativo tem o papel técnico `staff_no_tenant` (REQ-IDN-083): só as próprias sessões, a troca de tenant e, a partir da 005, as ações do onboarding.
 
 As demais células da DF 7 entram na matriz nesta spec e são testadas, mas as ações só existem quando a spec dona for implementada.
 
@@ -383,7 +397,8 @@ As demais células da DF 7 entram na matriz nesta spec e são testadas, mas as a
 | `identity.consumer.registered.v1` | Etapa 1 concluída |
 | `identity.consumer.profile_completed.v1` | Etapa 2 concluída |
 | `identity.consumer.deactivated.v1` | Pedido de exclusão confirmado |
-| `identity.staff.invited.v1` / `.joined.v1` / `.removed.v1` | Ciclo do convite e da equipe |
+| `identity.staff.invited.v1` / `.joined.v1` / `.removed.v1` | Ciclo do convite e da equipe (`.joined.v1` também quando o onboarding cria o Proprietário, sem `invitation_id`) |
+| `identity.staff.signed_up.v1` | Conta de equipe criada pela própria pessoa, após confirmar o e-mail (sem PII) |
 | `identity.staff.role_changed.v1` | Mudança de papel ou escopo |
 | `identity.session.revoked.v1` | Sessão encerrada por revogação ou reutilização |
 | `identity.support_session.opened.v1` / `.closed.v1` | Início e fim de sessão de suporte |

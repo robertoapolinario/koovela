@@ -36,4 +36,7 @@ describe("review.reply (branch)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("review.reply", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("review.reply", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

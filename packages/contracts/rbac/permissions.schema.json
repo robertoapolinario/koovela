@@ -10,7 +10,7 @@
     "version": { "type": "integer", "minimum": 1 },
     "roles": {
       "type": "array",
-      "items": { "enum": ["consumer", "professional", "receptionist", "manager", "owner", "support", "finance_ops", "growth", "sre"] },
+      "items": { "enum": ["consumer", "professional", "receptionist", "manager", "owner", "support", "finance_ops", "growth", "sre", "staff_no_tenant"] },
       "uniqueItems": true
     },
     "grantable": {
@@ -55,7 +55,7 @@
   "examples": [
     {
       "version": 1,
-      "roles": ["consumer", "professional", "receptionist", "manager", "owner", "support", "finance_ops", "growth", "sre"],
+      "roles": ["consumer", "professional", "receptionist", "manager", "owner", "support", "finance_ops", "growth", "sre", "staff_no_tenant"],
       "grantable": ["manager.billing.view", "manager.loyalty.configure", "manager.care_note.read"],
       "actions": {
         "team.invite": { "spec": "003", "scope": "network", "sensitive": true, "audit_category": "tenant_admin", "cells": { "owner": "allow" } },

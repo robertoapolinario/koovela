@@ -24,6 +24,8 @@ import type { BreachCheck } from './staff/password.ts';
 import { resetSecondFactor } from './staff/mfa-reset.ts';
 import type { RelyingParty } from './staff/webauthn.ts';
 import { acceptInvitation, createInvitation, revokeInvitation, SYSTEM_INVITER } from './team/invitations.ts';
+import { grantTenantOwner } from './team/tenant-owner.ts';
+import { confirmStaffSignup, requestStaffSignup } from './staff/signup.ts';
 import { listTeam, removeMember, revokeMemberSessions, updateMember, type TeamDeps } from './team/memberships.ts';
 import { authzContextOf } from './authz/context.ts';
 import { publishProvisionalAudit, recordPrivileged } from './authz/privileged.ts';
@@ -127,6 +129,11 @@ export const identityPlugin = fp(
           await revokeMemberSessions(await teamDeps(), { tenantId, membershipId, audit });
         },
         accept: async (token, i) => acceptInvitation(await invDeps(), { token, displayName: i.displayName, password: i.password, ...(i.surface ? { surface: i.surface } : {}) }),
+        signup: async (i) => {
+          limits ??= limitsFromConfig();
+          await requestStaffSignup({ db: opts.db, crypto: await crypto(), limits, breached: opts.breached ?? breachFromConfig(), minDurationMs: opts.otpMinDurationMs }, i);
+        },
+        confirmSignup: async (token, surface) => confirmStaffSignup({ db: opts.db, crypto: await crypto() }, { token, surface }),
       },
     });
 
@@ -194,6 +201,7 @@ export const identityPlugin = fp(
         preRegister: async (input) => preRegisterConsumer({ db: opts.db, crypto: await crypto() }, input),
         bootstrapSre: async (i, audit) => createPlatformAdmin(await adminDeps(), { email: i.email, displayName: i.displayName, profile: 'sre', actorAccountId: null, audit }),
         exportProvisionalAudit: () => publishProvisionalAudit(opts.db),
+        grantTenantOwner: async (i, audit) => grantTenantOwner({ db: opts.db, dropCache: (await teamDeps()).dropCache }, i, audit),
         inviteOwner: async (i, audit) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: 'owner', invitedBy: SYSTEM_INVITER, audit, auditAction: 'internal.identity.owner_invite' }),
       },
     });

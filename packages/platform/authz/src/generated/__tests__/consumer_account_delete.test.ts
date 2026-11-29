@@ -33,4 +33,7 @@ describe("consumer.account.delete (self)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("consumer.account.delete", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("consumer.account.delete", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

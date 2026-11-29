@@ -30,4 +30,7 @@ describe("payment.refund (branch)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("payment.refund", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("payment.refund", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

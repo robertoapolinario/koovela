@@ -30,4 +30,7 @@ describe("internal.identity.jwks (internal)", () => {
   it("sre (internal) — nenhum papel", () => {
     expect(decide("internal.identity.jwks", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (internal) — nenhum papel", () => {
+    expect(decide("internal.identity.jwks", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('forbidden');
+  });
 });

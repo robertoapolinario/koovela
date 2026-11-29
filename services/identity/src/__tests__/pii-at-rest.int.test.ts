@@ -29,6 +29,9 @@ const SEALED_COLUMNS = [
   'identity_invitation.email',
   'identity_otp_challenge.phone',
   'identity_otp_challenge.pending_name',
+  // Correção de 2026-11-29 (data-model.md `staff_signup`): pedido de cadastro antes da confirmação.
+  'identity_staff_signup.email',
+  'identity_staff_signup.display_name',
 ];
 
 describe('dado pessoal em repouso', () => {

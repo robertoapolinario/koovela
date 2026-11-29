@@ -9,6 +9,7 @@ import { resetSecondFactor } from './staff/mfa-reset.ts';
 import { newTotpSecret } from './staff/totp.ts';
 import { endByAgent, endByTenant, openSupportSession } from './support-sessions/sessions.ts';
 import { createInvitation, SYSTEM_INVITER } from './team/invitations.ts';
+import { grantTenantOwner } from './team/tenant-owner.ts';
 import { removeMember, revokeMemberSessions, updateMember } from './team/memberships.ts';
 
 /**
@@ -95,6 +96,10 @@ export const auditCoverage: AuditCoverage<Harness> = {
     },
     async 'internal.identity.owner_invite'(h) {
       await createInvitation(deps(h), { tenantId: T, email: email(), role: 'owner', invitedBy: SYSTEM_INVITER, audit: audit(SYSTEM_ACTOR, 'system'), auditAction: 'internal.identity.owner_invite' });
+    },
+    async 'internal.identity.tenant_owner_grant'(h) {
+      const s = await createStaff(h.env);
+      await grantTenantOwner({ db: h.env.db }, { tenantId: newId(), accountId: s.account, roles: ['owner', 'professional'] }, audit(SYSTEM_ACTOR, 'system'));
     },
   },
 };

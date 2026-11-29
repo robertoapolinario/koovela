@@ -30,4 +30,7 @@ describe("staff.mfa.reset (platform)", () => {
   it("sre (allow) — permitido", () => {
     expect(decide("staff.mfa.reset", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('allow');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("staff.mfa.reset", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

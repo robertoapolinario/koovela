@@ -30,4 +30,7 @@ describe("audit.search (platform)", () => {
   it("sre (allow) — permitido", () => {
     expect(decide("audit.search", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('allow');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("audit.search", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

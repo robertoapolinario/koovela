@@ -23,6 +23,7 @@ export type IdentityEventType =
   | 'identity.staff.removed.v1'
   | 'identity.staff.role_changed.v1'
   | 'identity.staff.mfa_reset.v1'
+  | 'identity.staff.signed_up.v1'
   | 'identity.session.revoked.v1'
   | 'identity.support_session.opened.v1'
   | 'identity.support_session.closed.v1'
