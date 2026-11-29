@@ -46,7 +46,10 @@ export async function authzContextOf(db: Kysely<IdentityDb>, actor: ActorContext
 
   // Equipe: a conta aponta para a pessoa; os vínculos são da pessoa no tenant ativo.
   const acc = await db.selectFrom('identity_staff_account').select(['person_id', 'state']).where('account_id', '=', uuidToBin(actor.subject_id)).executeTakeFirst();
-  if (!acc || acc.state !== 'active' || !actor.tenant_id) return { subject_id: actor.subject_id, tenant_id: actor.tenant_id, roles: [], version: 0 };
+  if (!acc || acc.state !== 'active') return { subject_id: actor.subject_id, tenant_id: actor.tenant_id, roles: [], version: 0 };
+  // Sem tenant ativo (sem vínculo, ou antes de escolher): só o papel técnico `staff_no_tenant`
+  // (correção de 2026-11-29, REQ-IDN-083): próprias sessões, troca de tenant e onboarding da 005.
+  if (!actor.tenant_id) return { subject_id: binToUuid(acc.person_id), roles: [{ role: 'staff_no_tenant' }], version: 0 };
   const rows = await db
     .selectFrom('identity_tenant_membership')
     .select(['role', 'branch_scope', 'grants', 'version'])

@@ -30,4 +30,7 @@ describe("support_session.banner (network)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("support_session.banner", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("support_session.banner", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

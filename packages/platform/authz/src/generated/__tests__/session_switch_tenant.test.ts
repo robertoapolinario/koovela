@@ -42,4 +42,10 @@ describe("session.switch_tenant (self)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("session.switch_tenant", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (allow_scoped) — dentro do escopo", () => {
+    expect(decide("session.switch_tenant", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('allow');
+  });
+  it("staff_no_tenant (allow_scoped) — fora do escopo", () => {
+    expect(decide("session.switch_tenant", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":false})).toBe('forbidden');
+  });
 });

@@ -29,5 +29,5 @@ Regras rápidas (detalhe na constituição):
    d. git push da branch (sem force);
    e. abrir o PR para a main com o resumo da spec, as tarefas abertas e o motivo de cada uma (staging, PEN ou dependência);
    f. acompanhar o CI e corrigir até ficar verde.
-6. Nunca fazer merge na main. O merge é do Roberto.
+6. O agente pode fazer o merge na main com `gh pr merge --squash --delete-branch` somente quando TODAS as condições forem verdadeiras: (a) todos os checks verdes; (b) nenhuma tarefa aberta que seja código ou teste, só tarefas dependentes de staging, PEN aberta ou spec futura; (c) as tarefas abertas registradas numa issue; (d) nenhuma regra de negócio, valor ou decisão nova sem origem no DF ou na constituição; (e) título do squash com até 100 caracteres. Se qualquer condição falhar, parar e chamar o Roberto. Depois de cada merge, informar o número do PR, o título e a issue de pendências.
 7. Force-push só com autorização explícita, e só na branch da spec.

@@ -45,4 +45,7 @@ describe("appointment.cancel (branch)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("appointment.cancel", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("appointment.cancel", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

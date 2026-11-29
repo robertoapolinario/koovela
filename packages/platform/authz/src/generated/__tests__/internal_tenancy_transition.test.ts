@@ -30,4 +30,7 @@ describe("internal.tenancy.transition (internal)", () => {
   it("sre (internal) — nenhum papel", () => {
     expect(decide("internal.tenancy.transition", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (internal) — nenhum papel", () => {
+    expect(decide("internal.tenancy.transition", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('forbidden');
+  });
 });

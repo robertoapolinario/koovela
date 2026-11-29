@@ -30,4 +30,7 @@ describe("payout.recipient.manage (network)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("payout.recipient.manage", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("payout.recipient.manage", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

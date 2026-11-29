@@ -14,7 +14,8 @@ export const matrix: Matrix = {
     "support",
     "finance_ops",
     "growth",
-    "sre"
+    "sre",
+    "staff_no_tenant"
   ],
   "grantable": [
     "manager.billing.view",
@@ -134,6 +135,18 @@ export const matrix: Matrix = {
       "scope": "public",
       "cells": {}
     },
+    "public.staff.signup": {
+      "spec": "003",
+      "scope": "public",
+      "description": "Cadastro de conta de equipe pela própria pessoa (REQ-IDN-082)",
+      "cells": {}
+    },
+    "public.staff.signup_confirm": {
+      "spec": "003",
+      "scope": "public",
+      "description": "Confirmação do e-mail do cadastro (REQ-IDN-082)",
+      "cells": {}
+    },
     "session.refresh": {
       "spec": "003",
       "scope": "public",
@@ -172,6 +185,13 @@ export const matrix: Matrix = {
       "scope": "internal",
       "audit_category": "management",
       "description": "Primeiro Proprietário (CLI do SRE)",
+      "cells": {}
+    },
+    "internal.identity.tenant_owner_grant": {
+      "spec": "003",
+      "scope": "internal",
+      "audit_category": "management",
+      "description": "Proprietário direto pelo onboarding da 005 (REQ-IDN-084)",
       "cells": {}
     },
     "internal.identity.consumer.pre_register": {
@@ -220,7 +240,8 @@ export const matrix: Matrix = {
         "support": "allow_scoped",
         "finance_ops": "allow_scoped",
         "growth": "allow_scoped",
-        "sre": "allow_scoped"
+        "sre": "allow_scoped",
+        "staff_no_tenant": "allow_scoped"
       }
     },
     "self.sessions.revoke": {
@@ -235,7 +256,8 @@ export const matrix: Matrix = {
         "support": "allow_scoped",
         "finance_ops": "allow_scoped",
         "growth": "allow_scoped",
-        "sre": "allow_scoped"
+        "sre": "allow_scoped",
+        "staff_no_tenant": "allow_scoped"
       }
     },
     "session.step_up": {
@@ -259,7 +281,8 @@ export const matrix: Matrix = {
         "professional": "allow_scoped",
         "receptionist": "allow_scoped",
         "manager": "allow_scoped",
-        "owner": "allow_scoped"
+        "owner": "allow_scoped",
+        "staff_no_tenant": "allow_scoped"
       }
     },
     "team.view": {
@@ -716,6 +739,8 @@ export type ActionId =
   | 'public.passkey.verify'
   | 'public.invitation.accept'
   | 'public.staff.activate'
+  | 'public.staff.signup'
+  | 'public.staff.signup_confirm'
   | 'session.refresh'
   | 'webhook.sms.delivery'
   | 'internal.identity.jwks'
@@ -723,6 +748,7 @@ export type ActionId =
   | 'internal.identity.privileged_action'
   | 'internal.identity.platform_admin_bootstrap'
   | 'internal.identity.owner_invite'
+  | 'internal.identity.tenant_owner_grant'
   | 'internal.identity.consumer.pre_register'
   | 'consumer.profile.read'
   | 'consumer.profile.update'

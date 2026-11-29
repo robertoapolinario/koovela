@@ -30,4 +30,7 @@ describe("internal.identity.privileged_action (internal)", () => {
   it("sre (internal) — nenhum papel", () => {
     expect(decide("internal.identity.privileged_action", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (internal) — nenhum papel", () => {
+    expect(decide("internal.identity.privileged_action", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('forbidden');
+  });
 });

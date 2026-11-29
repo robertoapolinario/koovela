@@ -39,4 +39,7 @@ describe("care_note.read (self)", () => {
   it("sre (deny) — negado", () => {
     expect(decide("care_note.read", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("care_note.read", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

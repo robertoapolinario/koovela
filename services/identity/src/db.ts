@@ -121,6 +121,18 @@ export interface IdentityDb {
     accepted_at: Date | null;
     created_at: Generated<Date>;
   };
+  identity_staff_signup: {
+    signup_id: Buffer;
+    email: Sealed;
+    email_hmac: Buffer;
+    display_name: Sealed;
+    password_hash: string;
+    token_hash: Buffer;
+    expires_at: Date;
+    state: 'pending' | 'confirmed' | 'expired';
+    created_at: Generated<Date>;
+    confirmed_at: Date | null;
+  };
   identity_platform_admin_profile: {
     account_id: Buffer;
     profile: AdminProfile;
@@ -193,6 +205,7 @@ export const PII_COLUMNS = {
   identity_staff_account: ['email', 'mfa_totp_secret'],
   identity_mfa_challenge: ['pending_totp_secret'],
   identity_invitation: ['email'],
+  identity_staff_signup: ['email', 'display_name'],
 } as const;
 
 /** Coluna JSON de lista (o driver pode devolver texto ou já o array). */

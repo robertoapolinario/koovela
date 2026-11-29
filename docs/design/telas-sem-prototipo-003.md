@@ -15,5 +15,7 @@ desenho antes da revisão final da interface.
 | Contas da Gestão | `G-admin-accounts` | `apps/admin-web/app/routes/contas.tsx` |
 | Faixa de sessão de suporte e lista do Proprietário | `P26-support` | `apps/tenant-web/app/components/SupportBanner.tsx`, `app/routes/support-sessions.tsx` |
 | Aparelhos conectados e excluir conta (detalhe da C18) | `C18-devices`, `C18-delete` | `apps/consumer-mobile/app/perfil/{aparelhos,excluir}.tsx` |
+| Criar conta de equipe (correção de 2026-11-29): nome e e-mail vêm da O01 (`9:2`); faltam a senha e o "confira seu e-mail" | `O01-account` | `apps/tenant-web/app/routes/criar-conta.tsx` |
+| Confirmar e-mail do cadastro (estado "confirmando" e link vencido; o segundo fator reaproveita o fluxo acima) | `O01-account` | `apps/tenant-web/app/routes/confirmar-conta.tsx` |
 
 Quando os frames existirem, troque o código provisório pelo do protótipo (`data-screen-code`) e ajuste os estilos.

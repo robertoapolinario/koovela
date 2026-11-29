@@ -33,4 +33,7 @@ describe("consumer.phone.change (self)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("consumer.phone.change", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("consumer.phone.change", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

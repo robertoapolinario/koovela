@@ -30,4 +30,7 @@ describe("team.update_role (network)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("team.update_role", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("team.update_role", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

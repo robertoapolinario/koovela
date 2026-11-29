@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { data, useNavigate, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
-import { Button, Field, OtpField } from '@koovela/ui-web';
+import { Button, Field, OtpField, Turnstile as TurnstileWidget } from '@koovela/ui-web';
 import { getOtpDelivery, requestOtp, verifyOtp } from '@koovela/sdk/identity';
 import { formatCountdown, hidePhone, maskPhone, RESEND_SECONDS, SUPPORT_POLL_MS, toE164 } from '@koovela/sdk/otp';
 import logo from '../assets/logo.png';
@@ -22,26 +22,7 @@ export const meta = () => [{ title: `${t('auth.otp.title_login')} · Koovela` }]
 
 type Problem = { code?: string; detail?: string };
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '1x00000000000000000000AA';
-
-declare global {
-  interface Window {
-    turnstile?: { render: (el: HTMLElement, opts: { sitekey: string; language: string; callback: (token: string) => void }) => void };
-  }
-}
-
-function Turnstile({ onToken }: { readonly onToken: (token: string) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const render = () => ref.current && window.turnstile?.render(ref.current, { sitekey: TURNSTILE_SITE_KEY, language: 'pt-br', callback: onToken });
-    if (window.turnstile) return void render();
-    const s = document.createElement('script');
-    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
-    s.async = true;
-    s.onload = render;
-    document.head.appendChild(s);
-  }, [onToken]);
-  return <div ref={ref} data-testid="turnstile" />;
-}
+const Turnstile = ({ onToken }: { readonly onToken: (token: string) => void }) => <TurnstileWidget siteKey={TURNSTILE_SITE_KEY} onToken={onToken} />;
 
 export default function Entrar() {
   const navigate = useNavigate();
