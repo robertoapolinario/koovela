@@ -15,7 +15,7 @@ export const EMAIL_NOTICE_EVENT = 'identity.email.notice_requested.v1';
 export const EMAIL_DETAILS_AAD = 'identity.email.details';
 export const emailSendTopology: Topology = { exchange: EMAIL_EXCHANGE, queue: 'identity.email.send', bindings: [EMAIL_SEND_EVENT, EMAIL_NOTICE_EVENT], dlq: 'identity.email.send.dlq' };
 
-export type NoticeTemplate = 'lockout' | 'invitation' | 'admin_activation' | 'support_opened';
+export type NoticeTemplate = 'lockout' | 'invitation' | 'admin_activation' | 'support_opened' | 'staff_signup' | 'staff_signup_existing';
 
 export interface EmailWorkerDeps {
   readonly crypto: (db: Kysely<IdentityDb>) => Promise<IdentityCrypto>;
@@ -26,6 +26,9 @@ export interface EmailWorkerDeps {
 
 export function confirmLink(base: string, token: string): string {
   return `${base.replace(/\/$/, '')}/confirmar-email?token=${encodeURIComponent(token)}`;
+}
+export function signupLink(base: string, token: string): string {
+  return `${base.replace(/\/$/, '')}/confirmar-conta?token=${encodeURIComponent(token)}`;
 }
 export function invitationLink(base: string, token: string): string {
   return `${base.replace(/\/$/, '')}/convite?token=${encodeURIComponent(token)}`;
@@ -63,6 +66,18 @@ function compose(template: NoticeTemplate, link: string | undefined, details?: s
       text: 'Houve 10 tentativas seguidas de entrar com senha errada na sua conta da Koovela. Por segurança, o acesso ficou bloqueado por 15 minutos.\n\nSe não foi você, troque a senha assim que o bloqueio acabar e fale com o suporte.',
     };
   }
+  if (template === 'staff_signup') {
+    return {
+      subject: 'Confirme seu e-mail para criar a conta na Koovela',
+      text: `Recebemos um pedido para criar uma conta de equipe na Koovela com este e-mail. Para confirmar e continuar o cadastro do seu negócio, abra o link abaixo (vale por 7 dias e uma única vez):\n\n${link ?? ''}\n\nSe não foi você, ignore esta mensagem: sem a confirmação, nenhuma conta é criada.`,
+    };
+  }
+  if (template === 'staff_signup_existing') {
+    return {
+      subject: 'Você já tem uma conta na Koovela',
+      text: `Recebemos um pedido para criar uma conta de equipe na Koovela com este e-mail, mas ele já tem conta. Para continuar, entre pelo painel com a sua senha:\n\n${link ?? ''}\n\nSe esqueceu a senha ou não fez este pedido, fale com o suporte.`,
+    };
+  }
   if (template === 'admin_activation') {
     return {
       subject: 'Ative sua conta da Gestão Koovela',
@@ -85,11 +100,22 @@ export function emailSendConsumer(deps: EmailWorkerDeps) {
       const to = crypto.open(EMAIL_TO_AAD, d.to_ciphertext);
       const token = typeof d.token_ciphertext === 'string' ? crypto.open(EMAIL_TOKEN_AAD, d.token_ciphertext) : undefined;
       if (env.event_type === EMAIL_NOTICE_EVENT) {
-        if (d.template !== 'lockout' && d.template !== 'invitation' && d.template !== 'admin_activation' && d.template !== 'support_opened') return 'ignored';
+        if (!['lockout', 'invitation', 'admin_activation', 'support_opened', 'staff_signup', 'staff_signup_existing'].includes(String(d.template))) return 'ignored';
         const details = typeof d.details_ciphertext === 'string' ? crypto.open(EMAIL_DETAILS_AAD, d.details_ciphertext) : undefined;
         const links = deps.links();
-        const link = !token ? undefined : d.template === 'invitation' ? invitationLink(links.staff, token) : d.template === 'admin_activation' ? `${(links.admin ?? links.staff).replace(/\/$/, '')}/ativar?token=${encodeURIComponent(token)}` : undefined;
-        await deps.email().send({ to, ...compose(d.template, link, details), ref: env.event_id });
+        const link =
+          d.template === 'staff_signup_existing'
+            ? `${links.staff.replace(/\/$/, '')}/entrar`
+            : !token
+              ? undefined
+              : d.template === 'invitation'
+                ? invitationLink(links.staff, token)
+                : d.template === 'staff_signup'
+                  ? signupLink(links.staff, token)
+                  : d.template === 'admin_activation'
+                    ? `${(links.admin ?? links.staff).replace(/\/$/, '')}/ativar?token=${encodeURIComponent(token)}`
+                    : undefined;
+        await deps.email().send({ to, ...compose(d.template as NoticeTemplate, link, details), ref: env.event_id });
         return 'sent';
       }
       if ((d.kind !== 'consumer' && d.kind !== 'staff') || !token) return 'ignored';

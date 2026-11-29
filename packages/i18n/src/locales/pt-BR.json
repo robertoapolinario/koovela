@@ -296,6 +296,14 @@
       "phone_change_unverified": {
         "title": "Confirme que a conta é sua",
         "detail": "Use o código enviado ao número antigo ou, sem acesso a ele, o e-mail confirmado e a data de nascimento. Sem isso, fale com o suporte."
+      },
+      "signup_invalid": {
+        "title": "Link de confirmação inválido ou vencido",
+        "detail": "Faça o cadastro de novo para receber outro link."
+      },
+      "tenant_has_owner": {
+        "title": "O estabelecimento já tem Proprietário",
+        "detail": "Peça um convite a quem administra a equipe."
       }
     },
     "authz": {
@@ -645,6 +653,22 @@
       "empty": "Nenhum registro neste período.",
       "koovela_support": "Suporte Koovela",
       "more": "Carregar mais"
+    },
+    "signup": {
+      "title": "Criar conta",
+      "subtitle": "Conta de equipe para cadastrar o seu negócio na Koovela.",
+      "name": "Seu nome",
+      "email": "E-mail",
+      "submit": "Criar conta",
+      "error": "Não foi possível criar a conta agora. Tente de novo.",
+      "sent_title": "Confira seu e-mail",
+      "sent": "Se {{email}} puder receber, mandamos um link para continuar. Ele vale por 7 dias.",
+      "have_account": "Já tem conta?",
+      "no_account": "Ainda não tem conta?",
+      "confirm_title": "Confirmar e-mail",
+      "confirming": "Confirmando seu e-mail…",
+      "invalid": "Este link não vale mais. Faça o cadastro de novo para receber outro.",
+      "again": "Fazer o cadastro de novo"
     }
   },
   "admin": {

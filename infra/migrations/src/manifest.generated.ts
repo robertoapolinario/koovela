@@ -2,6 +2,7 @@
 import * as m_backoffice_0001_audit_flags from '../../../services/backoffice/migrations/0001_audit_flags.ts';
 import * as m_backoffice_0002_tenant_projection from '../../../services/backoffice/migrations/0002_tenant_projection.ts';
 import * as m_identity_0001_identity_core from '../../../services/identity/migrations/0001_identity_core.ts';
+import * as m_identity_0002_staff_signup from '../../../services/identity/migrations/0002_staff_signup.ts';
 import * as m_platform_0001_pings_and_outbox from '../../../services/platform/migrations/0001_pings_and_outbox.ts';
 import * as m_platform_0002_incidents from '../../../services/platform/migrations/0002_incidents.ts';
 import * as m_tenancy_0001_platform_registry from '../../../services/tenancy/migrations/0001_platform_registry.ts';
@@ -14,6 +15,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'backoffice', fileName: '0001_audit_flags.ts', path: 'services/backoffice/migrations/0001_audit_flags.ts', checksum: '8cc39052b6e9ec2d6ffb76e040e7753662a32ecf121ca31e7f7d03a7c412becf', mod: m_backoffice_0001_audit_flags },
   { domain: 'backoffice', fileName: '0002_tenant_projection.ts', path: 'services/backoffice/migrations/0002_tenant_projection.ts', checksum: '0a80a597c8feea6bfb38dbc1a63d41dd69864d5c5610e01529944faccc120388', mod: m_backoffice_0002_tenant_projection },
   { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: 'fd0d84fb7ffa1b19e1b3994a01f90494b15630087eb0bfc73312d9b13ac0a28c', mod: m_identity_0001_identity_core },
+  { domain: 'identity', fileName: '0002_staff_signup.ts', path: 'services/identity/migrations/0002_staff_signup.ts', checksum: '8d20dba872d31af0153e5ce35cb8b38697c06bebb6c9b6ae2ab5866c43aabd14', mod: m_identity_0002_staff_signup },
   { domain: 'platform', fileName: '0001_pings_and_outbox.ts', path: 'services/platform/migrations/0001_pings_and_outbox.ts', checksum: '63601065eabe3a2fa734780126fa2ed15faf3d03c79d7ef885fca5dbd157b1f1', mod: m_platform_0001_pings_and_outbox },
   { domain: 'platform', fileName: '0002_incidents.ts', path: 'services/platform/migrations/0002_incidents.ts', checksum: '65dfe12399c92d8386e215aaff60d99f7e88ab5f3301e53e95439cc65dcf61ad', mod: m_platform_0002_incidents },
   { domain: 'tenancy', fileName: '0001_platform_registry.ts', path: 'services/tenancy/migrations/0001_platform_registry.ts', checksum: 'a8cc5b8dfc73061c6a4dea4f6aba9926a4b1a37e29c89dbc30f9272e6dd93104', mod: m_tenancy_0001_platform_registry },

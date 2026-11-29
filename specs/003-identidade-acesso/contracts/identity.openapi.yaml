@@ -1101,6 +1101,7 @@ components:
         identity.account_exists, identity.justification_too_short, identity.justification_pii,
         identity.future_appointments, identity.birth_date_required, identity.birth_date_mismatch,
         identity.phone_taken, identity.phone_unchanged, identity.phone_change_unverified,
+        identity.signup_invalid, identity.tenant_has_owner,
         authz.read_only, authz.forbidden
       content:
         application/problem+json:
