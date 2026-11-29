@@ -1,0 +1,44 @@
+import { defineConfig } from 'orval';
+
+/**
+ * SDK gerado dos contratos (REQ-FND-070): cliente fetch + hooks TanStack Query (web e React Native)
+ * e esquemas Zod (serviços e validação). Nada de URL ou payload montado à mão nos clientes.
+ */
+// O Problem Details é um JSON Schema separado, referenciado pelos contratos.
+const parserOptions = { externalRefs: { allow: ['../schemas/problem-details.schema.json'] } };
+const gateway = { target: '../contracts/openapi/gateway.openapi.yaml', parserOptions };
+// Spec 002: o cliente só leva a API de operação (`admin`, tela G03). A API `internal` é chamada
+// apenas por serviços e fica fora do cliente de navegador; os esquemas Zod cobrem o contrato inteiro.
+const tenancy = { target: '../contracts/openapi/tenancy.openapi.yaml', parserOptions };
+
+export default defineConfig({
+  client: {
+    input: gateway,
+    output: {
+      target: 'src/generated/client/gateway.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      clean: true,
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  zod: {
+    input: gateway,
+    output: { target: 'src/generated/zod/gateway.ts', client: 'zod', mode: 'single', clean: true },
+  },
+  tenancyAdminClient: {
+    input: { ...tenancy, filters: { tags: ['admin'] } },
+    output: {
+      target: 'src/generated/tenancy/admin-client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  tenancyZod: {
+    input: tenancy,
+    output: { target: 'src/generated/tenancy/zod.ts', client: 'zod', mode: 'single' },
+  },
+});
