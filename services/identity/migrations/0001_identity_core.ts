@@ -45,6 +45,8 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn('profile_stage', 'smallint', (c) => c.notNull().defaultTo(1))
     .addColumn('state', 'varchar(16)', (c) => c.notNull())
     .addColumn('last_seen_at', dt)
+    // Primeiro login pelo app (T093): o evento app_first_seen sai uma vez só.
+    .addColumn('app_first_seen_at', dt)
     .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
     .addColumn('updated_at', dt, (c) => c.notNull().defaultTo(now))
     .addCheckConstraint('identity_consumer_stage_ck', sql`profile_stage IN (1, 2)`)

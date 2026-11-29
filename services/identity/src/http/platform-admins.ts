@@ -17,10 +17,12 @@ export interface AdminsService {
   deactivate(actorAccountId: string, accountId: string): Promise<void>;
   me(accountId: string): Promise<AdminView | undefined>;
   activate(token: string, password: string): Promise<{ mfa_challenge_id: string }>;
+  resetMfa(actorAccountId: string, accountId: string): Promise<void>;
 }
 
 const profile = z.enum(['support', 'finance_ops', 'growth', 'sre']);
 const createBody = z.strictObject({ email: z.string().max(254), display_name: z.string().max(120).optional(), profile, support_level: z.enum(['n1', 'n2']).optional() });
+const resetBody = z.strictObject({ justification: z.string().trim().min(20).max(500) });
 const activateBody = z.strictObject({ token: z.string().min(20).max(128), password: z.string().max(128) });
 
 export async function platformAdminRoutes(app: FastifyInstance, opts: { readonly service: AdminsService; readonly gatewayToken: () => string | undefined }): Promise<void> {
@@ -43,6 +45,13 @@ export async function platformAdminRoutes(app: FastifyInstance, opts: { readonly
   app.post<{ Params: { account_id: string } }>('/v1/admin/platform-admins/:account_id/deactivate', async (req, reply) => {
     const a = admin(req);
     await opts.service.deactivate(a.subject_id, req.params.account_id);
+    return reply.status(204).send();
+  });
+  // Recuperação do segundo fator pelo suporte (T087; REQ-IDN-027). A justificativa vai ao registro privilegiado.
+  app.post<{ Params: { account_id: string } }>('/v1/admin/staff/:account_id/mfa-reset', async (req, reply) => {
+    const a = admin(req);
+    parseWith(resetBody, req.body, '/body');
+    await opts.service.resetMfa(a.subject_id, req.params.account_id);
     return reply.status(204).send();
   });
   app.get('/v1/admin/me', async (req, reply) => {

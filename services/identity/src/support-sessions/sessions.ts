@@ -10,6 +10,7 @@ import { publish } from '../events.ts';
 import { issueSessionIn } from '../sessions/issue.ts';
 import { markRevoked, revokeSessionsIn, type RevocationList } from '../sessions/revoke.ts';
 import type { SigningKey } from '../sessions/tokens.ts';
+import { recordSupportSession } from '../metrics.ts';
 
 /**
  * Sessão de suporte (impersonation) (spec 003, T072; research R8; REQ-IDN-060..064; data-model.md
@@ -78,6 +79,7 @@ export async function openSupportSession(
       .where('s.state', '=', 'active')
       .execute();
     for (const o of owners) await requestNoticeIn(trx, deps.crypto, { template: 'support_opened', to: deps.crypto.open('identity_staff_account.email', o.email), details: `${expires.toISOString()}|${justification}` });
+    recordSupportSession('opened');
     await publish(trx, 'identity.support_session.opened.v1', { support_session_id: id, agent_account_id: input.agentAccountId, expires_at: expires.toISOString(), read_only: readOnly }, { correlationId: newId(), tenantId: input.tenantId, actor: { type: 'user', id: input.agentAccountId } });
     return { ...session, support_session_id: id, expires_at: expires.toISOString(), read_only: readOnly, access_expires_at: new Date(now.getTime() + session.expires_in * 1000).toISOString() };
   });
@@ -94,6 +96,7 @@ async function endIn(trx: Transaction<IdentityDb>, ids: readonly Buffer[], reaso
   await trx.updateTable('identity_support_session').set({ ended_at: now, end_reason: reason }).where('support_session_id', 'in', sids).execute();
   const creds = await trx.selectFrom('identity_session').select('session_id').where('subject_kind', '=', 'support').where('subject_id', 'in', sids).where('revoked_at', 'is', null).execute();
   const revoked = await revokeSessionsIn(trx, creds.map((c) => c.session_id), reason === 'tenant' ? 'owner' : 'user', { correlationId: newId(), now });
+  recordSupportSession('closed', open.length);
   for (const o of open) await publish(trx, 'identity.support_session.closed.v1', { support_session_id: binToUuid(o.support_session_id), end_reason: reason }, { correlationId: newId(), tenantId: binToUuid(o.tenant_id) });
   return { revoked, ended: open.map((o) => ({ id: binToUuid(o.support_session_id), tenant: binToUuid(o.tenant_id) })) };
 }

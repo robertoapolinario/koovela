@@ -21,7 +21,7 @@ const remaining = (iso: string, now: number) => {
 };
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
 
-const SCOPES = ['read', 'read_write'] as const; // eslint-disable-line i18next/no-literal-string -- valores do contrato, não texto
+const SCOPES = ['read', 'read_write'] as const;
 
 export default function Impersonation() {
   const [tenant, setTenant] = useState('');

@@ -42,6 +42,9 @@ const service: AdminsService = {
     if (token.startsWith('x')) throw new AppError('identity.email_link_invalid', 400);
     return { mfa_challenge_id: newId() };
   },
+  async resetMfa(_a, id) {
+    if (id === SRE) throw new AppError('authz.forbidden', 403);
+  },
 };
 
 async function build() {
@@ -77,5 +80,16 @@ describe('contrato das contas da Gestão', () => {
     const act = await app.inject({ method: 'POST', url: '/v1/auth/staff/activate', payload: { token: 't'.repeat(43), password: 'uma senha boa e longa' } });
     expect(conforms('/v1/auth/staff/activate', 'post', 200, act.json())).toBe(true);
     expect((await app.inject({ method: 'POST', url: '/v1/auth/staff/activate', payload: { token: 'x'.repeat(43), password: 'uma senha boa e longa' } })).statusCode).toBe(400);
+  });
+
+  it('resetStaffMfa: 204 com justificativa; sem ela 400; a própria conta 403', async () => {
+    const app = await build();
+    const url = (id: string) => `/v1/admin/staff/${id}/mfa-reset`;
+    const just = { justification: 'Chamado 1234: identidade confirmada por vídeo' };
+    expect((await app.inject({ method: 'POST', url: url(newId()), headers: headers(), payload: just })).statusCode).toBe(204);
+    const bad = await app.inject({ method: 'POST', url: url(newId()), headers: headers(), payload: { justification: 'curta' } });
+    expect(bad.statusCode).toBe(400);
+    expect(conforms('/v1/admin/staff/{account_id}/mfa-reset', 'post', 400, bad.json())).toBe(true);
+    expect((await app.inject({ method: 'POST', url: url(SRE), headers: headers(), payload: just })).statusCode).toBe(403);
   });
 });

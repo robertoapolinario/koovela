@@ -905,6 +905,30 @@ paths:
                   state: { type: string, enum: [invited, active, deactivated] }
                   mfa_enrolled: { type: boolean }
         '401': { $ref: '#/components/responses/Problem' }
+  /v1/admin/staff/{account_id}/mfa-reset:
+    post:
+      operationId: resetStaffMfa
+      tags: [client]
+      x-koovela-action: staff.mfa.reset
+      summary: 'Recupera o segundo fator sem os códigos (suporte ou SRE, com segundo fator recente e justificativa; REQ-IDN-027)'
+      parameters:
+        - { name: account_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [justification]
+              properties:
+                justification: { type: string, minLength: 20, maxLength: 500 }
+      responses:
+        '204': { description: Segundo fator apagado e sessões encerradas; a pessoa cadastra de novo na próxima entrada }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /v1/auth/staff/activate:
     post:
       operationId: activatePlatformAdmin

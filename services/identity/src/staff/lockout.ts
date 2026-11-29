@@ -1,5 +1,6 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type { IdentityDb } from '../db.ts';
+import { recordLockout } from '../metrics.ts';
 
 /**
  * Bloqueio da conta de equipe (spec 003, T051; REQ-IDN-026; data-model.md
@@ -17,6 +18,7 @@ export async function recordFailure(trx: Transaction<IdentityDb> | Kysely<Identi
   const r = await trx.selectFrom('identity_staff_account').select('failed_logins').where('account_id', '=', accountId).executeTakeFirstOrThrow();
   if (Number(r.failed_logins) < MAX_FAILURES) return false;
   await trx.updateTable('identity_staff_account').set({ failed_logins: 0, locked_until: new Date(now.getTime() + LOCK_MS), updated_at: now }).where('account_id', '=', accountId).execute();
+  recordLockout();
   return true;
 }
 

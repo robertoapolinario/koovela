@@ -218,6 +218,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/admin/staff/{account_id}/mfa-reset",
+    "action": "staff.mfa.reset"
+  },
+  {
+    "method": "POST",
     "path": "/v1/auth/staff/activate",
     "action": "public.staff.activate"
   },
