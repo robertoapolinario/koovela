@@ -1,6 +1,0 @@
-#!/bin/sh
-# stub: o dump cria a pasta (o caminho vem no util.dumpInstance('…')).
-echo "mysqlsh $*" >> "$STUB_DIR/calls"
-dir=$(printf '%s' "$*" | sed -n "s/.*dumpInstance('\([^']*\)'.*/\1/p")
-mkdir -p "$dir" && echo '{}' > "$dir/@.json"
-cat > /dev/null
