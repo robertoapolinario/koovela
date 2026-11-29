@@ -368,6 +368,25 @@ paths:
                   external_uri: { type: [string, 'null'] }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/backoffice/flags/hygiene:
+    post:
+      operationId: runFlagsHygiene
+      tags: [internal]
+      x-koovela-action: internal.backoffice.flags_hygiene
+      summary: 'Higiene das flags sob demanda (pnpm koovela flags hygiene; T059). Só credencial de serviço'
+      responses:
+        '200':
+          description: Flags marcadas na rodada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expired, unused, reactivated]
+                properties:
+                  expired: { type: array, items: { type: string } }
+                  unused: { type: array, items: { type: string } }
+                  reactivated: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Problem' }
 components:
   responses:
     Problem:

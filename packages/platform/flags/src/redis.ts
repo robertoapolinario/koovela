@@ -29,3 +29,16 @@ export function redisSnapshotStore(redis: RedisLike, environment: string): { wri
     },
   };
 }
+
+/** Último uso de cada flag (`flags:last_used:<env>:<chave>`), lido pela higiene semanal (spec 004, T059). */
+export function redisLastUse(redis: RedisLike, environment: string): { mark(key: string): void; get(key: string): Promise<Date | null> } {
+  return {
+    mark(key) {
+      void redis.set(globalKey('flags', 'last_used', environment, key), new Date().toISOString()).catch(() => undefined);
+    },
+    async get(key) {
+      const v = await redis.get(globalKey('flags', 'last_used', environment, key));
+      return v ? new Date(v) : null;
+    },
+  };
+}

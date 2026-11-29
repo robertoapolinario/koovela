@@ -682,6 +682,12 @@ export const matrix: Matrix = {
       "description": "Verificação e selo de um dia sob demanda (CLI)",
       "cells": {}
     },
+    "internal.backoffice.flags_hygiene": {
+      "spec": "004",
+      "scope": "internal",
+      "description": "Higiene das flags sob demanda (CLI)",
+      "cells": {}
+    },
     "internal.backoffice.audit_record": {
       "spec": "004",
       "scope": "internal",
@@ -768,4 +774,5 @@ export type ActionId =
   | 'internal.tenancy.audit_export'
   | 'internal.identity.audit_export'
   | 'internal.backoffice.audit_verify'
+  | 'internal.backoffice.flags_hygiene'
   | 'internal.backoffice.audit_record';

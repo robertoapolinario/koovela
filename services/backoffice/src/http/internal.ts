@@ -14,7 +14,7 @@ import { problemHandler } from './problem.ts';
  */
 export async function internalRoutes(
   app: FastifyInstance,
-  opts: { readonly gatewayToken: () => string | undefined; readonly record: (r: AuditRecordV1) => Promise<void>; readonly verify?: (date: string) => Promise<VerifyResult> },
+  opts: { readonly gatewayToken: () => string | undefined; readonly record: (r: AuditRecordV1) => Promise<void>; readonly verify?: (date: string) => Promise<VerifyResult>; readonly hygiene?: () => Promise<unknown> },
 ): Promise<void> {
   problemHandler(app);
   app.addHook('onRequest', async (req) => {
@@ -35,6 +35,11 @@ export async function internalRoutes(
     if (record.source_domain !== 'gateway') throw new AppError('platform.validation_failed', 400, { errors: [{ pointer: '/body/source_domain', code: 'gateway_only' }] });
     await opts.record(record);
     return reply.status(202).send();
+  });
+  // T059: higiene das flags sob demanda (`pnpm koovela flags hygiene`).
+  app.post('/v1/internal/backoffice/flags/hygiene', async () => {
+    if (!opts.hygiene) throw new AppError('platform.not_found', 404);
+    return opts.hygiene();
   });
   // T027: verificação e selo de um dia sob demanda (`pnpm koovela audit verify --date`).
   app.post<{ Params: { date: string } }>('/v1/internal/backoffice/audit/seals/:date/verify', async (req) => {

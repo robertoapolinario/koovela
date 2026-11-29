@@ -245,13 +245,15 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T056 [P] [US6] Teste do `flags-check` em `tools/flags-check/__tests__/check.test.ts`: chave usada no código e ausente do `flags.yaml` falha; chave do cadastro sem uso no código avisa; PR que toca código de flag `release` vencida há mais de 30 dias falha (REQ-FLG-014, SC-007); flag `release` sem teste com `withFlag(key, [true, false])` falha (REQ-FLG-013).
-- [ ] T057 [P] [US6] Teste da higiene em `services/backoffice/src/flags/hygiene.int.test.ts`: marca `expired` e `unused` e avisa o responsável (`data-model.md` `backoffice_feature_flag.state`, `backoffice_feature_flag.last_evaluated_at`).
+- [X] T056 [P] [US6] Teste do `flags-check` em `tools/flags-check/__tests__/check.test.ts`: chave usada no código e ausente do `flags.yaml` falha; chave do cadastro sem uso no código avisa; PR que toca código de flag `release` vencida há mais de 30 dias falha (REQ-FLG-014, SC-007); flag `release` sem teste com `withFlag(key, [true, false])` falha (REQ-FLG-013).
+- [X] T057 [P] [US6] Teste da higiene em `services/backoffice/src/flags/hygiene.int.test.ts`: marca `expired` e `unused` e avisa o responsável (`data-model.md` `backoffice_feature_flag.state`, `backoffice_feature_flag.last_evaluated_at`).
 
 ### Implementation for User Story 6
 
-- [ ] T058 [US6] Implementar `tools/flags-check/src/check.ts` (busca de `flags.isEnabled('…')` no diff e no código, e de `withFlag` nos testes de cada flag `release`) e o script `pnpm flags:check`, como portão no `.github/workflows/pr.yml`.
-- [ ] T059 [US6] Implementar a tarefa semanal de higiene no `workers` em `services/backoffice/src/flags/hygiene.ts`, com `data-model.md` `backoffice_feature_flag.last_evaluated_at` vindo da métrica `flags_evaluations_total` e `backoffice_feature_flag.state`, e o comando `pnpm koovela flags hygiene`.
+- [X] T058 [US6] Implementar `tools/flags-check/src/check.ts` (busca de `flags.isEnabled('…')` no diff e no código, e de `withFlag` nos testes de cada flag `release`) e o script `pnpm flags:check`, como portão no `.github/workflows/pr.yml`.
+  - Nota: lê também o `"flag"` do contrato de UI (abas). Portão no job de qualidade do PR (`pnpm flags:check --base origin/<base>`). Na primeira rodada achou a aba Início sem teste ligada e desligada; o teste foi escrito.
+- [X] T059 [US6] Implementar a tarefa semanal de higiene no `workers` em `services/backoffice/src/flags/hygiene.ts`, com `data-model.md` `backoffice_feature_flag.last_evaluated_at` vindo da métrica `flags_evaluations_total` e `backoffice_feature_flag.state`, e o comando `pnpm koovela flags hygiene`.
+  - Nota: o último uso vem do Redis (a borda grava no máximo uma vez por minuto por flag), não da métrica do Prometheus, que o `backoffice` não consulta. O aviso ao responsável sai pelo alerta `FlagsExpired` e pelos eventos `expired`/`unused`/`reactivated` até a 011 notificar direto. A CLI chama a nova rota interna `POST /v1/internal/backoffice/flags/hygiene`.
 
 **Checkpoint**: flags com data de validade fiscalizada.
 

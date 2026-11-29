@@ -34,3 +34,13 @@ groups:
         annotations:
           summary: 'nenhum selo diário da trilha gravado fora da OCI há mais de 24 h'
           runbook: docs/ops/runbooks/alertas/audit-seal-missing.md
+  - name: flags
+    rules:
+      # Flag de liberação vencida (spec 004, T059; REQ-FLG-014): aviso ao responsável até a 011 notificar direto.
+      - alert: FlagsExpired
+        expr: max(backoffice_flags{state="expired"}) > 0
+        for: 1h
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: '{{ $value }} feature flag(s) vencida(s): remover o código ou renovar a data (pnpm koovela flags hygiene)'
+          runbook: docs/ops/runbooks/alertas/flags-expired.md

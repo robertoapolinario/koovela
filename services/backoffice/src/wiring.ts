@@ -1,6 +1,6 @@
 import { Redis } from 'ioredis';
 import { loadKeys } from '@koovela/platform-config';
-import { redisSnapshotStore } from '@koovela/platform-flags';
+import { redisLastUse, redisSnapshotStore } from '@koovela/platform-flags';
 import type { SnapshotStore } from './flags/store.ts';
 import { s3Client, s3SealWriter, type SealWriter } from './audit/seal-writer.ts';
 import { s3ExportStore, type ExportStore } from './audit/export.ts';
@@ -40,3 +40,6 @@ export function exportStoreFromConfig(): ExportStore {
 }
 
 export const maxSyncDaysFromConfig = (): number => Number(loadKeys(['AUDIT_SYNC_QUERY_MAX_DAYS']).AUDIT_SYNC_QUERY_MAX_DAYS);
+
+/** Último uso das flags gravado pela borda (T059). */
+export const lastUseFromConfig = () => redisLastUse(sharedRedis(), environmentFromConfig());

@@ -3,6 +3,7 @@ import { loadKeys } from '@koovela/platform-config';
 import { affectedTenants, DEFINITIONS, redisSnapshotSource, type FlagConfig, type FlagKey } from '@koovela/platform-flags';
 import { generateTenants } from '@koovela/testing-tenants';
 import { parseArgs } from './args.ts';
+import { callCore, CoreError, type CallCore } from './core-client.ts';
 
 /**
  * `pnpm koovela flags <subcomando>` (spec 004):
@@ -18,7 +19,7 @@ export const FLAGS_HELP = `uso: pnpm koovela flags <subcomando>
 
 const list = (v: string | true | undefined) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
 
-export async function flagsCommand(argv: readonly string[], snapshotConfig: (key: string) => Promise<FlagConfig | undefined> = redisConfig): Promise<number> {
+export async function flagsCommand(argv: readonly string[], snapshotConfig: (key: string) => Promise<FlagConfig | undefined> = redisConfig, call: CallCore = callCore): Promise<number> {
   const { positional, flags } = parseArgs(argv);
   if (positional[0] === 'simulate' && positional[1]) {
     const key = positional[1];
@@ -49,6 +50,17 @@ export async function flagsCommand(argv: readonly string[], snapshotConfig: (key
     const on = affectedTenants(key as FlagKey, config, tenants);
     console.log(`✔ ${key}: liga para ${on} de ${n} tenants sintéticos (${((on / n) * 100).toFixed(1)}%)`);
     return 0;
+  }
+  if (positional[0] === 'hygiene') {
+    try {
+      const token = loadKeys(['GATEWAY_SERVICE_TOKEN']).GATEWAY_SERVICE_TOKEN;
+      const r = await call<{ expired: string[]; unused: string[]; reactivated: string[] }>({ method: 'POST', path: '/v1/internal/backoffice/flags/hygiene', headers: token ? { 'x-koovela-gateway-token': token } : {} });
+      console.log(`✔ higiene: vencidas [${r.expired.join(', ')}] · sem uso [${r.unused.join(', ')}] · reativadas [${r.reactivated.join(', ')}]`);
+      return 0;
+    } catch (e) {
+      console.error(`✖ ${e instanceof CoreError ? `${e.status} ${e.code}` : (e as Error).message}`);
+      return 1;
+    }
   }
   console.log(FLAGS_HELP);
   return 2;

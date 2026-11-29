@@ -8,7 +8,7 @@ import { buildGateway } from './app.ts';
 import { authorizer, coreAuthzDeps } from './plugins/authz.ts';
 import { slugLookup } from './slugs.ts';
 import { coreProbe, mysqlProbe, rabbitProbe, redisProbe } from './probes.ts';
-import { EDGE_POLL_MS, redisSnapshotSource, ServerFlags } from '@koovela/platform-flags';
+import { EDGE_POLL_MS, redisLastUse, redisSnapshotSource, ServerFlags } from '@koovela/platform-flags';
 
 const cfg = loadConfig();
 startOtel({ service: 'gateway', version: cfg.KOOVELA_VERSION, endpoint: cfg.OTEL_EXPORTER_OTLP_ENDPOINT });
@@ -19,7 +19,8 @@ const redis = new Redis(cfg.REDIS_URL, { lazyConnect: false, maxRetriesPerReques
 const db = domainDbCredentials('gateway');
 
 // Spec 004 (T036): snapshot das flags lido do Redis a cada 5 s; a borda responde GET /v1/flags.
-const flags = new ServerFlags(redisSnapshotSource(redis, String(cfg.KOOVELA_ENV)), { pollMs: EDGE_POLL_MS });
+const lastUse = redisLastUse(redis, String(cfg.KOOVELA_ENV));
+const flags = new ServerFlags(redisSnapshotSource(redis, String(cfg.KOOVELA_ENV)), { pollMs: EDGE_POLL_MS, onUse: (key) => lastUse.mark(key) });
 flags.start();
 
 const app = await buildGateway({

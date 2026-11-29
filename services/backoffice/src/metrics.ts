@@ -43,3 +43,14 @@ export function registerSealGauge(lastWritten: () => Promise<Date | null>): void
     if (d) r.observe(Math.floor(d.getTime() / 1000));
   });
 }
+
+let flagGauge = false;
+/** Flags por estado (`backoffice_flags{state}`; alerta FlagsExpired, T059). */
+export function registerFlagStateGauge(states: () => Promise<Record<string, number>>): void {
+  if (flagGauge) return;
+  flagGauge = true;
+  const g = meter().createObservableGauge('backoffice.flags', { description: 'Feature flags por estado' });
+  g.addCallback(async (r) => {
+    for (const [state, n] of Object.entries(await states().catch(() => ({})))) r.observe(n, { state });
+  });
+}

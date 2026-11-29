@@ -23,9 +23,13 @@ export class ServerFlags {
   private readonly source: SnapshotSource;
   private readonly pollMs: number;
 
-  constructor(source: SnapshotSource, opts: { readonly pollMs?: number } = {}) {
+  private readonly onUse: ((key: string) => void) | undefined;
+  private readonly lastUse = new Map<string, number>();
+
+  constructor(source: SnapshotSource, opts: { readonly pollMs?: number; readonly onUse?: (key: string) => void } = {}) {
     this.source = source;
     this.pollMs = opts.pollMs ?? 30_000;
+    this.onUse = opts.onUse;
   }
 
   /** Lê o snapshot agora. Falha mantém o último conhecido. */
@@ -56,6 +60,12 @@ export class ServerFlags {
   isEnabled(key: FlagKey, ctx: EvaluationContext = {}): boolean {
     const value = this.valueOf(key, ctx);
     counter().add(1, { flag: key, value: String(value) });
+    // Último uso para a higiene (T059), no máximo uma vez por minuto por flag.
+    const now = Date.now();
+    if (this.onUse && (this.lastUse.get(key) ?? 0) < now - 60_000) {
+      this.lastUse.set(key, now);
+      this.onUse(key);
+    }
     return value;
   }
 

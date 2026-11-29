@@ -15,8 +15,9 @@ import { flagsRoutes } from './http/flags.ts';
 import { changeFlag, listFlags, listVersions, revertFlag } from './flags/change.ts';
 import { cryptoFor, type BackofficeCrypto } from './crypto.ts';
 import type { SealWriter } from './audit/seal-writer.ts';
-import { registerSealGauge } from './metrics.ts';
-import { environmentFromConfig, exportStoreFromConfig, maxSyncDaysFromConfig, sealWriterFromConfig, snapshotStoreFromConfig } from './wiring.ts';
+import { registerFlagStateGauge, registerSealGauge } from './metrics.ts';
+import { flagStates, runHygiene } from './flags/hygiene.ts';
+import { environmentFromConfig, exportStoreFromConfig, lastUseFromConfig, maxSyncDaysFromConfig, sealWriterFromConfig, snapshotStoreFromConfig } from './wiring.ts';
 import { syncDefinitions } from './flags/sync.ts';
 import type { SnapshotStore } from './flags/store.ts';
 
@@ -53,7 +54,9 @@ export const backofficePlugin = fp(
         await enqueueAuditRecord(opts.db, DOMAIN, r);
       },
       verify: (date) => verifyDay({ db: opts.db, writer, environment }, date),
+      hygiene: () => runHygiene({ db: opts.db, lastUse: (k) => (snapshots ? lastUseFromConfig().get(k) : Promise.resolve(null)) }),
     });
+    registerFlagStateGauge(() => flagStates(opts.db));
     // US3 (T047): pesquisa, exportação, selos e acesso do DPO; trilha do próprio tenant.
     const crypto = opts.crypto ?? (() => cryptoFor(opts.db));
     const store = opts.exportStore ?? exportStoreFromConfig();

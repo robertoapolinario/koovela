@@ -36,7 +36,8 @@
     "rbac:check": "node packages/platform/authz/src/generator/generate.ts --check",
     "contracts:check": "node tools/contracts-check/src/rbac-actions.ts && node packages/platform/authz/src/generator/generate.ts --check && node packages/platform/audit/src/generator/coverage-generator.ts --check && node packages/platform/flags/src/generator/generate.ts --check",
     "audit:generate": "node packages/platform/audit/src/generator/coverage-generator.ts",
-    "flags:generate": "node packages/platform/flags/src/generator/generate.ts"
+    "flags:generate": "node packages/platform/flags/src/generator/generate.ts",
+    "flags:check": "node tools/flags-check/src/check.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

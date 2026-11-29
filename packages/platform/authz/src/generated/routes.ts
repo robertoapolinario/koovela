@@ -77,6 +77,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "internal.backoffice.audit_verify"
   },
   {
+    "method": "POST",
+    "path": "/v1/internal/backoffice/flags/hygiene",
+    "action": "internal.backoffice.flags_hygiene"
+  },
+  {
     "method": "GET",
     "path": "/v1/health",
     "action": "public.health.read"

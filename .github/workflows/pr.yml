@@ -38,6 +38,8 @@ jobs:
         run: pnpm exec turbo run lint typecheck test --filter="...[origin/${{ github.base_ref }}]"
       - name: fronteiras entre domínios
         run: pnpm arch:check
+      - name: feature flags (código × cadastro, vencidas, testes ligada e desligada)
+        run: pnpm flags:check --base "origin/${{ github.base_ref }}"
       - name: chaves de configuração × .env.example
         run: pnpm env:check
       - name: versões fixadas (imagens por digest, dependências exatas, actions por SHA)
