@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Versão** | 0.6 |
-| **Data** | 24/11/2026 |
+| **Versão** | 0.7 |
+| **Data** | 29/11/2026 |
 | **Autor** | Roberto Apolinário Sobrinho |
-| **Status** | 46 decisões incorporadas (D44–D46 novas nesta versão). 7 conflitos abertos. 33 decisões pendentes (seção 18) |
+| **Status** | 46 decisões incorporadas (D44–D46 novas nesta versão). 7 conflitos abertos. 34 decisões pendentes (seção 18) |
 | **Constituição** | `.specify/memory/constitution.md` v1.1.0 (Spec Kit) |
 | **Repositório** | `https://github.com/robertoapolinario/koovela` (privado) |
 | **Registro de decisões** | `koovela-escopo-mvp-e-decisoes.md` v0.2 · decisões D26–D46 registradas nas seções 17.1 a 17.3 deste documento, a transcrever no registro |
@@ -17,6 +17,8 @@
 **O que mudou na v0.5 (23/11/2026, fase 3).** Definido o escopo da fase 3 `[D36]`: destaque pago na vitrine, antecipação de recebíveis, benchmark para os tenants, verticais automotivo, casa, educação e eventos, parceiros indicadores e favoritos. Ficam fora por ora: produtos financeiros, veterinário, corporativo B2B2C, white label e API, portabilidade do colaborador. As regras de cada frente estão em `[D37]`–`[D43]`.
 
 **O que mudou na v0.6 (24/11/2026, imagens).** Cria-se a **fase 4**, dedicada a imagens dos tenants `[D44]`: logo e capa, galeria do espaço, foto por serviço, antes e depois e vídeo `[D45]`, com moderação automática e revisão da Gestão só sob denúncia `[D46]`. Até a fase 4, nenhuma superfície exibe imagem enviada pelo tenant; o protótipo mostra placeholders. Novo conflito `[C7]` com o portfólio do colaborador (v1.0) e as fotos de orçamento (fase 3). Novas pendências `[PEN-32]` a `[PEN-34]`.
+
+**O que mudou na v0.7 (29/11/2026, implementação da spec 002).** Registrada a `[PEN-35]`, aberta durante a análise da spec 002 (commit `708c7df`, `specs/002-tenancy-provisionamento/spec.md`): destino dos dados com guarda legal de cinco anos quando um tenant é eliminado.
 
 ---
 
@@ -735,6 +737,7 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 | **PEN-31** | Orçamentos: prazo de resposta do estabelecimento e validade da proposta | `[D40]`, `[D42]` |
 | **PEN-32** | Antes e depois nas verticais de saúde: permitido, proibido ou só com regras do conselho de cada profissão? | `[D45]`, `[PEN-06]`, LGPD art. 11 |
 | **PEN-33** | Limites de imagem e vídeo por plano (quantidade, tamanho, duração do vídeo) e se o excedente é cobrado | `[D44]`, monetização, custo de infra |
+| **PEN-35** | Eliminação de tenant (*purge*): onde ficam os dados com guarda legal de cinco anos (pagamentos, notas fiscais)? Remoção em duas etapas com retenção, ou cada domínio move os próprios dados para um arquivo legal antes do *purge*? | Spec 002 (purge), 012, 017, `[C4]`, LGPD |
 | **PEN-34** | Direito de imagem: como registrar o consentimento de cliente ou colaborador que aparece na foto, e o que acontece quando ele revoga | `[D45]`, LGPD, jurídico |
 
 **Resolvida.** PEN-22: o protótipo cobre todas as telas da v1.0 (68), mais desktop e fase 2.

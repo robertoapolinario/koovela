@@ -47,6 +47,18 @@ jobs:
       - name: contratos × matriz de permissões (toda operação com ação da matriz; testes por célula em dia)
         run: pnpm contracts:check
 
+  tree-guard:
+    # Proteção contra árvore vazia: nenhum commit do PR remove mais de 50% dos arquivos rastreados
+    # (o a81cd0c do PR #2 apagou a branch inteira). Exceções revisadas em tools/ci/tree-guard.allow.
+    name: árvore dos commits (remoção em massa)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - run: sh tools/ci/tree-guard.test.sh
+      - run: sh tools/ci/tree-guard.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" 50
+
   integration:
     name: integração (Testcontainers)
     runs-on: ubuntu-24.04-arm

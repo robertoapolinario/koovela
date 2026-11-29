@@ -1,0 +1,8 @@
+#!/bin/sh
+# gitleaks de onde houver: PATH, o binário fixado em ~/.koovela/bin (tools/dev/install-hooks.sh) ou, sem
+# nenhum, a varredura por imagem (tools/dev/secrets-scan.sh, mais lenta: olha a árvore inteira).
+set -eu
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+if command -v gitleaks >/dev/null 2>&1; then exec gitleaks "$@"; fi
+if [ -x "$HOME/.koovela/bin/gitleaks-8.30.1" ]; then exec "$HOME/.koovela/bin/gitleaks-8.30.1" "$@"; fi
+exec sh "$ROOT/tools/dev/secrets-scan.sh"
