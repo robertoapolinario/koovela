@@ -20,6 +20,9 @@ await build({
   sourcemap: 'linked',
   minify: false,
   legalComments: 'linked',
+  // Binários nativos (ex.: @node-rs/argon2, hash de senha da equipe na spec 003) vão para junto do
+  // main.mjs; o require do bundle os resolve a partir de /app.
+  loader: { '.node': 'copy' },
   banner: {
     js: "import { createRequire as __cr } from 'node:module'; import { fileURLToPath as __fu } from 'node:url'; import { dirname as __dn } from 'node:path'; const require = __cr(import.meta.url); const __filename = __fu(import.meta.url); const __dirname = __dn(__filename);",
   },

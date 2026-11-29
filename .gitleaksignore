@@ -1,0 +1,5 @@
+# Falsos positivos do gitleaks revisados (fingerprint <commit>:<arquivo>:<regra>:<linha>), com o motivo.
+# Código de tela do protótipo ("W05-staff-enroll"), não é segredo; o arquivo saiu depois.
+e7db1b756eb7678ba0227475050ac09100a38e94:apps/tenant-web/app/auth/flow.tsx:generic-api-key:146
+# Referência à variável k2.privateKey (chave gerada no próprio teste), não é segredo.
+72d64363119ab8bbd8bdfba628178bd70bdc0667:services/gateway/src/plugins/authn.test.ts:generic-api-key:66
