@@ -15,6 +15,8 @@ export default [
     route('team', 'routes/team.tsx', { id: 'P15' }),
     // P26 › Sessões de suporte (spec 003, T076).
     route('settings/support-sessions', 'routes/support-sessions.tsx', { id: 'P26-support' }),
+    // P26 › Trilha de auditoria do próprio tenant (spec 004, T049; sem frame no protótipo).
+    route('settings/audit', 'routes/settings-audit.tsx', { id: 'P26-audit' }),
   ]),
   // Entrada da equipe (spec 003, T056): fora do menu lateral.
   route('entrar', 'routes/entrar.tsx', { id: 'staff-login' }),

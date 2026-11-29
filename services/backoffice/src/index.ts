@@ -5,7 +5,10 @@ import type { Kysely } from 'kysely';
 import { auditIngestConsumer } from './audit/ingest.ts';
 import { sealPending } from './audit/verify.ts';
 import type { BackofficeDb } from './db.ts';
-import { environmentFromConfig, sealWriterFromConfig } from './wiring.ts';
+import { environmentFromConfig, exportStoreFromConfig, maxSyncDaysFromConfig, sealWriterFromConfig } from './wiring.ts';
+import { runPendingSearches } from './audit/search.ts';
+import { runPendingExports } from './audit/export.ts';
+import { cryptoFor } from './crypto.ts';
 
 export * from './domain.ts';
 export { backofficePlugin } from './plugin.ts';
@@ -26,6 +29,16 @@ export const domainModule: DomainModule = {
       name: 'audit-seal',
       everyMs: 3_600_000,
       run: async (db) => sealPending({ db: db as Kysely<BackofficeDb>, writer: sealWriterFromConfig(), environment: environmentFromConfig() }),
+    },
+    {
+      // Consultas assíncronas e exportações (T045/T046): a cada 15 s.
+      name: 'audit-queries',
+      everyMs: 15_000,
+      run: async (db) => {
+        const deps = { db: db as Kysely<BackofficeDb>, crypto: () => cryptoFor(db as Kysely<BackofficeDb>), maxSyncDays: maxSyncDaysFromConfig() };
+        await runPendingSearches(deps);
+        await runPendingExports({ ...deps, store: exportStoreFromConfig(), environment: environmentFromConfig() });
+      },
     },
   ],
 };

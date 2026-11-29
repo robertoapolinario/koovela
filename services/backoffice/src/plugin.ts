@@ -6,10 +6,15 @@ import { loadKeys } from '@koovela/platform-config';
 import type { BackofficeDb } from './db.ts';
 import { DOMAIN } from './domain.ts';
 import { internalRoutes } from './http/internal.ts';
-import { verifyDay } from './audit/verify.ts';
+import { listSeals, verifyDay } from './audit/verify.ts';
+import { listQueries, queryPage, searchAudit } from './audit/search.ts';
+import { downloadExport, requestExport, type ExportStore } from './audit/export.ts';
+import { grantDpoAccess } from './audit/dpo.ts';
+import { auditRoutes } from './http/audit.ts';
+import { cryptoFor, type BackofficeCrypto } from './crypto.ts';
 import type { SealWriter } from './audit/seal-writer.ts';
 import { registerSealGauge } from './metrics.ts';
-import { environmentFromConfig, sealWriterFromConfig, snapshotStoreFromConfig } from './wiring.ts';
+import { environmentFromConfig, exportStoreFromConfig, maxSyncDaysFromConfig, sealWriterFromConfig, snapshotStoreFromConfig } from './wiring.ts';
 import { syncDefinitions } from './flags/sync.ts';
 import type { SnapshotStore } from './flags/store.ts';
 
@@ -21,6 +26,10 @@ export interface BackofficePluginOptions {
   readonly environment?: string;
   /** Snapshot das flags (padrão: Redis). `false` desliga a sincronização (testes sem Redis). */
   readonly snapshots?: SnapshotStore | false;
+  readonly exportStore?: ExportStore;
+  /** Cifra do domínio (padrão: KEK da configuração). */
+  readonly crypto?: () => Promise<BackofficeCrypto>;
+  readonly maxSyncDays?: number;
 }
 
 /**
@@ -42,6 +51,22 @@ export const backofficePlugin = fp(
         await enqueueAuditRecord(opts.db, DOMAIN, r);
       },
       verify: (date) => verifyDay({ db: opts.db, writer, environment }, date),
+    });
+    // US3 (T047): pesquisa, exportação, selos e acesso do DPO; trilha do próprio tenant.
+    const crypto = opts.crypto ?? (() => cryptoFor(opts.db));
+    const store = opts.exportStore ?? exportStoreFromConfig();
+    const search = { db: opts.db, crypto, maxSyncDays: opts.maxSyncDays ?? maxSyncDaysFromConfig() };
+    await app.register(auditRoutes, {
+      gatewayToken,
+      service: {
+        search: (v, f, cursor) => searchAudit(search, v, f, cursor),
+        queries: (v) => listQueries(opts.db, v, (id) => `/v1/admin/audit/exports/${id}/download`),
+        queryPage: (v, id, cursor) => queryPage(search, v, id, cursor),
+        requestExport: (v, f, j) => requestExport(search, v, f, j),
+        download: (v, id) => downloadExport({ db: opts.db, store, crypto }, v, id),
+        seals: (from, to) => listSeals(opts.db, from, to),
+        grantDpo: (v, i) => grantDpoAccess(opts.db, v, i),
+      },
     });
   },
   { name: 'backoffice' },

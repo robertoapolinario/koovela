@@ -17,3 +17,11 @@ flags:
     safe_value: true
     client: true
     spec: '012'
+  discovery.home_tab:
+    description: Aba Início (C00) do app do consumidor, da vitrine da fase 2 (spec 024); desligada até a vitrine existir
+    owner: sre
+    type: release
+    safe_value: false
+    client: true
+    remove_by: '2027-12-31'
+    spec: '024'

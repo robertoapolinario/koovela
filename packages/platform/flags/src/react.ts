@@ -17,3 +17,14 @@ export function useFlag(key: FlagKey): boolean {
     () => SAFE_VALUES[key] ?? false,
   );
 }
+
+/** Leitura de várias flags por chave (ex.: abas do contrato de UI com `flag`). Chave fora do cadastro → desligada. */
+export function useFlags(): (key: string) => boolean {
+  const flags = useContext(FlagsContext);
+  const values = useSyncExternalStore(
+    (cb) => flags?.subscribe(cb) ?? (() => undefined),
+    () => (flags ? flags.snapshot() : SAFE_VALUES),
+    () => SAFE_VALUES,
+  );
+  return (key) => values[key] ?? false;
+}

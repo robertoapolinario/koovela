@@ -23,6 +23,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/admin/audit/exports/{query_id}/download",
+    "action": "audit.export"
+  },
+  {
+    "method": "GET",
     "path": "/v1/admin/audit/seals",
     "action": "audit.seals.read"
   },

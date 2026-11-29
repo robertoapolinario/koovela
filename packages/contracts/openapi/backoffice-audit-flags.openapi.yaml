@@ -104,6 +104,33 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /v1/admin/audit/exports/{query_id}/download:
+    get:
+      operationId: downloadAuditExport
+      tags: [client]
+      x-koovela-action: audit.export
+      summary: 'Arquivo da exportação pronta, decifrado pelo backoffice: CSV e JSON de prova (só quem pediu, até 24 h)'
+      parameters:
+        - { name: query_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: CSV dos registros e prova de integridade do intervalo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [csv, proof]
+                properties:
+                  csv: { type: string }
+                  proof:
+                    type: object
+                    required: [algorithm, records, seals]
+                    properties:
+                      algorithm: { type: string }
+                      records: { type: array, items: { type: object, properties: { seq: { type: integer }, hash: { type: string } } } }
+                      seals: { type: array, items: { type: object } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /v1/admin/audit/seals:
     get:
       operationId: listSeals

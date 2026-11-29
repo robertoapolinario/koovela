@@ -74,6 +74,12 @@ export function gatewayRecord(input: {
 
 export type Authorize = (req: FastifyRequest) => Promise<void>;
 
+declare module 'fastify' {
+  interface FastifyRequest {
+    authzRoles?: readonly string[];
+  }
+}
+
 export function authorizer(deps: AuthzDeps): Authorize {
   const now = () => deps.now?.() ?? Date.now();
   return async (req) => {
@@ -85,6 +91,8 @@ export function authorizer(deps: AuthzDeps): Authorize {
     if (!actor) throw new AppError('platform.unauthorized', 401);
     const ctx = await deps.context(actor);
     const decision = can(matrix, ctx, action, ctx.tenant_id ? { tenant_id: ctx.tenant_id } : {});
+    // Papéis decididos aqui seguem para o core (recorte por perfil da trilha, spec 004).
+    req.authzRoles = ctx.roles.map((r) => r.role);
     const allowed = decision === 'allow';
     // Sessão de suporte em tenant suspenso: só leitura (REQ-IDN-063; data-model.md `support_session.read_only`).
     const blockedWrite = allowed && ctx.read_only === true && req.method !== 'GET' && req.method !== 'HEAD';

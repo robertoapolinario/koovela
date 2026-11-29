@@ -87,6 +87,7 @@ export default function SupportSessions() {
                         ))}
                       </ul>
                     </details>
+                    <a href="/settings/audit?suporte=1">{t('staff.support.see_trail')}</a>
                     {open ? (
                       <button type="button" className="kv-link-button" onClick={() => void end(s.support_session_id)}>
                         {t('staff.support.end')}

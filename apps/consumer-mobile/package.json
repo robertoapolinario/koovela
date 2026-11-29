@@ -13,6 +13,7 @@
   "dependencies": {
     "@koovela/design-tokens": "workspace:*",
     "@koovela/i18n": "workspace:*",
+    "@koovela/platform-flags": "workspace:*",
     "@koovela/sdk": "workspace:*",
     "@koovela/ui-native": "workspace:*",
     "expo": "58.1.0",

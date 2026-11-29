@@ -44,6 +44,18 @@ export function trustedActor(headers: Readonly<Record<string, unknown>>, gateway
   return decodeActor(headers[ACTOR_HEADER]);
 }
 
+/** Papéis do ator já decididos pela autorização na borda (spec 004: recorte da trilha por perfil). */
+export const ROLES_HEADER = 'x-koovela-roles';
+
+/** Papéis repassados pelo gateway; sem a credencial do gateway, nenhum. */
+export function trustedRoles(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): string[] {
+  const got = headers[GATEWAY_TOKEN_HEADER];
+  if (!gatewayToken || typeof got !== 'string' || got.length !== gatewayToken.length) return [];
+  if (!timingSafeEqual(Buffer.from(got), Buffer.from(gatewayToken))) return [];
+  const raw = headers[ROLES_HEADER];
+  return typeof raw === 'string' ? raw.split(',').map((r) => r.trim()).filter((r) => /^[a-z_]{2,20}$/.test(r)) : [];
+}
+
 /**
  * Tenant decidido no gateway (spec 003, T060; REQ-IDN-040): `X-Tenant-Id` só vale junto com a
  * credencial do gateway; sem ela, nenhum tenant entra pelo cabeçalho.

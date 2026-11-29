@@ -108,3 +108,22 @@ export async function sealPending(deps: Parameters<typeof verifyDay>[0]): Promis
   for (const d of dates) await verifyDay(deps, d);
   return dates.size;
 }
+
+/** Selos diários (GET /v1/admin/audit/seals; só SRE). */
+export async function listSeals(db: Kysely<BackofficeDb>, from?: string, to?: string): Promise<unknown[]> {
+  let q = db.selectFrom('backoffice_audit_seal').selectAll().orderBy('seal_date', 'desc').limit(400);
+  if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) q = q.where('seal_date', '>=', from);
+  if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) q = q.where('seal_date', '<=', to);
+  return (await q.execute()).map((s) => ({
+    seal_date: isoDate(s.seal_date),
+    first_seq: s.first_seq === null ? null : Number(s.first_seq),
+    last_seq: s.last_seq === null ? null : Number(s.last_seq),
+    record_count: Number(s.record_count),
+    last_hash: s.last_hash?.toString('hex') ?? null,
+    merkle_root: s.merkle_root?.toString('hex') ?? null,
+    external_uri: s.external_uri,
+    written_at: s.written_at ? new Date(s.written_at).toISOString() : null,
+    status: s.status,
+    attempts: Number(s.attempts),
+  }));
+}
