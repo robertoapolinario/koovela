@@ -30,4 +30,7 @@ describe("internal.tenancy.audit_export (internal)", () => {
   it("sre (internal) — nenhum papel", () => {
     expect(decide("internal.tenancy.audit_export", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (internal) — nenhum papel", () => {
+    expect(decide("internal.tenancy.audit_export", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('forbidden');
+  });
 });

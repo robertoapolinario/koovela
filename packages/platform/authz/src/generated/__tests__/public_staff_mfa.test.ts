@@ -30,4 +30,7 @@ describe("public.staff.mfa (public)", () => {
   it("sre (public) — qualquer um", () => {
     expect(decide("public.staff.mfa", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('allow');
   });
+  it("staff_no_tenant (public) — qualquer um", () => {
+    expect(decide("public.staff.mfa", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('allow');
+  });
 });

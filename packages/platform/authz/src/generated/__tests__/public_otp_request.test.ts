@@ -30,4 +30,7 @@ describe("public.otp.request (public)", () => {
   it("sre (public) — qualquer um", () => {
     expect(decide("public.otp.request", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('allow');
   });
+  it("staff_no_tenant (public) — qualquer um", () => {
+    expect(decide("public.otp.request", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('allow');
+  });
 });

@@ -123,6 +123,21 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/auth/staff/signup",
+    "action": "public.staff.signup"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/auth/staff/signup/confirm",
+    "action": "public.staff.signup_confirm"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/identity/tenant-owners",
+    "action": "internal.identity.tenant_owner_grant"
+  },
+  {
+    "method": "POST",
     "path": "/v1/auth/otp/request",
     "action": "public.otp.request"
   },

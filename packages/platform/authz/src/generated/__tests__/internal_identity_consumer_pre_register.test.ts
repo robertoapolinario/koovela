@@ -30,4 +30,7 @@ describe("internal.identity.consumer.pre_register (internal)", () => {
   it("sre (internal) — nenhum papel", () => {
     expect(decide("internal.identity.consumer.pre_register", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (internal) — nenhum papel", () => {
+    expect(decide("internal.identity.consumer.pre_register", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('forbidden');
+  });
 });

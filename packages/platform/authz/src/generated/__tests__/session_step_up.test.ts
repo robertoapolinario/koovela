@@ -54,4 +54,7 @@ describe("session.step_up (self)", () => {
   it("sre (allow_scoped) — fora do escopo", () => {
     expect(decide("session.step_up", {"role":"sre","granted":false,"support":false,"inScope":false})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("session.step_up", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

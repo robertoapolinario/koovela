@@ -30,4 +30,7 @@ describe("public.passkey.verify (public)", () => {
   it("sre (public) — qualquer um", () => {
     expect(decide("public.passkey.verify", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('allow');
   });
+  it("staff_no_tenant (public) — qualquer um", () => {
+    expect(decide("public.passkey.verify", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('allow');
+  });
 });

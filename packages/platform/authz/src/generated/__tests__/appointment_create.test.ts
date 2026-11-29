@@ -42,4 +42,7 @@ describe("appointment.create (branch)", () => {
   it("sre (absent) — negado", () => {
     expect(decide("appointment.create", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("appointment.create", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
 });

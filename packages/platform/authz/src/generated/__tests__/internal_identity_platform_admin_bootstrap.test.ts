@@ -30,4 +30,7 @@ describe("internal.identity.platform_admin_bootstrap (internal)", () => {
   it("sre (internal) — nenhum papel", () => {
     expect(decide("internal.identity.platform_admin_bootstrap", {"role":"sre","granted":false,"support":false,"inScope":true})).toBe('forbidden');
   });
+  it("staff_no_tenant (internal) — nenhum papel", () => {
+    expect(decide("internal.identity.platform_admin_bootstrap", {"role":"staff_no_tenant","granted":false,"support":false,"inScope":true})).toBe('forbidden');
+  });
 });
