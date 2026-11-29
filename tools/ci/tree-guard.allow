@@ -1,1 +1,3 @@
-a81cd0cb5f9c10874bb698c4a6ee9e6de5c85acc árvore vazia por erro no commit via tools/dev/kn (PR #2); revertido em bfa6437 no mesmo PR
+# Exceções revisadas do tools/ci/tree-guard.sh, uma por linha: <sha completo> <motivo>.
+# Só para commit já revertido no mesmo PR, com revisão do CODEOWNERS.
+# (O a81cd0c do PR #2 não precisa mais de exceção: o #2 entrou com squash.)
