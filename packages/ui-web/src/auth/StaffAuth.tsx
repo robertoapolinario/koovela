@@ -44,11 +44,13 @@ export function AuthCard({ code, title, subtitle, logo, children }: { readonly c
 }
 
 /** Depois da sessão: códigos de recuperação (se vieram), escolha do tenant (se vários) e o painel. */
-export function useFinish(setStep: (s: Step) => void, home = '/') {
+export function useFinish(setStep: (s: Step) => void, home = '/', noTenantHome?: string) {
   const navigate = useNavigate();
   return (s: Session) => {
     if (s.recovery_codes?.length) return setStep({ kind: 'recovery', codes: s.recovery_codes, session: { ...s, recovery_codes: [] } });
     if (!s.active_tenant_id && (s.tenants?.length ?? 0) > 1) return setStep({ kind: 'tenant', tenants: s.tenants ?? [] });
+    // Equipe sem nenhum tenant (conta criada pela própria pessoa, REQ-IDN-083): segue para o onboarding da 005.
+    if (!s.active_tenant_id && s.tenants && s.tenants.length === 0 && noTenantHome) return void navigate(noTenantHome, { replace: true });
     void navigate(home, { replace: true });
   };
 }
@@ -69,7 +71,7 @@ export interface FlowProps {
 }
 
 export function StepView({ step, setStep, surface, logo, code }: FlowProps & { readonly step: Step; readonly setStep: (s: Step) => void }) {
-  const finish = useFinish(setStep);
+  const finish = useFinish(setStep, '/', surface === 'admin_web' ? undefined : '/onboarding/o01');
   const p = { surface, logo, code };
   if (step.kind === 'mfa') return <MfaStep {...p} step={step} onDone={finish} />;
   if (step.kind === 'enroll') return <EnrollStep {...p} challengeId={step.challengeId} onDone={finish} />;

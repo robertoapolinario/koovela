@@ -21,6 +21,9 @@ export default [
   // Entrada da equipe (spec 003, T056): fora do menu lateral.
   route('entrar', 'routes/entrar.tsx', { id: 'staff-login' }),
   route('convite', 'routes/convite.tsx', { id: 'staff-invite' }),
+  // Conta de equipe criada pela própria pessoa (spec 003, correção de 2026-11-29; O01, parte da conta).
+  route('criar-conta', 'routes/criar-conta.tsx', { id: 'staff-signup' }),
+  route('confirmar-conta', 'routes/confirmar-conta.tsx', { id: 'staff-signup-confirm' }),
   ...prefix('pro', [
     layout('routes/pro-layout.tsx', [index('routes/screen.tsx', { id: 'KD1' }), ...pro.map(([path, id]) => route(path, 'routes/screen.tsx', { id }))]),
   ]),
