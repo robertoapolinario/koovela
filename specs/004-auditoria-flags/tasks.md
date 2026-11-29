@@ -262,11 +262,14 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [ ] T060 [P] **Bloqueada até a 022** (decisão do `/speckit-analyze` de 2026-11-29, H4): implementar a remoção em bloco de partições vencidas, preservando os selos e com registro, em `services/backoffice/src/audit/retention.ts` (REQ-AUD-020). Piso legal de 5 anos fixo no código; prazo acima do piso lido das regras da 022 (`getRetentionRules`, CONST `[C4]`). Runbook `docs/ops/runbooks/retencao-trilha.md`.
-- [ ] T061 [P] Painel Grafana "Auditoria e flags" em `infra/observability/grafana/dashboards/backoffice.json`: atraso do ingestor, selos, verificações, avaliações de flags e interruptores.
-- [ ] T062 [P] Escrever os runbooks `docs/ops/runbooks/{cadeia-auditoria-quebrada,interruptor-de-emergencia}.md`.
-- [ ] T063 Registrar no plano de cada spec seguinte a regra "funcionalidade nova visível = flag `release` desligada por padrão" em `docs/dev/flags.md` (REQ-FLG-012/015).
+- [X] T061 [P] Painel Grafana "Auditoria e flags" em `infra/observability/grafana/dashboards/backoffice.json`: atraso do ingestor, selos, verificações, avaliações de flags e interruptores.
+  - Nota: `infra/observability/grafana/dashboards/backoffice.json` (pasta que o Grafana provisiona), com anotação automática quando um interruptor é acionado.
+- [X] T062 [P] Escrever os runbooks `docs/ops/runbooks/{cadeia-auditoria-quebrada,interruptor-de-emergencia}.md`.
+- [X] T063 Registrar no plano de cada spec seguinte a regra "funcionalidade nova visível = flag `release` desligada por padrão" em `docs/dev/flags.md` (REQ-FLG-012/015).
 - [ ] T064 Executar a fase `contract` que remove as tabelas provisórias depois de 100% migrado, cada uma pelo próprio dono (Princípio VII): `tenancy_ops_action_log` em `services/tenancy/migrations/` e `identity_privileged_action_log` em `services/identity/migrations/`.
+  - Pendente (2026-11-29): a fase `contract` só pode entrar depois que `pnpm koovela audit import-provisional` for executado e conferido em staging e produção; uma migração `contract` no repositório rodaria no próximo deploy antes disso e apagaria os registros antigos.
 - [ ] T065 Executar o [quickstart.md](./quickstart.md) inteiro em staging e registrar o resultado em `docs/ops/decisions/validacao-004.md`.
+  - Pendente (2026-11-29): precisa de staging no ar.
 
 ---
 
