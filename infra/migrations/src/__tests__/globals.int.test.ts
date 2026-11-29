@@ -70,12 +70,12 @@ describe('espaços globais', () => {
     const out = await migrateGlobals(access, repo, { domains: DOMAINS });
     const platform = out.find((r) => r.name === 'koovela_platform');
     expect(platform?.adopted).toEqual(['platform/0001_pings_and_outbox', 'platform/0002_incidents']);
-    expect(platform?.applied.map((a) => `${a.domain}/${a.name}`)).toEqual(['tenancy/0001_platform_registry', 'tenancy/0002_migration_result_from_version', 'tenancy/0003_ops_action_idempotency']);
+    expect(platform?.applied.map((a) => `${a.domain}/${a.name}`)).toEqual(['backoffice/0001_audit_flags', 'tenancy/0001_platform_registry', 'backoffice/0002_tenant_projection', 'tenancy/0002_migration_result_from_version', 'tenancy/0003_ops_action_idempotency']);
     const schemas = (await sql<{ s: string }>`SELECT SCHEMA_NAME AS s FROM information_schema.SCHEMATA WHERE SCHEMA_NAME LIKE 'koovela\\_%' ORDER BY s`.execute(root)).rows.map((r) => r.s);
     expect(schemas).toEqual(expect.arrayContaining(['koovela_identity', 'koovela_platform', 'koovela_projections']));
     expect(await registry()).toEqual([
       { name: 'koovela_identity', owner_domain: 'identity', version: 1 },
-      { name: 'koovela_platform', owner_domain: 'shared', version: 5 },
+      { name: 'koovela_platform', owner_domain: 'shared', version: 7 },
       // tenancy/0004_business_slug_projection (spec 003): a projeção de slug lida pelo gateway.
       { name: 'koovela_projections', owner_domain: 'shared', version: 1 },
     ]);
@@ -88,7 +88,7 @@ describe('espaços globais', () => {
   it('repetir não aplica nada nem muda a versão', async () => {
     const out = await migrateGlobals(access, repo, { domains: DOMAINS });
     expect(out.flatMap((r) => [...r.applied, ...r.adopted])).toEqual([]);
-    expect((await registry()).map((r) => r.version)).toEqual([1, 5, 1]);
+    expect((await registry()).map((r) => r.version)).toEqual([1, 7, 1]);
   });
 
   it('migração global: dono por prefixo, grant por tabela e versão no registro', async () => {
@@ -96,7 +96,7 @@ describe('espaços globais', () => {
     const ident = mem({ domain: 'identity', space: 'koovela_identity', version: 2, name: 'accounts', up: 'CREATE TABLE identity_account (id BINARY(16) PRIMARY KEY)', down: 'DROP TABLE identity_account' });
     const out = await migrateGlobals(access, [...repo, proj, ident], { domains: DOMAINS });
     expect(out.map((r) => `${r.name}:${r.applied.map((a) => a.name).join(',')}`)).toEqual(['koovela_platform:', 'koovela_identity:0002_accounts', 'koovela_projections:0001_appointments_index']);
-    expect((await registry()).map((r) => r.version)).toEqual([2, 5, 2]);
+    expect((await registry()).map((r) => r.version)).toEqual([2, 7, 2]);
     const tablePriv = await sql<{ g: string }>`SELECT GRANTEE AS g FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = 'koovela_projections' AND TABLE_NAME = 'scheduling_appointments_index' AND PRIVILEGE_TYPE = 'UPDATE'`.execute(root);
     expect(tablePriv.rows.map((r) => r.g)).toEqual(["'r_scheduling'@'%'"]);
     // koovela_identity: dono único, mas grant por tabela (para respeitar as append-only)
@@ -108,7 +108,7 @@ describe('espaços globais', () => {
     // mesma reversão dos tenants: down em ordem, e a versão volta
     expect((await rollbackLast(access, 'koovela_projections', 'scheduling', [proj]))?.name).toBe('0001_appointments_index');
     await migrateGlobals(access, [...repo, ident], { domains: DOMAINS });
-    expect((await registry()).map((r) => r.version)).toEqual([2, 5, 1]);
+    expect((await registry()).map((r) => r.version)).toEqual([2, 7, 1]);
   });
 
   it('mesmas regras de forma: DDL sem algoritmo online, espaço de dono único e down de contract são recusados', async () => {

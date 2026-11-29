@@ -21,6 +21,8 @@ let core: FastifyInstance;
 let gateway: FastifyInstance;
 const issuer = credentialIssuer();
 const owners = new Map<string, string>();
+/** Registros que o gateway manda à trilha (negações de ações auditadas; spec 004). */
+const gatewayAudit: { action: string; result: string }[] = [];
 
 /** `fetch` do gateway até o core, sem rede: `inject` no app do core. */
 const injectFetch = (app: FastifyInstance) =>
@@ -43,6 +45,11 @@ beforeAll(async () => {
     runWithContext({ request_id: req.id, correlation_id: newId(), ...(tenant ? { tenant_id: tenant } : {}) }, done);
   });
   await core.register(identityPlugin, { db: env.db, crypto: env.crypto, signingKeys: [env.key], revoked: env.revoked, gatewayToken: GW, webhookSecret: 'w'.repeat(20), serviceToken: 's'.repeat(40), dropCache: async () => undefined, breached: async () => false });
+  // Receptor da trilha no lugar do `backoffice` (spec 004): o gateway registra a negação antes de responder.
+  core.post('/v1/internal/backoffice/audit/records', async (req, reply) => {
+    gatewayAudit.push(req.body as { action: string; result: string });
+    return reply.code(202).send();
+  });
   const f = injectFetch(core);
   gateway = await buildGateway({
     version: 'isolation',
@@ -102,6 +109,7 @@ describe('isolamento do identity com credenciais reais', () => {
     expect((await call(staffToken, 'GET', '/v1/consumer/me')).status).toBe(403);
     const consumerToken = (await issuer.issue({ kind: 'consumer', subject_id: newId() })).token;
     expect((await call(consumerToken, 'DELETE', `/v1/tenant/team/members/${newId()}`)).status).toBe(403);
+    expect(gatewayAudit.at(-1)).toMatchObject({ result: 'denied' });
   });
 
   it('tenant_id mandado pelo cliente não muda o escopo', async () => {
