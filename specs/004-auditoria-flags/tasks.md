@@ -184,7 +184,8 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
   - Nota: cobre também `listAuditQueries`, `getAuditQuery`, `downloadAuditExport` e `grantDpoAccess` (operações acrescentadas na T004/T046).
 - [X] T042 [P] [US3] Teste de recorte em `services/backoffice/src/audit/search-scope.int.test.ts`: SRE vê tudo; Fin/Ops só as categorias financeiras; Suporte só os próprios registros e os das sessões em que esteve; IP truncado fora do SRE; tenant só vê o próprio tenant; cada consulta e exportação gera registro `audit_access` (REQ-AUD-015/023/024/026); o DPO só consulta com concessão `audit.dpo_temporary_access` vigente, que expira no prazo e fica registrada na trilha (REQ-AUD-023).
   - Nota: o perfil de quem consulta vem do gateway em `x-koovela-roles` (só com a credencial do gateway, como o ator): o `backoffice` não lê tabela do `identity`.
-- [ ] T043 [P] [US3] Teste de desempenho em `services/backoffice/src/audit/search.perf.int.test.ts`: 90 dias em ≤ 5 s p95, com 10 milhões de registros sintéticos (REQ-AUD-022, SC-003).
+- [X] T043 [P] [US3] Teste de desempenho em `services/backoffice/src/audit/search.perf.int.test.ts`: 90 dias em ≤ 5 s p95, com 10 milhões de registros sintéticos (REQ-AUD-022, SC-003).
+  - Nota (2026-11-29): a primeira rodada deu p95 de 6,9 s porque a pesquisa ordenava só por `seq` e varria a chave primária para trás. A ordem passou a ser (`occurred_at`, `seq`) com cursor opaco `<ms>.<seq>`, e cada filtro usa o índice que termina em `occurred_at`: p95 de 74 ms (20 pesquisas de 13 a 74 ms). Gerar os 10 milhões leva cerca de 1h40 numa máquina local; por isso roda só com `AUDIT_PERF=1`.
 - [X] T044 [P] [US3] Teste E2E em `apps/admin-web/e2e/audit.spec.ts` e `apps/tenant-web/e2e/tenant-audit.spec.ts`, com filtros, paginação, exportação e axe.
 
 ### Implementation for User Story 3

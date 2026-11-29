@@ -158,10 +158,16 @@ export async function page(deps: SearchDeps, v: Viewer, f: AuditFilters, cursor?
   const size = deps.pageSize ?? 50;
   let q = filtered(await scoped(deps, v, deps.db.selectFrom('backoffice_audit_log') as unknown as Q), f, r);
   if (cursor) {
-    if (!/^\d{1,19}$/.test(cursor)) throw new AppError('platform.validation_failed', 400, { errors: [{ pointer: '/query/cursor', code: 'cursor' }] });
-    q = q.where('seq', '<', Number(cursor));
+    // Cursor opaco `<occurred_at em ms>.<seq>`: a ordem é (occurred_at, seq) decrescente, para que cada
+    // filtro use o índice que termina em `occurred_at` (tenant, ator, ação, tempo) em vez de varrer a
+    // chave primária para trás (T043: p95 de 6,9 s com 10 milhões de registros ordenando só por seq).
+    const m = /^(\d{1,15})\.(\d{1,19})$/.exec(cursor);
+    if (!m) throw new AppError('platform.validation_failed', 400, { errors: [{ pointer: '/query/cursor', code: 'cursor' }] });
+    const at = new Date(Number(m[1]));
+    const seq = Number(m[2]);
+    q = q.where((eb) => eb.or([eb('occurred_at', '<', at), eb.and([eb('occurred_at', '=', at), eb('seq', '<', seq)])]));
   }
-  const rows = await q.selectAll().orderBy('seq', 'desc').limit(size + 1).execute();
+  const rows = await q.selectAll().orderBy('occurred_at', 'desc').orderBy('seq', 'desc').limit(size + 1).execute();
   const more = rows.length > size;
   const slice = rows.slice(0, size);
   const names = await displayNames(deps.db, await deps.crypto(), slice.map((x) => binToUuid(x.actor_id)));
@@ -169,7 +175,7 @@ export async function page(deps: SearchDeps, v: Viewer, f: AuditFilters, cursor?
   const fullIp = v.profile === 'sre';
   return {
     ingested_until: head ? new Date(head.updated_at).toISOString() : null,
-    next_cursor: more ? String(slice.at(-1)?.seq) : null,
+    next_cursor: more && slice.length ? `${new Date((slice.at(-1) as { occurred_at: Date }).occurred_at).getTime()}.${String(slice.at(-1)?.seq)}` : null,
     items: slice.map((x) => {
       const ip = ipFromBin(x.ip);
       const actor = binToUuid(x.actor_id);

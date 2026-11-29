@@ -29,7 +29,7 @@ paths:
         - { name: cursor, in: query, schema: { type: string } }
       responses:
         '200':
-          description: Página ordenada por seq
+          description: 'Página do mais recente ao mais antigo (occurred_at, seq); next_cursor é opaco'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AuditPage' }
