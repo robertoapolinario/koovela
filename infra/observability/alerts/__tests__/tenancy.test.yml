@@ -1,0 +1,130 @@
+# Alertas do tenancy (spec 002, T035). promtool test rules tenancy.test.yml
+rule_files: [../tenancy.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    external_labels: { environment: staging }
+    input_series:
+      # uma falha final aos 3 min
+      - series: 'tenancy_provisioning_failures_total{service_name="workers"}'
+        values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      # 10 provisionamentos por minuto, todos acima de 180 s
+      - series: 'tenancy_provisioning_duration_seconds_bucket{le="120"}'
+        values: '0x90'
+      - series: 'tenancy_provisioning_duration_seconds_bucket{le="180"}'
+        values: '0x90'
+      - series: 'tenancy_provisioning_duration_seconds_bucket{le="300"}'
+        values: '0+10x90'
+      - series: 'tenancy_provisioning_duration_seconds_bucket{le="+Inf"}'
+        values: '0+10x90'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: TenantProvisioningFailed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: TenantProvisioningFailed
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: staging }
+            exp_annotations:
+              summary: 'provisionamento de tenant terminou em provisioning_failed (3 tentativas)'
+              runbook: docs/ops/runbooks/alertas/tenant-provisioning-failed.md
+      - eval_time: 30m
+        alertname: TenantProvisioningSlow
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: staging }
+            exp_annotations:
+              summary: 'p95 do provisionamento acima de 2 min (REQ-TEN-020)'
+              runbook: docs/ops/runbooks/alertas/tenant-provisioning-slow.md
+
+  # T050 — migração multi-schema.
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      # um tenant em migration_pending desde o minuto 5
+      - series: 'tenancy_tenants{state="migration_pending",reason="migration_failed",service_name="core"}'
+        values: '0 0 0 0 0 1x60'
+      - series: 'tenancy_tenants{state="suspended",reason="version_lag",service_name="core"}'
+        values: '0x10 1x10'
+      # canário falhou no minuto 3; execução seguinte concluída no minuto 20
+      - series: 'tenancy_migration_run_last_status{status="canary_failed",kind="apply",service_name="core"}'
+        values: '_ _ _ 1x16 _x40'
+      - series: 'tenancy_migration_run_last_status{status="completed",kind="apply",service_name="core"}'
+        values: '_x20 1x40'
+      # heartbeat parado a partir do minuto 30 (cresce 60 s por minuto)
+      - series: 'tenancy_migration_run_heartbeat_age_seconds{service_name="core"}'
+        values: '0x30 60+60x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TenantMigrationPending
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: TenantMigrationPending
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: '1 tenant(s) em migration_pending há mais de 30 min (falha isolada de migração)'
+              runbook: docs/ops/runbooks/alertas/tenant-migration-pending.md
+      - eval_time: 5m
+        alertname: MigrationCanaryFailed
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: 'canário da última execução de migração falhou; release parado antes da troca de versão'
+              runbook: docs/ops/runbooks/alertas/migration-canary-failed.md
+      - eval_time: 25m
+        alertname: MigrationCanaryFailed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: TenantSuspendedVersionLag
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: TenantSuspendedVersionLag
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: '1 tenant(s) suspenso(s) por atraso de versão (mais de 1 versão; REQ-TEN-037)'
+              runbook: docs/ops/runbooks/alertas/tenant-suspended-version-lag.md
+      - eval_time: 40m
+        alertname: MigrationRunStalled
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: MigrationRunStalled
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: 'execução de migração sem heartbeat há mais de 15 min'
+              runbook: docs/ops/runbooks/alertas/migration-run-stalled.md
+
+  # T083/T081 — capacidade e desvio de estrutura.
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      - series: 'tenancy_tenant_schemas{service_name="core"}'
+        values: '700x30 801x120'
+      - series: 'tenancy_tenant_schema_limit{service_name="core"}'
+        values: '1000x150'
+      - series: 'tenancy_verify_drifts{kind="structure",service_name="workers"}'
+        values: '0x10 2x10'
+      - series: 'tenancy_verify_drifts{kind="grant",service_name="workers"}'
+        values: '5x20'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: TenantSchemasNearLimit
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: TenantSchemasNearLimit
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: 'schemas de tenant acima de 80% do limite operacional (TENANT_SCHEMA_LIMIT)'
+              runbook: docs/ops/runbooks/alertas/tenant-schemas-near-limit.md
+      - eval_time: 5m
+        alertname: TenantStructureDrift
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: TenantStructureDrift
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: '2 desvio(s) de estrutura na verificação diária dos schemas (sem correção automática)'
+              runbook: docs/ops/runbooks/alertas/tenant-structure-drift.md

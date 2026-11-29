@@ -53,8 +53,12 @@ export async function dropOutboxTables(db: AnyDb, domain: string): Promise<void>
   await db.schema.dropTable(`${domain}_outbox`).ifExists().execute();
 }
 
-/** Grava o evento na mesma transação da mudança de estado. */
-export async function enqueue(trx: AnyTrx, domain: string, exchange: string, env: Envelope, headers: Record<string, unknown> = {}): Promise<void> {
+/** Cabeçalho AMQP com o tenant da mensagem (REQ-TEN-043); o mesmo nome de `@koovela/platform-tenancy`. */
+export const TENANT_AMQP_HEADER = 'x-tenant-id';
+
+/** Grava o evento na mesma transação da mudança de estado. O tenant do envelope vira cabeçalho AMQP. */
+export async function enqueue(trx: AnyTrx, domain: string, exchange: string, env: Envelope, extra: Record<string, unknown> = {}): Promise<void> {
+  const headers = env.tenant_id ? { ...extra, [TENANT_AMQP_HEADER]: env.tenant_id } : extra;
   await trx
     .insertInto(`${domain}_outbox`)
     .values({

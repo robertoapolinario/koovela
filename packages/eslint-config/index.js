@@ -20,6 +20,10 @@ export default tseslint.config(
     plugins: { koovela },
     rules: {
       'koovela/no-number-money': 'error',
+      // Isolamento de tenant por construção (spec 002, REQ-TEN-040/043); exceção só para packages/platform e o executor.
+      'koovela/no-raw-db-connection': 'error',
+      'koovela/no-schema-literal': 'error',
+      'koovela/no-unprefixed-cache': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }],
     },
   },

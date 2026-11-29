@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compose as composeRaw, envFileFor, run, services, unhealthy } from './docker.ts';
 import { ensureEnv } from './env.ts';
+import { migrateCommand } from './commands/migrate.ts';
+import { tenantCommand } from './commands/tenant.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const FILE = join(ROOT, 'infra/compose/dev.yml');
@@ -127,6 +129,12 @@ switch (cmd) {
   case 'doctor':
     doctor();
     break;
+  case 'tenant':
+    process.exitCode = await tenantCommand(args.slice(1));
+    break;
+  case 'migrate':
+    process.exitCode = await migrateCommand(args.slice(1));
+    break;
   default:
-    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor>');
+    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | migrate …>');
 }

@@ -34,9 +34,18 @@ services:
       - --binlog-format=ROW
       - --gtid-mode=ON
       - --enforce-gtid-consistency=ON
+      # Caches de tabela para 1.000 tenants por instância (research R11). Ponto de partida:
+      # o teste de carga com 1.000 tenants sintéticos (T086) confirma ou ajusta.
+      - --table-open-cache=8000
+      - --table-definition-cache=20000
+      - --innodb-open-files=20000
+      - --open-files-limit=65535
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_MIGRATOR_PASSWORD:?rode pnpm koovela up para gerar o .env}
-    volumes: [mysql-data:/var/lib/mysql]
+      # Usuário koovela_migrator (spec 002), criado no primeiro start do volume.
+      KOOVELA_MIGRATOR_PASSWORD: ${MYSQL_MIGRATOR_PASSWORD:?rode pnpm koovela up para gerar o .env}
+    ulimits: { nofile: { soft: 65535, hard: 65535 } }
+    volumes: [mysql-data:/var/lib/mysql, ./mysql-init:/docker-entrypoint-initdb.d:ro]
     healthcheck:
       test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
       interval: 5s
@@ -92,7 +101,7 @@ services:
     restart: 'no'
     environment:
       <<: *node-env
-      KOOVELA_DOMAINS: platform,gateway
+      KOOVELA_DOMAINS: platform,gateway,tenancy
     command: ['node', 'infra/migrations/src/cli.ts']
     depends_on: { mysql: { condition: service_healthy } }
 

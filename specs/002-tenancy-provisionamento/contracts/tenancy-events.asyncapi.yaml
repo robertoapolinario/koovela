@@ -5,7 +5,7 @@ info:
   description: >
     Publicados pelo outbox do `tenancy` no exchange `tenancy.events` (tópico), com DLQ por
     consumidor. Envelope da spec 001 (platform-events.asyncapi.yaml#/components/schemas/Envelope).
-    Sem PII. `tenant_id` sempre preenchido, exceto em migration_run.*.
+    Sem PII. `tenant_id` sempre preenchido, exceto em migration_run.* e ops_action.*.
 defaultContentType: application/json
 channels:
   tenancyEvents:
@@ -19,9 +19,11 @@ channels:
       archived: { $ref: '#/components/messages/TenantLifecycle' }
       migrationFailed: { $ref: '#/components/messages/TenantMigrationFailed' }
       restored: { $ref: '#/components/messages/TenantLifecycle' }
+      purged: { $ref: '#/components/messages/TenantLifecycle' }
       runStarted: { $ref: '#/components/messages/MigrationRunChanged' }
       runCompleted: { $ref: '#/components/messages/MigrationRunChanged' }
       runFailed: { $ref: '#/components/messages/MigrationRunChanged' }
+      opsActionRequested: { $ref: '#/components/messages/OpsActionRequested' }
 operations:
   publishTenancyEvents:
     action: send
@@ -32,7 +34,7 @@ components:
       name: tenancy.tenant.lifecycle
       summary: >
         event_type ∈ tenancy.tenant.{provisioning_requested,provisioned,provisioning_failed,
-        suspended,reactivated,archived,restored}.v1
+        suspended,reactivated,archived,restored,purged}.v1
       payload:
         type: object
         required: [event_id, event_type, version, tenant_id, occurred_at, actor, correlation_id, data]
@@ -97,3 +99,25 @@ components:
               succeeded: { type: integer }
               failed: { type: integer }
               pending: { type: integer }
+    OpsActionRequested:
+      name: tenancy.ops_action.requested.v1
+      summary: >
+        Reprocessamento ou rollback pedido pela tela G03 (T071), já registrado em ops_action_log;
+        consumido pelo próprio tenancy no workers (tenant_id nulo).
+      payload:
+        type: object
+        required: [event_id, event_type, occurred_at, correlation_id, data]
+        properties:
+          event_id: { type: string, format: uuid }
+          event_type: { const: tenancy.ops_action.requested.v1 }
+          tenant_id: { type: 'null' }
+          occurred_at: { type: string, format: date-time }
+          correlation_id: { type: string, format: uuid }
+          data:
+            type: object
+            required: [action_id, action, run_id, operator]
+            properties:
+              action_id: { type: string, format: uuid }
+              action: { type: string, enum: [reprocess, rollback] }
+              run_id: { type: string, format: uuid }
+              operator: { type: string, description: 'Id técnico do operador (sub do Cloudflare Access), nunca e-mail' }
