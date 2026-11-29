@@ -18,3 +18,6 @@ RUN set -eu; \
 
 FROM mysql@sha256:0f51e63e537a1f176423fa03ef559aabe6fa4372a53160a44bc7e75da7d15364
 COPY --from=tools /tmp/usr/bin/mysqlbinlog /usr/bin/mysqlbinlog
+# Sem root (Trivy DS-0002): o entrypoint oficial do MySQL aceita rodar direto como o usuário mysql,
+# dono de /var/lib/mysql e /var/run/mysqld na imagem.
+USER mysql
