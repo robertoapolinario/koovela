@@ -8,6 +8,7 @@ import { publish } from '../events.ts';
 import { verifyChallengeIn } from '../otp/challenge.ts';
 import { needsBirthDate } from './phone-change.ts';
 import { issueSessionIn, type IssuedSession } from '../sessions/issue.ts';
+import { markAppFirstSeenIn } from '../sessions/app-first-seen.ts';
 import type { SigningKey } from '../sessions/tokens.ts';
 
 /**
@@ -101,6 +102,7 @@ export async function verifyOtpAndSignIn(deps: Stage1Deps, input: VerifyOtpInput
       return new AppError('identity.otp_invalid', 400);
     }
     const session = await issueSessionIn(trx, deps.key, { subjectKind: 'consumer', subjectId: consumerId, surface: input.surface, deviceName: input.deviceName, country: input.country, now });
+    if (input.surface === 'consumer_app') await markAppFirstSeenIn(trx, consumerId, now);
     return { ...session, kind: 'consumer' as const, consumer_id: consumerId, profile_stage: stage, access_expires_at: new Date(now.getTime() + session.expires_in * 1000).toISOString(), created };
   });
   if (r instanceof AppError) throw r;

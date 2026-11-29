@@ -51,3 +51,25 @@ export function registerSmsBudgetGauges(source: SmsBudgetSource): void {
     [budget, cost],
   );
 }
+
+let lockouts: Counter | undefined;
+let revokedSessions: Counter | undefined;
+let supportSessions: Counter | undefined;
+
+/** Contas da equipe bloqueadas por falhas seguidas (`identity_staff_lockouts_total`; REQ-IDN-023). */
+export function recordLockout(): void {
+  lockouts ??= meter().createCounter('identity.staff.lockouts', { description: 'Bloqueios de conta da equipe por falhas seguidas' });
+  lockouts.add(1);
+}
+
+/** Sessões revogadas por motivo (`identity_sessions_revoked_total{reason}`). */
+export function recordSessionsRevoked(reason: string, count: number): void {
+  revokedSessions ??= meter().createCounter('identity.sessions.revoked', { description: 'Sessões revogadas por motivo' });
+  revokedSessions.add(count, { reason });
+}
+
+/** Sessões de suporte abertas e encerradas (`identity_support_sessions_total{event}`; REQ-IDN-060). */
+export function recordSupportSession(event: 'opened' | 'closed', count = 1): void {
+  supportSessions ??= meter().createCounter('identity.support_sessions', { description: 'Sessões de suporte abertas e encerradas' });
+  supportSessions.add(count, { event });
+}

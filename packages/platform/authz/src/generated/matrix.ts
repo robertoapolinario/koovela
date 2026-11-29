@@ -341,6 +341,17 @@ export const matrix: Matrix = {
         "sre": "allow"
       }
     },
+    "staff.mfa.reset": {
+      "spec": "003",
+      "scope": "platform",
+      "sensitive": true,
+      "audit": true,
+      "description": "Recuperar o segundo fator sem os códigos (REQ-IDN-027)",
+      "cells": {
+        "support": "allow",
+        "sre": "allow"
+      }
+    },
     "support_session.open": {
       "spec": "003",
       "scope": "platform",
@@ -630,6 +641,7 @@ export type ActionId =
   | 'platform_admin.me'
   | 'platform_admin.create'
   | 'platform_admin.deactivate'
+  | 'staff.mfa.reset'
   | 'support_session.open'
   | 'support_session.end_by_agent'
   | 'support_session.banner'

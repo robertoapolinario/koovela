@@ -30,6 +30,7 @@ export interface IdentityDb {
     profile_stage: Generated<number>;
     state: ConsumerState;
     last_seen_at: Date | null;
+    app_first_seen_at: Generated<Date | null>;
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
   };

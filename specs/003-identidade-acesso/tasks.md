@@ -362,18 +362,27 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ## Phase 11: Polish & Cross-Cutting Concerns
 
-- [ ] T083 [P] Teste de segurança em `services/identity/src/__tests__/account-takeover.int.test.ts`: reutilização de token, enumeração e celular reciclado não tomam nenhuma conta (SC-009).
-- [ ] T084 [P] Teste de tempo da etapa 1 em `apps/consumer-web/e2e/stage1-timing.spec.ts`: do pedido à conta autenticada em ≤ 90 s no p90 da execução sintética (SC-001).
-- [ ] T085 [P] Teste de desempenho do gateway em `services/gateway/bench/authz.bench.ts`: autenticação e autorização em ≤ 5 ms p95 com cache.
-- [ ] T086 [P] Painel Grafana "Identity" em `infra/observability/dashboards/identity.json`: OTP pedidos e entregues, gasto de SMS, bloqueios, sessões revogadas e sessões de suporte.
-- [ ] T087 [P] Escrever os runbooks `docs/ops/runbooks/{sms-nao-chega,recuperacao-segundo-fator,rotacao-chaves-identity}.md`. A recuperação sem códigos é feita pelo suporte e registrada como ação privilegiada (REQ-IDN-027).
-- [ ] T088 Registrar em `docs/design/telas-sem-prototipo-003.md` as telas sem código no Figma (entrar da equipe, segundo fator, recuperação, aceite de convite, contas da Gestão e faixa de suporte) para desenho antes da revisão final da interface.
+- [X] T083 [P] Teste de segurança em `services/identity/src/__tests__/account-takeover.int.test.ts`: reutilização de token, enumeração e celular reciclado não tomam nenhuma conta (SC-009).
+  - Nota: `services/identity/src/__tests__/account-takeover.int.test.ts` (5 casos).
+- [X] T084 [P] Teste de tempo da etapa 1 em `apps/consumer-web/e2e/stage1-timing.spec.ts`: do pedido à conta autenticada em ≤ 90 s no p90 da execução sintética (SC-001).
+  - Nota: execução sintética (API simulada, SMS como atraso configurável); p90 local 5,3 s. O tempo real do SMS entra na T089.
+- [X] T085 [P] Teste de desempenho do gateway em `services/gateway/bench/authz.bench.ts`: autenticação e autorização em ≤ 5 ms p95 com cache.
+  - Nota: `pnpm --filter @koovela/gateway bench`; p95 local 0,41 ms (verificação Ed25519 + rota → ação → can(), cache em memória).
+- [X] T086 [P] Painel Grafana "Identity" em `infra/observability/dashboards/identity.json`: OTP pedidos e entregues, gasto de SMS, bloqueios, sessões revogadas e sessões de suporte.
+  - Nota: o painel ficou em `infra/observability/grafana/dashboards/identity.json`, a pasta que o Grafana já provisiona; métricas novas `identity_staff_lockouts_total`, `identity_sessions_revoked_total{reason}` e `identity_support_sessions_total{event}`.
+- [X] T087 [P] Escrever os runbooks `docs/ops/runbooks/{sms-nao-chega,recuperacao-segundo-fator,rotacao-chaves-identity}.md`. A recuperação sem códigos é feita pelo suporte e registrada como ação privilegiada (REQ-IDN-027).
+  - Nota: a recuperação pelo suporte ganhou a ação `staff.mfa.reset` (Suporte e SRE, sensível e auditada) e a rota `POST /v1/admin/staff/{account_id}/mfa-reset` (aditiva), com teste em `staff/mfa-reset.int.test.ts` e o evento `identity.staff.mfa_reset.v1`. A tela no back-office fica para a 021.
+- [X] T088 Registrar em `docs/design/telas-sem-prototipo-003.md` as telas sem código no Figma (entrar da equipe, segundo fator, recuperação, aceite de convite, contas da Gestão e faixa de suporte) para desenho antes da revisão final da interface.
 - [ ] T089 Executar o [quickstart.md](./quickstart.md) inteiro em staging e registrar o resultado em `docs/ops/decisions/validacao-003.md`.
+  - Pendente (2026-11-28): precisa de staging no ar; não executado.
 - [ ] T090 [P] Implementar a retenção em `services/identity/src/retention/purge.ts` (job diário no `workers`, em lotes): apaga `otp_challenge` com `created_at` há mais de 30 dias (`data-model.md` `otp_challenge.ip_trunc`, retenção 30 dias) e `session` encerradas ou expiradas há mais de 90 dias, com seus `refresh_token` (`data-model.md` `session.revoked_at`, `session.idle_expires_at`, retenção 90 dias); teste em `services/identity/src/retention/purge.int.test.ts` e métrica de linhas apagadas (CONST IV).
   - Prazos e ação ao vencer lidos da tabela de retenção da 022 (`getRetentionRules`, com cache; categorias registradas em `packages/contracts/privacy/holder-ports.yaml`); os números desta tarefa são só os valores iniciais do seed da 022. O job roda pelo `applyRetention` do `HolderDataPort` do domínio, disparado pela 022 (T040 da 022), e nenhum prazo fica no código (CONST 8; análise da 022, 2026-11-27).
+  - Bloqueada (2026-11-28): depende de `getRetentionRules`/`HolderDataPort` da 022, que ainda não existem; sem eles o prazo ficaria no código (CONST 8).
 - [X] T091 [US1] Implementar o pré-cadastro em `services/identity/src/consumer/pre-register.ts` e a rota interna `POST /v1/internal/identity/consumers/pre-register` (só credencial de serviço; nome e celular, sem OTP): cria `consumer.state = pre_registered` ou devolve o existente do mesmo `phone_hmac`, sem revelar dados de outro tenant; publica `identity.consumer.pre_registered.v1`. Teste em `services/identity/src/consumer/pre-register.int.test.ts`: pré-cadastro não autentica; OTP do mesmo celular assume a conta; dois tenants pré-cadastrando o mesmo celular apontam para o mesmo `consumer_id` (contrato pedido pela spec 009, REQ-AGE-041/042).
 - [ ] T092 [P] Consumir `backoffice.consumer_block.changed` (021) em `services/identity/src/blocks/consumer-block.ts`: `blocked` impede login de agendamento, novos agendamentos e resgates (resposta `identity.account_blocked` com o motivo genérico e o link de revisão); `unblocked` libera; o bloqueio vale na plataforma inteira, mas nunca altera vínculos de colaborador em tenants. Teste em `services/identity/src/blocks/consumer-block.int.test.ts`.
-- [ ] T093 [P] Publicar `identity.consumer.app_first_seen.v1` em `services/identity/src/sessions/app-first-seen.ts` no primeiro login de um consumidor pelo app (consumer-mobile), com `consumer_id`, `first_booking_channel` (`web` \| `app` \| `none`) e data, sem PII, para a taxa de instalação e o web → app do BI (023). Teste: o segundo login não publica de novo.
+  - Bloqueada (2026-11-28): o evento `backoffice.consumer_block.changed` ainda não tem contrato (021 não implementada).
+- [X] T093 [P] Publicar `identity.consumer.app_first_seen.v1` em `services/identity/src/sessions/app-first-seen.ts` no primeiro login de um consumidor pelo app (consumer-mobile), com `consumer_id`, `first_booking_channel` (`web` \| `app` \| `none`) e data, sem PII, para a taxa de instalação e o web → app do BI (023). Teste: o segundo login não publica de novo.
+  - Nota: marca `identity_consumer.app_first_seen_at` (coluna nova na 0001); o canal do primeiro agendamento vem de uma porta (`noBookingsYet` → `none`) até a 009.
 
 ---
 

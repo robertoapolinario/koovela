@@ -21,6 +21,7 @@ import { endByAgent, endByTenant, listForAgent, listForTenant, openSupportSessio
 import { activatePlatformAdmin, createPlatformAdmin, deactivatePlatformAdmin, listPlatformAdmins } from './platform-admins/admins.ts';
 import { confirmTotpEnrollment, login, mfa, passkeyOptions, passkeyVerify, startTotpEnrollment, stepUp, switchTenant, type StaffAuthDeps } from './staff/auth.ts';
 import type { BreachCheck } from './staff/password.ts';
+import { resetSecondFactor } from './staff/mfa-reset.ts';
 import type { RelyingParty } from './staff/webauthn.ts';
 import { acceptInvitation, createInvitation, revokeInvitation, SYSTEM_INVITER } from './team/invitations.ts';
 import { listTeam, removeMember, revokeMemberSessions, updateMember, type TeamDeps } from './team/memberships.ts';
@@ -139,6 +140,7 @@ export const identityPlugin = fp(
         deactivate: async (actor, accountId) => deactivatePlatformAdmin(await adminDeps(), { accountId, actorAccountId: actor }),
         me: async (accountId) => (await listPlatformAdmins(await adminDeps())).find((a) => a.account_id === accountId && a.state === 'active'),
         activate: async (token, password) => activatePlatformAdmin(await adminDeps(), { token, password }),
+        resetMfa: async (actor, accountId) => resetSecondFactor({ db: opts.db, revoked: revoked() }, { accountId, actorAccountId: actor }),
       },
     });
 
