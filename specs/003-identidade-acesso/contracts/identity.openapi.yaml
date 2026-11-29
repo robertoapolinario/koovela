@@ -118,6 +118,94 @@ paths:
       responses:
         '201': { description: 'Convite de Proprietário enviado por e-mail (7 dias)' }
         '401': { $ref: '#/components/responses/Problem' }
+  /v1/auth/staff/signup:
+    post:
+      operationId: signupStaff
+      x-koovela-action: public.staff.signup
+      summary: 'Cadastro de conta de equipe pela própria pessoa (REQ-IDN-082). Resposta idêntica para e-mail com e sem conta; o link de confirmação vai por e-mail'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, display_name, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                display_name: { type: string, minLength: 1, maxLength: 120 }
+                password: { type: string, minLength: 12, maxLength: 128 }
+                turnstile_token: { type: string, maxLength: 2048, description: 'Exigido a partir do segundo pedido da mesma origem na hora (REQ-IDN-011)' }
+      responses:
+        '202': { description: 'Se o e-mail puder receber, o link de confirmação (ou o aviso de conta existente) foi enviado' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /v1/auth/staff/signup/confirm:
+    post:
+      operationId: confirmStaffSignup
+      x-koovela-action: public.staff.signup_confirm
+      summary: 'Confirmação do e-mail pelo link (uso único, 7 dias): cria a conta e devolve o desafio de cadastro do segundo fator'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 20, maxLength: 128 }
+                surface: { type: string, enum: [tenant_web, pro_app] }
+      responses:
+        '200':
+          description: 'Conta criada; cadastrar o segundo fator com o desafio'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfa_challenge_id]
+                properties:
+                  mfa_challenge_id: { type: string, format: uuid }
+        '400': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/tenant-owners:
+    post:
+      operationId: grantTenantOwner
+      x-koovela-action: internal.identity.tenant_owner_grant
+      summary: 'Vínculo de Proprietário (e de Colaborador, no caminho solo) da conta autenticada no tenant criado pelo onboarding (REQ-IDN-084). Só credencial de serviço; idempotente; só para tenant ainda sem Proprietário'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant_id, account_id, roles]
+              properties:
+                tenant_id: { type: string, format: uuid }
+                account_id: { type: string, format: uuid }
+                roles:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: { type: string, enum: [owner, professional] }
+                  description: 'Precisa conter owner'
+      responses:
+        '200':
+          description: 'Vínculos ativos (criados agora ou já existentes)'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [person_id, roles]
+                properties:
+                  person_id: { type: string, format: uuid }
+                  roles: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /v1/auth/otp/request:
     post:
       operationId: requestOtp

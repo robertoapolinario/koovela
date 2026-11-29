@@ -386,6 +386,36 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ---
 
+## Phase 12: Correção de 2026-11-29 — conta de equipe pela própria pessoa (pedida pelo `/speckit-analyze` da 005)
+
+**Goal**: a pessoa cria a própria conta de equipe para cadastrar o negócio na 005; a sessão sem tenant só alcança o onboarding, a troca de tenant e as próprias sessões; o `tenancy` cria o vínculo de Proprietário no tenant novo sem convite (REQ-IDN-082..084).
+
+**Independent Test**: criar a conta pelo painel, confirmar o e-mail, cadastrar o segundo fator, entrar sem tenant (só troca de tenant e sessões respondem), receber o vínculo de Proprietário pela rota interna e trocar para o tenant novo.
+
+### Testes (escrever primeiro; devem falhar)
+
+- [ ] T094 [P] Teste de contrato de `signupStaff`, `confirmStaffSignup` e `grantTenantOwner` em `services/identity/src/http/signup.contract.test.ts`.
+- [ ] T095 [P] Teste de integração em `services/identity/src/staff/signup.int.test.ts`:
+  - resposta e tempo iguais para e-mail com e sem conta; quem já tem conta recebe o aviso para entrar, sem link de cadastro (REQ-IDN-082);
+  - senha fraca ou vazada recusada (REQ-IDN-020);
+  - limites e anti-robô do OTP com o e-mail no lugar do celular (REQ-IDN-011);
+  - confirmação cria `person` e `staff_account` (`data-model.md` `staff_signup.state`, `staff_signup.expires_at`), publica `identity.staff.signed_up.v1` e devolve o desafio de cadastro do segundo fator; link usado, vencido ou substituído é recusado;
+  - pedido novo do mesmo e-mail substitui o pendente.
+- [ ] T096 [P] Teste de integração em `services/identity/src/authz/no-tenant.int.test.ts`: conta de equipe sem tenant ativo recebe só o papel `staff_no_tenant`; com ele, `session.switch_tenant` e `self.sessions.*` são permitidos e qualquer ação de tenant é negada; depois do vínculo, a troca para o tenant novo funciona e o cache de autorização é apagado (REQ-IDN-083).
+- [ ] T097 [P] Teste de integração em `services/identity/src/team/tenant-owner.int.test.ts`: `grantTenantOwner` cria `owner` (e `professional` quando pedido), repetir não duplica, tenant que já tem Proprietário responde 409, conta inexistente ou da Gestão responde 404, sem credencial de serviço responde 401; registro na trilha e `identity.staff.joined.v1` (REQ-IDN-084).
+
+### Implementação
+
+- [ ] T098 Migração `services/identity/migrations/0003_staff_signup.ts` (`data-model.md` `staff_signup`) e o cadastro em `services/identity/src/staff/signup.ts`: pedido com Turnstile e limites do OTP, e-mail pela fila `identity.email.send` (modelos `staff_signup` e `staff_signup_existing`), confirmação na mesma transação que cria pessoa, conta e desafio do segundo fator; rotas públicas em `services/identity/src/http/staff.ts`; a retenção (T090) apaga os pendentes vencidos.
+- [ ] T099 Papel técnico `staff_no_tenant` na matriz (`packages/contracts/rbac/permissions.{schema.json,yaml}`, `packages/platform/authz`) com células em `session.switch_tenant` e `self.sessions.*`, e no contexto de autorização (`services/identity/src/authz/context.ts`) para conta de equipe ativa sem tenant ativo; na trilha da 004, o perfil desse papel é `none`; `pnpm rbac:generate`.
+- [ ] T100 Rota interna `POST /v1/internal/identity/tenant-owners` em `services/identity/src/http/internal.ts` e `services/identity/src/team/tenant-owner.ts`: credencial de serviço do `tenancy`, idempotente, auditada (`internal.identity.tenant_owner_grant` com `audit_category`, cenário em `audit-coverage.scenarios.ts`), apaga o cache de autorização da pessoa.
+- [ ] T101 [P] Telas no painel em `apps/tenant-web/app/routes/criar-conta.tsx` e `apps/tenant-web/app/routes/confirmar-conta.tsx` (Figma O01, parte da conta), usando `packages/ui-web/src/auth/StaffAuth.tsx` para o cadastro do segundo fator; entrada sem tenant leva à escolha de tenant ou ao onboarding (a tela do onboarding é da 005); SDK regenerado.
+- [ ] T102 [P] Teste E2E em `apps/tenant-web/e2e/staff-signup.spec.ts`: criar conta, confirmar, cadastrar o segundo fator e chegar sem tenant, com axe.
+
+**Checkpoint**: a 005 pode começar o onboarding com uma pessoa sem conta.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -463,3 +493,4 @@ Ordem sugerida: Fase 1 → Fase 2 → US1 → US2 → US4 → US3 → US6 → US
 - Commit por tarefa ou grupo lógico, em branch `003-identidade-acesso`, por PR.
 - T093 acrescentada na análise da 023 (2026-11-27): evento de primeiro acesso pelo app.
 - T092 acrescentada na análise da 021 (2026-11-27): aplicação do bloqueio de consumidor.
+- T094 a T102 acrescentadas em 2026-11-29 (correção pedida pelo `/speckit-analyze` da 005; branch `003-cadastro-conta-equipe`): REQ-IDN-082..084. Análise da correção: a O01 (`9:2`) só desenha nome e e-mail, então senha e confirmação ficam em `docs/design/telas-sem-prototipo-003.md`; o cadastro pede senha (a passkey entra depois, no segundo fator); a cópia do contrato de eventos em `contracts/` está atrás da de `packages/contracts`, que é a fonte; o `account_id` de `grantTenantOwner` vem do ator confirmado pelo gateway no onboarding da 005, nunca do corpo.

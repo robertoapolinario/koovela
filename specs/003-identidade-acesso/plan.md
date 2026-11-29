@@ -117,3 +117,8 @@ Nenhuma violação. Escolhas que poderiam parecer complexidade e por que são m�
 - **Provedores de SMS**: custo variável aceito em 2026-11-26 como exceção ao R$ 0, com teto diário no back-office (research R3). Falta escolher primário e alternativo por cotação e o valor inicial do teto (não bloqueia o design: há adaptador e *fake*, usado em dev, CI e staging).
 - **Projeção de slug**: o gateway depende de `koovela_projections.business_slug`, preenchida pela spec 005; até lá, fixture.
 - **Ajustes feitos na spec**: REQ-IDN-021 e SC-006 passam a exigir segundo fator de toda a equipe (consequência do clarify); REQ-IDN-050 e a premissa da matriz apontam para `packages/contracts/rbac/` (CONST 1.1.0).
+
+
+## Correção de 2026-11-29 (REQ-IDN-082..084)
+
+Cadastro de conta de equipe pela própria pessoa em `services/identity/src/staff/signup.ts` (tabela `identity_staff_signup`, migração `0003_staff_signup.ts`), papel técnico `staff_no_tenant` na matriz e no contexto de autorização, e a rota interna `POST /v1/internal/identity/tenant-owners` (`services/identity/src/team/tenant-owner.ts`) para o onboarding da 005. Telas `criar-conta` e `confirmar-conta` no `tenant-web` (O01, parte da conta).
