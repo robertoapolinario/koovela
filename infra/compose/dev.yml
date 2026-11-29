@@ -105,6 +105,20 @@ services:
       retries: 30
     networks: [koovela]
 
+  # S3 local com object lock (spec 004, T006): substitui o Cloudflare R2 para os selos e as exportações
+  # da trilha. versitygw no lugar do MinIO, que deixou de publicar imagem pública. Credencial só local.
+  audit-s3:
+    image: versity/versitygw@sha256:8319a530d08d537426e2f855bae5280709795dc73a3f0c347973ef915d6343c5 # versity/versitygw:v1.11.0
+    entrypoint: ['sh', '-c', 'mkdir -p /data/objects /data/versions && exec versitygw posix --versioning-dir /data/versions /data/objects']
+    environment: { ROOT_ACCESS_KEY: koovela-dev, ROOT_SECRET_KEY: koovela-dev-audit-secret, VGW_REGION: auto }
+    volumes: ['audit-s3-data:/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:7070/ 2>/dev/null; [ $? -ne 4 ]']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [koovela]
+
   # --- tarefas pontuais (pnpm koovela up as executa em ordem) ---
   migrate:
     <<: *node
@@ -112,7 +126,7 @@ services:
     restart: 'no'
     environment:
       <<: *node-env
-      KOOVELA_DOMAINS: platform,gateway,tenancy
+      KOOVELA_DOMAINS: platform,gateway,tenancy,identity,backoffice
     command: ['node', 'infra/migrations/src/cli.ts']
     depends_on: { mysql: { condition: service_healthy } }
 
@@ -197,6 +211,7 @@ volumes:
   mysql-data:
   redis-data:
   rabbitmq-data:
+  audit-s3-data:
 
 networks:
   koovela:

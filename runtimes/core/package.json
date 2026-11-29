@@ -18,6 +18,7 @@
     "@koovela/platform-runtime": "workspace:*",
     "@koovela/platform-tenancy": "workspace:*",
     "@koovela/platform-tenant-context": "workspace:*",
+    "@koovela/svc-backoffice": "workspace:*",
     "@koovela/svc-identity": "workspace:*",
     "@koovela/svc-platform": "workspace:*",
     "@koovela/svc-tenancy": "workspace:*",

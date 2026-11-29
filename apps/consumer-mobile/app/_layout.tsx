@@ -2,12 +2,19 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SdkProvider } from '@koovela/ui-native';
 import { ensureAccess } from './session';
+import * as SecureStore from 'expo-secure-store';
+
+// Último valor das flags no armazenamento seguro do aparelho (spec 004, T038).
+const flagsStorage = {
+  get: () => SecureStore.getItemAsync('koovela.flags'),
+  set: (v: string) => SecureStore.setItemAsync('koovela.flags', v),
+};
 
 const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.koovela.com';
 
 export default function RootLayout() {
   return (
-    <SdkProvider baseUrl={API} accessToken={ensureAccess}>
+    <SdkProvider baseUrl={API} accessToken={ensureAccess} flagsStorage={flagsStorage}>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false }} />
     </SdkProvider>

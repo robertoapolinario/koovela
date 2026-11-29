@@ -11,6 +11,7 @@ import { publish } from '../events.ts';
 import { markRevoked, revokeSessionsIn, type RevocationList } from '../sessions/revoke.ts';
 import { CHALLENGE_TTL_MS } from '../staff/auth.ts';
 import { assertStrongPassword, hashSecret, type BreachCheck } from '../staff/password.ts';
+import { recordIdentityAudit, type IdentityAudit } from '../audit.ts';
 
 /**
  * Contas da Gestão (spec 003, T065; REQ-IDN-021/028/055; data-model.md `platform_admin_profile.*`):
@@ -64,7 +65,7 @@ async function assertSre(db: Kysely<IdentityDb>, actorAccountId: string | null):
 
 export async function createPlatformAdmin(
   deps: AdminsDeps,
-  input: { readonly email: string; readonly displayName?: string | undefined; readonly profile: AdminProfile; readonly supportLevel?: 'n1' | 'n2' | undefined; readonly actorAccountId: string | null },
+  input: { readonly email: string; readonly displayName?: string | undefined; readonly profile: AdminProfile; readonly supportLevel?: 'n1' | 'n2' | undefined; readonly actorAccountId: string | null; readonly audit?: IdentityAudit | undefined },
 ): Promise<{ account_id: string }> {
   const now = deps.now?.() ?? new Date();
   await assertSre(deps.db, input.actorAccountId);
@@ -105,6 +106,7 @@ export async function createPlatformAdmin(
       .values({ token_hash: tokenHash(token), subject_kind: 'staff', subject_id: uuidToBin(account), email_hmac: h, expires_at: new Date(now.getTime() + ACTIVATION_TTL_MS), used_at: null })
       .execute();
     await requestNoticeIn(trx, deps.crypto, { template: 'admin_activation', to: email, token });
+    await recordIdentityAudit(trx, input.audit, { action: input.actorAccountId ? 'platform_admin.create' : 'internal.identity.platform_admin_bootstrap', target: { type: 'platform_admin', id: account }, details: { profile: input.profile } });
     await publish(trx, 'identity.platform_admin.created.v1', { account_id: account, profile: input.profile }, { correlationId: newId(), ...(input.actorAccountId ? { actor: { type: 'user' as const, id: input.actorAccountId } } : {}) });
     return { account_id: account };
   });
@@ -131,11 +133,12 @@ export async function activatePlatformAdmin(deps: AdminsDeps, input: { readonly 
   });
 }
 
-export async function deactivatePlatformAdmin(deps: AdminsDeps, input: { readonly accountId: string; readonly actorAccountId: string }): Promise<void> {
+export async function deactivatePlatformAdmin(deps: AdminsDeps, input: { readonly accountId: string; readonly actorAccountId: string; readonly audit?: IdentityAudit | undefined }): Promise<void> {
   const now = deps.now?.() ?? new Date();
   await assertSre(deps.db, input.actorAccountId);
   if (!/^[0-9a-f-]{36}$/i.test(input.accountId)) throw new AppError('platform.not_found', 404);
   const revoked = await deps.db.transaction().execute(async (trx) => {
+    await recordIdentityAudit(trx, input.audit, { action: 'platform_admin.deactivate', target: { type: 'platform_admin', id: input.accountId } });
     const id = uuidToBin(input.accountId);
     const p = await trx.selectFrom('identity_platform_admin_profile').select(['profile', 'state']).where('account_id', '=', id).forUpdate().executeTakeFirst();
     if (!p || p.state !== 'active') throw new AppError('platform.not_found', 404);

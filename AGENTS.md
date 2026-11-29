@@ -16,3 +16,18 @@ Regras rápidas (detalhe na constituição):
 - Telas citam o código do protótipo (Figma `uHnkbY8CjhyvGU31WrpKN0`).
 - Domínio: koovela.com (subdomínios canônicos na seção 3 da constituição).
 - Commit e push só pelo git do host, com os hooks do lefthook ativos (commitlint, gitleaks, spec-lint; instale com `sh tools/dev/install-hooks.sh`). Nunca pelo git do contêiner (`tools/dev/kn git …`) e nunca `--no-verify`: se um hook falhar, corrija a causa.
+
+## Fluxo por spec (obrigatório)
+1. Uma spec por vez. A próxima só começa depois que o PR da anterior estiver integrado na main. Nunca empilhar branches.
+2. Início: branch NNN-nome criada da main atualizada; .specify/feature.json apontando para a spec; ambiente local no ar.
+3. /speckit-analyze antes de implementar. CRITICAL e HIGH: propor correção e esperar aprovação. Nada que dependa de PEN aberta ou de decisão de negócio é resolvido sem o Roberto.
+4. /speckit-implement.
+5. Ao terminar o implement, sem esperar pedido:
+   a. rodar localmente typecheck, lint, testes e as verificações de constituição;
+   b. fazer commits pequenos em Conventional Commits (cabeçalho com até 100 caracteres), só pelo git do host com os hooks ativos e nunca com --no-verify;
+   c. conferir antes do push que nenhum commit remove arquivos inesperadamente;
+   d. git push da branch (sem force);
+   e. abrir o PR para a main com o resumo da spec, as tarefas abertas e o motivo de cada uma (staging, PEN ou dependência);
+   f. acompanhar o CI e corrigir até ficar verde.
+6. Nunca fazer merge na main. O merge é do Roberto.
+7. Force-push só com autorização explícita, e só na branch da spec.

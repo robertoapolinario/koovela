@@ -11,6 +11,7 @@ import { issueSessionIn } from '../sessions/issue.ts';
 import { markRevoked, revokeSessionsIn, type RevocationList } from '../sessions/revoke.ts';
 import type { SigningKey } from '../sessions/tokens.ts';
 import { recordSupportSession } from '../metrics.ts';
+import { recordIdentityAudit, type IdentityAudit } from '../audit.ts';
 
 /**
  * Sessão de suporte (impersonation) (spec 003, T072; research R8; REQ-IDN-060..064; data-model.md
@@ -40,7 +41,7 @@ const PII = /[^\s@]+@[^\s@]+\.[^\s@]+|\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}
 
 export async function openSupportSession(
   deps: SupportDeps,
-  input: { readonly agentAccountId: string; readonly tenantId: string; readonly justification: string; readonly ticketRef?: string | undefined; readonly durationMinutes?: number | undefined; readonly scope?: 'read' | 'read_write' | undefined },
+  input: { readonly agentAccountId: string; readonly tenantId: string; readonly justification: string; readonly ticketRef?: string | undefined; readonly durationMinutes?: number | undefined; readonly scope?: 'read' | 'read_write' | undefined; readonly audit?: IdentityAudit | undefined },
 ) {
   const now = deps.now?.() ?? new Date();
   const justification = input.justification.trim();
@@ -80,6 +81,7 @@ export async function openSupportSession(
       .execute();
     for (const o of owners) await requestNoticeIn(trx, deps.crypto, { template: 'support_opened', to: deps.crypto.open('identity_staff_account.email', o.email), details: `${expires.toISOString()}|${justification}` });
     recordSupportSession('opened');
+    await recordIdentityAudit(trx, input.audit, { action: 'support_session.open', tenantId: input.tenantId, target: { type: 'support_session', id }, profile: a.profile === 'sre' ? 'sre' : 'support', details: { read_only: readOnly, minutes } });
     await publish(trx, 'identity.support_session.opened.v1', { support_session_id: id, agent_account_id: input.agentAccountId, expires_at: expires.toISOString(), read_only: readOnly }, { correlationId: newId(), tenantId: input.tenantId, actor: { type: 'user', id: input.agentAccountId } });
     return { ...session, support_session_id: id, expires_at: expires.toISOString(), read_only: readOnly, access_expires_at: new Date(now.getTime() + session.expires_in * 1000).toISOString() };
   });
@@ -107,24 +109,26 @@ async function after(deps: SupportDeps, r: { revoked: string[]; ended: { id: str
 }
 
 /** O Proprietário encerra uma sessão do próprio tenant (outra → 404). */
-export async function endByTenant(deps: SupportDeps, input: { readonly tenantId: string; readonly supportSessionId: string }): Promise<void> {
+export async function endByTenant(deps: SupportDeps, input: { readonly tenantId: string; readonly supportSessionId: string; readonly audit?: IdentityAudit | undefined }): Promise<void> {
   const now = deps.now?.() ?? new Date();
   if (!/^[0-9a-f-]{36}$/i.test(input.supportSessionId)) throw new AppError('platform.not_found', 404);
   const r = await deps.db.transaction().execute(async (trx) => {
     const s = await trx.selectFrom('identity_support_session').select(['support_session_id', 'ended_at']).where('support_session_id', '=', uuidToBin(input.supportSessionId)).where('tenant_id', '=', uuidToBin(input.tenantId)).executeTakeFirst();
     if (!s) throw new AppError('platform.not_found', 404);
+    await recordIdentityAudit(trx, input.audit, { action: 'support_session.end_by_tenant', tenantId: input.tenantId, target: { type: 'support_session', id: input.supportSessionId } });
     return endIn(trx, [s.support_session_id], 'tenant', now);
   });
   await after(deps, r);
 }
 
 /** O atendente encerra a própria sessão. */
-export async function endByAgent(deps: SupportDeps, input: { readonly agentAccountId: string; readonly supportSessionId: string }): Promise<void> {
+export async function endByAgent(deps: SupportDeps, input: { readonly agentAccountId: string; readonly supportSessionId: string; readonly audit?: IdentityAudit | undefined }): Promise<void> {
   const now = deps.now?.() ?? new Date();
   if (!/^[0-9a-f-]{36}$/i.test(input.supportSessionId)) throw new AppError('platform.not_found', 404);
   const r = await deps.db.transaction().execute(async (trx) => {
-    const s = await trx.selectFrom('identity_support_session').select('support_session_id').where('support_session_id', '=', uuidToBin(input.supportSessionId)).where('agent_account_id', '=', uuidToBin(input.agentAccountId)).executeTakeFirst();
+    const s = await trx.selectFrom('identity_support_session').select(['support_session_id', 'tenant_id']).where('support_session_id', '=', uuidToBin(input.supportSessionId)).where('agent_account_id', '=', uuidToBin(input.agentAccountId)).executeTakeFirst();
     if (!s) throw new AppError('platform.not_found', 404);
+    await recordIdentityAudit(trx, input.audit, { action: 'support_session.end_by_agent', tenantId: binToUuid(s.tenant_id), target: { type: 'support_session', id: input.supportSessionId } });
     return endIn(trx, [s.support_session_id], 'agent', now);
   });
   await after(deps, r);

@@ -1,6 +1,7 @@
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useRouteError } from 'react-router';
 import { t } from '@koovela/i18n';
 import { SdkProvider } from '@koovela/ui-web';
+import { currentPageSlug } from './slug';
 import '@koovela/ui-web/styles.css';
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -23,7 +24,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <SdkProvider>
+    <SdkProvider flagsSlug={() => (typeof window === 'undefined' ? undefined : currentPageSlug(window.location.pathname))}>
       <Outlet />
     </SdkProvider>
   );

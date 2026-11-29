@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CORRELATION_HEADER } from '@koovela/platform-otel';
-import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, TENANT_HEADER } from '@koovela/platform-tenancy';
+import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
 import type { Authorize } from './authz.ts';
 
@@ -26,7 +26,7 @@ export interface CoreProxyOptions {
 export const CLIENT_IP_HEADER = 'x-koovela-client-ip';
 const FORWARD_REQ = ['content-type', 'accept', 'idempotency-key', 'x-koovela-webhook-secret', 'cf-ipcountry'] as const;
 const FORWARD_RES = ['content-type', 'cache-control', 'retry-after'] as const;
-const DEFAULT_PREFIXES = ['/v1/auth/', '/v1/webhooks/', '/v1/consumer/', '/v1/me/', '/v1/tenant/', '/v1/public/', '/v1/invitations/', '/v1/admin/support-sessions', '/v1/admin/platform-admins'];
+const DEFAULT_PREFIXES = ['/v1/auth/', '/v1/webhooks/', '/v1/consumer/', '/v1/me/', '/v1/tenant/', '/v1/public/', '/v1/invitations/', '/v1/admin/support-sessions', '/v1/admin/platform-admins', '/v1/admin/audit', '/v1/admin/flags'];
 
 export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
   const doFetch = opts.fetch ?? fetch;
@@ -41,6 +41,7 @@ export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
     }
     if (opts.gatewayToken) headers[GATEWAY_TOKEN_HEADER] = opts.gatewayToken;
     if (req.actor) headers[ACTOR_HEADER] = encodeActor(req.actor);
+    if (req.authzRoles?.length) headers[ROLES_HEADER] = req.authzRoles.join(',');
     // Tenant decidido na borda (tenant-resolution.ts); nunca o do cliente.
     if (req.tenantId) headers[TENANT_HEADER] = req.tenantId;
     const hasBody = req.method !== 'GET' && req.method !== 'HEAD' && req.body !== undefined;

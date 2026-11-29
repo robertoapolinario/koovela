@@ -5,21 +5,23 @@ import { uuidToBin } from '@koovela/platform-tenancy';
 import type { IdentityDb } from '../db.ts';
 import { publish } from '../events.ts';
 import { markRevoked, revokeSessionsIn, type RevocationList } from '../sessions/revoke.ts';
+import { recordIdentityAudit, type IdentityAudit } from '../audit.ts';
 
 /**
  * Recuperação do segundo fator sem os códigos (spec 003, T087; REQ-IDN-027): feita pelo suporte ou
  * pelo SRE depois de confirmar a identidade fora da plataforma (runbook
  * `docs/ops/runbooks/recuperacao-segundo-fator.md`). Apaga TOTP, passkeys e códigos de recuperação e
  * derruba as sessões da conta; na próxima entrada a pessoa cadastra o segundo fator de novo. A ação é
- * `audit: true` na matriz, então o gateway grava o registro privilegiado com a justificativa.
+ * `audit_category` na matriz, então o gateway grava o registro privilegiado com a justificativa.
  */
-export async function resetSecondFactor(deps: { readonly db: Kysely<IdentityDb>; readonly revoked: RevocationList; readonly now?: () => Date }, input: { readonly accountId: string; readonly actorAccountId: string }): Promise<void> {
+export async function resetSecondFactor(deps: { readonly db: Kysely<IdentityDb>; readonly revoked: RevocationList; readonly now?: () => Date }, input: { readonly accountId: string; readonly actorAccountId: string; readonly audit?: IdentityAudit | undefined }): Promise<void> {
   const now = deps.now?.() ?? new Date();
   if (!/^[0-9a-f-]{36}$/i.test(input.accountId)) throw new AppError('platform.not_found', 404);
   if (input.accountId === input.actorAccountId) throw new AppError('authz.forbidden', 403);
   const actor = await deps.db.selectFrom('identity_platform_admin_profile').select(['profile', 'state']).where('account_id', '=', uuidToBin(input.actorAccountId)).executeTakeFirst();
   if (!actor || actor.state !== 'active' || !['support', 'sre'].includes(actor.profile)) throw new AppError('authz.forbidden', 403);
   const revoked = await deps.db.transaction().execute(async (trx) => {
+    await recordIdentityAudit(trx, input.audit, { action: 'staff.mfa.reset', target: { type: 'staff_account', id: input.accountId }, profile: actor.profile === 'sre' ? 'sre' : 'support' });
     const id = uuidToBin(input.accountId);
     const a = await trx.selectFrom('identity_staff_account').select('state').where('account_id', '=', id).forUpdate().executeTakeFirst();
     if (!a || a.state !== 'active') throw new AppError('platform.not_found', 404);

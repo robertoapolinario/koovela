@@ -7,6 +7,7 @@ import type { IdentityCrypto } from '../crypto.ts';
 import { jsonList, type IdentityDb, type TenantRole } from '../db.ts';
 import { publish } from '../events.ts';
 import { markRevoked, revokeSessionsIn, type RevocationList } from '../sessions/revoke.ts';
+import { recordIdentityAudit, type IdentityAudit } from '../audit.ts';
 
 /**
  * Vínculos da equipe (spec 003, T053; REQ-IDN-024/025/032; data-model.md `tenant_membership.*`;
@@ -64,9 +65,10 @@ export interface MemberPatch {
   readonly grants?: readonly string[] | undefined;
 }
 
-export async function updateMember(deps: TeamDeps, input: { readonly tenantId: string; readonly membershipId: string; readonly patch: MemberPatch; readonly actorAccountId: string }): Promise<void> {
+export async function updateMember(deps: TeamDeps, input: { readonly tenantId: string; readonly membershipId: string; readonly patch: MemberPatch; readonly actorAccountId: string; readonly audit?: IdentityAudit | undefined }): Promise<void> {
   const now = deps.now?.() ?? new Date();
   const m = await deps.db.transaction().execute(async (trx) => {
+    await recordIdentityAudit(trx, input.audit, { action: 'team.update_role', tenantId: input.tenantId, target: { type: 'membership', id: input.membershipId }, details: { ...(input.patch.role ? { role: input.patch.role } : {}) } });
     const m = await membershipIn(trx, input.tenantId, input.membershipId);
     const role = input.patch.role ?? m.role;
     if (m.role === 'owner' && role !== 'owner') await assertAnotherOwner(trx, m.tenant_id, m.membership_id);
@@ -93,9 +95,10 @@ export async function updateMember(deps: TeamDeps, input: { readonly tenantId: s
   await dropAuthzCache(deps, m.person_id, input.tenantId);
 }
 
-export async function removeMember(deps: TeamDeps, input: { readonly tenantId: string; readonly membershipId: string; readonly actorAccountId: string }): Promise<void> {
+export async function removeMember(deps: TeamDeps, input: { readonly tenantId: string; readonly membershipId: string; readonly actorAccountId: string; readonly audit?: IdentityAudit | undefined }): Promise<void> {
   const now = deps.now?.() ?? new Date();
   const out = await deps.db.transaction().execute(async (trx) => {
+    await recordIdentityAudit(trx, input.audit, { action: 'team.remove', tenantId: input.tenantId, target: { type: 'membership', id: input.membershipId } });
     const m = await membershipIn(trx, input.tenantId, input.membershipId);
     if (m.role === 'owner') await assertAnotherOwner(trx, m.tenant_id, m.membership_id);
     await trx.updateTable('identity_tenant_membership').set({ state: 'removed', version: Number(m.version) + 1, updated_at: now }).where('membership_id', '=', m.membership_id).execute();
@@ -110,9 +113,10 @@ export async function removeMember(deps: TeamDeps, input: { readonly tenantId: s
 }
 
 /** O Proprietário encerra as sessões de um membro no tenant sem tirar o papel (REQ-IDN-032). */
-export async function revokeMemberSessions(deps: TeamDeps, input: { readonly tenantId: string; readonly membershipId: string }): Promise<number> {
+export async function revokeMemberSessions(deps: TeamDeps, input: { readonly tenantId: string; readonly membershipId: string; readonly audit?: IdentityAudit | undefined }): Promise<number> {
   const now = deps.now?.() ?? new Date();
   const revoked = await deps.db.transaction().execute(async (trx) => {
+    await recordIdentityAudit(trx, input.audit, { action: 'team.revoke_sessions', tenantId: input.tenantId, target: { type: 'membership', id: input.membershipId } });
     const m = await membershipIn(trx, input.tenantId, input.membershipId);
     return revokeSessionsIn(trx, await sessionsInTenant(trx, m.person_id, m.tenant_id), 'owner', { correlationId: newId(), tenantId: input.tenantId, now });
   });

@@ -20,6 +20,8 @@ export interface InternalService {
   status(tenantId: string): Promise<TenantView | undefined>;
   /** Transição explícita (T061). Já no estado pedido → devolve o tenant sem nova transição. */
   transition(cmd: TransitionCommandInput): Promise<TenantView>;
+  /** Spec 004 (T019): publica os registros provisórios na trilha de auditoria. */
+  exportProvisionalAudit?(): Promise<{ exported: number }>;
 }
 
 export interface InternalRoutesOptions {
@@ -78,8 +80,15 @@ export async function internalRoutes(app: FastifyInstance, opts: InternalRoutesO
       actor,
       correlationId: correlationId(),
       ...(Number.isInteger(inject) && inject > 0 ? { injectFailures: Math.min(inject, 10) } : {}),
+      audit: { ip: req.ip, requestId: req.id },
     });
     return reply.status(202).send(view);
+  });
+
+  // Spec 004 (T019): migração dos registros provisórios (`tenancy_ops_action_log`) para a trilha.
+  app.post('/v1/internal/tenancy/audit/export-provisional', async () => {
+    if (!opts.service.exportProvisionalAudit) throw new AppError('platform.not_found', 404);
+    return opts.service.exportProvisionalAudit();
   });
 
   // T061 (transitionTenant): suspende, reativa ou arquiva. Ator, motivo sem PII e correlation_id vão
@@ -96,6 +105,7 @@ export async function internalRoutes(app: FastifyInstance, opts: InternalRoutesO
       idempotencyKey: key,
       actor: actorOf(req.headers['x-koovela-operator']),
       correlationId: correlationId(),
+      audit: { ip: req.ip, requestId: req.id },
     });
   });
 

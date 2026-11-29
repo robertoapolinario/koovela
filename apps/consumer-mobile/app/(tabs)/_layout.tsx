@@ -1,11 +1,13 @@
 import { Tabs } from 'expo-router';
 import { nativeTabs, tabBarTheme } from '@koovela/ui-native';
-import { isEnabled } from '../flags';
+import { useFlags } from '@koovela/platform-flags/react';
 
 /** Abas do consumidor (Figma: Barra de abas · Consumidor): C03, C14, C15, C18; C00 atrás de flag. */
 const tabs = nativeTabs('consumer-mobile');
 
 export default function ConsumerTabs() {
+  // Abas atrás de flag (contrato de UI): avaliadas na borda (spec 004); sem resposta, o valor seguro.
+  const isEnabled = useFlags();
   return (
     <Tabs screenOptions={{ ...tabBarTheme }}>
       {tabs.map((tab) => (

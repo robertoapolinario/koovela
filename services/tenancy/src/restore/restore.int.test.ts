@@ -12,6 +12,8 @@ import { cleanupRestores } from './cleanup.ts';
 import { mysqlToolsEngine, type Exec, type MysqlEndpoint, type SnapshotPoint, type SnapshotSource } from './engine.ts';
 import { requestRestore, runRestore } from './restore.ts';
 import { approveRestore } from './swap.ts';
+import { readAuditOutbox } from '@koovela/platform-audit';
+import { actorUuid } from '../audit.ts';
 
 /**
  * T075 — restauração de um tenant (REQ-TEN-013/055; research R10), com as ferramentas reais do MySQL:
@@ -134,8 +136,9 @@ describe('restauração de um tenant', () => {
     expect(await names(old)).toEqual(['depois do instante']);
     const grants = await sql<{ g: string }>`SELECT DISTINCT GRANTEE AS g FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = ${live} AND TABLE_NAME = 'catalog_category'`.execute(root);
     expect(grants.rows.map((r) => r.g)).toEqual(["'r_catalog'@'%'"]);
-    const log = await env.db.selectFrom('tenancy_ops_action_log').select(['action', 'actor_id']).where('action', '=', 'restore_approve').execute();
-    expect(log).toEqual([{ action: 'restore_approve', actor_id: 'sre-rafael' }]);
+    // Spec 004 (T018): a aprovação vai para a trilha de auditoria pelo outbox do tenancy.
+    const log = (await readAuditOutbox(env.db, 'tenancy')).filter((r) => r.details?.operation === 'restore_approve');
+    expect(log.map((r) => ({ action: r.action, actor: r.actor.id }))).toEqual([{ action: 'ops.tenancy.action', actor: actorUuid('sre-rafael') }]);
     await expect(approve('sre-rafael')).rejects.toMatchObject({ code: 'tenancy.restore_not_ready' });
   });
 

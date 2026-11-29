@@ -1,0 +1,19 @@
+groups:
+  - name: clock
+    rules:
+      # Spec 004 (research R13; edge case "relógios divergentes"): a trilha de auditoria guarda o
+      # horário do host; o chrony mantém a deriva baixa e este alerta avisa acima de 1 s.
+      - alert: ClockDriftAboveOneSecond
+        expr: abs(node_timex_offset_seconds) > 1
+        for: 5m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'relógio de {{ $labels.host }} com deriva de {{ $value | humanize }} s'
+          runbook: docs/ops/runbooks/alertas/clock-drift.md
+      - alert: ClockNotSynchronised
+        expr: node_timex_sync_status == 0
+        for: 15m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'relógio de {{ $labels.host }} sem sincronização há 15 min'
+          runbook: docs/ops/runbooks/alertas/clock-drift.md

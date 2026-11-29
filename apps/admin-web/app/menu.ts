@@ -11,7 +11,8 @@ export const SCREEN_ACTION: Readonly<Record<string, string>> = {
   G05: 'support_session.open',
   G07: 'billing.network_revenue.view',
   G08: 'payment.refund',
-  G09: 'feature_flag.change',
+  G09: 'feature_flag.read',
+  G10: 'audit.search',
   'G-contas': 'platform_admin.list',
 };
 

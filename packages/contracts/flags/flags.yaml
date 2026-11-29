@@ -1,0 +1,27 @@
+# Cadastro de feature flags da Koovela (spec 004, T033; REQ-FLG-001/012/014). Formato em flags.schema.json.
+# A definição mora aqui (o CI confere código × cadastro e as vencidas); as regras por ambiente e por
+# tenant ficam no back-office (G09) e mudam sem deploy. Chave nova entra desligada.
+flags:
+  platform.example_banner:
+    description: Faixa de exemplo nas superfícies para validar a propagação das flags por tenant
+    owner: sre
+    type: release
+    safe_value: false
+    client: true
+    remove_by: '2027-03-31'
+    spec: '004'
+  payments.checkout_kill:
+    description: Interruptor de emergência do checkout (desligar para parar pagamentos em todos os tenants)
+    owner: sre
+    type: kill_switch
+    safe_value: true
+    client: true
+    spec: '012'
+  discovery.home_tab:
+    description: Aba Início (C00) do app do consumidor, da vitrine da fase 2 (spec 024); desligada até a vitrine existir
+    owner: sre
+    type: release
+    safe_value: false
+    client: true
+    remove_by: '2027-12-31'
+    spec: '024'

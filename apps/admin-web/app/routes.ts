@@ -3,7 +3,7 @@ import { index, layout, route, type RouteConfig } from '@react-router/dev/routes
 /** admin.koovela.com: menu G01…G10 + B01 (abre bi.koovela.com). Atrás do Cloudflare Access com MFA. */
 const screens: [string, string][] = [
   ['tenants', 'G02'], ['onboarding-kyc', 'G04'], ['grants', 'G06'],
-  ['billing', 'G07'], ['antifraud', 'G08'], ['feature-flags', 'G09'], ['audit', 'G10'],
+  ['billing', 'G07'], ['antifraud', 'G08'],
 ];
 
 export default [
@@ -14,6 +14,10 @@ export default [
     ...screens.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
     // G05 · Impersonation (spec 003, T075; Figma 17:1166).
     route('impersonation', 'routes/impersonation.tsx', { id: 'G05' }),
+    // G09 · Feature flags (spec 004, T054; Figma 18:1236).
+    route('feature-flags', 'routes/flags.tsx', { id: 'G09' }),
+    // G10 · Trilha de auditoria (spec 004, T048; Figma 18:1472).
+    route('audit', 'routes/audit.tsx', { id: 'G10' }),
     // Contas da Gestão (spec 003, T067).
     route('contas', 'routes/contas.tsx', { id: 'G-contas' }),
   ]),

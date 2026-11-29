@@ -167,3 +167,20 @@ a { color: var(--color-text-brand); }
 .kv-privacy { display: flex; align-items: center; gap: var(--space-2); }
 .kv-privacy span { flex: 1; font: var(--font-small); color: var(--color-text-secondary); }
 .kv-danger { color: var(--color-feedback-error); font: var(--font-body-strong); }
+
+/* Faixa de exemplo atrás de flag (spec 004, T039). */
+.kv-example-banner { padding: var(--space-2) var(--space-4); background: var(--color-surface-brand-subtle); color: var(--color-text-primary); font: var(--font-small); text-align: center; border-bottom: 1px solid var(--color-border-default); }
+
+/* G10 · Trilha de auditoria (spec 004; Figma 18:1472). */
+.kv-audit { display: grid; gap: var(--space-4); }
+.kv-audit-filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.kv-action { font: var(--font-caption); padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--color-surface-muted); color: var(--color-text-primary); }
+.kv-action[data-category='support'] { background: var(--color-feedback-warning-bg); }
+.kv-action[data-category='financial'] { background: var(--color-feedback-info-bg); }
+.kv-action[data-result='denied'] { background: var(--color-feedback-error-bg); }
+.kv-row { display: flex; align-items: center; gap: var(--space-3); }
+.kv-check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--size-touch-target); font: var(--font-body); }
+/* G09 · Feature flags (spec 004; Figma 18:1236). */
+.kv-rollout { display: inline-flex; align-items: center; gap: var(--space-2); }
+.kv-rollout-bar { display: inline-block; width: 64px; height: 6px; border-radius: var(--radius-pill); background: var(--color-surface-muted); overflow: hidden; }
+.kv-rollout-bar > span { display: block; height: 100%; background: var(--color-surface-brand); }

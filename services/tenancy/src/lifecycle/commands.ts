@@ -4,8 +4,9 @@ import { uuidToBin } from '@koovela/platform-tenancy';
 import type { TenancyDb } from '../db.ts';
 import { getTenantView } from '../tenants.ts';
 import type { TenantView, TransitionCommandInput } from '../views.ts';
-import { transition } from './state-machine.ts';
-import { isSuspensionReason, reactivate, suspend, type SuspensionInput } from './suspension.ts';
+import { recordAudit } from '../audit.ts';
+import { transitionIn } from './state-machine.ts';
+import { isSuspensionReason, reactivateIn, suspendIn, type SuspensionInput } from './suspension.ts';
 
 /**
  * Transição explícita pedida pela API interna ou pelo CLI (spec 002, T061/T062; REQ-TEN-011/012).
@@ -26,17 +27,34 @@ export async function transitionTenant(db: Kysely<TenancyDb>, cmd: TransitionCom
     note: cmd.reason,
     correlationId: cmd.correlationId,
   };
-  if (cmd.to === 'suspended') await suspend(db, s);
-  else if (cmd.to === 'active' && row.state === 'suspended') await reactivate(db, s);
-  else if (row.state !== cmd.to) {
-    await transition(db, {
-      tenantId: cmd.tenantId,
-      to: cmd.to,
-      actor: cmd.actor,
-      reason: cmd.reason,
-      correlationId: cmd.correlationId,
-      stateReason: cmd.to === 'active' ? null : (cmd.reasonCode ?? 'manual'),
-    });
-  }
+  // Spec 004 (T067): a transição pedida pela API interna entra na trilha na mesma transação.
+  await db.transaction().execute(async (trx) => {
+    if (cmd.to === 'suspended') await suspendIn(trx, s);
+    else if (cmd.to === 'active' && row.state === 'suspended') await reactivateIn(trx, s);
+    else if (row.state !== cmd.to) {
+      await transitionIn(trx, {
+        tenantId: cmd.tenantId,
+        to: cmd.to,
+        actor: cmd.actor,
+        reason: cmd.reason,
+        correlationId: cmd.correlationId,
+        stateReason: cmd.to === 'active' ? null : (cmd.reasonCode ?? 'manual'),
+      });
+    }
+    if (cmd.audit) {
+      await recordAudit(trx, {
+        action: 'internal.tenancy.transition',
+        actor: cmd.actor,
+        tenantId: cmd.tenantId,
+        target: { type: 'tenant', id: cmd.tenantId },
+        justification: cmd.reason,
+        ip: cmd.audit.ip,
+        requestId: cmd.audit.requestId,
+        correlationId: cmd.correlationId,
+        idempotencyKey: cmd.idempotencyKey,
+        details: { to_state: cmd.to, ...(cmd.reasonCode ? { reason_code: cmd.reasonCode } : {}) },
+      });
+    }
+  });
   return (await getTenantView(db, cmd.tenantId)) as TenantView;
 }
