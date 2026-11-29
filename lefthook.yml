@@ -1,14 +1,18 @@
+# Hooks do Git. Instale no host com `sh tools/dev/install-hooks.sh`. Commits só pelo git do host, com os
+# hooks ativos; nunca --no-verify (CLAUDE.md, "Regras rápidas"). `tools/dev/lefthook` escolhe o binário
+# certo (macOS ou Linux) e falha se não achar; `tools/dev/pnpmw` roda o pnpm do contêiner quando o host não tem Node.
+lefthook: sh tools/dev/lefthook
 pre-commit:
   parallel: true
   commands:
     gitleaks:
-      run: gitleaks git --staged --no-banner --redact --config .gitleaks.toml || sh tools/dev/secrets-scan.sh
+      run: sh tools/dev/gitleaks git --staged --no-banner --redact --config .gitleaks.toml
     lint:
       glob: "*.{ts,tsx,js,mjs,cjs}"
-      run: pnpm exec eslint --no-warn-ignored {staged_files}
+      run: sh tools/dev/pnpmw exec eslint --no-warn-ignored {staged_files}
     spec-lint:
-      run: pnpm spec:lint
+      run: sh tools/dev/pnpmw spec:lint
 commit-msg:
   commands:
     commitlint:
-      run: pnpm exec commitlint --edit {1}
+      run: sh tools/dev/pnpmw exec commitlint --edit {1}

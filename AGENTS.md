@@ -15,3 +15,4 @@ Regras rápidas (detalhe na constituição):
 - Dinheiro em centavos, isolamento de tenant, zero reserva dupla, sem PII em log.
 - Telas citam o código do protótipo (Figma `uHnkbY8CjhyvGU31WrpKN0`).
 - Domínio: koovela.com (subdomínios canônicos na seção 3 da constituição).
+- Commit e push só pelo git do host, com os hooks do lefthook ativos (commitlint, gitleaks, spec-lint; instale com `sh tools/dev/install-hooks.sh`). Nunca pelo git do contêiner (`tools/dev/kn git …`) e nunca `--no-verify`: se um hook falhar, corrija a causa.
