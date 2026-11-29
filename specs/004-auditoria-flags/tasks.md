@@ -27,7 +27,7 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 - [ ] T003 [P] Adicionar as dependências fixadas: `canonicalize`, `@openfeature/server-sdk`, `@openfeature/web-sdk`, cliente S3 (`@aws-sdk/client-s3`) e `react-native-mmkv` nos apps.
 - [ ] T004 [P] Copiar os contratos para `packages/contracts/openapi/backoffice-audit-flags.openapi.yaml`, `packages/contracts/asyncapi/backoffice-events.asyncapi.yaml`, `packages/contracts/schemas/audit-record.schema.json` e `packages/contracts/flags/flags.schema.json` (fonte: `specs/004-auditoria-flags/contracts/`) e rodar `pnpm contracts:generate`.
 - [ ] T005 [P] Adicionar ao esquema de `packages/platform/config/` as chaves `AUDIT_SEAL_BUCKET`, `AUDIT_SEAL_ENDPOINT`, `AUDIT_SEAL_KEY_ID` e `AUDIT_SEAL_SECRET` (`secret: true`), `FLAGS_POLL_MS` (padrão 30000) e `AUDIT_SYNC_QUERY_MAX_DAYS` (padrão 90), e atualizar `.env.example`.
-- [ ] T006 [P] Adicionar o MinIO local como substituto do R2 com object lock em `infra/compose/dev.yml`, e o `chrony` com alerta de deriva acima de 1 s em `infra/hosts/` e `infra/observability/alerts/clock.yml` (research R13).
+- [ ] T006 [P] Adicionar o MinIO local como substituto do R2 com object lock em `infra/compose/dev.yml`, e o `chrony` com alerta de deriva acima de 1 s em `infra/host/cloud-init/` e `infra/observability/alerts/clock.yml` (research R13).
 
 ---
 
@@ -42,7 +42,8 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 - [ ] T007 [P] Teste da biblioteca em `packages/platform/audit/src/record.test.ts`:
   - `audit.record(tx, …)` grava no `<domínio>_audit_outbox` da mesma transação;
   - o payload é validado pelo `audit-record.schema.json`;
-  - `audit_id` é UUIDv5 da chave de idempotência quando houver (`data-model.md` `<domínio>_audit_outbox.audit_id`);
+  - `audit_id` é UUIDv5, com namespace por domínio e ação, da chave de idempotência quando houver (`data-model.md` `<domínio>_audit_outbox.audit_id`);
+  - o relay do próprio domínio publica o registro no `audit.records` e marca `published_at` (`data-model.md` `<domínio>_audit_outbox.published_at`);
   - campos pessoais (nome, e-mail, celular) são recusados (REQ-AUD-014).
 
 ### Implementação da fundação
@@ -50,9 +51,9 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 - [ ] T008 Criar a migração `services/backoffice/migrations/0001_audit_flags.ts` em `koovela_platform` com:
   - `backoffice_audit_log`: particionada por mês; PK `seq`; UNIQUE `audit_id`; índices `(tenant_id, occurred_at)`, `(actor_id, occurred_at)`, `(action, occurred_at)`, `correlation_id` e `support_session_id`; CHECK em `data-model.md` `backoffice_audit_log.category` e `backoffice_audit_log.result`; `backoffice_audit_log.justification` `VARCHAR(500)`; `backoffice_audit_log.ip` `VARBINARY(16)` completo; `backoffice_audit_log.actor_id` e `backoffice_audit_log.actor_profile` só identificador e perfil;
   - `backoffice_audit_seal`, `backoffice_audit_subject`, `backoffice_audit_query`, `backoffice_feature_flag` e `backoffice_feature_flag_version`.
-- [ ] T009 Configurar os grants em `infra/migrations/src/grants.ts`: `svc_backoffice_audit` só com `INSERT`/`SELECT` em `backoffice_audit_log` e com `SELECT, UPDATE(ingested_at)` nos `*_audit_outbox`; nenhum usuário de aplicação com `UPDATE`/`DELETE` na trilha (REQ-AUD-010).
-- [ ] T010 Implementar `packages/platform/audit/src/record.ts`, com `audit.record(tx, entry)` e `audit.recordDenied(entry)`, e o gerador de migração do outbox por domínio em `packages/platform/audit/src/outbox-migration.ts` (`data-model.md` §1; `<domínio>_audit_outbox.audit_id` = UUIDv5 da chave de idempotência quando houver, senão UUIDv7).
-- [ ] T011 Estender `packages/contracts/rbac/permissions.schema.json` e `packages/contracts/rbac/permissions.yaml` com `audit_category` (`management` | `financial` | `support` | `tenant_admin`) e `justification_required` por ação (a categoria `audit_access` de `backoffice_audit_log.category` não vai na matriz: é gerada só pelas consultas e exportações, REQ-AUD-024), mais a ação `audit.dpo_temporary_access` (concessão por prazo fixo feita pelo SRE, REQ-AUD-023), e atualizar o gerador de `packages/platform/authz` (research R6).
+- [ ] T009 Configurar os grants em `infra/migrations/src/grants.ts`: `svc_backoffice_audit` só com `INSERT`/`SELECT` em `backoffice_audit_log` e nenhum acesso a tabela de outro domínio; cada `*_audit_outbox` só com o usuário do próprio domínio (`INSERT, SELECT, UPDATE(published_at)`); nenhum usuário de aplicação com `UPDATE`/`DELETE` na trilha (REQ-AUD-010; Princípio VII).
+- [ ] T010 Implementar `packages/platform/audit/src/record.ts`, com `audit.record(tx, entry)`; o gerador de migração do outbox por domínio em `packages/platform/audit/src/outbox-migration.ts`; e o relay do `<domínio>_audit_outbox` para o exchange `audit.records` sobre o `packages/platform/outbox` da 001 (`data-model.md` §1; `<domínio>_audit_outbox.audit_id` = UUIDv5 com namespace por domínio e ação da chave de idempotência quando houver, senão UUIDv7; `<domínio>_audit_outbox.published_at`).
+- [ ] T011 Estender `packages/contracts/rbac/permissions.schema.json` e `packages/contracts/rbac/permissions.yaml` com `audit_category` (`management` | `financial` | `support` | `tenant_admin`) e `justification_required` por ação, **substituindo** a marca `audit: true` da 003 (o gerador falha se sobrar `audit: true`) (a categoria `audit_access` de `backoffice_audit_log.category` não vai na matriz: é gerada só pelas consultas e exportações, REQ-AUD-024), mais as ações `audit.dpo_temporary_access` (concessão por prazo fixo feita pelo SRE, REQ-AUD-023), `feature_flag.read` e `internal.backoffice.audit_record`, todas as ações do contrato da 004 (`audit.search`, `audit.export`, `audit.seals.read`, `tenant_audit.search`, `public.flags.evaluate`) e `feature_flag.change` (já criada na 003) com `audit_category: management` e `justification_required`, e atualizar o gerador de `packages/platform/authz` (research R6).
 - [ ] T012 [P] Implementar o JSON canônico (RFC 8785) e o encadeamento `hash = SHA-256(prev_hash ‖ JCS(registro))` em `packages/platform/audit/src/chain.ts` (`data-model.md` `backoffice_audit_log.prev_hash`, `backoffice_audit_log.hash`).
 
 **Checkpoint**: tabelas e biblioteca prontas; matriz com categoria de auditoria.
@@ -75,16 +76,18 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 ### Implementation for User Story 1
 
 - [ ] T017 [US1] Implementar o ingestor único no `workers` em `services/backoffice/src/audit/ingest.ts`:
-  - lê os `*_audit_outbox` de cada tenant pelo resolvedor da 002 e os globais;
+  - consome a fila `backoffice.audit.ingest` (canal `audit.records`, com DLQ e retentativa da 001); nunca lê tabela de outro domínio (Princípio VII);
+  - confere que o `tenant_id` do registro é o do envelope do relay (REQ-AUD-015);
   - deduplica por `audit_id`;
   - atribui `seq` contínuo e o encadeamento (T012);
-  - marca `ingested_at`;
+  - grava `backoffice_audit_log.ingested_at`;
   - copia sem transformar os campos de `data-model.md` `backoffice_audit_log.actor_id`, `backoffice_audit_log.actor_profile`, `backoffice_audit_log.ip` e `backoffice_audit_log.details` (recusa `details` com conteúdo de negócio pelo `audit-record.schema.json`);
   - meta de atraso ≤ 30 s p95 (`data-model.md` `backoffice_audit_log.seq`, `backoffice_audit_log.ingested_at`).
-- [ ] T018 [US1] Criar a migração `<domínio>_audit_outbox` em `services/tenancy/migrations/` e `services/identity/migrations/`. Trocar as gravações em `ops_action_log` e `privileged_action_log` por `audit.record()` em `services/tenancy/src/ops-log.ts`, no plugin `authz` do gateway (`services/gateway/src/plugins/authz.ts`) e em `services/identity/src/support-sessions/`.
-- [ ] T019 [US1] Implementar a migração dos provisórios (fase `migrate`) em `services/backoffice/migrations/0002_import_provisional_logs.ts`: lê `ops_action_log` (002) e `privileged_action_log` (003) por `occurred_at`, mantém a ordem, marca `source_domain` e deixa as tabelas antigas só leitura até o `contract` (REQ-AUD-007, SC-008).
+- [ ] T018 [US1] Criar a migração `<domínio>_audit_outbox` e ligar o relay em `services/tenancy/` e `services/identity/`. Trocar as gravações em `tenancy_ops_action_log` e `identity_privileged_action_log` por `audit.record(tx)` em `services/tenancy/src/ops-log.ts` e em `services/identity/src/support-sessions/`. No gateway (`services/gateway/src/plugins/authz.ts`), as tentativas negadas (REQ-AUD-005) e as requisições em sessão de suporte passam a ir para `POST /v1/internal/backoffice/audit/records` (rota em `services/backoffice/src/http/internal.ts`, que grava no `backoffice_audit_outbox`); falha → 503 sem repassar.
+- [ ] T067 [US1] Auditar dentro da transação cada ação já existente com `audit_category` (lista gerada da matriz; equipe e papéis, contas da Gestão, segundo fator, sessões de suporte, operação de tenants e as demais da 002 e da 003): `audit.record(tx, …)` no handler de domínio em `services/identity/src/` e `services/tenancy/src/`, até o teste gerado da T013 passar para todas (REQ-AUD-001, SC-001; achado H2 do `/speckit-analyze` de 2026-11-29).
+- [ ] T019 [US1] Implementar a migração dos provisórios sem cruzar fronteira (Princípio VII): o `tenancy` publica `exportActions` (já existe, formato `audit-record.v1`) e o `identity` implementa `exportPrivilegedActions` no mesmo formato, cada um pelo próprio relay no `audit.records`, em ordem de `occurred_at` e com `source_domain`; comando `pnpm koovela audit import-provisional` em `tools/koovela-cli/src/commands/audit.ts` dispara as duas exportações e confere as contagens. As tabelas antigas ficam só leitura até o `contract` de cada dono (REQ-AUD-007, SC-008).
 - [ ] T020 [US1] Implementar a tabela `backoffice_audit_subject` para nomes e e-mails de exibição, cifrados e apagáveis pela 022 sem tocar na cadeia, em `services/backoffice/src/audit/subjects.ts` (`data-model.md` `backoffice_audit_subject.display_name`, `backoffice_audit_subject.email`, ambos cifrados pelo `packages/platform/crypto` da 003, e `backoffice_audit_subject.anonymized_at`).
-- [ ] T021 [US1] Adicionar o portão `pnpm test --filter audit-coverage` ao `.github/workflows/pr.yml` e a métrica `audit_ingest_lag_seconds` com alerta acima de 120 s em `infra/observability/alerts/audit.yml`.
+- [ ] T021 [US1] Adicionar ao `.github/workflows/pr.yml` o portão dos testes gerados de cobertura de auditoria (T013), e a métrica `audit_ingest_lag_seconds` com alerta acima de 120 s e o alerta de crescimento da DLQ `backoffice.audit.ingest.dlq` em `infra/observability/alerts/audit.yml`.
 
 **Checkpoint**: toda ação obrigatória auditada e migração feita.
 
@@ -104,10 +107,10 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 
 ### Implementation for User Story 2
 
-- [ ] T025 [US2] Implementar a verificação diária em `services/backoffice/src/audit/verify.ts`: recalcula a cadeia do dia e a raiz de Merkle e grava `backoffice_audit_seal` (`data-model.md` `backoffice_audit_seal.merkle_root`, `backoffice_audit_seal.last_hash`).
-- [ ] T026 [US2] Implementar a escrita do selo no Cloudflare R2 com bucket lock de 5 anos em `services/backoffice/src/audit/seal-writer.ts` (`data-model.md` `backoffice_audit_seal.external_uri`; REQ-AUD-012). Antes, confirmar que o plano gratuito do R2 oferece bucket lock e registrar em `docs/ops/decisions/r2-bucket-lock.md`; se não houver, gravar o selo também como asset de release de um repositório público dedicado (sem custo). O uso do R2 por selos e exportações entra na métrica de cota da 001 (T086 da 001).
+- [ ] T025 [US2] Implementar a verificação diária em `services/backoffice/src/audit/verify.ts`: recalcula a cadeia do dia e a raiz de Merkle e grava `backoffice_audit_seal` (`data-model.md` `backoffice_audit_seal.merkle_root`, `backoffice_audit_seal.last_hash`, `backoffice_audit_seal.status`, `backoffice_audit_seal.attempts`).
+- [ ] T026 [US2] Implementar a escrita do selo no Cloudflare R2 com bucket lock de 5 anos em `services/backoffice/src/audit/seal-writer.ts` (`data-model.md` `backoffice_audit_seal.external_uri`, `backoffice_audit_seal.status`, `backoffice_audit_seal.attempts`; REQ-AUD-012). Antes, confirmar que o plano gratuito do R2 oferece bucket lock e registrar em `docs/ops/decisions/r2-bucket-lock.md`; se não houver, gravar o selo também como asset de release de um repositório público dedicado (sem custo). O uso do R2 por selos e exportações entra na métrica de cota da 001 (T086 da 001).
 - [ ] T027 [US2] Implementar `pnpm koovela audit verify --date` em `tools/koovela-cli/src/commands/audit.ts` e o alerta crítico `audit_chain_broken` em `infra/observability/alerts/audit.yml`.
-- [ ] T028 [US2] Incluir `backoffice_audit_*` no backup e na cópia fora da OCI da 001 em `infra/backup/` (REQ-AUD-013) e criar o bucket R2 com object lock em `infra/cloudflare/r2-audit.tf`.
+- [ ] T028 [US2] Incluir `backoffice_audit_*` no backup e na cópia fora da OCI da 001 em `infra/host/backup/` (REQ-AUD-013) e criar o bucket R2 com object lock em `infra/tofu/modules/cloudflare-r2-audit/`.
 
 **Checkpoint**: adulteração detectável e selo diário fora da OCI.
 
@@ -122,19 +125,19 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 ### Tests for User Story 4 ⚠️
 
 - [ ] T029 [P] [US4] Teste de propriedade em `packages/platform/flags/src/evaluate.property.test.ts`: a precedência de `data-model.md` §3 vale para qualquer combinação; o bucket `SHA-256(flag_key ‖ salt ‖ tenant_id) mod 10000` é estável enquanto o `salt` não muda (`data-model.md` `backoffice_feature_flag_version.config`; REQ-FLG-002/003).
-- [ ] T030 [P] [US4] Teste do contexto em `services/gateway/src/routes/flags.test.ts`: `GET /v1/flags` avalia pelo tenant da credencial ou do slug; sem tenant, usa a regra global; `tenant_id` enviado pelo cliente é ignorado; `ETag` funciona (REQ-FLG-004).
+- [ ] T030 [P] [US4] Teste do contexto em `services/gateway/src/plugins/flags.test.ts`: `GET /v1/flags` avalia pelo tenant da credencial ou do slug; sem tenant, usa a regra global; `tenant_id` enviado pelo cliente é ignorado; `ETag` funciona (REQ-FLG-004).
 - [ ] T031 [P] [US4] Teste de propagação em `packages/platform/flags/src/propagation.int.test.ts`: uma mudança chega aos serviços (evento e polling de 30 s) e aos clientes (polling de 60 s) em ≤ 60 s (REQ-FLG-005, SC-004/005).
 - [ ] T032 [P] [US4] Teste de falha em `packages/platform/flags/src/fallback.test.ts`: sem Redis e sem `core`, vale o último valor conhecido; sem ele, o `safe_value` (REQ-FLG-006).
 
 ### Implementation for User Story 4
 
 - [ ] T033 [US4] Criar `packages/contracts/flags/flags.yaml` com a flag de exemplo `platform.example_banner` (`release`) e o interruptor `payments.checkout_kill` (`kill_switch`), validado pelo `flags.schema.json`, e o gerador de tipos (`flags.isEnabled` só aceita chaves existentes) em `packages/platform/flags/src/generated/`.
-- [ ] T034 [US4] Implementar a avaliação (precedência e bucket) e o provedor OpenFeature de servidor, com snapshot em memória, assinatura de `backoffice.feature_flag.changed.v1` e polling de `flags:snapshot:<env>`, em `packages/platform/flags/src/{evaluate,server-provider}.ts`.
+- [ ] T034 [US4] Implementar a avaliação (precedência e bucket) e o provedor OpenFeature de servidor, com snapshot em memória, assinatura de `backoffice.feature_flag.changed.v1` e polling de `flags:snapshot:<env>`, em `packages/platform/flags/src/{evaluate,server-provider}.ts` (`data-model.md` `backoffice_feature_flag_version.config`).
 - [ ] T035 [US4] Implementar a sincronização da definição no deploy em `services/backoffice/src/flags/sync.ts`: chave nova entra desligada; chave removida do código vira `removed` (`data-model.md` `backoffice_feature_flag.state`).
-- [ ] T036 [US4] Implementar `GET /v1/flags` no gateway em `services/gateway/src/routes/flags.ts`, com flags já avaliadas para o contexto e `ETag`.
+- [ ] T036 [US4] Implementar `GET /v1/flags` no gateway em `services/gateway/src/plugins/flags.ts`, com flags já avaliadas para o contexto e `ETag`.
 - [ ] T037 [P] [US4] Implementar o provedor de cliente web (polling de 60 s e ao voltar ao foco; último valor no `localStorage`) em `packages/platform/flags/src/web-provider.ts` e ligá-lo em `apps/{consumer-web,tenant-web,admin-web}`.
 - [ ] T038 [P] [US4] Implementar o provedor de cliente React Native (polling de 60 s e ao voltar ao primeiro plano; MMKV; atualização antes da primeira escrita ao reconectar) em `packages/platform/flags/src/rn-provider.ts` e ligá-lo em `apps/{consumer-mobile,pro-mobile}`.
-- [ ] T039 [US4] Implementar a faixa de exemplo atrás de `platform.example_banner` nos shells (`apps/tenant-web/src/components/ExampleBanner.tsx`, `apps/consumer-mobile/src/components/ExampleBanner.tsx`) e o helper `withFlag(key, [true, false])` em `packages/testing/src/with-flag.ts` (REQ-FLG-013).
+- [ ] T039 [US4] Implementar a faixa de exemplo atrás de `platform.example_banner` em todas as superfícies (SC-004): `packages/ui-web/src/components/ExampleBanner.tsx` ligado em `apps/{consumer-web,tenant-web,admin-web}/app/root.tsx` e `packages/ui-native/src/ExampleBanner.tsx` ligado em `apps/{consumer-mobile,pro-mobile}/app/_layout.tsx`, e o helper `withFlag(key, [true, false])` em `packages/testing/src/with-flag.ts` (REQ-FLG-013).
 - [ ] T040 [US4] Implementar `pnpm koovela flags simulate <key> --tenants N` em `tools/koovela-cli/src/commands/flags.ts`.
 
 **Checkpoint**: flag ligada para um tenant aparece só para ele em ≤ 60 s.
@@ -156,12 +159,12 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 
 ### Implementation for User Story 3
 
-- [ ] T045 [US3] Implementar a pesquisa em `services/backoffice/src/audit/search.ts`: filtros de REQ-AUD-021, paginação por `seq`, síncrona até 90 dias e assíncrona acima disso, com job no `workers` (`data-model.md` `backoffice_audit_query.kind`, `backoffice_audit_query.status`); a resposta trunca `backoffice_audit_log.ip` para quem não é SRE (REQ-AUD-026).
+- [ ] T045 [US3] Implementar a pesquisa em `services/backoffice/src/audit/search.ts`: filtros de REQ-AUD-021, paginação por `seq`, síncrona até 90 dias e assíncrona acima disso, com job no `workers` e o aviso de pronto na própria G10 (`data-model.md` `backoffice_audit_query.kind`, `backoffice_audit_query.status`; REQ-AUD-022); a resposta trunca `backoffice_audit_log.ip` para quem não é SRE (REQ-AUD-026).
 - [ ] T046 [US3] Implementar a exportação em `services/backoffice/src/audit/export.ts`: CSV mais JSON de prova (hashes e selos do intervalo), link assinado do R2 que expira em 24 h e justificativa obrigatória (`data-model.md` `backoffice_audit_query.justification`, `backoffice_audit_query.expires_at`; REQ-AUD-025). O arquivo é cifrado antes do envio (chave por exportação, guardada só no banco), vai para um bucket de exportações separado do bucket de selos, com regra de ciclo de vida que apaga o objeto em 24 h, e `backoffice_audit_query.result_uri` é limpo na expiração (CONST IV).
 - [ ] T047 [US3] Implementar as rotas `/v1/admin/audit/*` e `/v1/tenant/audit/records` em `services/backoffice/src/http/audit.ts`, com o tenant sempre da credencial (REQ-AUD-027).
-- [ ] T048 [P] [US3] Implementar a tela G10 (Trilha de auditoria) em `apps/admin-web/src/routes/audit/`, com "atualizado até HH:MM:SS".
-- [ ] T049 [P] [US3] Implementar a trilha do próprio tenant em `apps/tenant-web/src/routes/settings/audit/`, com filtros por pessoa, ação, filial e período, a partir de Configurações (P26). É tela nova, sem protótipo: registrar em `docs/design/telas-sem-prototipo-004.md` para desenho antes da revisão final da interface (CONST XI).
-- [ ] T066 [US3] Registrar os casos de isolamento do `backoffice` em `services/backoffice/src/isolation.cases.ts` (REQ-TEN-044): `GET /v1/tenant/audit/records` com credencial do tenant B não alcança registro do tenant A (404 por recurso, lista vazia por filtro); `GET /v1/flags` avalia só pelo tenant da credencial ou do slug; o ingestor nunca grava registro do outbox de A com o `tenant_id` de B (REQ-AUD-015, REQ-FLG-004).
+- [ ] T048 [P] [US3] Implementar a tela G10 (Trilha de auditoria) em `apps/admin-web/app/routes/audit.tsx`, com "atualizado até HH:MM:SS" e a lista das consultas assíncronas da pessoa.
+- [ ] T049 [P] [US3] Implementar a trilha do próprio tenant em `apps/tenant-web/app/routes/settings-audit.tsx`, com filtros por pessoa, ação, filial e período, a partir de Configurações (P26). É tela nova, sem protótipo: registrar em `docs/design/telas-sem-prototipo-004.md` para desenho antes da revisão final da interface (CONST XI).
+- [ ] T066 [US3] Registrar os casos de isolamento do `backoffice` em `services/backoffice/src/isolation.cases.ts` (REQ-TEN-044): `GET /v1/tenant/audit/records` com credencial do tenant B não alcança registro do tenant A (404 por recurso, lista vazia por filtro); `GET /v1/flags` avalia só pelo tenant da credencial ou do slug; o ingestor recusa registro cujo `tenant_id` difere do envelope do relay (REQ-AUD-015, REQ-FLG-004).
 
 **Checkpoint**: pesquisa por perfil e visão do Proprietário.
 
@@ -186,9 +189,9 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 
 ### Implementation for User Story 5
 
-- [ ] T052 [US5] Implementar a mudança e a reversão em `services/backoffice/src/flags/change.ts`: versões imutáveis, contagem de tenants afetados, `audit.record()` com `details` antes e depois, e evento `backoffice.feature_flag.changed.v1`. Acionar o interruptor gera uma anotação no Grafana.
-- [ ] T053 [US5] Implementar as rotas `/v1/admin/flags*` em `services/backoffice/src/http/flags.ts`, com ação `flag.change` na matriz, `sensitive: true` e `justification_required`.
-- [ ] T054 [P] [US5] Implementar a tela G09 (Feature flags) em `apps/admin-web/src/routes/flags/`: lista com tipo, estado por ambiente, regras, tenants afetados, responsável, data de remoção e último uso; edição com prévia, justificativa e reautenticação; histórico e reverter (REQ-FLG-011).
+- [ ] T052 [US5] Implementar a mudança e a reversão em `services/backoffice/src/flags/change.ts` (`data-model.md` `backoffice_feature_flag.version` para a concorrência otimista, `backoffice_feature_flag_version.config` e `backoffice_feature_flag_version.reverted_from`): versões imutáveis, contagem de tenants afetados, `audit.record()` com `details` antes e depois, e evento `backoffice.feature_flag.changed.v1`. Acionar o interruptor gera uma anotação no Grafana.
+- [ ] T053 [US5] Implementar as rotas `/v1/admin/flags*` em `services/backoffice/src/http/flags.ts`, com as ações `feature_flag.read` e `feature_flag.change` da matriz (a segunda com `sensitive: true` e `justification_required`).
+- [ ] T054 [P] [US5] Implementar a tela G09 (Feature flags) em `apps/admin-web/app/routes/flags.tsx`: lista com tipo, estado por ambiente, regras, tenants afetados, responsável, data de remoção e último uso; edição com prévia, justificativa e reautenticação; histórico e reverter (REQ-FLG-011).
 - [ ] T055 [P] [US5] Teste E2E em `apps/admin-web/e2e/flags.spec.ts`: criar, alterar, reverter e acionar o interruptor, com axe.
 
 **Checkpoint**: mudança de flag controlada, auditada e reversível.
@@ -209,7 +212,7 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 ### Implementation for User Story 6
 
 - [ ] T058 [US6] Implementar `tools/flags-check/src/check.ts` (busca de `flags.isEnabled('…')` no diff e no código, e de `withFlag` nos testes de cada flag `release`) e o script `pnpm flags:check`, como portão no `.github/workflows/pr.yml`.
-- [ ] T059 [US6] Implementar a tarefa semanal de higiene no `workers` em `services/backoffice/src/flags/hygiene.ts`, com `last_evaluated_at` vindo da métrica `flags_evaluations_total`, e o comando `pnpm koovela flags hygiene`.
+- [ ] T059 [US6] Implementar a tarefa semanal de higiene no `workers` em `services/backoffice/src/flags/hygiene.ts`, com `data-model.md` `backoffice_feature_flag.last_evaluated_at` vindo da métrica `flags_evaluations_total` e `backoffice_feature_flag.state`, e o comando `pnpm koovela flags hygiene`.
 
 **Checkpoint**: flags com data de validade fiscalizada.
 
@@ -217,11 +220,11 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T060 [P] Implementar a remoção em bloco de partições com mais de 5 anos, preservando os selos e com registro, em `services/backoffice/src/audit/retention.ts` (REQ-AUD-020), mais o runbook `docs/ops/runbooks/retencao-trilha.md`.
-- [ ] T061 [P] Painel Grafana "Auditoria e flags" em `infra/observability/dashboards/backoffice.json`: atraso do ingestor, selos, verificações, avaliações de flags e interruptores.
+- [ ] T060 [P] **Bloqueada até a 022** (decisão do `/speckit-analyze` de 2026-11-29, H4): implementar a remoção em bloco de partições vencidas, preservando os selos e com registro, em `services/backoffice/src/audit/retention.ts` (REQ-AUD-020). Piso legal de 5 anos fixo no código; prazo acima do piso lido das regras da 022 (`getRetentionRules`, CONST `[C4]`). Runbook `docs/ops/runbooks/retencao-trilha.md`.
+- [ ] T061 [P] Painel Grafana "Auditoria e flags" em `infra/observability/grafana/dashboards/backoffice.json`: atraso do ingestor, selos, verificações, avaliações de flags e interruptores.
 - [ ] T062 [P] Escrever os runbooks `docs/ops/runbooks/{cadeia-auditoria-quebrada,interruptor-de-emergencia}.md`.
 - [ ] T063 Registrar no plano de cada spec seguinte a regra "funcionalidade nova visível = flag `release` desligada por padrão" em `docs/dev/flags.md` (REQ-FLG-012/015).
-- [ ] T064 Executar a fase `contract` que remove as tabelas provisórias `ops_action_log` e `privileged_action_log` depois de 100% migrado, em `services/backoffice/migrations/0003_contract_provisional_logs.ts`.
+- [ ] T064 Executar a fase `contract` que remove as tabelas provisórias depois de 100% migrado, cada uma pelo próprio dono (Princípio VII): `tenancy_ops_action_log` em `services/tenancy/migrations/` e `identity_privileged_action_log` em `services/identity/migrations/`.
 - [ ] T065 Executar o [quickstart.md](./quickstart.md) inteiro em staging e registrar o resultado em `docs/ops/decisions/validacao-004.md`.
 
 ---
@@ -237,7 +240,8 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 - **US3** (pesquisa) depende de US1 e US2.
 - **US5** (mudança controlada) depende de US4 e de US1 (auditoria da mudança).
 - **US6** (higiene) depende de US4.
-- **Polish**: T064 depende de T019; as demais vêm depois das histórias.
+- **US1**: T067 depende de T010, T011 e T013.
+- **Polish**: T064 depende de T019; T060 depende da spec 022; as demais vêm depois das histórias.
 
 ### Within Each User Story
 
@@ -256,7 +260,7 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 ```bash
 # Testes primeiro, juntos:
 Task: "T029 precedência e bucket em packages/platform/flags/src/evaluate.property.test.ts"
-Task: "T030 contexto em services/gateway/src/routes/flags.test.ts"
+Task: "T030 contexto em services/gateway/src/plugins/flags.test.ts"
 Task: "T031 propagação em packages/platform/flags/src/propagation.int.test.ts"
 Task: "T032 falha em packages/platform/flags/src/fallback.test.ts"
 
@@ -291,6 +295,7 @@ Ordem sugerida: Fase 1 → Fase 2 → US1 → US2 → US4 → US3 → US5 → US
 ## Notes
 
 - T066 foi acrescentada pelo `/speckit-analyze` de 2026-11-26 (US3); a numeração não foi refeita.
+- `/speckit-analyze` de 2026-11-29 (decisões aprovadas): a trilha chega ao `backoffice` por relay de outbox e fila `audit.records`, e as decisões do gateway pela rota interna `POST /v1/internal/backoffice/audit/records`, sem o `backoffice` ler tabela de outro domínio (C1/C2/H3; T009, T010, T017, T018, T019, T064); retenção com piso legal de 5 anos e prazo acima dele pela 022, T060 bloqueada (H4); ações `feature_flag.*` (H1); T067 nova (H2); citações de campos (H5); caminhos reais do repositório (M1); `audit_category` no lugar de `audit: true` (M4); aviso de consulta assíncrona na G10 (M5); faixa de exemplo em todas as superfícies (M6).
 - O ingestor (T017) deve ser medido com 1.000 tenants no teste de carga de staging da 002 (T086 da 002).
 - [P] = arquivos diferentes, sem dependência pendente.
 - Cada tarefa cita o REQ-AUD ou REQ-FLG que atende. Campos com restrição citam `data-model.md` e o campo.

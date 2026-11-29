@@ -75,13 +75,13 @@ paths:
   /v1/admin/flags:
     get:
       operationId: listFlags
-      x-koovela-action: flag.read
+      x-koovela-action: feature_flag.read
       responses:
         '200': { description: Flags com tipo, estado por ambiente, regras, tenants afetados, responsável, remove_by, último uso }
   /v1/admin/flags/{flag_key}:
     put:
       operationId: changeFlag
-      x-koovela-action: flag.change
+      x-koovela-action: feature_flag.change
       summary: Nova versão da regra (step-up + justificativa em produção; If-Match com a versão)
       parameters:
         - { name: flag_key, in: path, required: true, schema: { type: string } }
@@ -104,7 +104,7 @@ paths:
   /v1/admin/flags/{flag_key}/revert:
     post:
       operationId: revertFlag
-      x-koovela-action: flag.change
+      x-koovela-action: feature_flag.change
       parameters: [ { name: flag_key, in: path, required: true, schema: { type: string } } ]
       requestBody:
         required: true
@@ -118,6 +118,19 @@ paths:
                 justification: { type: string, minLength: 10 }
       responses:
         '200': { description: Voltou à configuração da versão pedida (nova versão criada) }
+  /v1/internal/backoffice/audit/records:
+    post:
+      operationId: recordGatewayAudit
+      x-koovela-action: internal.backoffice.audit_record
+      summary: 'Registro decidido no gateway (tentativa negada, REQ-AUD-005; requisição em sessão de suporte). Só credencial de serviço; o backoffice grava no próprio outbox. Falha → o gateway responde 503 e não repassa.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './audit-record.schema.json' }
+      responses:
+        '202': { description: Gravado no backoffice_audit_outbox (idempotente por audit_id) }
+        '400': { description: Registro fora do audit-record.schema.json }
   /v1/flags:
     get:
       operationId: evaluateFlagsForClient

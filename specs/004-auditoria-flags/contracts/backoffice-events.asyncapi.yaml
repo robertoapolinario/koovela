@@ -16,12 +16,38 @@ channels:
       flagReverted: { $ref: '#/components/messages/FlagChanged' }
       flagRemoved: { $ref: '#/components/messages/FlagChanged' }
       killSwitchTriggered: { $ref: '#/components/messages/FlagChanged' }
+  auditRecords:
+    address: audit.records
+    description: >
+      Registros de auditoria de todos os domínios (REQ-AUD-001..007). Cada domínio grava no próprio
+      <domínio>_audit_outbox, na transação da ação, e o relay de outbox do próprio domínio publica aqui.
+      O backoffice consome pela fila backoffice.audit.ingest (DLQ backoffice.audit.ingest.dlq),
+      deduplica por audit_id e anexa à trilha. Não é evento de domínio para outros consumidores.
+    messages:
+      auditRecord: { $ref: '#/components/messages/AuditRecord' }
 operations:
   publishBackofficeEvents:
     action: send
     channel: { $ref: '#/channels/backofficeEvents' }
+  publishAuditRecords:
+    action: send
+    channel: { $ref: '#/channels/auditRecords' }
+    summary: Relay de outbox de cada domínio com ação auditável
+  ingestAuditRecords:
+    action: receive
+    channel: { $ref: '#/channels/auditRecords' }
+    summary: Consumidor backoffice.audit.ingest (único escritor da trilha central)
 components:
   messages:
+    AuditRecord:
+      name: audit.record.v1
+      summary: Um registro de auditoria no formato audit-record.v1, com o domínio de origem
+      payload:
+        type: object
+        required: [source_domain, record]
+        properties:
+          source_domain: { type: string }
+          record: { $ref: './audit-record.schema.json' }
     AuditChain:
       name: backoffice.audit_chain
       summary: event_type ∈ backoffice.audit_chain.{verified,broken}.v1

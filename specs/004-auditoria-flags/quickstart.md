@@ -10,7 +10,7 @@ pnpm test --filter audit-coverage      # um teste por ação com audit_category 
 
 Esperado: cada endpoint auditável gera exatamente um registro no outbox; tentativa negada também. Manual: como Proprietária, convidar uma Recepção; em até 30 s, `GET /v1/admin/audit/records?action=team.invite` (como SRE) mostra o registro com todos os campos de [audit-record.schema.json](./contracts/audit-record.schema.json). Repetir a ação com a mesma `Idempotency-Key` → nenhum registro novo. Forçar falha no outbox (`--inject-failure audit_outbox`) → a ação é desfeita.
 
-Migração dos provisórios: `pnpm koovela migrate --domain backoffice` → os registros antigos de `ops_action_log` (002) e `privileged_action_log` (003) aparecem na trilha na ordem original.
+Migração dos provisórios: `pnpm koovela audit import-provisional` → o `tenancy` e o `identity` exportam os próprios registros antigos (`tenancy_ops_action_log`, `identity_privileged_action_log`) pelo `audit.records`, e eles aparecem na trilha na ordem original, com a contagem conferida.
 
 ## 2. Integridade (História 2)
 

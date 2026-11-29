@@ -14,7 +14,7 @@
 
 **Depende de**: 003 `identidade-acesso` (e, por ela, 001 e 002)
 
-**Documentos-fonte**: Constituição v1.0.0 (`.specify/memory/constitution.md`), Princípios III, IV, V e IX, seções 4.4, 6, 8 e 10 · Documento Fundamental v0.5 (`.specify/docs/fundamental/koovela-inicioII.md`), seções 2.5, 3.4.1, 3.4.6, 6, 7, 9.5, 13 e 16. Abreviações usadas nas origens: **CONST** = constituição, **DF** = Documento Fundamental.
+**Documentos-fonte**: Constituição v1.1.0 (`.specify/memory/constitution.md`), Princípios III, IV, V e IX, seções 4.4, 6, 8 e 10 · Documento Fundamental v0.7 (`docs/fundamental/koovela-inicioII.md`), seções 2.5, 3.4.1, 3.4.6, 6, 7, 9.5, 13 e 16. Abreviações usadas nas origens: **CONST** = constituição, **DF** = Documento Fundamental.
 
 ---
 
@@ -196,10 +196,10 @@ Formatos: `REQ-AUD-NNN` (trilha de auditoria) e `REQ-FLG-NNN` (feature flags).
 
 **Trilha de auditoria: retenção e consulta**
 
-- **REQ-AUD-020** (origem: CONST IV guarda fiscal | DF 13): Os registros DEVEM ser retidos por no mínimo 5 anos; após esse prazo, só podem ser removidos em bloco por procedimento registrado que preserve o selo dos dias removidos.
+- **REQ-AUD-020** (origem: CONST IV guarda fiscal | DF 13 | CONST `[C4]`): Os registros DEVEM ser retidos por no mínimo 5 anos (piso legal, fixo); prazo acima do piso segue as regras de retenção configuráveis da spec 022. Vencido o prazo, só podem ser removidos em bloco por procedimento registrado que preserve o selo dos dias removidos.
 - **REQ-AUD-021** (origem: DF 9.5): A tela "Trilha de auditoria" do back-office DEVE permitir pesquisar por período, tenant, ator, perfil, ação, alvo, sessão de suporte, resultado e `correlation_id`, com paginação.
-- **REQ-AUD-022** (origem: CONST 6): Consultas de até 90 dias DEVEM responder em até 5 segundos (p95); consultas maiores podem ser assíncronas, com aviso quando prontas.
-- **REQ-AUD-023** (origem: CONST V | DF 7): O recorte por perfil DEVE ser: SRE vê tudo; Financeiro/Ops, as categorias financeiras; Suporte, os próprios registros e os das sessões de que participou; o DPO, pelo perfil SRE ou por acesso temporário registrado.
+- **REQ-AUD-022** (origem: CONST 6): Consultas de até 90 dias DEVEM responder em até 5 segundos (p95); consultas maiores podem ser assíncronas, com aviso na própria tela "Trilha de auditoria" quando prontas (lista de consultas da pessoa; as notificações da spec 011 não são usadas aqui).
+- **REQ-AUD-023** (origem: CONST V | DF 7): O recorte por perfil DEVE ser: SRE vê tudo; Financeiro/Ops, as categorias financeiras; Suporte e Comercial/Growth, os próprios registros (e, para o Suporte, os das sessões de que participou); o DPO, pelo perfil SRE ou por acesso temporário registrado.
 - **REQ-AUD-024** (origem: CONST V): Toda consulta e exportação da trilha DEVE gerar registro na própria trilha.
 - **REQ-AUD-025** (origem: CONST V): A exportação DEVE exigir justificativa, incluir a prova de integridade do intervalo e expirar em 24 horas.
 - **REQ-AUD-026** (origem: CONST IV): Fora do perfil SRE, o IP DEVE aparecer truncado.
