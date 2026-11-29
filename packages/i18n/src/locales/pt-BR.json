@@ -40,6 +40,116 @@
       "unsupported_media_type": {
         "title": "Tipo de conteúdo não suportado",
         "detail": "Envie o conteúdo no formato esperado."
+      },
+      "unauthorized": {
+        "title": "Credencial ausente ou inválida",
+        "detail": "Envie a credencial de serviço válida."
+      },
+      "access_denied": {
+        "title": "Acesso negado",
+        "detail": "Esta área exige login pelo Cloudflare Access com MFA, no grupo SRE."
+      }
+    },
+    "tenancy": {
+      "context_missing": {
+        "title": "Tenant não informado",
+        "detail": "A operação exige o contexto de um tenant."
+      },
+      "tenant_not_found": {
+        "title": "Tenant não encontrado",
+        "detail": "Não existe tenant com o id {{tenant_id}}."
+      },
+      "transition_not_allowed": {
+        "title": "Transição não permitida",
+        "detail": "O tenant não pode passar de {{from}} para {{to}}."
+      },
+      "provisioning_in_progress": {
+        "title": "Provisionamento em andamento",
+        "detail": "Já existe um provisionamento em andamento para este tenant."
+      },
+      "idempotency_conflict": {
+        "title": "Chave de idempotência já usada",
+        "detail": "Esta chave já foi usada para outro tenant."
+      },
+      "version_lag": {
+        "title": "Tenant em atualização",
+        "detail": "Os dados deste tenant estão sendo atualizados. Tente de novo em instantes."
+      },
+      "tenant_provisioning": {
+        "title": "Tenant em preparação",
+        "detail": "O ambiente deste tenant ainda está sendo preparado. Tente de novo em instantes."
+      },
+      "tenant_unavailable": {
+        "title": "Tenant indisponível",
+        "detail": "O ambiente deste tenant não está disponível no momento."
+      },
+      "tenant_suspended": {
+        "title": "Tenant suspenso",
+        "detail": "Este tenant está suspenso e não aceita operações."
+      },
+      "tenant_archived": {
+        "title": "Tenant arquivado",
+        "detail": "Este tenant foi arquivado e não aceita operações."
+      },
+      "migration_run_in_progress": {
+        "title": "Migração em andamento",
+        "detail": "Já existe uma execução de migração em andamento no ambiente {{environment}}."
+      },
+      "contract_gate_blocked": {
+        "title": "Fase contract bloqueada",
+        "detail": "A migração {{domain}} v{{version}} é contract e {{behind}} tenant(s) ainda não estão na versão anterior."
+      },
+      "contract_rollback_forbidden": {
+        "title": "Rollback de contract recusado",
+        "detail": "A migração {{domain}} v{{version}} é contract e já foi aplicada; crie uma migração corretiva."
+      },
+      "migration_run_not_found": {
+        "title": "Execução de migração não encontrada",
+        "detail": "Não existe execução de migração com o id {{run_id}} neste ambiente."
+      },
+      "migration_rollback_not_latest": {
+        "title": "Rollback recusado",
+        "detail": "Só a última execução de aplicação do ambiente pode ser revertida."
+      },
+      "migration_rollback_unavailable": {
+        "title": "Rollback indisponível",
+        "detail": "A execução {{run_id}} não registrou a versão de partida dos tenants."
+      },
+      "operator_required": {
+        "title": "Operador não identificado",
+        "detail": "A API de operação exige o operador autenticado pelo Cloudflare Access."
+      },
+      "justification_required": {
+        "title": "Justificativa obrigatória",
+        "detail": "Informe uma justificativa de 10 a 500 caracteres."
+      },
+      "justification_pii": {
+        "title": "Justificativa com dado pessoal",
+        "detail": "A justificativa não pode conter e-mail, CPF ou CNPJ."
+      },
+      "synthetic_forbidden": {
+        "title": "Tenants sintéticos não permitidos",
+        "detail": "Tenants sintéticos só existem em local, test e staging."
+      },
+      "migration_domain_unknown": {
+        "title": "Domínio sem migrações",
+        "detail": "Não há migrações de schema de tenant para o domínio {{domain}}."
+      },
+      "restore_not_found": {
+        "title": "Restauração não encontrada",
+        "detail": "Não existe restauração com o id {{restore_id}}."
+      },
+      "restore_point_invalid": {
+        "title": "Instante inválido",
+        "detail": "Informe um instante no passado para a restauração."
+      },
+      "restore_approval_required": {
+        "title": "Aprovação obrigatória",
+        "detail": "A troca pelo espaço restaurado exige o id técnico de quem aprova."
+      },
+      "restore_not_ready": {
+        "title": "Restauração fora de revisão",
+        "detail": "A restauração está em {{status}} e não pode ser aprovada nem descartada."
       }
     }
   },
@@ -108,5 +218,85 @@
     "pro_brand": "Koovela Pro",
     "admin_brand": "Koovela Gestão",
     "tenant_brand": "Koovela Painel"
+  },
+  "schemas": {
+    "title": "Schemas por tenant",
+    "subtitle": "{{count}} schema(s) de tenant",
+    "provision_button": "Provisionar tenant",
+    "run_running": "Migração em andamento · {{kind}} · {{target}}",
+    "run_last": "Última execução · {{kind}} · {{target}} · {{status}}",
+    "run_none": "Nenhuma execução de migração registrada neste ambiente.",
+    "run_progress": "Progresso da execução",
+    "run_applied": "Aplicada",
+    "run_applied_value": "{{done}} de {{total}}",
+    "run_failed": "Falhas",
+    "run_canary": "Canário",
+    "run_eta": "Tempo restante",
+    "run_eta_value": "{{minutes}} min",
+    "run_eta_none": "—",
+    "run_reversible": "Reversível",
+    "run_reversible_value": "sim · down incluído",
+    "reprocess_button": "Reprocessar falhas",
+    "rollback_button": "Reverter execução",
+    "failures_title": "Falhas da execução",
+    "failures_empty": "Nenhuma falha nesta execução.",
+    "filters_label": "Filtros",
+    "filter_all": "Todos",
+    "filter_domain": "Domínio",
+    "filter_version_below": "Versão abaixo de",
+    "col_schema": "Schema",
+    "col_versions": "Versão por domínio",
+    "col_last": "Última migração",
+    "col_failures": "Falhas",
+    "col_status": "Estado",
+    "col_actions": "Ações",
+    "never": "nunca",
+    "no_domains": "sem domínios",
+    "empty": "Nenhum tenant com esses filtros.",
+    "load_more": "Carregar mais",
+    "error": "Não foi possível carregar os dados. Tente de novo.",
+    "provision_card_title": "Provisionar novo tenant",
+    "provision_step_schema": "Criar o schema do tenant",
+    "provision_step_baselines": "Aplicar a baseline de cada domínio",
+    "provision_step_grants": "Conceder permissões por domínio (menor privilégio)",
+    "provision_step_verify": "Conferir a estrutura e ativar",
+    "provision_target": "Alvo: schema pronto em menos de 2 minutos (seção 13).",
+    "state": {
+      "provisioning": "Provisionando",
+      "active": "Ativo",
+      "migration_pending": "Migração pendente",
+      "suspended": "Suspenso",
+      "archived": "Arquivado",
+      "provisioning_failed": "Falha no provisionamento"
+    },
+    "action": {
+      "provision": "Provisionar",
+      "reprocess": "Reprocessar",
+      "rollback": "Reverter",
+      "suspend": "Suspender",
+      "reactivate": "Reativar",
+      "archive": "Arquivar"
+    },
+    "dialog_title": "{{action}}",
+    "dialog_target": "Alvo: {{target}}",
+    "dialog_tenant_id": "ID do tenant (UUIDv7)",
+    "dialog_justification": "Justificativa (de 10 a 500 caracteres, sem dados pessoais)",
+    "dialog_confirm": "Confirmo a ação e a justificativa acima",
+    "dialog_submit": "Confirmar",
+    "dialog_cancel": "Cancelar",
+    "dialog_done": "Ação registrada ({{status}}).",
+    "dialog_failed": "Ação recusada: {{title}}",
+    "kind": {
+      "apply": "aplicação",
+      "reprocess": "reprocessamento",
+      "rollback": "rollback"
+    },
+    "run_status": {
+      "running": "em andamento",
+      "canary_failed": "canário falhou",
+      "completed": "concluída",
+      "completed_with_failures": "concluída com falhas",
+      "failed": "falhou"
+    }
   }
 }

@@ -1,0 +1,5 @@
+#!/bin/sh
+# stub: registra a chamada e o conteúdo da pasta enviada.
+echo "restic $*" >> "$STUB_DIR/calls"
+for a in "$@"; do [ -d "$a" ] && ls "$a" >> "$STUB_DIR/restic-files"; done
+exit 0

@@ -1,5 +1,6 @@
 import { v7 as uuidv7 } from 'uuid';
 import { z } from 'zod';
+import { currentContext } from '@koovela/platform-tenant-context';
 
 /** Envelope comum de eventos (CONST IX; platform-events.asyncapi.yaml#/Envelope). */
 export const EVENT_TYPE = /^[a-z_]+\.[a-z_]+\.[a-z_]+\.v[0-9]+$/;
@@ -38,7 +39,8 @@ export function createEnvelope<D extends Record<string, unknown>>(e: NewEvent<D>
     event_id: uuidv7(),
     event_type: e.event_type,
     version: match ? Number(match[1]) : 0,
-    tenant_id: e.tenant_id ?? null,
+    // Sem tenant explícito, o do contexto (REQ-TEN-043); `null` só quando não há tenant nenhum.
+    tenant_id: e.tenant_id === undefined ? (currentContext()?.tenant_id ?? null) : e.tenant_id,
     occurred_at: (e.occurred_at ?? new Date()).toISOString(),
     actor: e.actor,
     correlation_id: e.correlation_id,

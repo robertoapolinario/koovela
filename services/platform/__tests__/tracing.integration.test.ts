@@ -23,10 +23,10 @@ beforeAll(async () => {
   [mysql, rabbit] = await Promise.all([startMysql(), startRabbit()]);
   const admin = { host: mysql.getHost(), port: mysql.getPort(), user: 'root', password: 'test-root' };
   const a = connect(admin);
-  await provisionDomain(a, DOMAIN, 'koovela_platform', 'pw');
+  await provisionDomain(a, DOMAIN, 'svc_platform', 'pw');
   await a.destroy();
   await migrateTarget(admin, { domain: DOMAIN, schema: schemaFor(DOMAIN), dir: fileURLToPath(new URL('../migrations/', import.meta.url)) });
-  app = connect({ ...admin, user: 'koovela_platform', password: 'pw' }, schemaFor(DOMAIN)) as Kysely<PlatformDb>;
+  app = connect({ ...admin, user: 'svc_platform', password: 'pw' }, schemaFor(DOMAIN)) as Kysely<PlatformDb>;
   conn = await amqpConnect(rabbit.getAmqpUrl());
   ch = await conn.createConfirmChannel();
   await assertTopology(ch, TOPOLOGY);

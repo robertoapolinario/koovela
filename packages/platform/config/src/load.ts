@@ -93,7 +93,7 @@ export function domainDbCredentials(
 }
 
 /** Conteúdo do `.env.example`: todas as chaves, valores secretos vazios. */
-export function renderEnvExample(domains: readonly string[] = ['platform', 'gateway']): string {
+export function renderEnvExample(domains: readonly string[] = ['platform', 'gateway', 'tenancy']): string {
   const lines = ['# Gerado por `pnpm env:generate` a partir de packages/platform/config. Não edite à mão.', ''];
   let group = '';
   for (const [key, spec] of specs) {
@@ -107,7 +107,7 @@ export function renderEnvExample(domains: readonly string[] = ['platform', 'gate
   lines.push('# --- database (credencial por domínio, REQ-FND-028) ---');
   for (const d of domains) {
     const s = d.toUpperCase();
-    lines.push(`MYSQL_USER_${s}=koovela_${d}`, `MYSQL_PASSWORD_${s}=`);
+    lines.push(`MYSQL_USER_${s}=svc_${d}`, `MYSQL_PASSWORD_${s}=`);
   }
   return `${lines.join('\n')}\n`;
 }

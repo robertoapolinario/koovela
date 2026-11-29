@@ -57,6 +57,47 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vitest run --config vitest.integration.config.ts
 
+  migration-gate:
+    # Portão de merge das migrações (spec 002, T048; REQ-TEN-039): toda migração de schema de tenant
+    # nova no PR aplica, reverte e reaplica em 3 schemas de tenant sintéticos.
+    name: migrações novas × 3 tenants sintéticos (up · down · up)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run --config vitest.integration.config.ts infra/migrations/src/__tests__/pr-gate
+        env:
+          MIGRATION_GATE_BASE: origin/${{ github.base_ref }}
+
+  host-scripts:
+    # Scripts dos hosts (koovela-deploy, backup): bats com stubs, sem tocar em host real.
+    name: scripts dos hosts (bats)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sh infra/host/koovela-deploy/__tests__/run-bats.sh
+      - run: sh infra/host/backup/__tests__/run-bats.sh
+
+  isolation:
+    # Portão de merge da suíte de isolamento (spec 002, T057; REQ-TEN-044; SC-004): tenants A e B
+    # provisionados de verdade; todo acesso de A a recurso de B tem que dar "não encontrado".
+    name: isolamento de tenant (A → B = 404)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:isolation
+
   security:
     name: segredos · dependências
     runs-on: ubuntu-24.04-arm
@@ -122,6 +163,8 @@ jobs:
           - { name: gateway, dockerfile: services/gateway/Dockerfile }
           - { name: core, dockerfile: runtimes/core/Dockerfile }
           - { name: workers, dockerfile: runtimes/workers/Dockerfile }
+          - { name: migrate, dockerfile: infra/migrations/Dockerfile }
+          - { name: restore-tools, dockerfile: infra/host/restore/Dockerfile }
           - { name: consumer-web, dockerfile: apps/consumer-web/Dockerfile }
           - { name: tenant-web, dockerfile: apps/tenant-web/Dockerfile }
           - { name: admin-web, dockerfile: apps/admin-web/Dockerfile }
