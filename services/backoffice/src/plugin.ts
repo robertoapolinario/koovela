@@ -6,11 +6,17 @@ import { loadKeys } from '@koovela/platform-config';
 import type { BackofficeDb } from './db.ts';
 import { DOMAIN } from './domain.ts';
 import { internalRoutes } from './http/internal.ts';
+import { verifyDay } from './audit/verify.ts';
+import type { SealWriter } from './audit/seal-writer.ts';
+import { registerSealGauge } from './metrics.ts';
+import { environmentFromConfig, sealWriterFromConfig } from './wiring.ts';
 
 export interface BackofficePluginOptions {
   readonly db: Kysely<BackofficeDb>;
   /** Credencial do gateway (padrão: GATEWAY_SERVICE_TOKEN). */
   readonly gatewayToken?: string;
+  readonly sealWriter?: SealWriter;
+  readonly environment?: string;
 }
 
 /**
@@ -20,11 +26,15 @@ export interface BackofficePluginOptions {
 export const backofficePlugin = fp(
   async (app: FastifyInstance, opts: BackofficePluginOptions) => {
     const gatewayToken = () => opts.gatewayToken ?? loadKeys(['GATEWAY_SERVICE_TOKEN']).GATEWAY_SERVICE_TOKEN;
+    const writer = opts.sealWriter ?? sealWriterFromConfig();
+    const environment = opts.environment ?? environmentFromConfig();
+    registerSealGauge(async () => (await opts.db.selectFrom('backoffice_audit_seal').select((e) => e.fn.max('written_at').as('w')).executeTakeFirst())?.w ?? null);
     await app.register(internalRoutes, {
       gatewayToken,
       record: async (r) => {
         await enqueueAuditRecord(opts.db, DOMAIN, r);
       },
+      verify: (date) => verifyDay({ db: opts.db, writer, environment }, date),
     });
   },
   { name: 'backoffice' },

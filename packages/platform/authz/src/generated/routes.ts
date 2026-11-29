@@ -67,6 +67,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "internal.backoffice.audit_record"
   },
   {
+    "method": "POST",
+    "path": "/v1/internal/backoffice/audit/seals/{date}/verify",
+    "action": "internal.backoffice.audit_verify"
+  },
+  {
     "method": "GET",
     "path": "/v1/health",
     "action": "public.health.read"

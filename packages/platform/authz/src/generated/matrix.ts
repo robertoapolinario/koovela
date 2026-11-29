@@ -676,6 +676,12 @@ export const matrix: Matrix = {
       "description": "Migração dos registros provisórios da 003 para a trilha (T019)",
       "cells": {}
     },
+    "internal.backoffice.audit_verify": {
+      "spec": "004",
+      "scope": "internal",
+      "description": "Verificação e selo de um dia sob demanda (CLI)",
+      "cells": {}
+    },
     "internal.backoffice.audit_record": {
       "spec": "004",
       "scope": "internal",
@@ -761,4 +767,5 @@ export type ActionId =
   | 'public.flags.evaluate'
   | 'internal.tenancy.audit_export'
   | 'internal.identity.audit_export'
+  | 'internal.backoffice.audit_verify'
   | 'internal.backoffice.audit_record';

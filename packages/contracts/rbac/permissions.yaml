@@ -199,4 +199,5 @@ actions:
   public.flags.evaluate: { spec: '004', scope: public, description: 'Flags avaliadas para o contexto (tenant da credencial ou do slug)', cells: {} }
   internal.tenancy.audit_export: { spec: '004', scope: internal, description: 'Migração dos registros provisórios da 002 para a trilha (T019)', cells: {} }
   internal.identity.audit_export: { spec: '004', scope: internal, description: 'Migração dos registros provisórios da 003 para a trilha (T019)', cells: {} }
+  internal.backoffice.audit_verify: { spec: '004', scope: internal, description: 'Verificação e selo de um dia sob demanda (CLI)', cells: {} }
   internal.backoffice.audit_record: { spec: '004', scope: internal, description: 'Registro de auditoria decidido no gateway (negadas e sessão de suporte)', cells: {} }

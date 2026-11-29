@@ -314,6 +314,33 @@ paths:
         '202': { description: Gravado no outbox do backoffice (idempotente por audit_id) }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/backoffice/audit/seals/{date}/verify:
+    post:
+      operationId: verifyAuditDay
+      tags: [internal]
+      x-koovela-action: internal.backoffice.audit_verify
+      summary: 'Verifica a cadeia de um dia e grava o selo, sob demanda (pnpm koovela audit verify; T027). Só credencial de serviço'
+      parameters:
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Resultado da verificação (broken_seq nulo = cadeia íntegra)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [seal_date, record_count, broken_seq, status]
+                properties:
+                  seal_date: { type: string, format: date }
+                  first_seq: { type: [integer, 'null'] }
+                  last_seq: { type: [integer, 'null'] }
+                  record_count: { type: integer }
+                  broken_seq: { type: [integer, 'null'] }
+                  reason: { type: [string, 'null'], enum: [hash_mismatch, prev_mismatch, seq_gap, null] }
+                  status: { type: string, enum: [pending, written, failed] }
+                  external_uri: { type: [string, 'null'] }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
 components:
   responses:
     Problem:

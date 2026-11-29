@@ -14,7 +14,7 @@ export interface BackofficeDb {
     prev_hash: Buffer;
     hash: Buffer;
     occurred_at: Date;
-    ingested_at: Generated<Date>;
+    ingested_at: ColumnType<Date, Date | undefined, never>;
     category: AuditCategory;
     action: string;
     result: 'allowed' | 'denied';

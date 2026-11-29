@@ -108,6 +108,7 @@ export async function ingestRecord(db: Kysely<BackofficeDb>, env: Envelope, now 
         prev_hash: head.last_hash,
         hash,
         occurred_at: new Date(chained.occurred_at),
+        ingested_at: now,
         category: record.category,
         action: record.action,
         result: record.result,

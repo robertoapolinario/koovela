@@ -31,3 +31,15 @@ export function recordKillSwitch(flag: string): void {
   killSwitch ??= meter().createCounter('flags.kill_switch_triggered', { description: 'Interruptores de emergência acionados' });
   killSwitch.add(1, { flag });
 }
+
+let sealGauge = false;
+/** Momento do último selo gravado fora da OCI (`backoffice_audit_last_seal_written_timestamp_seconds`; alerta AuditSealMissing). */
+export function registerSealGauge(lastWritten: () => Promise<Date | null>): void {
+  if (sealGauge) return;
+  sealGauge = true;
+  const g = meter().createObservableGauge('backoffice.audit.last_seal_written_timestamp', { description: 'Último selo diário gravado fora do banco', unit: 's' });
+  g.addCallback(async (r) => {
+    const d = await lastWritten().catch(() => null);
+    if (d) r.observe(Math.floor(d.getTime() / 1000));
+  });
+}

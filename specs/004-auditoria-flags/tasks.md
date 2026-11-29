@@ -116,16 +116,22 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T022 [P] [US2] Teste de adulteração em `services/backoffice/src/audit/verify.int.test.ts`: alterar, remover e reordenar registros é detectado, apontando o primeiro `seq` inconsistente (REQ-AUD-011, SC-002).
-- [ ] T023 [P] [US2] Teste de permissões em `services/backoffice/src/audit/grants.int.test.ts`: `UPDATE` e `DELETE` como `svc_backoffice_audit` e como qualquer `svc_*` são recusados (REQ-AUD-010).
-- [ ] T024 [P] [US2] Teste do selo em `services/backoffice/src/audit/seal.int.test.ts`: selo gravado no bucket com object lock (MinIO); falha → nova tentativa por hora e alerta depois de 24 h (`data-model.md` `backoffice_audit_seal.status`, `backoffice_audit_seal.attempts`).
+- [X] T022 [P] [US2] Teste de adulteração em `services/backoffice/src/audit/verify.int.test.ts`: alterar, remover e reordenar registros é detectado, apontando o primeiro `seq` inconsistente (REQ-AUD-011, SC-002).
+  - Nota: cobre alteração, remoção, troca de conteúdo entre dois registros e remoção do último registro do dia (detectada pela emenda com o dia seguinte).
+- [X] T023 [P] [US2] Teste de permissões em `services/backoffice/src/audit/grants.int.test.ts`: `UPDATE` e `DELETE` como `svc_backoffice_audit` e como qualquer `svc_*` são recusados (REQ-AUD-010).
+- [X] T024 [P] [US2] Teste do selo em `services/backoffice/src/audit/seal.int.test.ts`: selo gravado no bucket com object lock (MinIO); falha → nova tentativa por hora e alerta depois de 24 h (`data-model.md` `backoffice_audit_seal.status`, `backoffice_audit_seal.attempts`).
+  - Nota: com o versitygw (região `auto`, como o R2) e object lock COMPLIANCE: a remoção do selo é recusada (`AccessDenied`).
 
 ### Implementation for User Story 2
 
-- [ ] T025 [US2] Implementar a verificação diária em `services/backoffice/src/audit/verify.ts`: recalcula a cadeia do dia e a raiz de Merkle e grava `backoffice_audit_seal` (`data-model.md` `backoffice_audit_seal.merkle_root`, `backoffice_audit_seal.last_hash`, `backoffice_audit_seal.status`, `backoffice_audit_seal.attempts`).
-- [ ] T026 [US2] Implementar a escrita do selo no Cloudflare R2 com bucket lock de 5 anos em `services/backoffice/src/audit/seal-writer.ts` (`data-model.md` `backoffice_audit_seal.external_uri`, `backoffice_audit_seal.status`, `backoffice_audit_seal.attempts`; REQ-AUD-012). Antes, confirmar que o plano gratuito do R2 oferece bucket lock e registrar em `docs/ops/decisions/r2-bucket-lock.md`; se não houver, gravar o selo também como asset de release de um repositório público dedicado (sem custo). O uso do R2 por selos e exportações entra na métrica de cota da 001 (T086 da 001).
-- [ ] T027 [US2] Implementar `pnpm koovela audit verify --date` em `tools/koovela-cli/src/commands/audit.ts` e o alerta crítico `audit_chain_broken` em `infra/observability/alerts/audit.yml`.
-- [ ] T028 [US2] Incluir `backoffice_audit_*` no backup e na cópia fora da OCI da 001 em `infra/host/backup/` (REQ-AUD-013) e criar o bucket R2 com object lock em `infra/tofu/modules/cloudflare-r2-audit/`.
+- [X] T025 [US2] Implementar a verificação diária em `services/backoffice/src/audit/verify.ts`: recalcula a cadeia do dia e a raiz de Merkle e grava `backoffice_audit_seal` (`data-model.md` `backoffice_audit_seal.merkle_root`, `backoffice_audit_seal.last_hash`, `backoffice_audit_seal.status`, `backoffice_audit_seal.attempts`).
+  - Nota: o dia é o do `ingested_at` (UTC), emendado no último registro anterior; o selo só sai do banco quando a cadeia confere. Tarefa `audit-seal` no `workers`, a cada hora.
+- [X] T026 [US2] Implementar a escrita do selo no Cloudflare R2 com bucket lock de 5 anos em `services/backoffice/src/audit/seal-writer.ts` (`data-model.md` `backoffice_audit_seal.external_uri`, `backoffice_audit_seal.status`, `backoffice_audit_seal.attempts`; REQ-AUD-012). Antes, confirmar que o plano gratuito do R2 oferece bucket lock e registrar em `docs/ops/decisions/r2-bucket-lock.md`; se não houver, gravar o selo também como asset de release de um repositório público dedicado (sem custo). O uso do R2 por selos e exportações entra na métrica de cota da 001 (T086 da 001).
+  - Nota: decisão em `docs/ops/decisions/r2-bucket-lock.md`. O R2 tem bucket locks; a documentação não cita restrição de plano, mas **falta confirmar que está no plano gratuito** ao aplicar em staging (alternativa sem custo registrada).
+- [X] T027 [US2] Implementar `pnpm koovela audit verify --date` em `tools/koovela-cli/src/commands/audit.ts` e o alerta crítico `audit_chain_broken` em `infra/observability/alerts/audit.yml`.
+  - Nota: a CLI chama `POST /v1/internal/backoffice/audit/seals/{date}/verify` (nova operação interna, ação `internal.backoffice.audit_verify`).
+- [X] T028 [US2] Incluir `backoffice_audit_*` no backup e na cópia fora da OCI da 001 em `infra/host/backup/` (REQ-AUD-013) e criar o bucket R2 com object lock em `infra/tofu/modules/cloudflare-r2-audit/`.
+  - Nota: o backup diário da 001 (`util.dumpInstance`) já copia todos os schemas, `koovela_platform` inclusive, para a OCI e o R2; o manifesto confere as tabelas `koovela_%`. Os buckets ficam em `infra/tofu/modules/cloudflare-r2-audit` (validado com `tofu validate`), ligados a staging e produção.
 
 **Checkpoint**: adulteração detectável e selo diário fora da OCI.
 

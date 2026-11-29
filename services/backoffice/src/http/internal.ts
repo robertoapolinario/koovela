@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { AppError } from '@koovela/platform-errors';
 import { AuditRecordInvalid, validateAuditRecord, type AuditRecordV1 } from '@koovela/platform-audit';
 import { GATEWAY_TOKEN_HEADER } from '@koovela/platform-tenancy';
+import type { VerifyResult } from '../audit/verify.ts';
 import { problemHandler } from './problem.ts';
 
 /**
@@ -11,7 +12,10 @@ import { problemHandler } from './problem.ts';
  * requisições em sessão de suporte sem ação auditada (REQ-IDN-061). Só a credencial do gateway. O
  * `backoffice` grava no próprio outbox; daí o registro segue o caminho de todos (relay → fila → trilha).
  */
-export async function internalRoutes(app: FastifyInstance, opts: { readonly gatewayToken: () => string | undefined; readonly record: (r: AuditRecordV1) => Promise<void> }): Promise<void> {
+export async function internalRoutes(
+  app: FastifyInstance,
+  opts: { readonly gatewayToken: () => string | undefined; readonly record: (r: AuditRecordV1) => Promise<void>; readonly verify?: (date: string) => Promise<VerifyResult> },
+): Promise<void> {
   problemHandler(app);
   app.addHook('onRequest', async (req) => {
     const h = req.headers[GATEWAY_TOKEN_HEADER];
@@ -31,5 +35,11 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly gate
     if (record.source_domain !== 'gateway') throw new AppError('platform.validation_failed', 400, { errors: [{ pointer: '/body/source_domain', code: 'gateway_only' }] });
     await opts.record(record);
     return reply.status(202).send();
+  });
+  // T027: verificação e selo de um dia sob demanda (`pnpm koovela audit verify --date`).
+  app.post<{ Params: { date: string } }>('/v1/internal/backoffice/audit/seals/:date/verify', async (req) => {
+    if (!opts.verify) throw new AppError('platform.not_found', 404);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(req.params.date)) throw new AppError('platform.validation_failed', 400, { errors: [{ pointer: '/path/date', code: 'date' }] });
+    return opts.verify(req.params.date);
   });
 }
