@@ -718,5 +718,8 @@
     "deleted": "Conta excluída. Sentiremos sua falta.",
     "privacy_bar": "Privacidade: exclua sua conta quando quiser.",
     "title": "Perfil"
+  },
+  "flags": {
+    "example_banner": "Funcionalidade de exemplo liberada para você por feature flag (spec 004)."
   }
 }

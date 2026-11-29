@@ -1,4 +1,7 @@
+import { Redis } from 'ioredis';
 import { loadKeys } from '@koovela/platform-config';
+import { redisSnapshotStore } from '@koovela/platform-flags';
+import type { SnapshotStore } from './flags/store.ts';
 import { s3SealWriter, type SealWriter } from './audit/seal-writer.ts';
 
 /**
@@ -14,3 +17,12 @@ export function sealWriterFromConfig(): SealWriter {
 }
 
 export const environmentFromConfig = (): string => String(loadKeys(['KOOVELA_ENV']).KOOVELA_ENV);
+
+let redis: Redis | undefined;
+/** Redis compartilhado (snapshot das flags). */
+export function sharedRedis(): Redis {
+  redis ??= new Redis(String(loadKeys(['REDIS_URL']).REDIS_URL), { maxRetriesPerRequest: 2 });
+  return redis;
+}
+
+export const snapshotStoreFromConfig = (): SnapshotStore => redisSnapshotStore(sharedRedis(), environmentFromConfig());

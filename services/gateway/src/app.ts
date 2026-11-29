@@ -16,6 +16,8 @@ import { cookiesCsrfPlugin } from './plugins/cookies-csrf.ts';
 import { tenantResolutionPlugin, type TenantResolutionOptions } from './plugins/tenant-resolution.ts';
 import { coreProxy, type CoreProxyOptions } from './plugins/core-proxy.ts';
 import { assertCorsOrigins, securityPlugin, type KoovelaEnv } from './plugins/security.ts';
+import type { ServerFlags } from '@koovela/platform-flags';
+import { flagsRoute } from './plugins/flags.ts';
 
 export interface GatewayOptions {
   readonly env?: KoovelaEnv;
@@ -30,6 +32,8 @@ export interface GatewayOptions {
   readonly authn?: AuthnOptions;
   /** Tenant na borda: credencial ou slug (spec 003, T060). */
   readonly tenants?: TenantResolutionOptions;
+  /** Spec 004 (T036): flags de cliente em GET /v1/flags. */
+  readonly flags?: ServerFlags;
   /** Rotas públicas do identity repassadas ao core (spec 003, T030). */
   readonly core?: CoreProxyOptions;
 }
@@ -153,6 +157,8 @@ export async function buildGateway(opts: GatewayOptions): Promise<FastifyInstanc
     await app.register(authnPlugin, opts.authn);
     await app.register(tenantResolutionPlugin, opts.tenants ?? { lookupSlug: async () => undefined });
   }
+  // Spec 004 (T036): flags de cliente avaliadas na borda, antes do proxy para o core.
+  if (opts.flags) await flagsRoute(app, { flags: opts.flags, lookupSlug: opts.tenants?.lookupSlug ?? (async () => undefined) });
   if (opts.admin) adminProxy(app, { ...opts.admin, env });
   if (opts.core) coreProxy(app, opts.core);
 

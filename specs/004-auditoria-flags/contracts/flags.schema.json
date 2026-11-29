@@ -19,6 +19,7 @@
           "owner": { "type": "string", "description": "Login do responsável" },
           "type": { "enum": ["release", "kill_switch", "ops"] },
           "safe_value": { "type": "boolean" },
+          "client": { "type": "boolean", "description": "Exposta aos clientes (web e apps) em GET /v1/flags; padrão false" },
           "remove_by": { "type": "string", "format": "date" },
           "spec": { "type": "string", "pattern": "^[0-9]{3}$" }
         },

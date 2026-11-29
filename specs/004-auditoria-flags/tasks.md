@@ -145,21 +145,28 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T029 [P] [US4] Teste de propriedade em `packages/platform/flags/src/evaluate.property.test.ts`: a precedência de `data-model.md` §3 vale para qualquer combinação; o bucket `SHA-256(flag_key ‖ salt ‖ tenant_id) mod 10000` é estável enquanto o `salt` não muda (`data-model.md` `backoffice_feature_flag_version.config`; REQ-FLG-002/003).
-- [ ] T030 [P] [US4] Teste do contexto em `services/gateway/src/plugins/flags.test.ts`: `GET /v1/flags` avalia pelo tenant da credencial ou do slug; sem tenant, usa a regra global; `tenant_id` enviado pelo cliente é ignorado; `ETag` funciona (REQ-FLG-004).
-- [ ] T031 [P] [US4] Teste de propagação em `packages/platform/flags/src/propagation.int.test.ts`: uma mudança chega aos serviços (evento e polling de 30 s) e aos clientes (polling de 60 s) em ≤ 60 s (REQ-FLG-005, SC-004/005).
-- [ ] T032 [P] [US4] Teste de falha em `packages/platform/flags/src/fallback.test.ts`: sem Redis e sem `core`, vale o último valor conhecido; sem ele, o `safe_value` (REQ-FLG-006).
+- [X] T029 [P] [US4] Teste de propriedade em `packages/platform/flags/src/evaluate.property.test.ts`: a precedência de `data-model.md` §3 vale para qualquer combinação; o bucket `SHA-256(flag_key ‖ salt ‖ tenant_id) mod 10000` é estável enquanto o `salt` não muda (`data-model.md` `backoffice_feature_flag_version.config`; REQ-FLG-002/003).
+- [X] T030 [P] [US4] Teste do contexto em `services/gateway/src/plugins/flags.test.ts`: `GET /v1/flags` avalia pelo tenant da credencial ou do slug; sem tenant, usa a regra global; `tenant_id` enviado pelo cliente é ignorado; `ETag` funciona (REQ-FLG-004).
+- [X] T031 [P] [US4] Teste de propagação em `packages/platform/flags/src/propagation.int.test.ts`: uma mudança chega aos serviços (evento e polling de 30 s) e aos clientes (polling de 60 s) em ≤ 60 s (REQ-FLG-005, SC-004/005).
+  - Nota: com Redis real e intervalos curtos; os padrões de produção somam no máximo 60 s (borda lendo o Redis a cada 5 s + clientes a cada 50 s), conferido no próprio teste.
+- [X] T032 [P] [US4] Teste de falha em `packages/platform/flags/src/fallback.test.ts`: sem Redis e sem `core`, vale o último valor conhecido; sem ele, o `safe_value` (REQ-FLG-006).
 
 ### Implementation for User Story 4
 
-- [ ] T033 [US4] Criar `packages/contracts/flags/flags.yaml` com a flag de exemplo `platform.example_banner` (`release`) e o interruptor `payments.checkout_kill` (`kill_switch`), validado pelo `flags.schema.json`, e o gerador de tipos (`flags.isEnabled` só aceita chaves existentes) em `packages/platform/flags/src/generated/`.
-- [ ] T034 [US4] Implementar a avaliação (precedência e bucket) e o provedor OpenFeature de servidor, com snapshot em memória, assinatura de `backoffice.feature_flag.changed.v1` e polling de `flags:snapshot:<env>`, em `packages/platform/flags/src/{evaluate,server-provider}.ts` (`data-model.md` `backoffice_feature_flag_version.config`).
-- [ ] T035 [US4] Implementar a sincronização da definição no deploy em `services/backoffice/src/flags/sync.ts`: chave nova entra desligada; chave removida do código vira `removed` (`data-model.md` `backoffice_feature_flag.state`).
-- [ ] T036 [US4] Implementar `GET /v1/flags` no gateway em `services/gateway/src/plugins/flags.ts`, com flags já avaliadas para o contexto e `ETag`.
-- [ ] T037 [P] [US4] Implementar o provedor de cliente web (polling de 60 s e ao voltar ao foco; último valor no `localStorage`) em `packages/platform/flags/src/web-provider.ts` e ligá-lo em `apps/{consumer-web,tenant-web,admin-web}`.
-- [ ] T038 [P] [US4] Implementar o provedor de cliente React Native (polling de 60 s e ao voltar ao primeiro plano; MMKV; atualização antes da primeira escrita ao reconectar) em `packages/platform/flags/src/rn-provider.ts` e ligá-lo em `apps/{consumer-mobile,pro-mobile}`.
-- [ ] T039 [US4] Implementar a faixa de exemplo atrás de `platform.example_banner` em todas as superfícies (SC-004): `packages/ui-web/src/components/ExampleBanner.tsx` ligado em `apps/{consumer-web,tenant-web,admin-web}/app/root.tsx` e `packages/ui-native/src/ExampleBanner.tsx` ligado em `apps/{consumer-mobile,pro-mobile}/app/_layout.tsx`, e o helper `withFlag(key, [true, false])` em `packages/testing/src/with-flag.ts` (REQ-FLG-013).
-- [ ] T040 [US4] Implementar `pnpm koovela flags simulate <key> --tenants N` em `tools/koovela-cli/src/commands/flags.ts`.
+- [X] T033 [US4] Criar `packages/contracts/flags/flags.yaml` com a flag de exemplo `platform.example_banner` (`release`) e o interruptor `payments.checkout_kill` (`kill_switch`), validado pelo `flags.schema.json`, e o gerador de tipos (`flags.isEnabled` só aceita chaves existentes) em `packages/platform/flags/src/generated/`.
+  - Nota: `pnpm flags:generate` gera `packages/platform/flags/src/generated/definitions.ts` e o `contracts:check` falha se estiver desatualizado. A definição ganhou `client` (exposta em `/v1/flags`).
+- [X] T034 [US4] Implementar a avaliação (precedência e bucket) e o provedor OpenFeature de servidor, com snapshot em memória, assinatura de `backoffice.feature_flag.changed.v1` e polling de `flags:snapshot:<env>`, em `packages/platform/flags/src/{evaluate,server-provider}.ts` (`data-model.md` `backoffice_feature_flag_version.config`).
+  - Nota: os serviços atualizam o snapshot por polling (`FLAGS_POLL_MS`, 30 s); a assinatura do evento `changed` fica para quando um domínio consumir flags no servidor (hoje só a borda avalia, a cada 5 s).
+- [X] T035 [US4] Implementar a sincronização da definição no deploy em `services/backoffice/src/flags/sync.ts`: chave nova entra desligada; chave removida do código vira `removed` (`data-model.md` `backoffice_feature_flag.state`).
+  - Nota: chave nova de `release` entra desligada; `kill_switch` e `ops` entram no `safe_value` (desligar um interruptor novo pararia a funcionalidade). Roda a cada início do `core`.
+- [X] T036 [US4] Implementar `GET /v1/flags` no gateway em `services/gateway/src/plugins/flags.ts`, com flags já avaliadas para o contexto e `ETag`.
+- [X] T037 [P] [US4] Implementar o provedor de cliente web (polling de 60 s e ao voltar ao foco; último valor no `localStorage`) em `packages/platform/flags/src/web-provider.ts` e ligá-lo em `apps/{consumer-web,tenant-web,admin-web}`.
+  - Nota: os clientes recebem flags já avaliadas na borda, então usam um provedor próprio leve (`@koovela/platform-flags/client` e `/react`), sem o `@openfeature/web-sdk`; o OpenFeature fica no servidor. Ligado no `SdkProvider` do `ui-web` (todas as superfícies web); a web do consumidor manda o slug da página.
+- [X] T038 [P] [US4] Implementar o provedor de cliente React Native (polling de 60 s e ao voltar ao primeiro plano; MMKV; atualização antes da primeira escrita ao reconectar) em `packages/platform/flags/src/rn-provider.ts` e ligá-lo em `apps/{consumer-mobile,pro-mobile}`.
+  - Nota: último valor no `expo-secure-store` (sem MMKV; L4), ligado no `SdkProvider` do `ui-native` (consumer-mobile e pro-mobile); `beforeWrite()` atualiza antes da primeira escrita ao reconectar.
+- [X] T039 [US4] Implementar a faixa de exemplo atrás de `platform.example_banner` em todas as superfícies (SC-004): `packages/ui-web/src/components/ExampleBanner.tsx` ligado em `apps/{consumer-web,tenant-web,admin-web}/app/root.tsx` e `packages/ui-native/src/ExampleBanner.tsx` ligado em `apps/{consumer-mobile,pro-mobile}/app/_layout.tsx`, e o helper `withFlag(key, [true, false])` em `packages/testing/src/with-flag.ts` (REQ-FLG-013).
+  - Nota: a faixa fica nos `SdkProvider` do `ui-web` e do `ui-native`, então aparece em todas as superfícies (M6). `withFlag` em `packages/testing/src/with-flag.ts`, usado no teste do app do consumidor.
+- [X] T040 [US4] Implementar `pnpm koovela flags simulate <key> --tenants N` em `tools/koovela-cli/src/commands/flags.ts`.
 
 **Checkpoint**: flag ligada para um tenant aparece só para ele em ≤ 60 s.
 

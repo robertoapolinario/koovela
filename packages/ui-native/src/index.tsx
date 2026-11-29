@@ -2,9 +2,12 @@ import navigation from '@koovela/contracts/ui/shell-navigation.json';
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { nativeFlags, type FlagsFetcher, type FlagStorage } from '@koovela/platform-flags/client';
+import { FlagsProvider, useFlag } from '@koovela/platform-flags/react';
+import { evaluateFlagsForClient } from '@koovela/sdk/backoffice';
 import { configureSdk, useGetHealth } from '@koovela/sdk';
-import { Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
 
 /** Componentes nativos equivalentes aos da web, só com tokens (REQ-FND-060/061). */
 const px = (v: string) => Number.parseFloat(v);
@@ -83,6 +86,8 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: c.surface['brand-subtle'], borderColor: c.surface.brand },
   chipText: { ...type(f.small), color: c.text.primary },
   status: { ...type(f.small), color: c.text.secondary, padding: px(tokens.space['3']), textAlign: 'center', backgroundColor: c.surface.card },
+  banner: { padding: px(tokens.space['2']), backgroundColor: c.surface['brand-subtle'], borderBottomWidth: 1, borderBottomColor: c.border.default },
+  bannerText: { ...type(f.small), color: c.text.primary, textAlign: 'center' },
 });
 
 /** Tela de uma aba: título vem do contrato + i18n (nada de texto literal no app). */
@@ -102,9 +107,64 @@ export function ApiStatus() {
   );
 }
 
-export function SdkProvider({ children, baseUrl, accessToken }: { readonly children: ReactNode; readonly baseUrl: string; readonly accessToken?: () => Promise<string | undefined> }) {
+export function SdkProvider({
+  children,
+  baseUrl,
+  accessToken,
+  flagsStorage,
+}: {
+  readonly children: ReactNode;
+  readonly baseUrl: string;
+  readonly accessToken?: () => Promise<string | undefined>;
+  /** Onde guardar o último valor das flags (o app passa o armazenamento seguro; T038). */
+  readonly flagsStorage?: FlagStorage;
+}) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } }));
   configureSdk({ baseUrl, ...(accessToken ? { accessToken } : {}) });
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  // Spec 004 (T038): flags do app, atualizadas a cada 50 s e ao voltar ao primeiro plano.
+  const [flags] = useState(() =>
+    nativeFlags(sdkFlagsFetcher(), {
+      storage: flagsStorage ?? memoryStorage(),
+      onForeground: (cb) => void AppState.addEventListener('change', (s) => s === 'active' && cb()),
+    }),
+  );
+  useEffect(() => {
+    void flags.start();
+    return () => flags.stop();
+  }, [flags]);
+  return (
+    <QueryClientProvider client={client}>
+      <FlagsProvider flags={flags}>
+        <ExampleBanner />
+        {children}
+      </FlagsProvider>
+    </QueryClientProvider>
+  );
+}
+
+function memoryStorage(): FlagStorage {
+  let v: string | null = null;
+  return { get: async () => v, set: async (x) => void (v = x) };
+}
+
+function sdkFlagsFetcher(): FlagsFetcher {
+  return async (etag) => {
+    const r = await evaluateFlagsForClient(undefined, etag ? { headers: { 'if-none-match': etag } } : undefined);
+    // O contrato declara o 304 sem corpo; o tipo gerado não o inclui na união.
+    if ((r.status as number) === 304) return { status: 304 };
+    if (r.status !== 200) throw new Error(`flags indisponíveis (${String(r.status)})`);
+    return { status: 200, etag: r.headers.get('etag') ?? undefined, body: r.data };
+  };
+}
+
+/** Faixa de exemplo atrás de `platform.example_banner` (spec 004, T039). */
+export function ExampleBanner() {
+  const on = useFlag('platform.example_banner');
+  if (!on) return null;
+  return (
+    <View style={styles.banner} accessibilityRole="text" testID="example-banner">
+      <Text style={styles.bannerText}>{t('flags.example_banner')}</Text>
+    </View>
+  );
 }
 export { LinkButton, OtpInput, TextField } from './auth.tsx';

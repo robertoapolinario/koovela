@@ -21,6 +21,7 @@
     "@koovela/platform-authz": "workspace:*",
     "@koovela/platform-config": "workspace:*",
     "@koovela/platform-errors": "workspace:*",
+    "@koovela/platform-flags": "workspace:*",
     "@koovela/platform-health": "workspace:*",
     "@koovela/platform-logger": "workspace:*",
     "@koovela/platform-otel": "workspace:*",

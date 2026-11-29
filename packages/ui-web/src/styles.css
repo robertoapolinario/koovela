@@ -167,3 +167,6 @@ a { color: var(--color-text-brand); }
 .kv-privacy { display: flex; align-items: center; gap: var(--space-2); }
 .kv-privacy span { flex: 1; font: var(--font-small); color: var(--color-text-secondary); }
 .kv-danger { color: var(--color-feedback-error); font: var(--font-body-strong); }
+
+/* Faixa de exemplo atrás de flag (spec 004, T039). */
+.kv-example-banner { padding: var(--space-2) var(--space-4); background: var(--color-surface-brand-subtle); color: var(--color-text-primary); font: var(--font-small); text-align: center; border-bottom: 1px solid var(--color-border-default); }
