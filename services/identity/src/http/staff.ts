@@ -7,6 +7,8 @@ import type { AcceptResult } from '../team/invitations.ts';
 import type { MemberPatch, TeamView } from '../team/memberships.ts';
 import { authResult } from './auth.ts';
 import { parseWith, problemHandler } from './problem.ts';
+import { auditOf } from './audit-context.ts';
+import type { IdentityAudit } from '../audit.ts';
 
 /**
  * Rotas da equipe e da Gestão (spec 003, T054): entrada (`/v1/auth/staff/*`, `/v1/auth/passkey/*`),
@@ -26,11 +28,11 @@ export interface StaffService {
   stepUp(actor: ActorContext, i: { method: 'totp' | 'recovery_code'; code: string }): Promise<StaffAuthResult>;
   switchTenant(actor: ActorContext, tenantId: string): Promise<StaffAuthResult>;
   team(tenantId: string): Promise<TeamView>;
-  invite(actor: ActorContext & { tenant_id: string }, i: { email: string; role: Role; branchIds?: string[] | undefined }): Promise<{ invitation_id: string; expires_at: string }>;
+  invite(actor: ActorContext & { tenant_id: string }, i: { email: string; role: Role; branchIds?: string[] | undefined }, audit?: IdentityAudit): Promise<{ invitation_id: string; expires_at: string }>;
   revokeInvitation(tenantId: string, invitationId: string): Promise<void>;
-  updateMember(actor: ActorContext & { tenant_id: string }, membershipId: string, patch: MemberPatch): Promise<void>;
-  removeMember(actor: ActorContext & { tenant_id: string }, membershipId: string): Promise<void>;
-  revokeMemberSessions(tenantId: string, membershipId: string): Promise<void>;
+  updateMember(actor: ActorContext & { tenant_id: string }, membershipId: string, patch: MemberPatch, audit?: IdentityAudit): Promise<void>;
+  removeMember(actor: ActorContext & { tenant_id: string }, membershipId: string, audit?: IdentityAudit): Promise<void>;
+  revokeMemberSessions(tenantId: string, membershipId: string, audit?: IdentityAudit): Promise<void>;
   accept(token: string, i: { displayName?: string | undefined; password?: string | undefined; surface?: 'tenant_web' | 'pro_app' | undefined }): Promise<AcceptResult>;
 }
 
@@ -119,7 +121,7 @@ export async function staffRoutes(app: FastifyInstance, opts: { readonly service
   app.post('/v1/tenant/team/invitations', async (req, reply) => {
     const a = inTenant(req);
     const i = parseWith(b.invite, req.body, '/body');
-    return reply.status(201).send(await opts.service.invite(a, { email: i.email, role: i.role, branchIds: i.branch_ids }));
+    return reply.status(201).send(await opts.service.invite(a, { email: i.email, role: i.role, branchIds: i.branch_ids }, auditOf(req, a, 'owner')));
   });
   app.delete<{ Params: { invitation_id: string } }>('/v1/tenant/team/invitations/:invitation_id', async (req, reply) => {
     await opts.service.revokeInvitation(inTenant(req).tenant_id, req.params.invitation_id);
@@ -127,15 +129,17 @@ export async function staffRoutes(app: FastifyInstance, opts: { readonly service
   });
   app.patch<{ Params: { membership_id: string } }>('/v1/tenant/team/members/:membership_id', async (req) => {
     const a = inTenant(req);
-    await opts.service.updateMember(a, req.params.membership_id, parseWith(b.update, req.body, '/body'));
+    await opts.service.updateMember(a, req.params.membership_id, parseWith(b.update, req.body, '/body'), auditOf(req, a, 'owner'));
     return { ok: true };
   });
   app.delete<{ Params: { membership_id: string } }>('/v1/tenant/team/members/:membership_id', async (req, reply) => {
-    await opts.service.removeMember(inTenant(req), req.params.membership_id);
+    const actor = inTenant(req);
+    await opts.service.removeMember(actor, req.params.membership_id, auditOf(req, actor, 'owner'));
     return reply.status(204).send();
   });
   app.delete<{ Params: { membership_id: string } }>('/v1/tenant/team/members/:membership_id/sessions', async (req, reply) => {
-    await opts.service.revokeMemberSessions(inTenant(req).tenant_id, req.params.membership_id);
+    const owner = inTenant(req);
+    await opts.service.revokeMemberSessions(owner.tenant_id, req.params.membership_id, auditOf(req, owner, 'owner'));
     return reply.status(204).send();
   });
   app.post<{ Params: { token: string } }>('/v1/invitations/:token/accept', async (req, reply) => {

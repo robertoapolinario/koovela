@@ -24,3 +24,14 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   // spec 003: etapa 2 e confirmação de e-mail (W12)
   'perfil', 'confirmar-email',
 ]);
+
+/**
+ * Slug da página de estabelecimento aberta (`koovela.com/{slug}`), para as flags valerem o tenant
+ * daquele estabelecimento (spec 004, REQ-FLG-004). Telas sem tenant (ex.: Meus agendamentos) → nenhum.
+ */
+export function currentPageSlug(pathname: string): string | undefined {
+  const first = pathname.split('/').filter(Boolean)[0];
+  if (!first) return undefined;
+  const slug = normalizeSlug(first);
+  return slug && !RESERVED_SLUGS.has(slug) ? slug : undefined;
+}

@@ -42,3 +42,10 @@ variable "email_forward_to" {
   type      = map(string)
   sensitive = true
 }
+
+# Trilha de auditoria (spec 004, T028): selos com bucket lock de 5 anos e exportações apagadas em 24 h.
+module "r2_audit" {
+  source      = "../../modules/cloudflare-r2-audit"
+  account_id  = var.cloudflare_account_id
+  environment = "production"
+}

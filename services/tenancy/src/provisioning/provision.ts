@@ -7,6 +7,7 @@ import type { TenancyDb } from '../db.ts';
 import { DOMAIN } from '../domain.ts';
 import { createTenant, eventTypeFor, TENANCY_EXCHANGE, transition, transitionIn, type Actor } from '../lifecycle/state-machine.ts';
 import type { ProvisionCommand, ProvisioningRequestView } from '../views.ts';
+import { recordAudit } from '../audit.ts';
 
 /**
  * Provisionamento de um tenant (spec 002, T031; research R5; REQ-TEN-020..024).
@@ -76,7 +77,24 @@ async function requeue(trx: Transaction<TenancyDb>, tenantId: string, requestId:
 export async function requestProvisioning(db: Kysely<TenancyDb>, cmd: ProvisionCommand): Promise<ProvisioningRequestView> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await db.transaction().execute((trx) => requestIn(trx, cmd));
+      return await db.transaction().execute(async (trx) => {
+        const view = await requestIn(trx, cmd);
+        // Spec 004 (T067): mesma chave → mesmo audit_id, sem registro duplicado na repetição.
+        if (cmd.audit) {
+          await recordAudit(trx, {
+            action: 'internal.tenancy.provision',
+            actor: cmd.actor,
+            tenantId: cmd.tenantId,
+            target: { type: 'tenant', id: cmd.tenantId },
+            ip: cmd.audit.ip,
+            requestId: cmd.audit.requestId,
+            correlationId: cmd.correlationId,
+            idempotencyKey: cmd.idempotencyKey,
+            details: { synthetic: cmd.synthetic },
+          });
+        }
+        return view;
+      });
     } catch (e) {
       if (attempt < 8 && isRetryableTxError(e)) {
         await new Promise((r) => setTimeout(r, 5 + Math.floor(Math.random() * 20 * (attempt + 1))));

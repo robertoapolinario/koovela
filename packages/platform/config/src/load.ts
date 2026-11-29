@@ -93,7 +93,7 @@ export function domainDbCredentials(
 }
 
 /** Conteúdo do `.env.example`: todas as chaves, valores secretos vazios. */
-export function renderEnvExample(domains: readonly string[] = ['platform', 'gateway', 'tenancy', 'identity']): string {
+export function renderEnvExample(domains: readonly string[] = ['platform', 'gateway', 'tenancy', 'identity', 'backoffice']): string {
   const lines = ['# Gerado por `pnpm env:generate` a partir de packages/platform/config. Não edite à mão.', ''];
   let group = '';
   for (const [key, spec] of specs) {

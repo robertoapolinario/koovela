@@ -5,4 +5,5 @@ export const registry: Record<string, () => Promise<DomainModule>> = {
   platform: async () => (await import('@koovela/svc-platform')).domainModule,
   tenancy: async () => (await import('@koovela/svc-tenancy')).domainModule,
   identity: async () => (await import('@koovela/svc-identity')).domainModule,
+  backoffice: async () => (await import('@koovela/svc-backoffice')).domainModule,
 };

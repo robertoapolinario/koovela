@@ -1,0 +1,17 @@
+# Deriva de relógio acima de 1 s (spec 004, T006; research R13).
+rule_files: [../clock.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      - series: 'node_timex_offset_seconds{host="app"}'
+        values: '1.5x10'
+      - series: 'node_timex_offset_seconds{host="db"}'
+        values: '0.01x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ClockDriftAboveOneSecond
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production, host: app }
+            exp_annotations: { summary: 'relógio de app com deriva de 1.5 s', runbook: docs/ops/runbooks/alertas/clock-drift.md }

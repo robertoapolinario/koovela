@@ -7,6 +7,8 @@
     "./openapi/*": "./openapi/*",
     "./asyncapi/*": "./asyncapi/*",
     "./schemas/*": "./schemas/*",
-    "./ui/*": "./ui/*"
+    "./ui/*": "./ui/*",
+    "./flags/*": "./flags/*",
+    "./rbac/*": "./rbac/*"
   }
 }

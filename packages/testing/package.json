@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./containers": "./src/containers.ts",
     "./seed": "./src/seed.ts",
-    "./a11y": "./src/a11y.ts"
+    "./a11y": "./src/a11y.ts",
+    "./with-flag": "./src/with-flag.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",

@@ -8,6 +8,7 @@ import { adminRoutes } from './http/admin.ts';
 import { internalRoutes } from './http/internal.ts';
 import { transitionTenant } from './lifecycle/commands.ts';
 import { requestProvisioning } from './provisioning/provision.ts';
+import { publishProvisionalAudit } from './ops-log.ts';
 import { registerRegistryGauges } from './metrics.ts';
 import { getTenantView, registrySource } from './tenants.ts';
 
@@ -39,6 +40,7 @@ export const tenancyPlugin = fp(
         provision: (cmd) => requestProvisioning(opts.db, cmd),
         status: (id) => getTenantView(opts.db, id),
         transition: (cmd) => transitionTenant(opts.db, cmd),
+        exportProvisionalAudit: () => publishProvisionalAudit(opts.db),
       },
       token: opts.serviceToken ?? cfg?.TENANCY_SERVICE_TOKEN,
       allowFaultInjection: opts.allowFaultInjection ?? ['local', 'test'].includes(String(cfg?.KOOVELA_ENV)),

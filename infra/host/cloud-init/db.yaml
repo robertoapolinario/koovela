@@ -2,7 +2,7 @@
 # Host db-host (Ubuntu 24.04 ARM64). Sem porta de entrada: acesso administrativo só por cloudflared (Access + MFA).
 package_update: true
 package_upgrade: true
-packages: [ca-certificates, curl, gnupg, jq, git, unattended-upgrades, python3-venv, restic, mysql-client, gettext-base]
+packages: [ca-certificates, curl, gnupg, jq, git, unattended-upgrades, python3-venv, chrony, restic, mysql-client, gettext-base]
 users:
   - default
   - name: koovela
@@ -10,6 +10,14 @@ users:
     shell: /bin/bash
     sudo: ['ALL=(root) NOPASSWD: /usr/local/bin/koovela-deploy, /usr/bin/systemctl start koovela-restore-test.service']
 write_files:
+  # Relógio sincronizado (spec 004, research R13): a ordem oficial da trilha é o seq, mas o horário
+  # registrado vem daqui; deriva acima de 1 s gera o alerta ClockDriftAboveOneSecond.
+  - path: /etc/chrony/conf.d/10-koovela.conf
+    content: |
+      pool time.cloudflare.com iburst
+      pool pool.ntp.org iburst
+      makestep 1.0 3
+      rtcsync
   - path: /etc/apt/apt.conf.d/20auto-upgrades
     content: |
       APT::Periodic::Update-Package-Lists "1";

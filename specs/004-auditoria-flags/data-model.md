@@ -8,16 +8,16 @@ Espaço `koovela_platform`, dono `backoffice` (tabelas `backoffice_*`). UUIDv7 e
 
 ## 1. Outbox de auditoria (em cada domínio)
 
-Tabela `<domínio>_audit_outbox`, criada por migração em cada domínio que tem ação auditável, no mesmo schema onde a ação grava (schema do tenant ou espaço global do domínio).
+Realizado como linhas do **outbox que o domínio já tem** desde a 001 (`<domínio>_outbox`), com `exchange = audit.records` e `event_type = audit.record.appended.v1` (decisão da implementação, 2026-11-29: o relay existente já faz o trabalho, sem segunda tabela nem segundo relay; Princípio XII). As colunas abaixo correspondem às do outbox: `audit_id` = `event_id`, `payload` = envelope com o registro em `data.record`.
 
 | Coluna | Regra |
 |---|---|
-| `audit_id` | PK; UUIDv5 da chave de idempotência quando houver, senão UUIDv7 |
+| `audit_id` | PK; UUIDv5 (namespace por domínio e ação) da chave de idempotência quando houver, senão UUIDv7 |
 | `payload` | JSON no formato de [contracts/audit-record.schema.json](./contracts/audit-record.schema.json) |
 | `created_at` | — |
-| `ingested_at` | NULL até o ingestor copiar |
+| `published_at` | NULL até o relay do próprio domínio publicar no `audit.records` |
 
-Gravado na mesma transação da ação. Usuário do domínio: `INSERT, SELECT`; o ingestor (`svc_backoffice_audit`) tem `SELECT, UPDATE(ingested_at)` só nessa tabela.
+Gravado na mesma transação da ação. Só o próprio domínio acessa a tabela (`INSERT, SELECT, UPDATE(published_at)`); o `backoffice` recebe os registros pela fila `backoffice.audit.ingest` e nunca lê a tabela de outro domínio (Princípio VII).
 
 ## 2. Trilha central
 
@@ -43,7 +43,7 @@ Gravado na mesma transação da ação. Usuário do domínio: `INSERT, SELECT`; 
 | `source_domain` | Domínio de origem |
 | `details` | JSON sem conteúdo de negócio (ex.: valor anterior e novo de uma flag) |
 
-Permissões: só `INSERT, SELECT` para `svc_backoffice_audit`; `SELECT` para a API de consulta; nenhum `UPDATE`/`DELETE` para usuário de aplicação.
+Permissões: só `INSERT, SELECT` para `svc_backoffice_audit`; `SELECT` para a API de consulta; nenhum `UPDATE`/`DELETE` para usuário de aplicação. Retenção: piso legal de 5 anos; prazo acima do piso pelas regras da 022 (REQ-AUD-020).
 
 ### `backoffice_audit_seal`
 

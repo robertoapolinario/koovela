@@ -1,0 +1,22 @@
+# Alertas da trilha de auditoria (spec 004, T021/T024/T027).
+rule_files: [../audit.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      - series: 'rabbitmq_detailed_queue_messages{queue="backoffice.audit.ingest.dlq"}'
+        values: '0 0 1 1 1'
+      - series: 'backoffice_audit_chain_verifications_total{result="broken"}'
+        values: '0 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AuditIngestDeadLetter
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations: { summary: '1 registro(s) de auditoria na DLQ backoffice.audit.ingest.dlq', runbook: docs/ops/runbooks/alertas/audit-ingest-dead-letter.md }
+      - eval_time: 4m
+        alertname: AuditChainBroken
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production, result: broken }
+            exp_annotations: { summary: 'cadeia da trilha de auditoria quebrada (pnpm koovela audit verify aponta o primeiro seq)', runbook: docs/ops/runbooks/alertas/audit-chain-broken.md }

@@ -13,20 +13,24 @@ Base: 001 (observabilidade, R2, OCI Vault), 002 (executor, `koovela_platform`, r
 
 ## R2. Atomicidade sem violar a fronteira de domínio
 
-- **Decisão**: **outbox de auditoria por domínio**. Cada domínio grava o registro numa tabela própria (`<domínio>_audit_outbox`, no mesmo schema e na **mesma transação** da ação — dentro do tenant ou no espaço global do domínio). Um ingestor único no `workers` lê os outboxes (pelo resolvedor da 002, tenant a tenant e global), deduplica por `audit_id` (gerado de forma determinística a partir da chave de idempotência quando houver, REQ-AUD-004) e anexa à trilha central encadeada. Ação sem registro = transação desfeita (REQ-AUD-003).
-- **Por quê**: gravar direto na tabela do `backoffice` de dentro da transação de outro domínio quebraria o Princípio VII; o outbox local é atômico e custa só um `INSERT` (≪ 50 ms, REQ-AUD-028).
-- **Alternativas**: chamada HTTP ao `backoffice` na ação (não atômica); gravar no RabbitMQ (perde atomicidade com o estado).
+- **Decisão** (revista no `/speckit-analyze` de 2026-11-29, achados C1/C3): **outbox de auditoria por domínio + relay + fila**.
+  - Cada domínio grava o registro numa tabela própria (`<domínio>_audit_outbox`, no mesmo schema e na **mesma transação** da ação — dentro do tenant ou no espaço global do domínio). Ação sem registro = transação desfeita (REQ-AUD-003).
+  - O **relay de outbox do próprio domínio** (`packages/platform/outbox`, o mesmo da spec 001) publica cada registro no exchange `audit.records` (contrato em [backoffice-events.asyncapi.yaml](./contracts/backoffice-events.asyncapi.yaml)) e marca o envio na tabela do próprio domínio.
+  - O `backoffice` consome a fila `backoffice.audit.ingest` (com DLQ), deduplica por `audit_id` (REQ-AUD-004) e anexa à trilha central encadeada. Nenhum serviço lê ou escreve a tabela de outro (Princípio VII).
+  - Decisões tomadas pelo **gateway** (tentativas negadas, REQ-AUD-005, e cada requisição em sessão de suporte): o gateway não tem banco; chama `POST /v1/internal/backoffice/audit/records` (credencial de serviço), e o `backoffice` grava no próprio `backoffice_audit_outbox`, que segue o mesmo caminho. Se a chamada falhar, o gateway responde 503 e não repassa (como na 003).
+- **Por quê**: o outbox local é atômico e custa só um `INSERT` (≪ 50 ms, REQ-AUD-028); o relay e a fila já existem desde a 001 e respeitam a fronteira de domínio.
+- **Alternativas**: ingestor do `backoffice` lendo os outboxes dos outros domínios (versão anterior deste plano; fere o Princípio VII); chamada HTTP ao `backoffice` na ação (não atômica); publicar direto no RabbitMQ na transação (perde atomicidade com o estado).
 - **Consequência**: a trilha central fica alguns segundos atrás da ação (meta: ≤ 30 s p95); a tela mostra "atualizado até HH:MM:SS".
 
 ## R3. Encadeamento e prova de integridade
 
-- **Decisão**: um único escritor (o ingestor) anexa registros em ordem com `seq` crescente e `hash = SHA-256(prev_hash ‖ JSON canônico do registro)` (JSON canônico pela RFC 8785). Usuário `svc_backoffice_audit` só com `INSERT, SELECT` (REQ-AUD-010); nenhum outro usuário de aplicação tem `UPDATE`/`DELETE`. Verificação diária recalcula a cadeia do dia e grava o **selo** (`dia, seq_inicial, seq_final, quantidade, hash_final, raiz de Merkle`) em **Cloudflare R2 com bucket lock** (retenção imutável de 5 anos), fora do banco e fora da OCI (REQ-AUD-012). Quebra → alerta crítico com o primeiro `seq` inconsistente. Selo não gravado → nova tentativa por hora, alerta após 24 h.
+- **Decisão**: um único escritor (o consumidor `backoffice.audit.ingest`) anexa registros em ordem com `seq` crescente e `hash = SHA-256(prev_hash ‖ JSON canônico do registro)` (JSON canônico pela RFC 8785). Usuário `svc_backoffice_audit` só com `INSERT, SELECT` em `backoffice_audit_log` (REQ-AUD-010) e nenhum acesso a tabela de outro domínio; nenhum usuário de aplicação tem `UPDATE`/`DELETE` na trilha. Verificação diária recalcula a cadeia do dia e grava o **selo** (`dia, seq_inicial, seq_final, quantidade, hash_final, raiz de Merkle`) em **Cloudflare R2 com bucket lock** (retenção imutável de 5 anos), fora do banco e fora da OCI (REQ-AUD-012). Quebra → alerta crítico com o primeiro `seq` inconsistente. Selo não gravado → nova tentativa por hora, alerta após 24 h.
 - **Por quê**: cadeia de hashes detecta alteração, remoção e reordenação; o selo externo impede reescrever a cadeia inteira sem que se perceba.
 - **Alternativas**: tabela com *triggers* que impedem `UPDATE` (o DBA ainda pode desligar); serviço de carimbo de tempo externo pago.
 
 ## R4. Volume, retenção e consulta
 
-- **Decisão**: `backoffice_audit_log` particionada por mês (`RANGE` em `seq` com mapa mês → faixa), índices `(tenant_id, occurred_at)`, `(actor_id, occurred_at)`, `(action, occurred_at)`, `(correlation_id)`, `(support_session_id)`. Retenção 5 anos (REQ-AUD-020): partições com mais de 5 anos são removidas em bloco por procedimento registrado, mantendo os selos. Consultas de até 90 dias síncronas (≤ 5 s p95); acima disso, assíncronas (job no `workers`, aviso na tela). Exportação: CSV + JSON de prova (registros com hashes, selos do intervalo), link assinado do R2 por 24 h, com justificativa (REQ-AUD-025).
+- **Decisão**: `backoffice_audit_log` particionada por mês (`RANGE` em `seq` com mapa mês → faixa), índices `(tenant_id, occurred_at)`, `(actor_id, occurred_at)`, `(action, occurred_at)`, `(correlation_id)`, `(support_session_id)`. Retenção (REQ-AUD-020, decidido no `/speckit-analyze` de 2026-11-29): **piso legal de 5 anos** fixo no código; prazo acima do piso vem das regras de retenção da spec 022 (`getRetentionRules`, CONST `[C4]`). Partições vencidas são removidas em bloco por procedimento registrado, mantendo os selos. A remoção (T060) espera a 022. Consultas de até 90 dias síncronas (≤ 5 s p95); acima disso, assíncronas (job no `workers`, aviso na tela). Exportação: CSV + JSON de prova (registros com hashes, selos do intervalo), link assinado do R2 por 24 h, com justificativa (REQ-AUD-025).
 - **Estimativa**: até ~10 milhões de registros/ano na escala inicial; MySQL particionado atende.
 
 ## R5. Dados pessoais na trilha
@@ -35,15 +39,15 @@ Base: 001 (observabilidade, R2, OCI Vault), 002 (executor, `koovela_platform`, r
 
 ## R6. Catálogo de ações auditáveis e teste de cobertura
 
-- **Decisão**: a matriz `packages/contracts/rbac/permissions.yaml` (spec 003) ganha `audit_category` (`management` \| `financial` \| `support` \| `tenant_admin`) e `justification_required` por ação. Gerador de testes: para cada operação do OpenAPI cuja ação tenha `audit_category`, um teste de integração chama o endpoint e confere exatamente um registro no outbox (REQ-AUD-006); também confere o registro de tentativa negada (REQ-AUD-005).
+- **Decisão**: a matriz `packages/contracts/rbac/permissions.yaml` (spec 003) ganha `audit_category` (`management` \| `financial` \| `support` \| `tenant_admin`) e `justification_required` por ação. `audit_category` **substitui** a marca `audit: true` da 003 (uma única fonte para "esta ação é auditada"; o gerador falha se sobrar `audit: true`). Gerador de testes: para cada operação do OpenAPI cuja ação tenha `audit_category`, um teste de integração chama o endpoint e confere exatamente um registro no outbox (REQ-AUD-006); também confere o registro de tentativa negada (REQ-AUD-005).
 
 ## R7. Migração dos registros provisórios
 
-- **Decisão**: migração única (fase `migrate`) que lê `ops_action_log` (002) e `privileged_action_log` (003) em ordem de `occurred_at` e os envia à trilha pelo ingestor, mantendo a ordem e marcando a origem; depois, `tenancy` e `identity` passam a gravar no próprio `*_audit_outbox`, e as tabelas provisórias viram somente leitura até a fase `contract`.
+- **Decisão** (revista no `/speckit-analyze` de 2026-11-29, achado C2): cada dono exporta os próprios registros provisórios pelo contrato, sem que o `backoffice` leia a tabela de outro domínio. O `tenancy` já tem `exportActions` no formato `audit-record.v1`; o `identity` ganha `exportPrivilegedActions` no mesmo formato. Cada domínio publica a exportação no `audit.records` pelo próprio relay, em ordem de `occurred_at`, com `source_domain`; o `backoffice` ingere como qualquer outro registro. Depois, `tenancy` e `identity` passam a gravar no próprio `*_audit_outbox`; as tabelas provisórias ficam somente leitura e são removidas pela fase `contract` **do próprio dono**.
 
 ## R8. Visão do Proprietário
 
-- **Decisão**: `GET /v1/tenant/audit` no gateway, com o `tenant_id` da credencial (nunca do cliente), filtros por pessoa, ação, filial e período; mostra as ações da equipe e das sessões de suporte (REQ-AUD-027, clarify). Tela nova no painel (sem código no Figma; ver Riscos), acessível a partir de "Configurações" (P26).
+- **Decisão**: `GET /v1/tenant/audit/records` no gateway, com o `tenant_id` da credencial (nunca do cliente), filtros por pessoa, ação, filial e período; mostra as ações da equipe e das sessões de suporte (REQ-AUD-027, clarify). Tela nova no painel (sem código no Figma; ver Riscos), acessível a partir de "Configurações" (P26).
 
 ## R9. Feature flags: definição no código, regras no back-office
 

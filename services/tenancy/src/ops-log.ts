@@ -1,10 +1,11 @@
-import { createHash } from 'node:crypto';
 import type { Kysely, Transaction } from 'kysely';
 import { AppError } from '@koovela/platform-errors';
-import { newId } from '@koovela/platform-outbox';
-import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
+import { binToUuid } from '@koovela/platform-tenancy';
 import type { OpsActionName, TenancyDb } from './db.ts';
 import { DOMAIN } from './domain.ts';
+import { auditIdOf, recordAudit } from './audit.ts';
+import { uuidV5 } from './uuid-v5.ts';
+import { enqueueAuditRecord, type AuditRecordV1 as PlatformAuditRecord } from '@koovela/platform-audit';
 
 /**
  * Registro das ações de operação (spec 002, T072; REQ-TEN-051; data-model.md `ops_action_log`):
@@ -44,8 +45,15 @@ export function assertJustification(text: string): void {
   if (EMAIL.test(t) || DOCUMENT.test(t)) throw new AppError('tenancy.justification_pii', 422);
 }
 
-/** A ação já registrada com esta chave por este ator, se houver. */
+/**
+ * A ação já registrada com esta chave por este ator, se houver. Desde a spec 004 o registro é o de
+ * auditoria (`audit_id` = UUIDv5 de ator + chave, no `tenancy_outbox`); as chaves usadas antes dela
+ * continuam valendo pelo `tenancy_ops_action_log` (somente leitura até a fase `contract`, T064).
+ */
 export async function findByKey(db: Kysely<TenancyDb> | Transaction<TenancyDb>, actorId: string, key: string): Promise<string | undefined> {
+  const auditId = auditIdOf('ops.tenancy.action', `${actorId}:${key}`);
+  const a = await db.selectFrom('tenancy_outbox').select('event_id').where('event_id', '=', auditId).executeTakeFirst();
+  if (a) return a.event_id;
   const r = await db.selectFrom('tenancy_ops_action_log').select('action_id').where('actor_id', '=', actorId).where('idempotency_key', '=', key).executeTakeFirst();
   return r ? binToUuid(r.action_id) : undefined;
 }
@@ -57,23 +65,25 @@ export async function recordAction(trx: Transaction<TenancyDb>, a: OpsActionInpu
     const existing = await findByKey(trx, a.actorId, a.idempotencyKey);
     if (existing) return { actionId: existing, duplicate: true };
   }
-  const actionId = newId();
-  await trx
-    .insertInto('tenancy_ops_action_log')
-    .values({
-      action_id: uuidToBin(actionId),
-      actor_id: a.actorId,
-      action: a.action,
-      target_tenant_id: a.targetTenantId ? uuidToBin(a.targetTenantId) : null,
-      target_run_id: a.targetRunId ? uuidToBin(a.targetRunId) : null,
+  // Spec 004 (T018): a ação vai para a trilha de auditoria, no outbox, na mesma transação. Com chave,
+  // o `audit_id` é determinístico e o INSERT sem IGNORE faz a corrida de duas requisições iguais dar
+  // ER_DUP_ENTRY (o chamador devolve a vencedora).
+  const actionId = await recordAudit(
+    trx,
+    {
+      action: 'ops.tenancy.action',
+      actor: { type: 'sre', id: a.actorId },
+      tenantId: a.targetTenantId ?? null,
+      target: a.targetRunId ? { type: 'migration_run', id: a.targetRunId } : a.targetTenantId ? { type: 'tenant', id: a.targetTenantId } : null,
       justification: a.justification.trim(),
       ip: a.ip.slice(0, 45),
-      request_id: a.requestId.slice(0, 64),
-      correlation_id: uuidToBin(a.correlationId),
-      idempotency_key: a.idempotencyKey ?? null,
-      occurred_at: new Date(),
-    })
-    .execute();
+      requestId: a.requestId,
+      correlationId: a.correlationId,
+      idempotencyKey: a.idempotencyKey ? `${a.actorId}:${a.idempotencyKey}` : null,
+      details: { operation: a.action },
+    },
+    'error',
+  );
   return { actionId, duplicate: false };
 }
 
@@ -81,13 +91,7 @@ export async function recordAction(trx: Transaction<TenancyDb>, a: OpsActionInpu
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** UUIDv5 (RFC 9562) de um nome num namespace: id estável para ator que não é UUID (ex.: `cli`). */
-export function uuidV5(name: string, namespace = '6c1b6a37-6a0f-5f2e-9f4a-0d6f1b2c3a4d'): string {
-  const h = createHash('sha1').update(Buffer.concat([uuidToBin(namespace), Buffer.from(name, 'utf8')])).digest().subarray(0, 16);
-  h[6] = ((h[6] as number) & 0x0f) | 0x50;
-  h[8] = ((h[8] as number) & 0x3f) | 0x80;
-  return binToUuid(h);
-}
+export { uuidV5 } from './uuid-v5.ts';
 
 export interface AuditRecordV1 {
   readonly audit_id: string;
@@ -139,4 +143,20 @@ export async function exportActions(db: Kysely<TenancyDb>, since?: Date): Promis
   let q = db.selectFrom('tenancy_ops_action_log').selectAll().orderBy('occurred_at').orderBy('action_id');
   if (since) q = q.where('occurred_at', '>=', since);
   return (await q.execute()).map(toAuditRecord);
+}
+
+/**
+ * Migração dos registros provisórios para a trilha (spec 004, T019; REQ-AUD-007, SC-008): cada linha
+ * do `tenancy_ops_action_log`, na ordem original, vai para o `tenancy_outbox` (canal `audit.records`)
+ * com `audit_id` = `action_id`. Repetir não duplica (INSERT IGNORE no outbox, inbox no ingestor).
+ */
+export async function publishProvisionalAudit(db: Kysely<TenancyDb>): Promise<{ exported: number }> {
+  const records = await exportActions(db);
+  for (let i = 0; i < records.length; i += 200) {
+    const batch = records.slice(i, i + 200);
+    await db.transaction().execute(async (trx) => {
+      for (const r of batch) await enqueueAuditRecord(trx, DOMAIN, r as unknown as PlatformAuditRecord);
+    });
+  }
+  return { exported: records.length };
 }

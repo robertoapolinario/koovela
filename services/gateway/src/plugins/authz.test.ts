@@ -4,6 +4,7 @@ import { matrix, type AuthzContext } from '@koovela/platform-authz';
 import { ROUTES } from '../../../../packages/platform/authz/src/generated/routes.ts';
 import type { ActorContext } from '@koovela/platform-tenancy';
 import { toProblem } from '@koovela/platform-errors';
+import { validateAuditRecord, type AuditRecordV1 } from '@koovela/platform-audit';
 import { authorizer, type AuthzDeps } from './authz.ts';
 
 // T043 — plugin authz: ação da rota, 401/403/404, reautenticação ≤ 5 min; T045 — registro das ações `audit`.
@@ -11,15 +12,19 @@ const T = '0190f0a1-0000-7000-8000-00000000000a';
 const NOW = 1_795_000_000_000;
 const actor = (o: Partial<ActorContext> = {}): ActorContext => ({ kind: 'staff', subject_id: '0190f0a1-0000-7000-8000-0000000000c1', session_id: '0190f0a1-0000-7000-8000-0000000000d1', tenant_id: T, auth_time: NOW / 1000 - 60, ...o });
 
-function deps(ctx: AuthzContext, fail = false): AuthzDeps & { records: { action: string; result: string }[] } {
+function deps(ctx: AuthzContext, fail = false): AuthzDeps & { records: { action: string; result: string }[]; full: AuditRecordV1[] } {
   const records: { action: string; result: string }[] = [];
+  const full: AuditRecordV1[] = [];
   return {
     records,
+    full,
     now: () => NOW,
     context: async () => ctx,
-    async record(_a, e) {
+    async record(r) {
       if (fail) throw new Error('fora');
-      records.push({ action: e.action, result: e.result });
+      validateAuditRecord(r);
+      full.push(r);
+      records.push({ action: r.action, result: r.result });
     },
   };
 }
@@ -74,30 +79,34 @@ describe('authz na borda', () => {
     expect((await run(deps(consumer), 'POST', INVITE, actor({ kind: 'consumer', tenant_id: undefined }))).statusCode).toBe(403);
   });
 
-  it('ação auditada registra permitida e negada; registro fora do ar → 503 e a ação não acontece', async () => {
+  it('spec 004: a permitida auditada fica com o domínio; a negada vai à trilha; trilha fora do ar → 503', async () => {
     const ok = deps(owner);
-    await run(ok, 'POST', INVITE, actor());
+    expect((await run(ok, 'POST', INVITE, actor())).statusCode).toBe(200);
+    expect(ok.records).toEqual([]);
     const denied = deps(recep);
     await run(denied, 'POST', INVITE, actor());
-    expect(ok.records).toEqual([{ action: 'team.invite', result: 'allowed' }]);
     expect(denied.records).toEqual([{ action: 'team.invite', result: 'denied' }]);
-    expect((await run(deps(owner, true), 'POST', INVITE, actor())).statusCode).toBe(503);
+    expect(denied.full[0]).toMatchObject({ category: 'tenant_admin', source_domain: 'gateway', actor: { profile: 'receptionist' }, tenant_id: T });
+    expect((await run(deps(recep, true), 'POST', INVITE, actor())).statusCode).toBe(503);
   });
 
-  it('T045: toda rota do contrato com ação `audit` (fora as internas) grava o registro', async () => {
-    const audited = ROUTES.filter((r) => matrix.actions[r.action]?.audit && matrix.actions[r.action]?.scope !== 'internal');
+  it('REQ-AUD-005/006: toda rota do contrato com ação auditada (fora as internas) registra a tentativa negada', async () => {
+    const audited = ROUTES.filter((r) => matrix.actions[r.action]?.audit_category && matrix.actions[r.action]?.scope !== 'internal');
     expect(audited.length).toBeGreaterThan(5);
+    const nobody: AuthzContext = { subject_id: 'p', tenant_id: T, roles: [] };
     for (const r of audited) {
-      const d = deps(owner);
+      const d = deps(nobody);
       await run(d, r.method, r.path.replace(/\{[^}]+\}/g, '0190f0a1-0000-7000-8000-0000000000e1'), actor());
-      expect(d.records.map((x) => x.action), `${r.method} ${r.path}`).toEqual([r.action]);
+      expect(d.records, `${r.method} ${r.path}`).toEqual([{ action: r.action, result: 'denied' }]);
+      expect(d.full[0]?.actor.profile).toBe('none');
     }
   });
 });
 
 describe('sessão de suporte na borda (spec 003, T073)', () => {
   const T2 = '0190f0a1-0000-7000-8000-00000000000a';
-  const support = (readOnly = false): AuthzContext => ({ subject_id: 'agent', tenant_id: T2, support_session: true, read_only: readOnly, roles: [{ role: 'support' }] });
+  const AGENT = '0190f0a1-0000-7000-8000-0000000000a9';
+  const support = (readOnly = false): AuthzContext => ({ subject_id: AGENT, tenant_id: T2, support_session: true, read_only: readOnly, roles: [{ role: 'support' }] });
   const sActor = () => actor({ kind: 'support', tenant_id: T2, support_session_id: '0190f0a1-0000-7000-8000-0000000000f1' });
 
   it('cada requisição gera registro; só ações allow_in_support_session passam', async () => {
@@ -106,6 +115,9 @@ describe('sessão de suporte na borda (spec 003, T073)', () => {
     expect((await run(d, 'POST', INVITE, sActor())).statusCode).toBe(403); // papéis: proibido
     expect(d.records.map((r) => r.action)).toEqual(['support_session.banner', 'team.invite']);
     expect(d.records.every((r) => r.result === 'denied')).toBe(true);
+    expect(d.full.map((r) => r.category)).toEqual(['support', 'tenant_admin']);
+    expect(d.full.every((r) => r.actor.id === AGENT && r.actor.profile === 'support')).toBe(true);
+    expect(d.full.every((r) => r.support_session_id === '0190f0a1-0000-7000-8000-0000000000f1')).toBe(true);
   });
 
   it('tenant suspenso: escrita negada mesmo em ação liberada; leitura passa', async () => {

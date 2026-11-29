@@ -28,6 +28,8 @@ export interface ProvisionCommand {
   readonly correlationId: string;
   /** Só em local/test: falhas injetadas no passo de grants (quickstart §2, `--inject-failure N`). */
   readonly injectFailures?: number;
+  /** Pedido pela API interna: entra na trilha como `internal.tenancy.provision` (spec 004, T067). */
+  readonly audit?: { readonly ip: string; readonly requestId: string };
 }
 
 /** Comando de transição pela API interna (TransitionCommand; T061). */
@@ -40,4 +42,6 @@ export interface TransitionCommandInput {
   readonly idempotencyKey: string;
   readonly actor: Actor;
   readonly correlationId: string;
+  /** Pedido pela API interna: entra na trilha como `internal.tenancy.transition` (spec 004, T067). */
+  readonly audit?: { readonly ip: string; readonly requestId: string };
 }

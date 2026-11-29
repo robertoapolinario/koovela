@@ -1,0 +1,528 @@
+openapi: 3.1.0
+info:
+  title: Koovela Backoffice — trilha de auditoria e feature flags
+  version: 1.0.0
+  description: >
+    Spec 004. Todas as rotas passam pelo gateway (api.koovela.com/v1). Cada operação declara
+    `x-koovela-action` (id da matriz RBAC). Erros: Problem Details da spec 001. A trilha guarda só
+    identificadores; o IP aparece completo só para o SRE (REQ-AUD-026).
+servers:
+  - url: https://api.koovela.com
+paths:
+  /v1/admin/audit/records:
+    get:
+      operationId: searchAudit
+      tags: [client]
+      x-koovela-action: audit.search
+      summary: Pesquisa da tela G10 (recorte por perfil; até 90 dias síncrono, acima disso assíncrono)
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: tenant_id, in: query, schema: { type: string, format: uuid } }
+        - { name: actor_id, in: query, schema: { type: string, format: uuid } }
+        - { name: actor_profile, in: query, schema: { type: string } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string, enum: [management, financial, support, tenant_admin, audit_access] } }
+        - { name: target_id, in: query, schema: { type: string } }
+        - { name: support_session_id, in: query, schema: { type: string, format: uuid } }
+        - { name: result, in: query, schema: { type: string, enum: [allowed, denied] } }
+        - { name: correlation_id, in: query, schema: { type: string, format: uuid } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 'Página do mais recente ao mais antigo (occurred_at, seq); next_cursor é opaco'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+        '202':
+          description: Intervalo acima de 90 dias — consulta assíncrona criada; o aviso de pronta aparece na própria G10
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditQuery' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/admin/audit/queries:
+    get:
+      operationId: listAuditQueries
+      tags: [client]
+      x-koovela-action: audit.search
+      summary: Consultas assíncronas e exportações da pessoa (aviso de pronta na G10; REQ-AUD-022)
+      responses:
+        '200':
+          description: Da mais recente para a mais antiga
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AuditQuery' } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/admin/audit/queries/{query_id}:
+    get:
+      operationId: getAuditQuery
+      tags: [client]
+      x-koovela-action: audit.search
+      summary: Resultado de uma consulta assíncrona pronta (só de quem a pediu)
+      parameters:
+        - { name: query_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Página do resultado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/admin/audit/exports:
+    post:
+      operationId: exportAudit
+      tags: [client]
+      x-koovela-action: audit.export
+      summary: Exportação com justificativa, CSV + JSON de prova de integridade, link de 24 h (REQ-AUD-025)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [from, to, justification]
+              properties:
+                from: { type: string, format: date-time }
+                to: { type: string, format: date-time }
+                filters: { $ref: '#/components/schemas/AuditFilters' }
+                justification: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        '202':
+          description: Exportação em preparo; o link aparece em listAuditQueries quando pronta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditQuery' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/admin/audit/exports/{query_id}/download:
+    get:
+      operationId: downloadAuditExport
+      tags: [client]
+      x-koovela-action: audit.export
+      summary: 'Arquivo da exportação pronta, decifrado pelo backoffice: CSV e JSON de prova (só quem pediu, até 24 h)'
+      parameters:
+        - { name: query_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: CSV dos registros e prova de integridade do intervalo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [csv, proof]
+                properties:
+                  csv: { type: string }
+                  proof:
+                    type: object
+                    required: [algorithm, records, seals]
+                    properties:
+                      algorithm: { type: string }
+                      records: { type: array, items: { type: object, properties: { seq: { type: integer }, hash: { type: string } } } }
+                      seals: { type: array, items: { type: object } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/admin/audit/seals:
+    get:
+      operationId: listSeals
+      tags: [client]
+      x-koovela-action: audit.seals.read
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Selos diários com status e URI externa
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AuditSeal' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/admin/audit/dpo-access:
+    post:
+      operationId: grantDpoAccess
+      tags: [client]
+      x-koovela-action: audit.dpo_temporary_access
+      summary: Acesso temporário do encarregado de dados (DPO) à trilha, por prazo fixo, concedido pelo SRE (REQ-AUD-023)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [account_id, hours, justification]
+              properties:
+                account_id: { type: string, format: uuid }
+                hours: { type: integer, minimum: 1, maximum: 72 }
+                justification: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        '201':
+          description: Concessão registrada na trilha
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grant_id, expires_at]
+                properties:
+                  grant_id: { type: string, format: uuid }
+                  expires_at: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/audit/records:
+    get:
+      operationId: searchTenantAudit
+      tags: [client]
+      x-koovela-action: tenant_audit.search
+      summary: Trilha do próprio tenant para o Proprietário (tenant sempre da credencial; REQ-AUD-027)
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: actor_id, in: query, schema: { type: string, format: uuid } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: support_only, in: query, schema: { type: boolean } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: IP truncado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/admin/flags:
+    get:
+      operationId: listFlags
+      tags: [client]
+      x-koovela-action: feature_flag.read
+      responses:
+        '200':
+          description: Flags com tipo, estado por ambiente, regras, tenants afetados, responsável, remove_by e último uso
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Flag' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/admin/flags/{flag_key}:
+    put:
+      operationId: changeFlag
+      tags: [client]
+      x-koovela-action: feature_flag.change
+      summary: Nova versão da regra (step-up + justificativa em produção; If-Match com a versão)
+      parameters:
+        - { name: flag_key, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: true, schema: { type: string, description: Versão atual } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [environment, config, justification]
+              properties:
+                environment: { type: string, enum: [staging, production] }
+                config: { $ref: '#/components/schemas/FlagConfig' }
+                justification: { type: string, minLength: 10, maxLength: 500 }
+                dry_run: { type: boolean, description: Só devolve quantos tenants seriam afetados }
+      responses:
+        '200':
+          description: Nova versão (ou, com dry_run, só a prévia); propaga em ≤ 60 s
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FlagChangeResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/admin/flags/{flag_key}/versions:
+    get:
+      operationId: listFlagVersions
+      tags: [client]
+      x-koovela-action: feature_flag.read
+      summary: Histórico de versões (autor, justificativa, configuração) para reverter num passo
+      parameters:
+        - { name: flag_key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Da mais nova para a mais antiga
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FlagVersion' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/admin/flags/{flag_key}/revert:
+    post:
+      operationId: revertFlag
+      tags: [client]
+      x-koovela-action: feature_flag.change
+      parameters:
+        - { name: flag_key, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: true, schema: { type: string, description: Versão atual } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to_version, justification]
+              properties:
+                to_version: { type: integer, minimum: 1 }
+                justification: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        '200':
+          description: Voltou à configuração da versão pedida (nova versão criada)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FlagChangeResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/flags:
+    get:
+      operationId: evaluateFlagsForClient
+      tags: [client]
+      x-koovela-action: public.flags.evaluate
+      summary: Flags já avaliadas para o contexto (tenant da credencial ou do slug; senão, global; REQ-FLG-004)
+      security: []
+      parameters:
+        - { name: slug, in: query, schema: { type: string }, description: Página de estabelecimento (o gateway resolve o tenant) }
+        - { name: If-None-Match, in: header, schema: { type: string } }
+      responses:
+        '200':
+          description: Só as flags marcadas para cliente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientFlags' }
+        '304': { description: Sem mudança }
+  /v1/internal/backoffice/audit/records:
+    post:
+      operationId: recordGatewayAudit
+      tags: [internal]
+      x-koovela-action: internal.backoffice.audit_record
+      summary: >
+        Registro decidido no gateway (tentativa negada, REQ-AUD-005; requisição em sessão de suporte).
+        Só credencial de serviço; o backoffice grava no próprio outbox. Falha → o gateway responde 503 e não repassa.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../schemas/audit-record.schema.json' }
+      responses:
+        '202': { description: Gravado no outbox do backoffice (idempotente por audit_id) }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/backoffice/audit/seals/{date}/verify:
+    post:
+      operationId: verifyAuditDay
+      tags: [internal]
+      x-koovela-action: internal.backoffice.audit_verify
+      summary: 'Verifica a cadeia de um dia e grava o selo, sob demanda (pnpm koovela audit verify; T027). Só credencial de serviço'
+      parameters:
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Resultado da verificação (broken_seq nulo = cadeia íntegra)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [seal_date, record_count, broken_seq, status]
+                properties:
+                  seal_date: { type: string, format: date }
+                  first_seq: { type: [integer, 'null'] }
+                  last_seq: { type: [integer, 'null'] }
+                  record_count: { type: integer }
+                  broken_seq: { type: [integer, 'null'] }
+                  reason: { type: [string, 'null'], enum: [hash_mismatch, prev_mismatch, seq_gap, null] }
+                  status: { type: string, enum: [pending, written, failed] }
+                  external_uri: { type: [string, 'null'] }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/backoffice/flags/hygiene:
+    post:
+      operationId: runFlagsHygiene
+      tags: [internal]
+      x-koovela-action: internal.backoffice.flags_hygiene
+      summary: 'Higiene das flags sob demanda (pnpm koovela flags hygiene; T059). Só credencial de serviço'
+      responses:
+        '200':
+          description: Flags marcadas na rodada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expired, unused, reactivated]
+                properties:
+                  expired: { type: array, items: { type: string } }
+                  unused: { type: array, items: { type: string } }
+                  reactivated: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Problem' }
+components:
+  responses:
+    Problem:
+      description: >
+        Problem Details. Códigos — audit.range_invalid, audit.justification_required, audit.query_not_ready,
+        audit.dpo_grant_invalid, flags.unknown_flag, flags.version_conflict, flags.config_invalid,
+        flags.justification_required, flags.removed, authz.forbidden, identity.step_up_required, platform.not_found
+      content:
+        application/problem+json:
+          schema: { $ref: '../schemas/problem-details.schema.json' }
+  schemas:
+    AuditFilters:
+      type: object
+      additionalProperties: false
+      properties:
+        tenant_id: { type: string, format: uuid }
+        actor_id: { type: string, format: uuid }
+        actor_profile: { type: string }
+        action: { type: string }
+        category: { type: string, enum: [management, financial, support, tenant_admin, audit_access] }
+        target_id: { type: string }
+        support_session_id: { type: string, format: uuid }
+        result: { type: string, enum: [allowed, denied] }
+        correlation_id: { type: string, format: uuid }
+    AuditItem:
+      type: object
+      required: [seq, audit_id, occurred_at, category, action, result, actor_id, actor_profile, request_id, correlation_id, source_domain, hash]
+      properties:
+        seq: { type: integer }
+        audit_id: { type: string, format: uuid }
+        occurred_at: { type: string, format: date-time }
+        category: { type: string, enum: [management, financial, support, tenant_admin, audit_access] }
+        action: { type: string }
+        result: { type: string, enum: [allowed, denied] }
+        actor_id: { type: string, format: uuid }
+        actor_profile: { type: string }
+        actor_display_name: { type: [string, 'null'] }
+        tenant_id: { type: [string, 'null'], format: uuid }
+        support_session_id: { type: [string, 'null'], format: uuid }
+        target_type: { type: [string, 'null'] }
+        target_id: { type: [string, 'null'] }
+        justification: { type: [string, 'null'] }
+        ip: { type: [string, 'null'], description: Completo só para o SRE; truncado para os demais }
+        request_id: { type: string, format: uuid }
+        correlation_id: { type: string, format: uuid }
+        source_domain: { type: string }
+        details: { type: object }
+        hash: { type: string, description: SHA-256 em hex }
+    AuditPage:
+      type: object
+      required: [items, ingested_until, next_cursor]
+      properties:
+        ingested_until: { type: [string, 'null'], format: date-time, description: A trilha central está atualizada até aqui }
+        next_cursor: { type: [string, 'null'] }
+        items: { type: array, items: { $ref: '#/components/schemas/AuditItem' } }
+    AuditQuery:
+      type: object
+      required: [query_id, kind, status, created_at]
+      properties:
+        query_id: { type: string, format: uuid }
+        kind: { type: string, enum: [search, export] }
+        status: { type: string, enum: [pending, ready, failed, expired] }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        result_url: { type: [string, 'null'], description: Link assinado de 24 h (só exportação pronta) }
+        record_count: { type: [integer, 'null'] }
+    AuditSeal:
+      type: object
+      required: [seal_date, record_count, status, attempts]
+      properties:
+        seal_date: { type: string, format: date }
+        first_seq: { type: [integer, 'null'] }
+        last_seq: { type: [integer, 'null'] }
+        record_count: { type: integer }
+        last_hash: { type: [string, 'null'] }
+        merkle_root: { type: [string, 'null'] }
+        external_uri: { type: [string, 'null'] }
+        written_at: { type: [string, 'null'], format: date-time }
+        status: { type: string, enum: [pending, written, failed] }
+        attempts: { type: integer }
+    FlagConfig:
+      type: object
+      additionalProperties: false
+      required: [default]
+      properties:
+        default: { type: boolean }
+        kill_switch_off: { type: boolean }
+        exclude: { type: array, items: { type: string, format: uuid } }
+        include: { type: array, items: { type: string, format: uuid } }
+        verticals: { type: array, items: { type: string } }
+        percentage: { type: integer, minimum: 0, maximum: 10000, description: Em centésimos de ponto percentual }
+        reshuffle: { type: boolean, description: Troca o salt (re-sorteia a porcentagem) }
+    Flag:
+      type: object
+      required: [flag_key, type, description, owner, safe_value, state, version, environments, client]
+      properties:
+        flag_key: { type: string }
+        type: { type: string, enum: [release, kill_switch, ops] }
+        description: { type: string }
+        owner: { type: string }
+        safe_value: { type: boolean }
+        remove_by: { type: [string, 'null'], format: date }
+        state: { type: string, enum: [active, expired, unused, removed] }
+        version: { type: integer }
+        last_evaluated_at: { type: [string, 'null'], format: date-time }
+        client: { type: boolean, description: Exposta aos clientes em /v1/flags }
+        environments:
+          type: object
+          additionalProperties:
+            type: object
+            required: [config, affected_tenants]
+            properties:
+              config: { $ref: '#/components/schemas/FlagConfig' }
+              affected_tenants: { type: integer }
+    FlagVersion:
+      type: object
+      required: [version, environment, config, author_id, justification, created_at]
+      properties:
+        version: { type: integer }
+        environment: { type: string, enum: [staging, production] }
+        config: { $ref: '#/components/schemas/FlagConfig' }
+        author_id: { type: string, format: uuid }
+        justification: { type: string }
+        created_at: { type: string, format: date-time }
+        reverted_from: { type: [integer, 'null'] }
+    FlagChangeResult:
+      type: object
+      required: [flag_key, version, affected_tenants, dry_run]
+      properties:
+        flag_key: { type: string }
+        version: { type: integer }
+        affected_tenants: { type: integer }
+        dry_run: { type: boolean }
+    ClientFlags:
+      type: object
+      required: [version, flags]
+      properties:
+        version: { type: string }
+        flags: { type: object, additionalProperties: { type: boolean } }

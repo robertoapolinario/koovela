@@ -18,7 +18,7 @@ import { deleteAccount, requestDeletionOtp, type FutureAppointments } from './co
 import { confirmPhoneChange, startPhoneChange } from './consumer/phone-change.ts';
 import { truncateIp } from './otp/request.ts';
 import { endByAgent, endByTenant, listForAgent, listForTenant, openSupportSession, type SupportDeps } from './support-sessions/sessions.ts';
-import { activatePlatformAdmin, createPlatformAdmin, deactivatePlatformAdmin, listPlatformAdmins } from './platform-admins/admins.ts';
+import { activatePlatformAdmin, createPlatformAdmin, deactivatePlatformAdmin, listPlatformAdmins, profileOf } from './platform-admins/admins.ts';
 import { confirmTotpEnrollment, login, mfa, passkeyOptions, passkeyVerify, startTotpEnrollment, stepUp, switchTenant, type StaffAuthDeps } from './staff/auth.ts';
 import type { BreachCheck } from './staff/password.ts';
 import { resetSecondFactor } from './staff/mfa-reset.ts';
@@ -26,7 +26,7 @@ import type { RelyingParty } from './staff/webauthn.ts';
 import { acceptInvitation, createInvitation, revokeInvitation, SYSTEM_INVITER } from './team/invitations.ts';
 import { listTeam, removeMember, revokeMemberSessions, updateMember, type TeamDeps } from './team/memberships.ts';
 import { authzContextOf } from './authz/context.ts';
-import { recordPrivileged } from './authz/privileged.ts';
+import { publishProvisionalAudit, recordPrivileged } from './authz/privileged.ts';
 import { confirmEmail, getProfile, updateProfile } from './consumer/stage2.ts';
 import { preRegisterConsumer } from './consumer/pre-register.ts';
 import { recordOtpRequest, registerSmsBudgetGauges, type SmsBudgetSource } from './metrics.ts';
@@ -119,12 +119,12 @@ export const identityPlugin = fp(
         stepUp: async (a, i) => stepUp(await staffDeps(), { sessionId: a.session_id, accountId: a.subject_id, method: i.method, code: i.code }),
         switchTenant: async (a, tenantId) => switchTenant(await staffDeps(), { sessionId: a.session_id, accountId: a.subject_id, tenantId }),
         team: async (tenantId) => listTeam(await teamDeps(), tenantId),
-        invite: async (a, i) => createInvitation(await invDeps(), { tenantId: a.tenant_id, email: i.email, role: i.role, branchIds: i.branchIds, invitedBy: a.subject_id }),
+        invite: async (a, i, audit) => createInvitation(await invDeps(), { tenantId: a.tenant_id, email: i.email, role: i.role, branchIds: i.branchIds, invitedBy: a.subject_id, audit }),
         revokeInvitation: async (tenantId, invitationId) => revokeInvitation({ db: opts.db }, { tenantId, invitationId }),
-        updateMember: async (a, membershipId, patch) => updateMember(await teamDeps(), { tenantId: a.tenant_id, membershipId, patch, actorAccountId: a.subject_id }),
-        removeMember: async (a, membershipId) => removeMember(await teamDeps(), { tenantId: a.tenant_id, membershipId, actorAccountId: a.subject_id }),
-        revokeMemberSessions: async (tenantId, membershipId) => {
-          await revokeMemberSessions(await teamDeps(), { tenantId, membershipId });
+        updateMember: async (a, membershipId, patch, audit) => updateMember(await teamDeps(), { tenantId: a.tenant_id, membershipId, patch, actorAccountId: a.subject_id, audit }),
+        removeMember: async (a, membershipId, audit) => removeMember(await teamDeps(), { tenantId: a.tenant_id, membershipId, actorAccountId: a.subject_id, audit }),
+        revokeMemberSessions: async (tenantId, membershipId, audit) => {
+          await revokeMemberSessions(await teamDeps(), { tenantId, membershipId, audit });
         },
         accept: async (token, i) => acceptInvitation(await invDeps(), { token, displayName: i.displayName, password: i.password, ...(i.surface ? { surface: i.surface } : {}) }),
       },
@@ -136,11 +136,11 @@ export const identityPlugin = fp(
       gatewayToken: () => opts.gatewayToken ?? gatewayTokenFromConfig(),
       service: {
         list: async () => listPlatformAdmins(await adminDeps()),
-        create: async (actor, i) => createPlatformAdmin(await adminDeps(), { ...i, actorAccountId: actor }),
-        deactivate: async (actor, accountId) => deactivatePlatformAdmin(await adminDeps(), { accountId, actorAccountId: actor }),
+        create: async (actor, i, audit) => createPlatformAdmin(await adminDeps(), { ...i, actorAccountId: actor, audit }),
+        deactivate: async (actor, accountId, audit) => deactivatePlatformAdmin(await adminDeps(), { accountId, actorAccountId: actor, audit }),
         me: async (accountId) => (await listPlatformAdmins(await adminDeps())).find((a) => a.account_id === accountId && a.state === 'active'),
         activate: async (token, password) => activatePlatformAdmin(await adminDeps(), { token, password }),
-        resetMfa: async (actor, accountId) => resetSecondFactor({ db: opts.db, revoked: revoked() }, { accountId, actorAccountId: actor }),
+        resetMfa: async (actor, accountId, audit) => resetSecondFactor({ db: opts.db, revoked: revoked() }, { accountId, actorAccountId: actor, audit }),
       },
     });
 
@@ -149,12 +149,12 @@ export const identityPlugin = fp(
     await app.register(supportRoutes, {
       gatewayToken: () => opts.gatewayToken ?? gatewayTokenFromConfig(),
       service: {
-        open: async (agent, i) => openSupportSession(await supportDeps(), { agentAccountId: agent, ...i }),
+        open: async (agent, i, audit) => openSupportSession(await supportDeps(), { agentAccountId: agent, ...i, audit }),
         listOwn: async (agent) => listForAgent(await supportDeps(), agent),
-        endByAgent: async (agent, id) => endByAgent(await supportDeps(), { agentAccountId: agent, supportSessionId: id }),
+        endByAgent: async (agent, id, audit) => endByAgent(await supportDeps(), { agentAccountId: agent, supportSessionId: id, audit: audit && { ...audit, profile: (await profileOf(opts.db, agent)) === 'sre' ? 'sre' : 'support' } }),
         listForTenant: async (tenantId) => listForTenant(await supportDeps(), tenantId),
         active: async (tenantId) => (await listForTenant(await supportDeps(), tenantId, { activeOnly: true }))[0] ?? null,
-        endByTenant: async (tenantId, id) => endByTenant(await supportDeps(), { tenantId, supportSessionId: id }),
+        endByTenant: async (tenantId, id, audit) => endByTenant(await supportDeps(), { tenantId, supportSessionId: id, audit }),
       },
     });
 
@@ -192,8 +192,9 @@ export const identityPlugin = fp(
       token: () => opts.serviceToken ?? serviceTokenFromConfig(),
       service: {
         preRegister: async (input) => preRegisterConsumer({ db: opts.db, crypto: await crypto() }, input),
-        bootstrapSre: async (i) => createPlatformAdmin(await adminDeps(), { email: i.email, displayName: i.displayName, profile: 'sre', actorAccountId: null }),
-        inviteOwner: async (i) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: 'owner', invitedBy: SYSTEM_INVITER }),
+        bootstrapSre: async (i, audit) => createPlatformAdmin(await adminDeps(), { email: i.email, displayName: i.displayName, profile: 'sre', actorAccountId: null, audit }),
+        exportProvisionalAudit: () => publishProvisionalAudit(opts.db),
+        inviteOwner: async (i, audit) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: 'owner', invitedBy: SYSTEM_INVITER, audit, auditAction: 'internal.identity.owner_invite' }),
       },
     });
 
