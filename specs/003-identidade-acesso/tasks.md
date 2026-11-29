@@ -394,23 +394,25 @@ description: "Lista de tarefas da spec 003 — Identidade e acesso"
 
 ### Testes (escrever primeiro; devem falhar)
 
-- [ ] T094 [P] Teste de contrato de `signupStaff`, `confirmStaffSignup` e `grantTenantOwner` em `services/identity/src/http/signup.contract.test.ts`.
-- [ ] T095 [P] Teste de integração em `services/identity/src/staff/signup.int.test.ts`:
+- [X] T094 [P] Teste de contrato de `signupStaff`, `confirmStaffSignup` e `grantTenantOwner` em `services/identity/src/http/signup.contract.test.ts`.
+- [X] T095 [P] Teste de integração em `services/identity/src/staff/signup.int.test.ts`:
   - resposta e tempo iguais para e-mail com e sem conta; quem já tem conta recebe o aviso para entrar, sem link de cadastro (REQ-IDN-082);
   - senha fraca ou vazada recusada (REQ-IDN-020);
   - limites e anti-robô do OTP com o e-mail no lugar do celular (REQ-IDN-011);
   - confirmação cria `person` e `staff_account` (`data-model.md` `staff_signup.state`, `staff_signup.expires_at`), publica `identity.staff.signed_up.v1` e devolve o desafio de cadastro do segundo fator; link usado, vencido ou substituído é recusado;
   - pedido novo do mesmo e-mail substitui o pendente.
-- [ ] T096 [P] Teste de integração em `services/identity/src/authz/no-tenant.int.test.ts`: conta de equipe sem tenant ativo recebe só o papel `staff_no_tenant`; com ele, `session.switch_tenant` e `self.sessions.*` são permitidos e qualquer ação de tenant é negada; depois do vínculo, a troca para o tenant novo funciona e o cache de autorização é apagado (REQ-IDN-083).
-- [ ] T097 [P] Teste de integração em `services/identity/src/team/tenant-owner.int.test.ts`: `grantTenantOwner` cria `owner` (e `professional` quando pedido), repetir não duplica, tenant que já tem Proprietário responde 409, conta inexistente ou da Gestão responde 404, sem credencial de serviço responde 401; registro na trilha e `identity.staff.joined.v1` (REQ-IDN-084).
+- [X] T096 [P] Teste de integração em `services/identity/src/authz/no-tenant.int.test.ts`: conta de equipe sem tenant ativo recebe só o papel `staff_no_tenant`; com ele, `session.switch_tenant` e `self.sessions.*` são permitidos e qualquer ação de tenant é negada; depois do vínculo, a troca para o tenant novo funciona e o cache de autorização é apagado (REQ-IDN-083).
+- [X] T097 [P] Teste de integração em `services/identity/src/team/tenant-owner.int.test.ts`: `grantTenantOwner` cria `owner` (e `professional` quando pedido), repetir não duplica, tenant que já tem Proprietário responde 409, conta inexistente ou da Gestão responde 404, sem credencial de serviço responde 401; registro na trilha e `identity.staff.joined.v1` (REQ-IDN-084).
 
 ### Implementação
 
-- [ ] T098 Migração `services/identity/migrations/0003_staff_signup.ts` (`data-model.md` `staff_signup`) e o cadastro em `services/identity/src/staff/signup.ts`: pedido com Turnstile e limites do OTP, e-mail pela fila `identity.email.send` (modelos `staff_signup` e `staff_signup_existing`), confirmação na mesma transação que cria pessoa, conta e desafio do segundo fator; rotas públicas em `services/identity/src/http/staff.ts`; a retenção (T090) apaga os pendentes vencidos.
-- [ ] T099 Papel técnico `staff_no_tenant` na matriz (`packages/contracts/rbac/permissions.{schema.json,yaml}`, `packages/platform/authz`) com células em `session.switch_tenant` e `self.sessions.*`, e no contexto de autorização (`services/identity/src/authz/context.ts`) para conta de equipe ativa sem tenant ativo; na trilha da 004, o perfil desse papel é `none`; `pnpm rbac:generate`.
-- [ ] T100 Rota interna `POST /v1/internal/identity/tenant-owners` em `services/identity/src/http/internal.ts` e `services/identity/src/team/tenant-owner.ts`: credencial de serviço do `tenancy`, idempotente, auditada (`internal.identity.tenant_owner_grant` com `audit_category`, cenário em `audit-coverage.scenarios.ts`), apaga o cache de autorização da pessoa.
-- [ ] T101 [P] Telas no painel em `apps/tenant-web/app/routes/criar-conta.tsx` e `apps/tenant-web/app/routes/confirmar-conta.tsx` (Figma O01, parte da conta), usando `packages/ui-web/src/auth/StaffAuth.tsx` para o cadastro do segundo fator; entrada sem tenant leva à escolha de tenant ou ao onboarding (a tela do onboarding é da 005); SDK regenerado.
-- [ ] T102 [P] Teste E2E em `apps/tenant-web/e2e/staff-signup.spec.ts`: criar conta, confirmar, cadastrar o segundo fator e chegar sem tenant, com axe.
+- [X] T098 Migração `services/identity/migrations/0003_staff_signup.ts` (`data-model.md` `staff_signup`) e o cadastro em `services/identity/src/staff/signup.ts`: pedido com Turnstile e limites do OTP, e-mail pela fila `identity.email.send` (modelos `staff_signup` e `staff_signup_existing`), confirmação na mesma transação que cria pessoa, conta e desafio do segundo fator; rotas públicas em `services/identity/src/http/staff.ts`; a retenção (T090) apaga os pendentes vencidos.
+  - Nota (2026-11-29): a migração ficou `0002_staff_signup.ts` (a 0002 do `identity` estava livre, porque a projeção de slugs foi para o `tenancy`). A limpeza dos pedidos vencidos fica com a retenção (T090, ainda aberta).
+- [X] T099 Papel técnico `staff_no_tenant` na matriz (`packages/contracts/rbac/permissions.{schema.json,yaml}`, `packages/platform/authz`) com células em `session.switch_tenant` e `self.sessions.*`, e no contexto de autorização (`services/identity/src/authz/context.ts`) para conta de equipe ativa sem tenant ativo; na trilha da 004, o perfil desse papel é `none`; `pnpm rbac:generate`.
+- [X] T100 Rota interna `POST /v1/internal/identity/tenant-owners` em `services/identity/src/http/internal.ts` e `services/identity/src/team/tenant-owner.ts`: credencial de serviço do `tenancy`, idempotente, auditada (`internal.identity.tenant_owner_grant` com `audit_category`, cenário em `audit-coverage.scenarios.ts`), apaga o cache de autorização da pessoa.
+- [X] T101 [P] Telas no painel em `apps/tenant-web/app/routes/criar-conta.tsx` e `apps/tenant-web/app/routes/confirmar-conta.tsx` (Figma O01, parte da conta), usando `packages/ui-web/src/auth/StaffAuth.tsx` para o cadastro do segundo fator; entrada sem tenant leva à escolha de tenant ou ao onboarding (a tela do onboarding é da 005); SDK regenerado.
+  - Nota: o Turnstile passou a ser componente do `ui-web`, compartilhado com a W05 do consumidor. Depois do segundo fator, a conta sem tenant vai para `/onboarding/o01`, que a 005 implementa.
+- [X] T102 [P] Teste E2E em `apps/tenant-web/e2e/staff-signup.spec.ts`: criar conta, confirmar, cadastrar o segundo fator e chegar sem tenant, com axe.
 
 **Checkpoint**: a 005 pode começar o onboarding com uma pessoa sem conta.
 
