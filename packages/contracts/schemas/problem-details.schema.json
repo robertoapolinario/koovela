@@ -11,8 +11,9 @@
     "status": { "type": "integer", "minimum": 400, "maximum": 599 },
     "detail": { "type": "string", "description": "Explicação em pt-BR, sem PII" },
     "instance": { "type": "string", "format": "uri-reference" },
-    "code": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$", "description": "Código estável, ex.: platform.rate_limited, platform.dependency_unavailable" },
+    "code": { "type": "string", "pattern": "^[a-z]+(\\.[a-z][a-z0-9_]*)+$", "description": "Código estável, ex.: platform.rate_limited, platform.dependency_unavailable" },
     "request_id": { "type": "string", "format": "uuid" },
+    "return_to": { "type": "string", "pattern": "^/(?!/)", "description": "Caminho relativo para onde o cliente volta depois de resolver o erro (ex.: identity.stage2_required, spec 003)" },
     "errors": {
       "type": "array",
       "description": "Erros de validação por campo",

@@ -1,0 +1,15 @@
+{
+  "name": "@koovela/platform-sms",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SmsProvider com adaptadores fake e generic-http, failover e status de entrega (spec 003, research R3).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
+  }
+}

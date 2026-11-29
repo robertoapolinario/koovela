@@ -11,5 +11,7 @@
   "EXPO_PUBLIC_API_BASE_URL": "base da API do ambiente embutida no build do app (não é segredo)",
   "ANDROID_CERT_SHA256": "fingerprint público da chave do Play para os links universais (variável do environment do build)",
   "APPLE_TEAM_ID": "Team ID público da Apple para os links universais (pendente)",
-  "KOOVELA_ENV": "no script de build dos links universais: só decide se a ausência do fingerprint falha"
+  "KOOVELA_ENV": "no script de build dos links universais: só decide se a ausência do fingerprint falha",
+  "EXPO_PUBLIC_TURNSTILE_SITE_KEY": "chave pública do Cloudflare Turnstile embutida no build do app (não é segredo; spec 003)",
+  "VITE_TURNSTILE_SITE_KEY": "chave pública do Cloudflare Turnstile embutida no build da web (não é segredo; spec 003)"
 }

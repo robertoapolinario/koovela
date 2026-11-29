@@ -12,12 +12,12 @@ const objectName = (obj) => {
   if (obj.type === 'MemberExpression' && obj.property.type === 'Identifier') return obj.property.name;
   return '';
 };
-const isHelperCall = (arg) => arg?.type === 'CallExpression' && arg.callee.type === 'Identifier' && ['redisKey', 'lockKey'].includes(arg.callee.name);
+const isHelperCall = (arg) => arg?.type === 'CallExpression' && arg.callee.type === 'Identifier' && ['redisKey', 'lockKey', 'globalKey'].includes(arg.callee.name);
 
 export default {
   meta: {
     type: 'problem',
-    docs: { description: 'Exige redisKey/lockKey no Redis e proíbe publicar direto no AMQP fora de packages/platform' },
+    docs: { description: 'Exige redisKey/lockKey (ou globalKey, para dado global de propósito) no Redis e proíbe publicar direto no AMQP fora de packages/platform' },
     messages: {
       rawKey: 'Chave de Redis sem o tenant: use redisKey() ou lockKey() de @koovela/platform-tenancy.',
       rawPublish: 'Publicação direta no AMQP: grave o evento na outbox (@koovela/platform-outbox), que leva o tenant.',

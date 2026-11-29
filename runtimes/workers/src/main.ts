@@ -23,7 +23,7 @@ const publisher = amqpPublisher(ch);
 let stopping = false;
 
 for (const d of domains) {
-  const db = domainDb(d.name, cfg.MYSQL_HOST, cfg.MYSQL_PORT, d.database);
+  const db = domainDb(d.name, cfg.MYSQL_HOST, cfg.MYSQL_PORT, d.database, d.dbPlugins);
   for (const c of d.consumers ?? []) {
     await assertTopology(ch, c.topology);
     await consume(

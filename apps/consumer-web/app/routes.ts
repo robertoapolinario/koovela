@@ -8,11 +8,16 @@ import { index, layout, route, type RouteConfig } from '@react-router/dev/routes
  */
 export default [
   index('routes/index.tsx'),
+  // W05 (spec 003): app.koovela.com/entrar; `entrar` é slug reservado (app/slug.ts).
+  route('entrar', 'routes/entrar.tsx', { id: 'W05' }),
+  route('perfil/etapa-2', 'routes/etapa-2.tsx', { id: 'W12' }),
+  route('confirmar-email', 'routes/confirmar-email.tsx', { id: 'W12-confirm' }),
   layout('routes/app-layout.tsx', [
     route('appointments', 'routes/app-screen.tsx', { id: 'W06' }),
     route('series', 'routes/app-screen.tsx', { id: 'W16' }),
     route('loyalty', 'routes/app-screen.tsx', { id: 'W17' }),
-    route('profile', 'routes/app-screen.tsx', { id: 'W20' }),
+    // W20 (spec 003, T082): perfil, aparelhos e excluir conta.
+    route('profile', 'routes/profile.tsx', { id: 'W20' }),
   ]),
   route(':slug', 'routes/public-slug.tsx', { id: 'W07' }),
   route(':slug/:branch', 'routes/public-slug.tsx', { id: 'W07-branch' }),

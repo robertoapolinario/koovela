@@ -12,7 +12,9 @@
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
   },
   "dependencies": {
+    "@koovela/platform-authz": "workspace:*",
     "@koovela/platform-tenancy": "workspace:*",
-    "@koovela/testing-tenants": "workspace:*"
+    "@koovela/testing-tenants": "workspace:*",
+    "jose": "6.2.18"
   }
 }

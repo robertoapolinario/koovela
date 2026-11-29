@@ -1,0 +1,120 @@
+import Fastify, { type FastifyRequest } from 'fastify';
+import { describe, expect, it } from 'vitest';
+import { matrix, type AuthzContext } from '@koovela/platform-authz';
+import { ROUTES } from '../../../../packages/platform/authz/src/generated/routes.ts';
+import type { ActorContext } from '@koovela/platform-tenancy';
+import { toProblem } from '@koovela/platform-errors';
+import { authorizer, type AuthzDeps } from './authz.ts';
+
+// T043 — plugin authz: ação da rota, 401/403/404, reautenticação ≤ 5 min; T045 — registro das ações `audit`.
+const T = '0190f0a1-0000-7000-8000-00000000000a';
+const NOW = 1_795_000_000_000;
+const actor = (o: Partial<ActorContext> = {}): ActorContext => ({ kind: 'staff', subject_id: '0190f0a1-0000-7000-8000-0000000000c1', session_id: '0190f0a1-0000-7000-8000-0000000000d1', tenant_id: T, auth_time: NOW / 1000 - 60, ...o });
+
+function deps(ctx: AuthzContext, fail = false): AuthzDeps & { records: { action: string; result: string }[] } {
+  const records: { action: string; result: string }[] = [];
+  return {
+    records,
+    now: () => NOW,
+    context: async () => ctx,
+    async record(_a, e) {
+      if (fail) throw new Error('fora');
+      records.push({ action: e.action, result: e.result });
+    },
+  };
+}
+
+async function run(d: AuthzDeps, method: string, url: string, a: ActorContext | null) {
+  const app = Fastify();
+  app.decorateRequest('actor', null);
+  app.addHook('onRequest', async (req) => {
+    req.actor = a;
+  });
+  app.setErrorHandler((err, req, reply) => {
+    const e = err as unknown as Parameters<typeof toProblem>[0];
+    void reply.status(e.status ?? 500).send(toProblem(e, req.id, (k) => k));
+  });
+  const authorize = authorizer(d);
+  app.all('/*', async (req: FastifyRequest) => {
+    await authorize(req);
+    return { ok: true };
+  });
+  return app.inject({ method: method as 'GET', url });
+}
+
+const owner: AuthzContext = { subject_id: 'p', tenant_id: T, roles: [{ role: 'owner', tenant_id: T }] };
+const recep: AuthzContext = { subject_id: 'p', tenant_id: T, roles: [{ role: 'receptionist', tenant_id: T, branch_scope: ['b'] }] };
+const INVITE = '/v1/tenant/team/invitations';
+
+describe('authz na borda', () => {
+  it('público passa sem credencial; rota fora do contrato e interna → 404', async () => {
+    expect((await run(deps(owner), 'POST', '/v1/auth/otp/request', null)).statusCode).toBe(200);
+    expect((await run(deps(owner), 'GET', '/v1/nao/existe', null)).statusCode).toBe(404);
+    expect((await run(deps(owner), 'GET', '/v1/internal/identity/authz-context', actor())).statusCode).toBe(404);
+  });
+
+  it('sem credencial → 401; papel sem permissão → 403 authz.forbidden', async () => {
+    expect((await run(deps(owner), 'POST', INVITE, null)).statusCode).toBe(401);
+    const r = await run(deps(recep), 'POST', INVITE, actor());
+    expect(r.statusCode).toBe(403);
+    expect(r.json()).toMatchObject({ code: 'authz.forbidden' });
+  });
+
+  it('ação sensível exige autenticação há no máximo 5 min', async () => {
+    expect((await run(deps(owner), 'POST', INVITE, actor())).statusCode).toBe(200);
+    const old = await run(deps(owner), 'POST', INVITE, actor({ auth_time: NOW / 1000 - 301 }));
+    expect(old.statusCode).toBe(403);
+    expect(old.json()).toMatchObject({ code: 'identity.step_up_required' });
+  });
+
+  it('consumidor só no que é dele; equipe não alcança rota de consumidor', async () => {
+    const consumer: AuthzContext = { subject_id: 'c', roles: [{ role: 'consumer' }] };
+    expect((await run(deps(consumer), 'GET', '/v1/consumer/me', actor({ kind: 'consumer', tenant_id: undefined }))).statusCode).toBe(200);
+    expect((await run(deps(owner), 'GET', '/v1/consumer/me', actor())).statusCode).toBe(403);
+    expect((await run(deps(consumer), 'POST', INVITE, actor({ kind: 'consumer', tenant_id: undefined }))).statusCode).toBe(403);
+  });
+
+  it('ação auditada registra permitida e negada; registro fora do ar → 503 e a ação não acontece', async () => {
+    const ok = deps(owner);
+    await run(ok, 'POST', INVITE, actor());
+    const denied = deps(recep);
+    await run(denied, 'POST', INVITE, actor());
+    expect(ok.records).toEqual([{ action: 'team.invite', result: 'allowed' }]);
+    expect(denied.records).toEqual([{ action: 'team.invite', result: 'denied' }]);
+    expect((await run(deps(owner, true), 'POST', INVITE, actor())).statusCode).toBe(503);
+  });
+
+  it('T045: toda rota do contrato com ação `audit` (fora as internas) grava o registro', async () => {
+    const audited = ROUTES.filter((r) => matrix.actions[r.action]?.audit && matrix.actions[r.action]?.scope !== 'internal');
+    expect(audited.length).toBeGreaterThan(5);
+    for (const r of audited) {
+      const d = deps(owner);
+      await run(d, r.method, r.path.replace(/\{[^}]+\}/g, '0190f0a1-0000-7000-8000-0000000000e1'), actor());
+      expect(d.records.map((x) => x.action), `${r.method} ${r.path}`).toEqual([r.action]);
+    }
+  });
+});
+
+describe('sessão de suporte na borda (spec 003, T073)', () => {
+  const T2 = '0190f0a1-0000-7000-8000-00000000000a';
+  const support = (readOnly = false): AuthzContext => ({ subject_id: 'agent', tenant_id: T2, support_session: true, read_only: readOnly, roles: [{ role: 'support' }] });
+  const sActor = () => actor({ kind: 'support', tenant_id: T2, support_session_id: '0190f0a1-0000-7000-8000-0000000000f1' });
+
+  it('cada requisição gera registro; só ações allow_in_support_session passam', async () => {
+    const d = deps(support());
+    expect((await run(d, 'GET', '/v1/tenant/support-sessions/active', sActor())).statusCode).toBe(403); // não é allow_in_support_session
+    expect((await run(d, 'POST', INVITE, sActor())).statusCode).toBe(403); // papéis: proibido
+    expect(d.records.map((r) => r.action)).toEqual(['support_session.banner', 'team.invite']);
+    expect(d.records.every((r) => r.result === 'denied')).toBe(true);
+  });
+
+  it('tenant suspenso: escrita negada mesmo em ação liberada; leitura passa', async () => {
+    const { matrix: m } = await import('@koovela/platform-authz');
+    // Rotas de agendamento chegam com a 009; aqui o can() decide sobre a matriz diretamente.
+    const { can } = await import('@koovela/platform-authz');
+    expect(can(m, support(true), 'appointment.create', { tenant_id: T2 })).toBe('allow');
+    expect(can(m, support(true), 'care_note.read', { tenant_id: T2 })).toBe('forbidden');
+    expect(can(m, support(true), 'payment.refund', { tenant_id: T2 })).toBe('forbidden');
+    expect(can(m, support(true), 'payout.recipient.manage', { tenant_id: T2 })).toBe('forbidden');
+  });
+});

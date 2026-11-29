@@ -126,9 +126,10 @@ components:
             properties:
               account_id: { type: string, format: uuid }
               profile: { type: string, enum: [support, finance_ops, growth, sre] }
+              rotate_secrets_reminder: { type: boolean, description: 'Na desativação: revisar e girar segredos a que a conta tinha acesso (T065)' }
     OtpSendRequested:
       name: identity.otp.send_requested
-      summary: Interno, não sai do domínio. Carrega o celular cifrado para o worker de envio.
+      summary: event_type identity.otp.send_requested.v1. Interno, não sai do domínio. Carrega o celular cifrado para o worker de envio.
       payload:
         type: object
         required: [challenge_id, phone_ciphertext, code_ciphertext]

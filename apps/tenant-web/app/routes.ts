@@ -2,7 +2,7 @@ import { index, layout, prefix, route, type RouteConfig } from '@react-router/de
 
 /** painel.koovela.com: menu lateral P01…P26 com seletor de filial; /pro (KD1/KD3/KD4/KD5); onboarding O01–O05 fora do menu. */
 const tenant: [string, string][] = [
-  ['agenda', 'P03'], ['clients', 'P11'], ['catalog', 'P12'], ['team', 'P15'], ['loyalty', 'P20'],
+  ['agenda', 'P03'], ['clients', 'P11'], ['catalog', 'P12'], ['loyalty', 'P20'],
   ['idle-slots', 'P08'], ['reviews', 'P24'], ['finance', 'P21'], ['invoices', 'P23'], ['settings', 'P26'],
 ];
 const pro: [string, string][] = [['commissions', 'KD3'], ['time-off', 'KD4'], ['profile', 'KD5']];
@@ -11,7 +11,14 @@ export default [
   layout('routes/tenant-layout.tsx', [
     index('routes/screen.tsx', { id: 'P01' }),
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
+    // P15 (spec 003): equipe e convites.
+    route('team', 'routes/team.tsx', { id: 'P15' }),
+    // P26 › Sessões de suporte (spec 003, T076).
+    route('settings/support-sessions', 'routes/support-sessions.tsx', { id: 'P26-support' }),
   ]),
+  // Entrada da equipe (spec 003, T056): fora do menu lateral.
+  route('entrar', 'routes/entrar.tsx', { id: 'staff-login' }),
+  route('convite', 'routes/convite.tsx', { id: 'staff-invite' }),
   ...prefix('pro', [
     layout('routes/pro-layout.tsx', [index('routes/screen.tsx', { id: 'KD1' }), ...pro.map(([path, id]) => route(path, 'routes/screen.tsx', { id }))]),
   ]),

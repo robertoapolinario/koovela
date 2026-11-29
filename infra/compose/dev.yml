@@ -77,6 +77,17 @@ services:
       retries: 60
     networks: [koovela]
 
+  # E-mail transacional local (spec 003, research R4): SMTP em mailpit:1025, caixa em mail.koovela.localhost.
+  mailpit:
+    image: axllent/mailpit@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e # axllent/mailpit:v1.34.0
+    environment: { MP_SMTP_AUTH_ACCEPT_ANY: '1', MP_SMTP_AUTH_ALLOW_INSECURE: '1' }
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [koovela]
+
   traefik:
     image: traefik@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17 # traefik:v3.8
     command:

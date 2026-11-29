@@ -4,6 +4,8 @@ import { migrateCommand, MIGRATE_HELP } from '../src/commands/migrate.ts';
 import type { CoreRequest } from '../src/commands/core-client.ts';
 import { CoreError } from '../src/commands/core-client.ts';
 import { tenantCommand, TENANT_HELP, type TenantDeps } from '../src/commands/tenant.ts';
+import { staffCommand } from '../src/commands/staff.ts';
+import type { CallCore } from '../src/commands/core-client.ts';
 
 // T023 — subcomandos base `tenant` e `migrate`, com --help.
 afterEach(() => vi.restoreAllMocks());
@@ -316,5 +318,49 @@ describe('tenant restore e verify', () => {
     const { d } = opsDeps();
     expect(await tenantCommand(['verify'], d)).toBe(1);
     expect(log.mock.calls.at(-1)?.[0]).toBe('2 desvio(s); 1 sem correção automática');
+  });
+});
+
+// T020 — `otp last`: o código do último SMS do adaptador fake.
+describe('otp last', () => {
+  it('lê o último SMS do celular normalizado e mostra só o código', async () => {
+    const { otpCommand } = await import('../src/commands/otp.ts');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const calls: (readonly string[])[] = [];
+    const read = async (a: readonly string[]) => (calls.push(a), JSON.stringify({ body: 'Koovela: seu código é 482913. Não compartilhe.', at: '2026-11-28T12:00:00Z' }));
+    expect(await otpCommand(['last', '+55 11 90000-0001'], read)).toBe(0);
+    expect(calls[0]).toEqual(['LINDEX', 'sms:fake:+5511900000001', '0']);
+    expect(log.mock.calls[0]?.[0]).toBe('482913');
+    expect(await otpCommand(['last', '123'], read)).toBe(1);
+    expect(await otpCommand(['last', '11900000001'], async () => '')).toBe(1);
+  });
+});
+
+describe('staff create-owner (spec 003, T055)', () => {
+  it('chama a API interna do identity com a credencial do identity e o convite de Proprietário', async () => {
+    const calls: unknown[] = [];
+    const call = (async (req: unknown) => {
+      calls.push(req);
+      return { invitation_id: '0190f0a1-0000-7000-8000-0000000000e1', expires_at: '2026-12-05T12:00:00.000Z' };
+    }) as CallCore;
+    const code = await staffCommand(['create-owner', '--tenant', '0190f0a1-0000-7000-8000-00000000000a', '--email', 'dona@sintetico.test'], call, () => 'tok'.repeat(12));
+    expect(code).toBe(0);
+    expect(calls).toEqual([{ method: 'POST', path: '/v1/internal/identity/owners', body: { tenant_id: '0190f0a1-0000-7000-8000-00000000000a', email: 'dona@sintetico.test' }, headers: { authorization: `Bearer ${'tok'.repeat(12)}` } }]);
+  });
+  it('sem --tenant ou --email mostra o uso', async () => {
+    expect(await staffCommand(['create-owner', '--tenant', 'x'], (async () => ({})) as CallCore, () => undefined)).toBe(2);
+  });
+});
+
+describe('staff create-sre (spec 003, T066)', () => {
+  it('cria a primeira conta SRE pela rota interna', async () => {
+    const calls: unknown[] = [];
+    const call = (async (req: unknown) => {
+      calls.push(req);
+      return { account_id: '0190f0a1-0000-7000-8000-0000000000a1' };
+    }) as CallCore;
+    expect(await staffCommand(['create-sre', '--email', 'sre@sintetico.test', '--name', 'SRE Um'], call, () => 'tok'.repeat(12))).toBe(0);
+    expect(calls).toEqual([{ method: 'POST', path: '/v1/internal/identity/platform-admins', body: { email: 'sre@sintetico.test', display_name: 'SRE Um' }, headers: { authorization: `Bearer ${'tok'.repeat(12)}` } }]);
   });
 });

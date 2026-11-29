@@ -5,6 +5,8 @@ import { createLogger } from '@koovela/platform-logger';
 import { startOtel } from '@koovela/platform-otel';
 import { currentContext } from '@koovela/platform-tenant-context';
 import { buildGateway } from './app.ts';
+import { authorizer, coreAuthzDeps } from './plugins/authz.ts';
+import { slugLookup } from './slugs.ts';
 import { coreProbe, mysqlProbe, rabbitProbe, redisProbe } from './probes.ts';
 
 const cfg = loadConfig();
@@ -27,8 +29,25 @@ const app = await buildGateway({
     coreProbe(cfg.CORE_URL),
   ],
   logger,
+  authn: {
+    // JWKS do identity pela rede interna (o core responde em /v1/internal/identity/jwks).
+    jwks: async () => {
+      const res = await fetch(new URL('/v1/internal/identity/jwks', cfg.CORE_URL));
+      if (!res.ok) throw new Error(`JWKS indisponível (${res.status})`);
+      return (await res.json()) as { keys: [] };
+    },
+    revoked: redis,
+  },
+  tenants: { lookupSlug: slugLookup(redis) },
+  core: {
+    coreUrl: cfg.CORE_URL,
+    gatewayToken: cfg.GATEWAY_SERVICE_TOKEN,
+    authorize: authorizer(coreAuthzDeps({ coreUrl: cfg.CORE_URL, gatewayToken: cfg.GATEWAY_SERVICE_TOKEN, redis })),
+  },
   admin: {
     coreUrl: cfg.CORE_URL,
+    gatewayToken: cfg.GATEWAY_SERVICE_TOKEN,
+    authorize: authorizer(coreAuthzDeps({ coreUrl: cfg.CORE_URL, gatewayToken: cfg.GATEWAY_SERVICE_TOKEN, redis })),
     serviceToken: cfg.TENANCY_SERVICE_TOKEN,
     access: cfg.CF_ACCESS_TEAM_DOMAIN && cfg.CF_ACCESS_ADMIN_AUD ? { teamDomain: cfg.CF_ACCESS_TEAM_DOMAIN, audience: cfg.CF_ACCESS_ADMIN_AUD, requiredGroup: cfg.CF_ACCESS_SRE_GROUP } : undefined,
   },

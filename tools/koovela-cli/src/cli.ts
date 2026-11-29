@@ -6,11 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { compose as composeRaw, envFileFor, run, services, unhealthy } from './docker.ts';
 import { ensureEnv } from './env.ts';
 import { migrateCommand } from './commands/migrate.ts';
+import { otpCommand } from './commands/otp.ts';
 import { tenantCommand } from './commands/tenant.ts';
+import { staffCommand } from './commands/staff.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const FILE = join(ROOT, 'infra/compose/dev.yml');
-const INFRA = ['mysql', 'redis', 'rabbitmq', 'traefik'];
+const INFRA = ['mysql', 'redis', 'rabbitmq', 'mailpit', 'traefik'];
 const APPS = ['gateway', 'core', 'workers'];
 const WEBS = ['consumer-web', 'tenant-web', 'admin-web'];
 const GB = 1_000_000_000;
@@ -132,9 +134,19 @@ switch (cmd) {
   case 'tenant':
     process.exitCode = await tenantCommand(args.slice(1));
     break;
+  case 'staff':
+    process.exitCode = await staffCommand(args.slice(1));
+    break;
   case 'migrate':
     process.exitCode = await migrateCommand(args.slice(1));
     break;
+  case 'otp':
+    process.exitCode = await otpCommand(args.slice(1), async (a) => {
+      const r = compose(FILE, ['exec', '-T', 'redis', 'redis-cli', '--raw', ...a], true);
+      if (r.status !== 0) fail('Redis local fora do ar: rode pnpm koovela up');
+      return r.stdout;
+    });
+    break;
   default:
-    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | migrate …>');
+    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | staff create-owner … | migrate … | otp last <celular>>');
 }

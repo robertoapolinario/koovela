@@ -16,6 +16,7 @@ paths:
   /v1/internal/tenancy/tenants:
     post:
       operationId: provisionTenant
+      x-koovela-action: internal.tenancy.provision
       summary: Pede o provisionamento de um tenant (idempotente)
       tags: [internal]
       parameters:
@@ -41,6 +42,7 @@ paths:
   /v1/internal/tenancy/tenants/{tenant_id}:
     get:
       operationId: getTenantStatus
+      x-koovela-action: internal.tenancy.status
       tags: [internal]
       parameters: [ { $ref: '#/components/parameters/TenantId' } ]
       responses:
@@ -53,6 +55,7 @@ paths:
   /v1/internal/tenancy/tenants/{tenant_id}/transitions:
     post:
       operationId: transitionTenant
+      x-koovela-action: internal.tenancy.transition
       summary: Suspende, reativa ou arquiva (usado por 019, 021 e 022)
       tags: [internal]
       parameters:
@@ -73,6 +76,7 @@ paths:
   /v1/admin/tenancy/tenants:
     get:
       operationId: listTenantsForOps
+      x-koovela-action: ops.tenancy.list
       summary: Lista da tela G03 (filtros por estado e versão, paginação por cursor)
       tags: [admin]
       parameters:
@@ -95,6 +99,7 @@ paths:
   /v1/admin/tenancy/actions:
     post:
       operationId: runOpsAction
+      x-koovela-action: ops.tenancy.action
       summary: Provisionar, reprocessar, reverter, suspender, reativar ou arquivar (com justificativa)
       tags: [admin]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
@@ -131,6 +136,7 @@ paths:
   /v1/admin/tenancy/migration-runs:
     get:
       operationId: listMigrationRuns
+      x-koovela-action: ops.tenancy.migration_runs
       tags: [admin]
       responses:
         '200':
@@ -144,6 +150,7 @@ paths:
   /v1/admin/tenancy/migration-runs/{run_id}/failures:
     get:
       operationId: listMigrationFailures
+      x-koovela-action: ops.tenancy.migration_runs
       tags: [admin]
       parameters: [ { name: run_id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses:
