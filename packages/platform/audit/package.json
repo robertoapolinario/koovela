@@ -1,0 +1,30 @@
+{
+  "name": "@koovela/platform-audit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gravação de registros de auditoria no outbox do próprio domínio, cadeia de hashes e gerador do teste de cobertura (spec 004).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
+    "test:integration": "vitest run --config ../../../vitest.integration.config.ts packages/platform/audit"
+  },
+  "dependencies": {
+    "@koovela/contracts": "workspace:*",
+    "@koovela/platform-outbox": "workspace:*",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "canonicalize": "5.1.0",
+    "kysely": "0.29.9",
+    "uuid": "14.0.3",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@koovela/testing": "workspace:*",
+    "fast-check": "4.11.0"
+  }
+}

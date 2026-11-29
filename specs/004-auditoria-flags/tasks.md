@@ -22,12 +22,16 @@ description: "Lista de tarefas da spec 004 — Auditoria e feature flags"
 
 ## Phase 1: Setup
 
-- [ ] T001 Criar o domínio `services/backoffice/`: `package.json`, `tsconfig.json`, plugin Fastify em `KOOVELA_DOMAINS` e as pastas `src/{audit,flags,http}` e `migrations/`.
-- [ ] T002 [P] Criar os pacotes `packages/platform/audit/` e `packages/platform/flags/` e a ferramenta `tools/flags-check/` (`package.json`, `tsconfig.json`, `src/index.ts`).
-- [ ] T003 [P] Adicionar as dependências fixadas: `canonicalize`, `@openfeature/server-sdk`, `@openfeature/web-sdk`, cliente S3 (`@aws-sdk/client-s3`) e `react-native-mmkv` nos apps.
-- [ ] T004 [P] Copiar os contratos para `packages/contracts/openapi/backoffice-audit-flags.openapi.yaml`, `packages/contracts/asyncapi/backoffice-events.asyncapi.yaml`, `packages/contracts/schemas/audit-record.schema.json` e `packages/contracts/flags/flags.schema.json` (fonte: `specs/004-auditoria-flags/contracts/`) e rodar `pnpm contracts:generate`.
-- [ ] T005 [P] Adicionar ao esquema de `packages/platform/config/` as chaves `AUDIT_SEAL_BUCKET`, `AUDIT_SEAL_ENDPOINT`, `AUDIT_SEAL_KEY_ID` e `AUDIT_SEAL_SECRET` (`secret: true`), `FLAGS_POLL_MS` (padrão 30000) e `AUDIT_SYNC_QUERY_MAX_DAYS` (padrão 90), e atualizar `.env.example`.
-- [ ] T006 [P] Adicionar o MinIO local como substituto do R2 com object lock em `infra/compose/dev.yml`, e o `chrony` com alerta de deriva acima de 1 s em `infra/host/cloud-init/` e `infra/observability/alerts/clock.yml` (research R13).
+- [X] T001 Criar o domínio `services/backoffice/`: `package.json`, `tsconfig.json`, plugin Fastify em `KOOVELA_DOMAINS` e as pastas `src/{audit,flags,http}` e `migrations/`.
+- [X] T002 [P] Criar os pacotes `packages/platform/audit/` e `packages/platform/flags/` e a ferramenta `tools/flags-check/` (`package.json`, `tsconfig.json`, `src/index.ts`).
+- [X] T003 [P] Adicionar as dependências fixadas: `canonicalize`, `@openfeature/server-sdk`, `@openfeature/web-sdk`, cliente S3 (`@aws-sdk/client-s3`) e `react-native-mmkv` nos apps.
+  - Nota: `react-native-mmkv` não entrou: os apps são Expo sem build nativo próprio (L4 da análise). O último valor das flags no app fica no `expo-secure-store`, que os apps já usam (T038).
+- [X] T004 [P] Copiar os contratos para `packages/contracts/openapi/backoffice-audit-flags.openapi.yaml`, `packages/contracts/asyncapi/backoffice-events.asyncapi.yaml`, `packages/contracts/schemas/audit-record.schema.json` e `packages/contracts/flags/flags.schema.json` (fonte: `specs/004-auditoria-flags/contracts/`) e rodar `pnpm contracts:generate`.
+  - Nota: em `packages/contracts` o contrato ganhou tags `client`/`internal`, respostas Problem Details, esquemas concretos e três operações que faltavam: `listAuditQueries`/`getAuditQuery` (aviso de consulta pronta na G10, M5), `grantDpoAccess` (REQ-AUD-023) e `listFlagVersions` (histórico da G09, REQ-FLG-009). A cópia da spec foi atualizada junto.
+- [X] T005 [P] Adicionar ao esquema de `packages/platform/config/` as chaves `AUDIT_SEAL_BUCKET`, `AUDIT_SEAL_ENDPOINT`, `AUDIT_SEAL_KEY_ID` e `AUDIT_SEAL_SECRET` (`secret: true`), `FLAGS_POLL_MS` (padrão 30000) e `AUDIT_SYNC_QUERY_MAX_DAYS` (padrão 90), e atualizar `.env.example`.
+  - Nota: entrou também `AUDIT_EXPORT_BUCKET` (bucket das exportações separado dos selos, T046).
+- [X] T006 [P] Adicionar o MinIO local como substituto do R2 com object lock em `infra/compose/dev.yml`, e o `chrony` com alerta de deriva acima de 1 s em `infra/host/cloud-init/` e `infra/observability/alerts/clock.yml` (research R13).
+  - Nota: o MinIO deixou de publicar imagem pública (Docker Hub e quay.io recusam). No lugar, o **versitygw** v1.11.0 (gateway S3 com object lock), validado: retenção COMPLIANCE de 5 anos e remoção recusada. Serviço `audit-s3` em `infra/compose/dev.yml`; o chrony entra pelo cloud-init em `infra/host/cloud-init/{app,db}.yaml`.
 
 ---
 

@@ -28,6 +28,10 @@ export function localDefaults(): Record<string, string> {
     HMAC_KEY_OTP: randomBytes(32).toString('base64'),
     // Segredo de teste oficial do Turnstile: sempre aprova (só local).
     TURNSTILE_SECRET: '1x0000000000000000000000000000000AA',
+    // spec 004: banco do backoffice e o S3 local (versitygw) dos selos e exportações da trilha
+    MYSQL_PASSWORD_BACKOFFICE: pw(),
+    AUDIT_SEAL_KEY_ID: 'koovela-dev',
+    AUDIT_SEAL_SECRET: 'koovela-dev-audit-secret',
   };
 }
 

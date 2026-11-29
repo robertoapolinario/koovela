@@ -10,7 +10,9 @@
     "./zod/tenancy": "./src/generated/tenancy/zod.ts",
     "./identity": "./src/generated/identity/client.ts",
     "./zod/identity": "./src/generated/identity/zod.ts",
-    "./otp": "./src/otp.ts"
+    "./otp": "./src/otp.ts",
+    "./backoffice": "./src/generated/backoffice/client.ts",
+    "./zod/backoffice": "./src/generated/backoffice/zod.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

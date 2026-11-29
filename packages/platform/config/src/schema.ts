@@ -296,6 +296,45 @@ export const keys = {
     description: 'Credencial de serviço da API interna /v1/internal/tenancy (perfil SRE nesta spec; spec 002, R12). Sem ela, a API recusa tudo',
     secret: true,
   },
+  // --- backoffice: trilha de auditoria e flags (spec 004) ---
+  AUDIT_SEAL_ENDPOINT: {
+    schema: z.url().optional(),
+    group: 'process',
+    description: 'Endpoint S3 do armazenamento fora da OCI com bucket lock (Cloudflare R2; em dev, versitygw) para selos e exportações da trilha',
+    example: 'http://audit-s3:7070',
+  },
+  AUDIT_SEAL_BUCKET: {
+    schema: z.string().min(3).default('koovela-audit-seals'),
+    group: 'process',
+    description: 'Bucket dos selos diários da cadeia de auditoria, com object lock de 5 anos (REQ-AUD-012)',
+  },
+  AUDIT_EXPORT_BUCKET: {
+    schema: z.string().min(3).default('koovela-audit-exports'),
+    group: 'process',
+    description: 'Bucket das exportações da trilha, separado dos selos, com ciclo de vida que apaga em 24 h (REQ-AUD-025)',
+  },
+  AUDIT_SEAL_KEY_ID: {
+    schema: z.string().min(1).optional(),
+    group: 'process',
+    description: 'Chave de acesso S3 do armazenamento dos selos e exportações',
+    secret: true,
+  },
+  AUDIT_SEAL_SECRET: {
+    schema: z.string().min(1).optional(),
+    group: 'process',
+    description: 'Segredo da chave de acesso S3 do armazenamento dos selos e exportações',
+    secret: true,
+  },
+  AUDIT_SYNC_QUERY_MAX_DAYS: {
+    schema: z.coerce.number().int().min(1).max(366).default(90),
+    group: 'process',
+    description: 'Maior intervalo (em dias) pesquisado de forma síncrona na trilha; acima disso, consulta assíncrona (REQ-AUD-022)',
+  },
+  FLAGS_POLL_MS: {
+    schema: z.coerce.number().int().min(1000).max(60000).default(30000),
+    group: 'process',
+    description: 'Intervalo do polling do snapshot de flags no Redis pelos serviços (REQ-FLG-005: propagação ≤ 60 s)',
+  },
   CORS_ALLOWED_ORIGINS: {
     schema: csv,
     group: 'edge',

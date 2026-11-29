@@ -5,13 +5,15 @@ import { defineConfig } from 'orval';
  * e esquemas Zod (serviços e validação). Nada de URL ou payload montado à mão nos clientes.
  */
 // O Problem Details é um JSON Schema separado, referenciado pelos contratos.
-const parserOptions = { externalRefs: { allow: ['../schemas/problem-details.schema.json'] } };
+const parserOptions = { externalRefs: { allow: ['../schemas/problem-details.schema.json', '../schemas/audit-record.schema.json'] } };
 const gateway = { target: '../contracts/openapi/gateway.openapi.yaml', parserOptions };
 // Spec 002: o cliente só leva a API de operação (`admin`, tela G03). A API `internal` é chamada
 // apenas por serviços e fica fora do cliente de navegador; os esquemas Zod cobrem o contrato inteiro.
 const tenancy = { target: '../contracts/openapi/tenancy.openapi.yaml', parserOptions };
 // Spec 003: o cliente leva as rotas de app e web (tag `client`); a interna de pré-cadastro fica de fora.
 const identity = { target: '../contracts/openapi/identity.openapi.yaml', parserOptions };
+// Spec 004: G09, G10 e a trilha do painel (tag `client`); a rota interna do gateway fica de fora.
+const backoffice = { target: '../contracts/openapi/backoffice-audit-flags.openapi.yaml', parserOptions };
 
 export default defineConfig({
   client: {
@@ -52,6 +54,20 @@ export default defineConfig({
   identityZod: {
     input: identity,
     output: { target: 'src/generated/identity/zod.ts', client: 'zod', mode: 'single' },
+  },
+  backofficeClient: {
+    input: { ...backoffice, filters: { tags: ['client'] } },
+    output: {
+      target: 'src/generated/backoffice/client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  backofficeZod: {
+    input: backoffice,
+    output: { target: 'src/generated/backoffice/zod.ts', client: 'zod', mode: 'single' },
   },
   tenancyZod: {
     input: tenancy,

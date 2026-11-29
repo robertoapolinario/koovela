@@ -1,0 +1,31 @@
+{
+  "name": "@koovela/platform-flags",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Feature flags: definição tipada, avaliação determinística (precedência e porcentagem) e provedores OpenFeature de servidor e de cliente (spec 004).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
+    "test:integration": "vitest run --config ../../../vitest.integration.config.ts packages/platform/flags",
+    "generate": "node src/generator/generate.ts"
+  },
+  "dependencies": {
+    "@koovela/contracts": "workspace:*",
+    "@openfeature/core": "1.12.0",
+    "@openfeature/server-sdk": "1.23.0",
+    "@openfeature/web-sdk": "1.10.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@koovela/testing": "workspace:*",
+    "fast-check": "4.11.0"
+  }
+}

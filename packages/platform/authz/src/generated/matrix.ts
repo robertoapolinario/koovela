@@ -584,6 +584,60 @@ export const matrix: Matrix = {
         "finance_ops": "allow"
       }
     },
+    "audit.search": {
+      "spec": "004",
+      "scope": "platform",
+      "description": "G10 — pesquisar a trilha (recorte por perfil no domínio)",
+      "cells": {
+        "support": "allow",
+        "finance_ops": "allow",
+        "growth": "allow",
+        "sre": "allow"
+      }
+    },
+    "audit.export": {
+      "spec": "004",
+      "scope": "platform",
+      "description": "G10 — exportar com justificativa (Fin/Ops só financeiras)",
+      "cells": {
+        "finance_ops": "allow",
+        "sre": "allow"
+      }
+    },
+    "audit.seals.read": {
+      "spec": "004",
+      "scope": "platform",
+      "description": "Selos diários da cadeia",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "audit.dpo_temporary_access": {
+      "spec": "004",
+      "scope": "platform",
+      "sensitive": true,
+      "audit": true,
+      "description": "Acesso temporário do DPO à trilha (REQ-AUD-023)",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "tenant_audit.search": {
+      "spec": "004",
+      "scope": "network",
+      "description": "Trilha do próprio tenant no painel (REQ-AUD-027)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "feature_flag.read": {
+      "spec": "004",
+      "scope": "platform",
+      "description": "G09 — ver flags e histórico",
+      "cells": {
+        "sre": "allow"
+      }
+    },
     "feature_flag.change": {
       "spec": "004",
       "scope": "platform",
@@ -593,6 +647,18 @@ export const matrix: Matrix = {
       "cells": {
         "sre": "allow"
       }
+    },
+    "public.flags.evaluate": {
+      "spec": "004",
+      "scope": "public",
+      "description": "Flags avaliadas para o contexto (tenant da credencial ou do slug)",
+      "cells": {}
+    },
+    "internal.backoffice.audit_record": {
+      "spec": "004",
+      "scope": "internal",
+      "description": "Registro de auditoria decidido no gateway (negadas e sessão de suporte)",
+      "cells": {}
     }
   }
 };
@@ -663,4 +729,12 @@ export type ActionId =
   | 'review.reply'
   | 'payout.recipient.manage'
   | 'payment.refund'
-  | 'feature_flag.change';
+  | 'audit.search'
+  | 'audit.export'
+  | 'audit.seals.read'
+  | 'audit.dpo_temporary_access'
+  | 'tenant_audit.search'
+  | 'feature_flag.read'
+  | 'feature_flag.change'
+  | 'public.flags.evaluate'
+  | 'internal.backoffice.audit_record';

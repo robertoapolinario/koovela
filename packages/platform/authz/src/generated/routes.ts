@@ -3,6 +3,71 @@
 export const ROUTES: readonly { readonly method: string; readonly path: string; readonly action: string }[] = [
   {
     "method": "GET",
+    "path": "/v1/admin/audit/records",
+    "action": "audit.search"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/audit/queries",
+    "action": "audit.search"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/audit/queries/{query_id}",
+    "action": "audit.search"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/audit/exports",
+    "action": "audit.export"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/audit/seals",
+    "action": "audit.seals.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/audit/dpo-access",
+    "action": "audit.dpo_temporary_access"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/audit/records",
+    "action": "tenant_audit.search"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/flags",
+    "action": "feature_flag.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/flags/{flag_key}",
+    "action": "feature_flag.change"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/flags/{flag_key}/versions",
+    "action": "feature_flag.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/flags/{flag_key}/revert",
+    "action": "feature_flag.change"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/flags",
+    "action": "public.flags.evaluate"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/backoffice/audit/records",
+    "action": "internal.backoffice.audit_record"
+  },
+  {
+    "method": "GET",
     "path": "/v1/health",
     "action": "public.health.read"
   },
