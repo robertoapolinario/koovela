@@ -85,7 +85,7 @@ describe('authz na borda', () => {
   });
 
   it('T045: toda rota do contrato com ação `audit` (fora as internas) grava o registro', async () => {
-    const audited = ROUTES.filter((r) => matrix.actions[r.action]?.audit && matrix.actions[r.action]?.scope !== 'internal');
+    const audited = ROUTES.filter((r) => matrix.actions[r.action]?.audit_category && matrix.actions[r.action]?.scope !== 'internal');
     expect(audited.length).toBeGreaterThan(5);
     for (const r of audited) {
       const d = deps(owner);

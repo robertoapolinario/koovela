@@ -30,7 +30,8 @@
           "spec": { "type": "string", "pattern": "^[0-9]{3}$", "description": "Spec dona da ação" },
           "scope": { "enum": ["public", "internal", "self", "branch", "network", "platform"], "description": "public: qualquer um, inclusive anônimo (células ignoradas); internal: só credencial de serviço, nenhum papel" },
           "sensitive": { "type": "boolean", "description": "Exige reautenticação ≤ 5 min (REQ-IDN-022)" },
-          "audit": { "type": "boolean", "description": "Gera registro de ação privilegiada" },
+          "audit_category": { "enum": ["management", "financial", "support", "tenant_admin"], "description": "Ação auditada na trilha (spec 004, REQ-AUD-001), com a categoria. Substitui `audit: true` da 003" },
+          "justification_required": { "type": "boolean", "description": "Exige justificativa no registro de auditoria (spec 004)" },
           "pending": { "type": "string", "pattern": "^PEN-[0-9]{2}$" },
           "cells": {
             "type": "object",
@@ -57,10 +58,10 @@
       "roles": ["consumer", "professional", "receptionist", "manager", "owner", "support", "finance_ops", "growth", "sre"],
       "grantable": ["manager.billing.view", "manager.loyalty.configure", "manager.care_note.read"],
       "actions": {
-        "team.invite": { "spec": "003", "scope": "network", "sensitive": true, "audit": true, "cells": { "owner": "allow" } },
+        "team.invite": { "spec": "003", "scope": "network", "sensitive": true, "audit_category": "tenant_admin", "cells": { "owner": "allow" } },
         "billing.branch_revenue.view": { "spec": "018", "scope": "branch", "cells": { "owner": "allow", "manager": { "allow_if_granted": "manager.billing.view" }, "finance_ops": "allow" } },
-        "care_note.read": { "spec": "020", "scope": "self", "audit": true, "cells": { "professional": "allow_scoped", "owner": "allow", "manager": { "allow_if_granted": "manager.care_note.read" }, "receptionist": "deny", "support": "deny", "sre": "deny" } },
-        "support_session.open": { "spec": "003", "scope": "platform", "audit": true, "cells": { "support": "allow", "sre": "allow" } },
+        "care_note.read": { "spec": "020", "scope": "self", "audit_category": "tenant_admin", "cells": { "professional": "allow_scoped", "owner": "allow", "manager": { "allow_if_granted": "manager.care_note.read" }, "receptionist": "deny", "support": "deny", "sre": "deny" } },
+        "support_session.open": { "spec": "003", "scope": "platform", "audit_category": "tenant_admin", "cells": { "support": "allow", "sre": "allow" } },
         "appointment.create": { "spec": "009", "scope": "branch", "cells": { "receptionist": "allow_scoped", "manager": "allow_scoped", "owner": "allow", "support": "allow_in_support_session" } }
       }
     }

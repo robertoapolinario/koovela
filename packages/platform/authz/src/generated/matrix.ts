@@ -31,7 +31,7 @@ export const matrix: Matrix = {
     "internal.tenancy.provision": {
       "spec": "002",
       "scope": "internal",
-      "audit": true,
+      "audit_category": "management",
       "description": "Provisionar schema de tenant (credencial de serviço)",
       "cells": {}
     },
@@ -44,7 +44,7 @@ export const matrix: Matrix = {
     "internal.tenancy.transition": {
       "spec": "002",
       "scope": "internal",
-      "audit": true,
+      "audit_category": "management",
       "description": "Transição de estado do tenant",
       "cells": {}
     },
@@ -59,8 +59,9 @@ export const matrix: Matrix = {
     "ops.tenancy.action": {
       "spec": "002",
       "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
       "sensitive": true,
-      "audit": true,
       "description": "Tela G03 — reprocessar, reverter e suspender",
       "cells": {
         "sre": "allow"
@@ -77,7 +78,7 @@ export const matrix: Matrix = {
     "tenant.schema.provision": {
       "spec": "002",
       "scope": "platform",
-      "audit": true,
+      "audit_category": "management",
       "description": "DF 7 — Provisionar schema",
       "cells": {
         "sre": "allow"
@@ -162,14 +163,14 @@ export const matrix: Matrix = {
     "internal.identity.platform_admin_bootstrap": {
       "spec": "003",
       "scope": "internal",
-      "audit": true,
+      "audit_category": "management",
       "description": "Primeiro SRE (CLI)",
       "cells": {}
     },
     "internal.identity.owner_invite": {
       "spec": "003",
       "scope": "internal",
-      "audit": true,
+      "audit_category": "management",
       "description": "Primeiro Proprietário (CLI do SRE)",
       "cells": {}
     },
@@ -272,8 +273,8 @@ export const matrix: Matrix = {
     "team.invite": {
       "spec": "003",
       "scope": "network",
+      "audit_category": "tenant_admin",
       "sensitive": true,
-      "audit": true,
       "cells": {
         "owner": "allow"
       }
@@ -281,8 +282,8 @@ export const matrix: Matrix = {
     "team.update_role": {
       "spec": "003",
       "scope": "network",
+      "audit_category": "tenant_admin",
       "sensitive": true,
-      "audit": true,
       "cells": {
         "owner": "allow"
       }
@@ -290,8 +291,8 @@ export const matrix: Matrix = {
     "team.remove": {
       "spec": "003",
       "scope": "network",
+      "audit_category": "tenant_admin",
       "sensitive": true,
-      "audit": true,
       "cells": {
         "owner": "allow"
       }
@@ -299,8 +300,8 @@ export const matrix: Matrix = {
     "team.revoke_sessions": {
       "spec": "003",
       "scope": "network",
+      "audit_category": "tenant_admin",
       "sensitive": true,
-      "audit": true,
       "cells": {
         "owner": "allow"
       }
@@ -326,8 +327,8 @@ export const matrix: Matrix = {
     "platform_admin.create": {
       "spec": "003",
       "scope": "platform",
+      "audit_category": "management",
       "sensitive": true,
-      "audit": true,
       "cells": {
         "sre": "allow"
       }
@@ -335,8 +336,8 @@ export const matrix: Matrix = {
     "platform_admin.deactivate": {
       "spec": "003",
       "scope": "platform",
+      "audit_category": "management",
       "sensitive": true,
-      "audit": true,
       "cells": {
         "sre": "allow"
       }
@@ -344,8 +345,9 @@ export const matrix: Matrix = {
     "staff.mfa.reset": {
       "spec": "003",
       "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
       "sensitive": true,
-      "audit": true,
       "description": "Recuperar o segundo fator sem os códigos (REQ-IDN-027)",
       "cells": {
         "support": "allow",
@@ -355,8 +357,9 @@ export const matrix: Matrix = {
     "support_session.open": {
       "spec": "003",
       "scope": "platform",
+      "audit_category": "support",
+      "justification_required": true,
       "sensitive": true,
-      "audit": true,
       "description": "DF 7 — Impersonar tenant (G05: confirmar com segundo fator)",
       "cells": {
         "support": "allow",
@@ -366,7 +369,7 @@ export const matrix: Matrix = {
     "support_session.end_by_agent": {
       "spec": "003",
       "scope": "platform",
-      "audit": true,
+      "audit_category": "support",
       "cells": {
         "support": "allow",
         "sre": "allow"
@@ -393,7 +396,7 @@ export const matrix: Matrix = {
     "support_session.end_by_tenant": {
       "spec": "003",
       "scope": "network",
-      "audit": true,
+      "audit_category": "tenant_admin",
       "cells": {
         "owner": "allow"
       }
@@ -450,7 +453,7 @@ export const matrix: Matrix = {
     "care_note.read": {
       "spec": "020",
       "scope": "self",
-      "audit": true,
+      "audit_category": "tenant_admin",
       "description": "DF 7 — Ver anotação de atendimento (PEN-10 resolvida pela REQ-IDN-054)",
       "cells": {
         "consumer": "allow_scoped",
@@ -467,6 +470,7 @@ export const matrix: Matrix = {
     "catalog.service.manage": {
       "spec": "006",
       "scope": "branch",
+      "audit_category": "tenant_admin",
       "sensitive": true,
       "description": "DF 7 — Cadastrar serviço e preço",
       "cells": {
@@ -509,8 +513,8 @@ export const matrix: Matrix = {
     "commission.manage": {
       "spec": "007",
       "scope": "branch",
+      "audit_category": "tenant_admin",
       "sensitive": true,
-      "audit": true,
       "description": "DF 7 — Alterar comissão",
       "cells": {
         "manager": "allow_scoped",
@@ -521,6 +525,7 @@ export const matrix: Matrix = {
     "nfse.issue": {
       "spec": "017",
       "scope": "branch",
+      "audit_category": "financial",
       "sensitive": true,
       "description": "DF 7 — Emitir NFS-e",
       "cells": {
@@ -533,6 +538,7 @@ export const matrix: Matrix = {
     "loyalty.configure": {
       "spec": "015",
       "scope": "branch",
+      "audit_category": "tenant_admin",
       "sensitive": true,
       "description": "DF 7 — Configurar fidelidade (PEN-03 resolvida pela REQ-IDN-053)",
       "cells": {
@@ -545,6 +551,7 @@ export const matrix: Matrix = {
     "discount.grant": {
       "spec": "009",
       "scope": "branch",
+      "audit_category": "financial",
       "sensitive": true,
       "description": "DF 7 — Conceder desconto (limite do Gerente na spec 009)",
       "cells": {
@@ -566,8 +573,8 @@ export const matrix: Matrix = {
     "payout.recipient.manage": {
       "spec": "012",
       "scope": "network",
+      "audit_category": "tenant_admin",
       "sensitive": true,
-      "audit": true,
       "description": "Dados bancários e de recebedor (proibido em sessão de suporte, REQ-IDN-063)",
       "cells": {
         "owner": "allow"
@@ -576,8 +583,9 @@ export const matrix: Matrix = {
     "payment.refund": {
       "spec": "012",
       "scope": "branch",
+      "audit_category": "financial",
+      "justification_required": true,
       "sensitive": true,
-      "audit": true,
       "description": "Estorno (proibido em sessão de suporte, REQ-IDN-063)",
       "cells": {
         "owner": "allow",
@@ -615,8 +623,9 @@ export const matrix: Matrix = {
     "audit.dpo_temporary_access": {
       "spec": "004",
       "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
       "sensitive": true,
-      "audit": true,
       "description": "Acesso temporário do DPO à trilha (REQ-AUD-023)",
       "cells": {
         "sre": "allow"
@@ -641,8 +650,9 @@ export const matrix: Matrix = {
     "feature_flag.change": {
       "spec": "004",
       "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
       "sensitive": true,
-      "audit": true,
       "description": "DF 7 — Alterar feature flag",
       "cells": {
         "sre": "allow"

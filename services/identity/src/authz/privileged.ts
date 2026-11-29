@@ -6,7 +6,7 @@ import type { IdentityDb } from '../db.ts';
 /**
  * Registro de ação privilegiada (spec 003, T045; REQ-IDN-061/080; data-model.md
  * `privileged_action_log.*`): append-only (o `svc_identity` só tem INSERT/SELECT). O gateway grava
- * toda ação `audit: true` da matriz, permitida ou negada, antes de repassar. Na spec 004 o registro
+ * toda ação com `audit_category` na matriz, permitida ou negada, antes de repassar. Na spec 004 o registro
  * passa para a trilha encadeada.
  */
 export interface PrivilegedEntry {

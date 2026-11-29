@@ -11,7 +11,7 @@ import { markRevoked, revokeSessionsIn, type RevocationList } from '../sessions/
  * pelo SRE depois de confirmar a identidade fora da plataforma (runbook
  * `docs/ops/runbooks/recuperacao-segundo-fator.md`). Apaga TOTP, passkeys e códigos de recuperação e
  * derruba as sessões da conta; na próxima entrada a pessoa cadastra o segundo fator de novo. A ação é
- * `audit: true` na matriz, então o gateway grava o registro privilegiado com a justificativa.
+ * `audit_category` na matriz, então o gateway grava o registro privilegiado com a justificativa.
  */
 export async function resetSecondFactor(deps: { readonly db: Kysely<IdentityDb>; readonly revoked: RevocationList; readonly now?: () => Date }, input: { readonly accountId: string; readonly actorAccountId: string }): Promise<void> {
   const now = deps.now?.() ?? new Date();

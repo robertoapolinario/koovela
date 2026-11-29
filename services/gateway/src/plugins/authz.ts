@@ -47,7 +47,7 @@ export function authorizer(deps: AuthzDeps): Authorize {
     const blockedWrite = allowed && ctx.read_only === true && req.method !== 'GET' && req.method !== 'HEAD';
     const profile = ctx.roles.map((r) => r.role).join(',').slice(0, 32) || 'none';
     // Toda requisição em sessão de suporte é registrada (REQ-IDN-061), além das ações `audit`.
-    if (rule.audit || actor.kind === 'support') {
+    if (rule.audit_category || actor.kind === 'support') {
       try {
         await deps.record(actor, { action, result: allowed && !blockedWrite ? 'allowed' : 'denied', ip: String(req.headers['cf-connecting-ip'] ?? req.ip), request_id: req.id, profile });
       } catch {

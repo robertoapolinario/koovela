@@ -8,7 +8,7 @@ Espaço `koovela_platform`, dono `backoffice` (tabelas `backoffice_*`). UUIDv7 e
 
 ## 1. Outbox de auditoria (em cada domínio)
 
-Tabela `<domínio>_audit_outbox`, criada por migração em cada domínio que tem ação auditável, no mesmo schema onde a ação grava (schema do tenant ou espaço global do domínio).
+Realizado como linhas do **outbox que o domínio já tem** desde a 001 (`<domínio>_outbox`), com `exchange = audit.records` e `event_type = audit.record.appended.v1` (decisão da implementação, 2026-11-29: o relay existente já faz o trabalho, sem segunda tabela nem segundo relay; Princípio XII). As colunas abaixo correspondem às do outbox: `audit_id` = `event_id`, `payload` = envelope com o registro em `data.record`.
 
 | Coluna | Regra |
 |---|---|
