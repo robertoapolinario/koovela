@@ -14,7 +14,7 @@
 
 **Depende de**: 002 `tenancy-provisionamento` · 003 `identidade-acesso` (inclusive a correção da 003 com o cadastro de conta de equipe pela própria pessoa e a sessão sem tenant, decidida no `/speckit-analyze` de 2026-11-29) · 004 `auditoria-flags`
 
-**Documentos-fonte**: Constituição v1.0.0 (`.specify/memory/constitution.md`), Princípios II, IV, V, VI, XI, seções 2, 3, 5, 8 e 10 · Documento Fundamental v0.7 (`docs/fundamental/koovela-inicioII.md`), seções 1.1, 2.2, 2.4, 3.2, 3.4.4, 4, 6, 7, 8 (J3, J4), 9.1 a 9.3, 9.8, 12, 14 e 18. Abreviações usadas nas origens: **CONST** = constituição, **DF** = Documento Fundamental.
+**Documentos-fonte**: Constituição v1.0.0 (`.specify/memory/constitution.md`), Princípios II, IV, V, VI, XI, seções 2, 3, 5, 8 e 10 · Documento Fundamental v0.8 (`docs/fundamental/koovela-inicioII.md`), seções 1.1, 2.2, 2.4, 3.2, 3.4.4, 4, 6, 7, 8 (J3, J4), 9.1 a 9.3, 9.8, 12, 14 e 18. Abreviações usadas nas origens: **CONST** = constituição, **DF** = Documento Fundamental.
 
 ---
 
@@ -244,7 +244,7 @@ Formato: `REQ-NEG-NNN (origem: …)`.
 
 - **REQ-NEG-050** (origem: DF 9.1 "Página do estabelecimento" | DF 9.8): A página pública do negócio DEVE mostrar nome, logo, foto de capa, descrição, categoria, filiais com endereço (ou bairro), mapa e horário; serviços e botão de agendar são acrescentados pelas specs 006 e 009.
 - **REQ-NEG-051** (origem: CONST IV | edge case): O autônomo DEVE poder ocultar o endereço exato publicamente, mostrando só o bairro; o endereço completo vai ao consumidor só após a confirmação do agendamento.
-- **REQ-NEG-052** (origem: CONST 9 `[PEN-06]`, decidido em 2026-11-25 | CONST 5): Nas verticais de saúde, o preço NÃO DEVE aparecer em nenhuma superfície (página, vitrine, app, confirmações, campanhas). A taxa de agendamento fixa fica fora desta spec até ter origem no DF (decisão de 2026-11-30). Promoções de preço, horário ocioso com desconto, vale-presente com valor e benchmark de preço ficam desligados; avaliações são privadas; fidelidade não dá desconto em dinheiro; destaque pago é permitido sem preço.
+- **REQ-NEG-052** (origem: DF v0.8 `[D47]`, que resolve a `[PEN-06]` | CONST 5): Nas verticais de saúde, o preço NÃO DEVE aparecer em nenhuma superfície (página, vitrine, app, confirmações, campanhas). A taxa de agendamento paga pelo consumidor aguarda o registro do mecanismo no DF (v0.9); a `[D48]` do DF v0.8 é a taxa que o estabelecimento paga à Koovela (cobrança da 019 e da 012). Promoções de preço, horário ocioso com desconto, vale-presente com valor e benchmark de preço ficam desligados; avaliações são privadas; fidelidade não dá desconto em dinheiro; destaque pago é permitido sem preço.
 - **REQ-NEG-053** (origem: edge case | REQ-TEN-045): Negócio despublicado, tenant suspenso ou filial encerrada DEVEM mostrar mensagem neutra com a identidade visual, sem revelar o motivo e sem erro técnico.
 - **REQ-NEG-054** (origem: CONST 6): A página pública DEVE ter LCP abaixo de 2,5 s em 4G e ser indexável por buscadores (pré-renderizada).
 - **REQ-NEG-055** (origem: CONST XI): A página pública DEVE cumprir WCAG 2.1 AA.
@@ -389,7 +389,7 @@ Nomes conforme o contrato [business-events.asyncapi.yaml](./contracts/business-e
 | Item | Impacto | Situação |
 |---|---|---|
 | **PEN-11** — recebedor por negócio ou por filial | Modelo do negócio e da filial; passo de recebedor no onboarding; spec 012 | **Resolvido (clarify 2026-11-25)**: por negócio |
-| **PEN-06** — preço e publicidade em saúde | Página pública e catálogo nas verticais de saúde | **Resolvido (clarify 2026-11-25, CONST 9)**: preço nunca aparece. A taxa de agendamento fixa saiu da 005 (2026-11-30): o conceito não tem origem no DF v0.7, e os valores dependeriam da `[PEN-08]` |
+| **PEN-06** — preço e publicidade em saúde | Página pública e catálogo nas verticais de saúde | **Resolvido pela `[D47]` do DF v0.8**: preço não divulgado, com as restrições da REQ-NEG-052 |
 | Requisitos de publicação (REQ-NEG-016) | Tempo de ativação; dependência das specs 012 e 019 | **Resolvido (clarify 2026-11-25)**: catálogo + agenda |
 
 ### Assumidos
@@ -400,7 +400,7 @@ Nomes conforme o contrato [business-events.asyncapi.yaml](./contracts/business-e
 | **PEN-02** | ASSUMIDO (spec 001): koovela.com pertence a esta plataforma |
 | **PEN-04** | Não afeta esta spec; a ligação colaborador × filial é da spec 007 |
 | **PEN-30** | O critério de "tenant ativado" para parceiros (fase 3) usa os eventos desta spec; a definição fica para a spec 038 |
-| Taxa de agendamento de saúde | FORA DESTA SPEC (2026-11-30): sem origem do conceito no DF v0.7; se voltar, valores pendentes da `[PEN-08]`, configurados no back-office, sem padrão no código; sem configuração, a taxa não se aplica. Registrada na issue de pendências da 005 |
+| Taxa de agendamento de saúde paga pelo consumidor | AGUARDA O DF v0.9 (decisão de 2026-11-30): o Roberto registra o mecanismo (paga no agendamento, abatida do atendimento, devolvida no cancelamento no prazo, retida na falta) no DF; depois a taxa volta à 005 com valores pendentes da `[PEN-08]`, configurados no back-office, sem padrão no código e, sem configuração, sem aplicação. A `[D48]` (taxa que o estabelecimento paga à Koovela) é da 019 e da 012 |
 | Troca de slug publicado | ASSUMIDO: só pelo Suporte, com redirecionamento permanente (CONST 3: "imutável depois de publicado, com redirecionamento a partir de slugs antigos") |
 
 ---

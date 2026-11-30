@@ -1,6 +1,25 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Versão: 1.1.0 → 1.1.1
+Tipo de mudança: PATCH (esclarecimento sem mudança de regra: a cláusula de saúde deixa de registrar a
+  decisão da PEN-06 e passa a remeter ao Documento Fundamental, onde a decisão está agora)
+Data: 2026-11-30 · Aprovação: Roberto Apolinário Sobrinho (pedido de 2026-11-30, spec 005)
+Origem: Documento Fundamental v0.8 — D47 (resolve a PEN-06: preço não divulgado em saúde) e D48 (taxa
+  fixa por agendamento em saúde, valores pendentes da PEN-08).
+
+Seções modificadas:
+  5. Segurança e conformidade — "Saúde": remete à D47 e à D48 do DF v0.8 em vez de registrar a
+     decisão da PEN-06 tomada no clarify de 2026-11-25.
+
+Regra de processo registrada no "Fluxo por spec" (CLAUDE.md e AGENTS.md): decisões de negócio
+  tomadas no clarify vão para o Documento Fundamental, nunca direto para esta constituição.
+
+Princípios modificados: nenhum · Seções adicionadas: nenhuma · Seções removidas: nenhuma
+Templates: nenhum afetado por esta emenda (pendências de alinhamento da 1.1.0 continuam abaixo).
+Versão anterior guardada em .specify/memory/history/constitution-1.1.0.md.
+
+--- Relatório da 1.1.0 (mantido) ---
 Versão: 1.0.0 → 1.1.0
 Tipo de mudança: MINOR (regras materialmente revistas e seções ampliadas; nenhum princípio
   removido ou redefinido; nenhum domínio ou subdomínio canônico alterado)
@@ -414,7 +433,7 @@ A tabela acima é a **fronteira lógica**. Domínios podem ser **implantados** j
 - **Dependências.** Dependabot e auditoria no CI, varredura de imagens (Trivy), SBOM por release e segredos verificados por gitleaks antes do push.
 - **Termos.** A Koovela intermedeia e não executa o serviço, e isso consta nos termos de uso.
   - **Nota fiscal pela Koovela** `[PEN-21]`: a opção em que a Koovela emite a NFS-e do serviço (pensada para o autônomo) **DEVE** ficar desligada por feature flag até haver parecer de contador sobre base do ISS e responsabilidade, e até nova emenda desta cláusula. Enquanto desligada, o emitente é sempre o tenant, com a Koovela emitindo em nome dele.
-  - **Saúde** `[PEN-06]`, decidido em 2026-11-25: nas verticais de saúde, preço **NUNCA** aparece em nenhuma superfície; existe taxa de agendamento fixa, abatida do valor do atendimento; avaliações são privadas; recompensas não são desconto em dinheiro; promoções de preço não existem.
+  - **Saúde**: as regras de preço e publicidade nas verticais de saúde são as do Documento Fundamental, `[D47]` (resolve a `[PEN-06]`: preço não divulgado e restrições de promoção, avaliações, fidelidade e destaque pago) e `[D48]` (taxa fixa por agendamento em saúde, valores pendentes da `[PEN-08]`). Esta constituição não registra a decisão; vale o texto do DF.
 - **Lojas.** Política de privacidade publicada, declaração de coleta de dados e exclusão de conta dentro do app.
 - **Aceites jurídicos.** Contratos de evento `[D42]` e termos guardam o hash do documento, a versão, o IP, o dispositivo e o horário do aceite. A suficiência jurídica do aceite está em `[PEN-29]`.
 
@@ -637,4 +656,4 @@ O glossário completo está no Documento Fundamental, seção 19. Um termo novo 
 - **Revisão.** A cada mudança de versão do Documento Fundamental, e obrigatoriamente antes de iniciar cada fase, para verificar se os conflitos e pendências da seção 8 foram resolvidos e atualizar as regras.
 - **Conformidade.** Todo PR declara os portões afetados. O `/speckit-analyze` é executado antes do `/speckit-implement` de cada especificação. Uma violação encontrada depois do merge vira tarefa de correção com prioridade máxima.
 
-**Versão**: 1.1.0 | **Ratificada em**: 2026-11-24 | **Última emenda**: 2026-11-25
+**Versão**: 1.1.1 | **Ratificada em**: 2026-11-24 | **Última emenda**: 2026-11-30

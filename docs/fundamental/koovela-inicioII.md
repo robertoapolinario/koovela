@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Versão** | 0.7 |
-| **Data** | 29/11/2026 |
+| **Versão** | 0.8 |
+| **Data** | 30/11/2026 |
 | **Autor** | Roberto Apolinário Sobrinho |
-| **Status** | 46 decisões incorporadas (D44–D46 novas nesta versão). 7 conflitos abertos. 34 decisões pendentes (seção 18) |
+| **Status** | 48 decisões incorporadas (D47–D48 novas nesta versão). 7 conflitos abertos. 33 decisões pendentes (seção 18) |
 | **Constituição** | `.specify/memory/constitution.md` v1.1.0 (Spec Kit) |
 | **Repositório** | `https://github.com/robertoapolinario/koovela` (privado) |
-| **Registro de decisões** | `koovela-escopo-mvp-e-decisoes.md` v0.2 · decisões D26–D46 registradas nas seções 17.1 a 17.3 deste documento, a transcrever no registro |
+| **Registro de decisões** | `koovela-escopo-mvp-e-decisoes.md` v0.2 · decisões D26–D48 registradas nas seções 17.1 a 17.4 deste documento, a transcrever no registro |
 | **Domínio** | `koovela.com` (assumido para esta plataforma; ver `[PEN-02]`) |
 | **Protótipo** | Figma "Koovela — Protótipo v1.0" (`https://www.figma.com/design/uHnkbY8CjhyvGU31WrpKN0`) |
 
@@ -17,6 +17,8 @@
 **O que mudou na v0.5 (23/11/2026, fase 3).** Definido o escopo da fase 3 `[D36]`: destaque pago na vitrine, antecipação de recebíveis, benchmark para os tenants, verticais automotivo, casa, educação e eventos, parceiros indicadores e favoritos. Ficam fora por ora: produtos financeiros, veterinário, corporativo B2B2C, white label e API, portabilidade do colaborador. As regras de cada frente estão em `[D37]`–`[D43]`.
 
 **O que mudou na v0.6 (24/11/2026, imagens).** Cria-se a **fase 4**, dedicada a imagens dos tenants `[D44]`: logo e capa, galeria do espaço, foto por serviço, antes e depois e vídeo `[D45]`, com moderação automática e revisão da Gestão só sob denúncia `[D46]`. Até a fase 4, nenhuma superfície exibe imagem enviada pelo tenant; o protótipo mostra placeholders. Novo conflito `[C7]` com o portfólio do colaborador (v1.0) e as fotos de orçamento (fase 3). Novas pendências `[PEN-32]` a `[PEN-34]`.
+
+**O que mudou na v0.8 (30/11/2026, spec 005).** Resolvida a `[PEN-06]` `[D47]`: nas verticais de saúde o preço não é divulgado publicamente, com as restrições de promoção, avaliações, fidelidade e destaque pago definidas no clarify da spec 005 (REQ-NEG-052). Criada a **taxa fixa por agendamento em saúde** `[D48]`, com valores pendentes da `[PEN-08]`.
 
 **O que mudou na v0.7 (29/11/2026, implementação da spec 002).** Registrada a `[PEN-35]`, aberta durante a análise da spec 002 (commit `708c7df`, `specs/002-tenancy-provisionamento/spec.md`): destino dos dados com guarda legal de cinco anos quando um tenant é eliminado.
 
@@ -205,7 +207,7 @@ Regra estrutural: **o cadastro é por negócio, não por filial.** Um Cliente po
 
 **Cluster B — Saúde.** Odontologia, psicologia, nutrição, fisioterapia, fonoaudiologia, podologia, quiropraxia, terapia ocupacional.
 
-Saúde traz três consequências que atravessam o documento inteiro: dado pessoal sensível (LGPD art. 11), restrição de publicidade e de divulgação de preço nos conselhos profissionais `[PEN-06]`, e recorrência por tratamento de N sessões em vez de serviço avulso.
+Saúde traz três consequências que atravessam o documento inteiro: dado pessoal sensível (LGPD art. 11), restrição de publicidade e de divulgação de preço nos conselhos profissionais (resolvida pela `[D47]`), e recorrência por tratamento de N sessões em vez de serviço avulso.
 
 **Limitação da v1.0 em saúde.** Com recurso compartilhado na fase 2 `[D08]` e sem a entidade do atendido `[D21]`, clínica com mais de um consultório não consegue representar a própria operação, e não é possível marcar consulta para dependente. Na prática, saúde na v1.0 atende profissional solo de sala única atendendo o próprio titular do cadastro. Ver `[C2]`.
 
@@ -257,6 +259,7 @@ Falta definir também como a taxa é arrecadada: retida no split da transação 
 | Assinatura SaaS | Plano por filial, faixas por colaborador | v1.0 `[D13]` |
 | Taxa por agendamento | Valor fixo ou percentual por agendamento | v1.0 `[D13]` |
 | Take rate no pagamento | Percentual sobre o transacionado no split | v1.0 `[D04]` |
+| Taxa fixa por agendamento em saúde | Valor fixo por agendamento nas verticais de saúde, onde o preço não é divulgado; valores pendentes `[PEN-08]` `[D48]` | v1.0 |
 | Taxa de horário ocioso | Cobrança sobre agendamento em slot que estava vago | v1.0 `[D15]` |
 | Pacotes e vale-presente | Venda antecipada de serviço `[D33]` | Fase 2 |
 | Plano mensal de aulas | Cobrança recorrente do aluno, com split `[D30]` | Fase 2 |
@@ -551,7 +554,7 @@ Logs estruturados em JSON com `tenant_id` e `request_id` · Prometheus e Grafana
 - **Direitos do titular.** Acesso, correção, portabilidade e eliminação, com o conflito conhecido entre eliminação e guarda fiscal de cinco anos. A `[D23]` precisa ser compatibilizada com portabilidade, ver `[C4]`.
 - **Segurança aplicada.** MFA para Gestão e Proprietário, rate limit no OTP, proteção contra enumeração de telefone, menor privilégio no banco, sem PII em log.
 - **Antifraude.** Agendamento em massa, cartão testado no checkout, abuso de cupom e de pontos, conluio entre colaborador e consumidor, chargeback.
-- **Regulação setorial.** Publicidade e divulgação de preço nos conselhos de saúde `[PEN-06]`. A Koovela intermedeia e não executa o serviço, e isso precisa estar claro nos termos de uso.
+- **Regulação setorial.** Publicidade e divulgação de preço nos conselhos de saúde: preço não divulgado em saúde `[D47]`. A Koovela intermedeia e não executa o serviço, e isso precisa estar claro nos termos de uso.
 - **Lojas de aplicativo** `[D03]`. Política de privacidade publicada, declaração de coleta de dados, exclusão de conta dentro do app e, se houver login social, Sign in with Apple obrigatório.
 
 ---
@@ -701,6 +704,13 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 | **D45** | Tipos suportados: **logo e capa**, **galeria do espaço**, **foto por serviço**, **antes e depois e vídeo** | Antes e depois em saúde é dado sensível e sujeito aos conselhos `[PEN-06]` `[PEN-32]`; pessoa retratada exige consentimento `[PEN-34]` |
 | **D46** | Moderação **automática** na publicação; a Gestão revisa **só o que for denunciado** | Provedor de moderação automática; fila de denúncias no back-office; prazo de resposta a definir |
 
+### 17.4 Decisões de 25 a 30/11/2026 (spec 005)
+
+| # | Decisão | Consequência |
+|---|---|---|
+| **D47** | Resolve a `[PEN-06]`: nas verticais de saúde (cluster B), **o preço não é divulgado** na página pública, e valem as restrições de promoção, avaliações, fidelidade e destaque pago registradas no clarify da spec 005 (REQ-NEG-052, 25/11/2026) | Página do estabelecimento e vitrine tratam saúde de forma própria; termos de uso refletem as restrições |
+| **D48** | Estabelecimentos de saúde pagam **taxa fixa por agendamento**. Valores pendentes da `[PEN-08]`, **configurados no back-office, sem padrão no código**; sem configuração, a taxa não se aplica | Nova fonte de receita (5.2); afeta cobrança (019) e pagamentos (012) |
+
 ### 18.1 Pendências abertas
 
 | # | Pendência | Bloqueia |
@@ -710,7 +720,6 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 | **PEN-03** | O Gerente de filial vê faturamento e configura fidelidade da própria filial? | RBAC, telas 24 e 42 |
 | **PEN-04** | O colaborador pode atender em mais de uma filial do mesmo negócio? | Modelo de vínculo, motor de agenda |
 | **PEN-05** | Anotação de atendimento: existe na v1.0, quem acessa e por quanto tempo é retida? | LGPD, RBAC, tela de anotações |
-| **PEN-06** | Como tratar divulgação de preço e publicidade nas verticais de saúde | Página do estabelecimento, termos de uso |
 | **PEN-07** | Pacote de N sessões entra na v1.0? Saúde praticamente exige. (A venda para terceiros e as regras de reembolso ficaram na fase 2, `[D33]`) | Catálogo, fidelidade, financeiro |
 | **PEN-08** | Valores da assinatura, faixas por porte e política para o autônomo | Monetização, tela de planos |
 | **PEN-09** | A taxa por agendamento é retida no split ou cobrada na fatura? | Fluxo financeiro, conciliação |
@@ -740,7 +749,7 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 | **PEN-35** | Eliminação de tenant (*purge*): onde ficam os dados com guarda legal de cinco anos (pagamentos, notas fiscais)? Remoção em duas etapas com retenção, ou cada domínio move os próprios dados para um arquivo legal antes do *purge*? | Spec 002 (purge), 012, 017, `[C4]`, LGPD |
 | **PEN-34** | Direito de imagem: como registrar o consentimento de cliente ou colaborador que aparece na foto, e o que acontece quando ele revoga | `[D45]`, LGPD, jurídico |
 
-**Resolvida.** PEN-22: o protótipo cobre todas as telas da v1.0 (68), mais desktop e fase 2.
+**Resolvidas.** PEN-06 pela `[D47]` (30/11/2026). PEN-22: o protótipo cobre todas as telas da v1.0 (68), mais desktop e fase 2.
 
 ### 18.2 Conflitos entre decisões já tomadas
 
