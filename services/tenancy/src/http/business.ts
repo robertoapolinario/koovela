@@ -125,7 +125,15 @@ const branchInput = (i: z.output<typeof b.branch>): BranchInput => ({
 
 export async function businessRoutes(
   app: FastifyInstance,
-  opts: { readonly api: BusinessApi; readonly gatewayToken: () => string | undefined; readonly serviceToken?: () => string | undefined; readonly allowFakeEvents?: boolean; readonly maxUploadBytes?: number },
+  opts: {
+    readonly api: BusinessApi;
+    readonly gatewayToken: () => string | undefined;
+    readonly serviceToken?: () => string | undefined;
+    readonly allowFakeEvents?: boolean;
+    readonly maxUploadBytes?: number;
+    /** Flag de liberação da spec 005 (T068; REQ-FLG-012): sem ela, liberada (testes). */
+    readonly releaseOn?: (ctx: { readonly tenantId?: string | undefined }) => boolean;
+  },
 ): Promise<void> {
   problemHandler(app);
   await app.register(multipart, { limits: { fileSize: opts.maxUploadBytes ?? 6 * 1024 * 1024, files: 1, fields: 2 } });
@@ -133,8 +141,11 @@ export async function businessRoutes(
   const caller = (req: FastifyRequest) => tenantCaller(req, gw());
 
   // Onboarding (conta de equipe sem tenant: papel `staff_no_tenant`, REQ-IDN-083).
+  const released = (tenantId?: string) => opts.releaseOn?.({ tenantId }) ?? true;
   app.post('/v1/onboarding/clients', async (req, reply) => {
     const a = actorOf(req, gw(), ['staff']);
+    // Desligada: o onboarding self-service não existe para quem chama (404, sem revelar a flag).
+    if (!released()) throw new AppError('platform.not_found', 404);
     const idem = req.headers['idempotency-key'];
     if (typeof idem !== 'string') throw new AppError('platform.validation', 400, { errors: [{ pointer: '/headers/Idempotency-Key', code: 'required' }] });
     const i = parse(b.start, req.body, '/body');
@@ -246,7 +257,10 @@ export async function businessRoutes(
     return t;
   };
   app.get<{ Params: { slug: string }; Querystring: { branch?: string } }>('/v1/public/:slug', async (req, reply: FastifyReply) => {
-    const r = await opts.api.publicBusiness(publicTenant(req), req.params.slug, req.query.branch);
+    const tenant = publicTenant(req);
+    // Flag desligada para o tenant: a página ainda não existe para o público (mensagem neutra).
+    if (!released(tenant)) return reply.header('cache-control', 'public, s-maxage=60').header('x-robots-tag', 'noindex').send({ status: 'unavailable' });
+    const r = await opts.api.publicBusiness(tenant, req.params.slug, req.query.branch);
     if (r.kind === 'not_found') throw new AppError('platform.not_found', 404);
     if (r.kind === 'redirect_to_business') return reply.code(301).header('location', `/v1/public/${r.slug}`).header('cache-control', 'public, max-age=300').send();
     void reply.header('cache-control', 'public, s-maxage=60, stale-while-revalidate=300');

@@ -12,6 +12,7 @@ import { normalizeSlug, formatValid } from '../slugs/normalize.ts';
 import { suggestHolidays, validTimezone } from '../hours/hours.ts';
 import { accessibilityOf, parseAccessibility, type Accessibility } from './accessibility.ts';
 import { locateAddress, type AddressInput, type Geocoder } from './address.ts';
+import { recordCloneActivation } from '../metrics.ts';
 
 /**
  * Filiais (spec 005, T031/T032; REQ-NEG-020..023, 043, 051, 070): endereço e telefone cifrados,
@@ -225,6 +226,7 @@ export async function changeBranchState(deps: BranchDeps, c: Caller, branchId: s
       if (!others) await unpublishBusiness({ ...deps }, c, businessId, 'last_branch_closed', trx);
     }
   });
+  if (to === 'active' && b.state === 'draft' && b.cloned_from_branch_id) recordCloneActivation(Math.max(0, (Date.now() - new Date(b.created_at as unknown as Date).getTime()) / 1000));
   const biz = await loadBusiness(deps.tenant, businessId);
   if (to === 'closed' && biz.state === 'published' && b.slug) await deps.purge?.([`https://koovela.com/${biz.slug}/${b.slug}`]);
   return getBranch(deps, c, branchId);

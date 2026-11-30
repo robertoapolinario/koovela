@@ -11,6 +11,7 @@ import { effectiveDeposit, validateDeposit } from './health-deposit.ts';
 import { ensureReadiness, readinessOf } from './readiness.ts';
 import { assertBusinessTransition } from './states.ts';
 import { publicUrls, type Purger } from './purge.ts';
+import { recordActivation } from '../metrics.ts';
 
 /**
  * Negócio (spec 005; REQ-NEG-001..005, 015, 016, 041, 050, 052, 057, 070, 071): criado em rascunho
@@ -183,6 +184,10 @@ export async function publishBusiness(deps: BusinessDeps, c: Caller, businessId:
     await audit(trx, c, { action: 'business.publish', target: { type: 'business', id: businessId } });
     await publishEvent(trx, 'tenancy.business.published.v1', { business_id: businessId, slug: b.slug, vertical_code: b.vertical_code, price_display: b.price_display, state: 'published' }, c);
   });
+  if (!b.published_at) {
+    const profile = await deps.tenant.selectFrom('tenancy_client_profile').select('onboarding_path').executeTakeFirst();
+    recordActivation(profile?.onboarding_path ?? 'network', Math.max(0, (now.getTime() - new Date(b.created_at as unknown as Date).getTime()) / 1000));
+  }
   await deps.purge?.(publicUrls(b.slug));
   return view((await loadBusiness(deps.tenant, businessId)) as never);
 }

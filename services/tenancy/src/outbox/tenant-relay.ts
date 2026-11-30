@@ -4,6 +4,7 @@ import { binToUuid } from '@koovela/platform-tenancy';
 import type { TenancyDb } from '../db.ts';
 import { DOMAIN } from '../domain.ts';
 import { sharedSpaces, type Spaces } from '../tenant-db.ts';
+import { recordRelayed } from '../metrics.ts';
 
 /**
  * Relay do outbox do `tenancy` em cada schema de tenant (spec 005, T074; research R14; CONST IX):
@@ -31,6 +32,7 @@ export function tenantOutboxRelay(opts: { readonly batchTenants?: number; readon
       if (n) opts.onLag?.(id, n);
       total += n;
     }
+    if (total) recordRelayed(total);
     return total;
   };
 }

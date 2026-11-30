@@ -1330,6 +1330,9 @@ importers:
       '@koovela/platform-errors':
         specifier: workspace:*
         version: link:../../packages/platform/errors
+      '@koovela/platform-flags':
+        specifier: workspace:*
+        version: link:../../packages/platform/flags
       '@koovela/platform-geo':
         specifier: workspace:*
         version: link:../../packages/platform/geo

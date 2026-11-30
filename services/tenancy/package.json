@@ -22,6 +22,7 @@
     "@koovela/platform-config": "workspace:*",
     "@koovela/platform-crypto": "workspace:*",
     "@koovela/platform-errors": "workspace:*",
+    "@koovela/platform-flags": "workspace:*",
     "@koovela/platform-geo": "workspace:*",
     "@koovela/platform-media": "workspace:*",
     "@koovela/platform-otel": "workspace:*",

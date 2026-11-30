@@ -15,6 +15,7 @@ import { businessRoutes } from './http/business.ts';
 import { businessApi, type ApiDeps } from './business-api.ts';
 import { cryptoFor } from './crypto.ts';
 import { sharedSpaces } from './tenant-db.ts';
+import { releaseFromSnapshot } from './release-flag.ts';
 
 export interface TenancyPluginOptions {
   /** Conexão do `tenancy` em `koovela_platform` (DomainModule.database). */
@@ -29,6 +30,8 @@ export interface TenancyPluginOptions {
   readonly gauges?: false | { readonly environment: string; readonly schemaLimit: number };
   /** Spec 005: espaços e dependências da API de negócio (os testes injetam). Padrão: da configuração. */
   readonly business?: Partial<ApiDeps> | undefined;
+  /** Flag de liberação da 005 (padrão: snapshot das flags no Redis, como na borda). */
+  readonly releaseOn?: (ctx: { readonly tenantId?: string | undefined }) => boolean;
 }
 
 /**
@@ -70,6 +73,7 @@ export const tenancyPlugin = fp(
       gatewayToken: () => opts.gatewayToken ?? loadKeys(['GATEWAY_SERVICE_TOKEN']).GATEWAY_SERVICE_TOKEN,
       serviceToken: () => opts.serviceToken ?? cfg?.TENANCY_SERVICE_TOKEN,
       allowFakeEvents: opts.allowFaultInjection ?? ['local', 'test'].includes(String(cfg?.KOOVELA_ENV)),
+      releaseOn: opts.releaseOn ?? releaseFromSnapshot(),
     });
   },
   { name: 'koovela-tenancy', fastify: '5.x' },

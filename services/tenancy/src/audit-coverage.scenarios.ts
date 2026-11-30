@@ -73,16 +73,16 @@ export const auditCoverage: AuditCoverage<Harness> = {
     },
     // Spec 005 (REQ-NEG-071): publicar, despublicar, encerrar filial, dados cadastrais, termos, troca de slug e faixa do sinal.
     async 'business.publish'(h) {
-      await h.publishedBusiness(`Publica ${newId().slice(0, 8)}`);
+      await h.publishedBusiness(`Publica ${newId().slice(-8)}`);
     },
     async 'business.unpublish'(h) {
-      const b = await h.publishedBusiness(`Despublica ${newId().slice(0, 8)}`);
+      const b = await h.publishedBusiness(`Despublica ${newId().slice(-8)}`);
       await unpublishBusiness({ platform: h.env.db, tenant: h.env.spaces.tenant(h.tenant) }, ownerOf(h.tenant), b.businessId);
     },
     async 'branch.change_state'(h) {
       const deps = { platform: h.env.db, tenant: h.env.spaces.tenant(h.tenant), crypto: h.env.crypto, geocoder: h.env.geocoder };
       const owner = ownerOf(h.tenant);
-      const b = await createBusiness(deps, owner, { name: `Filial ${newId().slice(0, 8)}`, verticalCode: 'nails' });
+      const b = await createBusiness(deps, owner, { name: `Filial ${newId().slice(-8)}`, verticalCode: 'nails' });
       const br = await createBranch(deps, owner, { businessId: b.business_id, name: 'Centro' });
       await changeBranchState(deps, owner, br.branch_id, 'active');
     },
@@ -90,12 +90,12 @@ export const auditCoverage: AuditCoverage<Harness> = {
       await upsertProfile({ tenant: h.env.spaces.tenant(h.tenant), crypto: h.env.crypto }, ownerOf(h.tenant), { personType: 'company', document: '11222333000181', legalName: 'Studio Bela LTDA' });
     },
     async 'tenant.terms.accept'(h) {
-      const version = newId().slice(0, 8);
+      const version = newId().slice(-8);
       await publishTermsDocument(h.env.db, { documentType: 'terms', version, url: 'https://koovela.com/termos', sha256: 'f'.repeat(64), effectiveAt: new Date(Date.now() - 1000) });
       await acceptTerms({ platform: h.env.db, tenant: h.env.spaces.tenant(h.tenant), crypto: h.env.crypto }, ownerOf(h.tenant), { documentType: 'terms', version, sha256: 'f'.repeat(64) });
     },
     async 'slug.change_by_support'(h) {
-      const b = await h.publishedBusiness(`Troca ${newId().slice(0, 8)}`);
+      const b = await h.publishedBusiness(`Troca ${newId().slice(-8)}`);
       await supportChangeSlug({ spaces: h.env.spaces }, { accountId: newId(), profile: 'support', ip: '10.0.0.9', requestId: newId(), correlationId: newId() }, { oldSlug: b.slug, newSlug: `${b.slug}-novo`, justification: 'Pedido do Proprietário pelo chamado' });
     },
     async 'tenancy_setting.health_deposit_range.update'(h) {

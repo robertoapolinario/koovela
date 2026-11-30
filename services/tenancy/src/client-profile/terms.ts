@@ -73,7 +73,7 @@ export async function acceptTerms(
         accepted_at: now,
       })
       .execute();
-    await audit(trx, c, { action: 'tenant.terms.accept', target: { type: 'terms_document', id: `${input.documentType}:${doc.version}` }, details: { document_sha256: doc.sha256 } });
+    await audit(trx, c, { action: 'tenant.terms.accept', target: { type: 'terms_document', id: `${input.documentType}:${doc.version}` } });
     await publishEvent(trx, 'tenancy.terms.accepted.v1', { document_type: input.documentType, version: doc.version, person_id: c.accountId }, c);
   });
   const pending = await termsPending(deps.platform, deps.tenant, now);

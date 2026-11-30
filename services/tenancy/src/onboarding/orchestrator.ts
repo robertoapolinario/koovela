@@ -14,6 +14,7 @@ import { requestProvisioning } from '../provisioning/provision.ts';
 import { normalizeSlug } from '../slugs/normalize.ts';
 import { reserveSlug } from '../slugs/registry.ts';
 import { parseAcquisition } from './acquisition.ts';
+import { recordOnboardingStep } from '../metrics.ts';
 import type { OwnerGranter } from './owner.ts';
 import { initialSteps, readProgress, saveProgress, type Step, type StepState } from './progress.ts';
 
@@ -103,6 +104,7 @@ export async function startOnboarding(deps: OnboardingDeps, actor: { readonly ac
     throw e;
   }
   await requestProvisioning(platform, { tenantId, idempotencyKey: `onboarding:${actor.accountId}:${idempotencyKey}`, synthetic: false, actor: { type: 'service', id: 'onboarding' }, correlationId: actor.correlationId });
+  recordOnboardingStep('account', input.path);
   return progressFor(deps, actor.accountId, tenantId);
 }
 
@@ -163,6 +165,7 @@ export async function completeOnboarding(deps: OnboardingDeps, tenantId: string,
       c,
     );
   });
+  recordOnboardingStep('business', o.path);
   await platform.updateTable('tenancy_onboarding').set({ state: 'completed', completed_at: now, solo_location: null, ...(background ? { background_notified_at: now } : {}) }).where('tenant_id', '=', uuidToBin(tenantId)).execute();
   return 'completed';
 }

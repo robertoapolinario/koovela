@@ -65,3 +65,40 @@ export function registerRegistryGauges(source: RegistryGaugeSource): void {
     [tenants, heartbeat, last, schemas, limit],
   );
 }
+
+/**
+ * Métricas da spec 005 (T069; DF 3.4.4 e 3.2.11), sem rótulo por tenant:
+ *   - `tenancy_onboarding_steps_total{step, path}`: funil do onboarding;
+ *   - `tenancy_business_activation_seconds{path}`: do onboarding até a publicação (meta do autônomo: mediana ≤ 15 min);
+ *   - `tenancy_branch_clone_activation_seconds`: da clonagem até a ativação da filial (meta: ≤ 10 min);
+ *   - `tenancy_page_visits_total{source}`: visitas à página pública por origem;
+ *   - `tenancy_tenant_outbox_published_total`: eventos publicados pelo relay dos schemas de tenant.
+ */
+let steps: Counter | undefined;
+let activation: Histogram | undefined;
+let cloneActivation: Histogram | undefined;
+let visits: Counter | undefined;
+let relayed: Counter | undefined;
+const m = () => metrics.getMeter('koovela-tenancy');
+const MINUTES = [60, 180, 300, 600, 900, 1800, 3600, 7200, 86_400];
+
+export function recordOnboardingStep(step: string, path: 'solo' | 'network'): void {
+  steps ??= m().createCounter('tenancy.onboarding.steps', { description: 'Passos do onboarding concluídos (funil)' });
+  steps.add(1, { step, path });
+}
+export function recordActivation(path: 'solo' | 'network', seconds: number): void {
+  activation ??= m().createHistogram('tenancy.business.activation', { unit: 's', description: 'Do onboarding à publicação do negócio', advice: { explicitBucketBoundaries: MINUTES } });
+  activation.record(seconds, { path });
+}
+export function recordCloneActivation(seconds: number): void {
+  cloneActivation ??= m().createHistogram('tenancy.branch.clone_activation', { unit: 's', description: 'Da clonagem à ativação da filial', advice: { explicitBucketBoundaries: MINUTES } });
+  cloneActivation.record(seconds);
+}
+export function recordVisit(source: string): void {
+  visits ??= m().createCounter('tenancy.page.visits', { description: 'Visitas à página pública por origem' });
+  visits.add(1, { source });
+}
+export function recordRelayed(n: number): void {
+  relayed ??= m().createCounter('tenancy.tenant_outbox.published', { description: 'Eventos publicados pelo relay dos schemas de tenant' });
+  relayed.add(n);
+}

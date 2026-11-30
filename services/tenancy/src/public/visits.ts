@@ -3,6 +3,7 @@ import { AppError } from '@koovela/platform-errors';
 import { uuidToBin, binToUuid, runWithTenant, redisKey } from '@koovela/platform-tenancy';
 import type { TenantSchemaDb } from '../db.ts';
 import type { Spaces } from '../tenant-db.ts';
+import { recordVisit } from '../metrics.ts';
 
 /**
  * Visitas à página pública (spec 005, T050; research R10; REQ-NEG-045, SC-006): cada abertura conta no
@@ -29,6 +30,7 @@ export async function countVisit(counter: Counter, tenantId: string, input: { re
   const key = runWithTenant(tenantId, () => redisKey('visits', input.businessId, input.branchId ?? ZERO, input.source, day));
   await counter.incr(key);
   await counter.expire(key, 3 * 86_400);
+  recordVisit(input.source);
 }
 
 /** Job horário `page-visits-flush`: soma no dia e apaga o contador (GETDEL; nada se perde entre os dois). */
