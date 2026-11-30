@@ -13,7 +13,7 @@ import type { PublicResult } from '../public/business.ts';
 import type { Source } from '../public/visits.ts';
 import type { SupportActor } from '../slugs/support-change.ts';
 import { actorOf, clientIp, tenantCaller, trace } from './caller.ts';
-import { problemHandler, validationError } from './problem.ts';
+import { problemHandler, requireBearer, validationError } from './problem.ts';
 
 /**
  * Rotas da spec 005 (T026/T033/T041/T057/T064; contracts/business.openapi.yaml): onboarding, slug,
@@ -29,6 +29,7 @@ export interface BusinessApi {
   upsertProfile(c: Caller, input: ProfileInput): Promise<Any>;
   lookupCnpj(cnpj: string): Promise<Any | null>;
   terms(c: Caller): Promise<Any[]>;
+  termsPending(tenantId: string): Promise<boolean>;
   acceptTerms(c: Caller, input: { documentType: DocType; version: string; sha256: string }): Promise<Any>;
   listBusinesses(c: Caller): Promise<Any[]>;
   createBusiness(c: Caller, input: { name: string; verticalCode: string; slug?: string | undefined }): Promise<Any>;
@@ -52,6 +53,8 @@ export interface BusinessApi {
   depositRange(): Promise<Any | null>;
   setDepositRange(admin: { accountId: string; profile: 'sre'; ip: string; requestId: string; correlationId: string }, input: { minCents: bigint; maxCents: bigint; justification: string }): Promise<Any>;
   supportChangeSlug(actor: SupportActor, input: { oldSlug: string; newSlug: string; justification: string; blockOld?: boolean }): Promise<Any>;
+  publishTerms(input: { documentType: DocType; version: string; url: string; sha256: string; effectiveAt?: Date | undefined }): Promise<void>;
+  fakeEvent(input: { tenantId: string; eventType: string; data: Record<string, unknown> }): Promise<{ event_id: string }>;
 }
 
 const uuid = z.uuid();
@@ -120,7 +123,10 @@ const branchInput = (i: z.output<typeof b.branch>): BranchInput => ({
   accessibility: i.accessibility,
 });
 
-export async function businessRoutes(app: FastifyInstance, opts: { readonly api: BusinessApi; readonly gatewayToken: () => string | undefined; readonly maxUploadBytes?: number }): Promise<void> {
+export async function businessRoutes(
+  app: FastifyInstance,
+  opts: { readonly api: BusinessApi; readonly gatewayToken: () => string | undefined; readonly serviceToken?: () => string | undefined; readonly allowFakeEvents?: boolean; readonly maxUploadBytes?: number },
+): Promise<void> {
   problemHandler(app);
   await app.register(multipart, { limits: { fileSize: opts.maxUploadBytes ?? 6 * 1024 * 1024, files: 1, fields: 2 } });
   const gw = () => opts.gatewayToken();
@@ -252,6 +258,27 @@ export async function businessRoutes(app: FastifyInstance, opts: { readonly api:
     const i = parse(b.visit, req.body ?? undefined, '/body');
     await opts.api.recordVisit(publicTenant(req), req.params.slug, i?.branch, i?.src ?? 'direct');
     return reply.status(204).header('cache-control', 'no-store').send();
+  });
+
+  // Portão dos termos do gateway (T063): só com a credencial do gateway e o tenant decidido por ela.
+  app.get('/v1/internal/tenancy/terms-status', async (req) => {
+    const t = trustedTenant(req.headers, gw());
+    if (!t) throw new AppError('platform.unauthorized', 401);
+    return { pending: await opts.api.termsPending(t) };
+  });
+
+  // CLI do SRE (credencial de serviço): versão nova dos termos (T016) e eventos simulados de 006/007 (T027, só local/teste).
+  app.post('/v1/internal/tenancy/terms-documents', async (req, reply) => {
+    requireBearer(req, opts.serviceToken?.());
+    const i = parse(z.strictObject({ document_type: z.enum(['terms', 'privacy']), version: z.string().min(1).max(16), url: z.url(), sha256: z.string().regex(/^[a-f0-9]{64}$/), effective_at: z.iso.datetime().optional() }), req.body, '/body');
+    await opts.api.publishTerms({ documentType: i.document_type, version: i.version, url: i.url, sha256: i.sha256, effectiveAt: i.effective_at ? new Date(i.effective_at) : undefined });
+    return reply.status(201).send({ document_type: i.document_type, version: i.version });
+  });
+  app.post('/v1/internal/tenancy/fake-events', async (req, reply) => {
+    requireBearer(req, opts.serviceToken?.());
+    if (!opts.allowFakeEvents) throw new AppError('platform.not_found', 404);
+    const i = parse(z.strictObject({ tenant_id: uuid, event_type: z.enum(['catalog.service.published.v1', 'workforce.professional.availability_set.v1']), data: z.record(z.string(), z.unknown()) }), req.body, '/body');
+    return reply.status(202).send(await opts.api.fakeEvent({ tenantId: i.tenant_id, eventType: i.event_type, data: i.data }));
   });
 
   // Back-office mínimo: faixa do sinal de saúde (SRE) e troca de slug (Suporte e SRE).

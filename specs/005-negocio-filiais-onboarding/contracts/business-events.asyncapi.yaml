@@ -49,6 +49,10 @@ components:
               business_id: { type: string, format: uuid }
               branch_id: { type: [string, 'null'], format: uuid }
               vertical_code: { type: string }
+              owner_account_id: { type: string, format: uuid, description: 'Conta de equipe da Proprietária (sem PII)' }
+              acquisition_channel: { type: string, enum: [organic, qr_link, partner, sales, paid_ads, other] }
+              acquisition_ref: { type: [string, 'null'] }
+              notify_owner_by_email: { type: boolean, description: 'Onboarding seguiu em segundo plano (mais de 2 min): o identity avisa por e-mail' }
     BusinessChanged:
       name: tenancy.business.changed
       summary: event_type ∈ tenancy.business.{published,unpublished,updated}.v1

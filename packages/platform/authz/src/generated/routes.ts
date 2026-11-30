@@ -218,6 +218,21 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/internal/tenancy/terms-status",
+    "action": "internal.tenancy.terms_status"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/tenancy/terms-documents",
+    "action": "internal.tenancy.terms_publish"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/tenancy/fake-events",
+    "action": "internal.tenancy.fake_event"
+  },
+  {
+    "method": "GET",
     "path": "/v1/admin/settings/health-deposit-range",
     "action": "tenancy_setting.health_deposit_range.read"
   },

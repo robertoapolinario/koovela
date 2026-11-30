@@ -82,7 +82,7 @@ export async function acceptTerms(
 }
 
 /** `pnpm koovela terms publish --version` (T016): nova versão em vigor (o painel pede o aceite). */
-export async function publishTermsDocument(platform: Kysely<TenancyDb>, input: { readonly documentType: DocType; readonly version: string; readonly url: string; readonly sha256: string; readonly effectiveAt?: Date }): Promise<void> {
+export async function publishTermsDocument(platform: Kysely<TenancyDb>, input: { readonly documentType: DocType; readonly version: string; readonly url: string; readonly sha256: string; readonly effectiveAt?: Date | undefined }): Promise<void> {
   if (!/^[a-f0-9]{64}$/.test(input.sha256)) throw new AppError('tenancy.terms_hash_mismatch', 422);
   await platform
     .insertInto('tenancy_terms_document')

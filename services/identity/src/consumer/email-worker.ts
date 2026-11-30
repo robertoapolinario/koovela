@@ -15,7 +15,7 @@ export const EMAIL_NOTICE_EVENT = 'identity.email.notice_requested.v1';
 export const EMAIL_DETAILS_AAD = 'identity.email.details';
 export const emailSendTopology: Topology = { exchange: EMAIL_EXCHANGE, queue: 'identity.email.send', bindings: [EMAIL_SEND_EVENT, EMAIL_NOTICE_EVENT], dlq: 'identity.email.send.dlq' };
 
-export type NoticeTemplate = 'lockout' | 'invitation' | 'admin_activation' | 'support_opened' | 'staff_signup' | 'staff_signup_existing';
+export type NoticeTemplate = 'lockout' | 'invitation' | 'admin_activation' | 'support_opened' | 'staff_signup' | 'staff_signup_existing' | 'onboarding_ready';
 
 export interface EmailWorkerDeps {
   readonly crypto: (db: Kysely<IdentityDb>) => Promise<IdentityCrypto>;
@@ -72,6 +72,12 @@ function compose(template: NoticeTemplate, link: string | undefined, details?: s
       text: `Recebemos um pedido para criar uma conta de equipe na Koovela com este e-mail. Para confirmar e continuar o cadastro do seu negócio, abra o link abaixo (vale por 7 dias e uma única vez):\n\n${link ?? ''}\n\nSe não foi você, ignore esta mensagem: sem a confirmação, nenhuma conta é criada.`,
     };
   }
+  if (template === 'onboarding_ready') {
+    return {
+      subject: 'Sua conta na Koovela está pronta',
+      text: `Terminamos de preparar a sua conta. Entre no painel para continuar a configuração do seu negócio:\n\n${link ?? ''}\n\nSe não foi você que pediu, fale com o suporte.`,
+    };
+  }
   if (template === 'staff_signup_existing') {
     return {
       subject: 'Você já tem uma conta na Koovela',
@@ -100,11 +106,11 @@ export function emailSendConsumer(deps: EmailWorkerDeps) {
       const to = crypto.open(EMAIL_TO_AAD, d.to_ciphertext);
       const token = typeof d.token_ciphertext === 'string' ? crypto.open(EMAIL_TOKEN_AAD, d.token_ciphertext) : undefined;
       if (env.event_type === EMAIL_NOTICE_EVENT) {
-        if (!['lockout', 'invitation', 'admin_activation', 'support_opened', 'staff_signup', 'staff_signup_existing'].includes(String(d.template))) return 'ignored';
+        if (!['lockout', 'invitation', 'admin_activation', 'support_opened', 'staff_signup', 'staff_signup_existing', 'onboarding_ready'].includes(String(d.template))) return 'ignored';
         const details = typeof d.details_ciphertext === 'string' ? crypto.open(EMAIL_DETAILS_AAD, d.details_ciphertext) : undefined;
         const links = deps.links();
         const link =
-          d.template === 'staff_signup_existing'
+          d.template === 'staff_signup_existing' || d.template === 'onboarding_ready'
             ? `${links.staff.replace(/\/$/, '')}/entrar`
             : !token
               ? undefined

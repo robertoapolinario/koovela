@@ -71,6 +71,9 @@ const api: BusinessApi = {
   getProfile: async () => ({ person_type: 'company', document_masked: '11.222.333/0001-81', legal_name: 'X', trade_name: null, fiscal_address: null, onboarding_path: 'network' }),
   upsertProfile: async (_c, i) => (log('profile', i), { person_type: i.personType }),
   lookupCnpj: async (c) => (c.startsWith('0') ? null : { cnpj: c, legal_name: 'Studio Bela LTDA', trade_name: 'Studio Bela', address: null }),
+  termsPending: async (t) => t === T,
+  publishTerms: async (i) => void log('publishTerms', i),
+  fakeEvent: async () => ({ event_id: newId() }),
   terms: async () => [{ document_type: 'terms', version: '2', url: 'https://koovela.com/termos/2', sha256: 'a'.repeat(64), accepted: false }],
   acceptTerms: async () => ({ acceptance_id: newId(), accepted_at: '2026-11-30T12:00:00.000Z' }),
   listBusinesses: async () => [{ business_id: BZ, name: 'Clínica Sorriso', state: 'draft' }],
@@ -111,7 +114,7 @@ const api: BusinessApi = {
 
 async function build() {
   const app = Fastify({ genReqId: () => newId() });
-  await app.register(businessRoutes, { api, gatewayToken: () => GW });
+  await app.register(businessRoutes, { api, gatewayToken: () => GW, serviceToken: () => 's'.repeat(40), allowFakeEvents: false });
   return app;
 }
 
@@ -207,5 +210,13 @@ describe('contrato da spec 005', () => {
     expect((await app.inject({ url: '/v1/tenant/cnpj-lookup/01222333000181', headers: staff() })).statusCode).toBe(404);
     expect((await app.inject({ url: '/v1/tenant/terms', headers: staff() })).json().items[0]).toMatchObject({ accepted: false });
     expect((await app.inject({ method: 'POST', url: '/v1/tenant/terms', headers: staff(), payload: { document_type: 'terms', version: '2', document_sha256: 'a'.repeat(64) } })).statusCode).toBe(201);
+    // T063: rota interna do portão, só com a credencial do gateway.
+    expect((await app.inject({ url: '/v1/internal/tenancy/terms-status', headers: publicHeaders })).json()).toEqual({ pending: true });
+    expect((await app.inject({ url: '/v1/internal/tenancy/terms-status' })).statusCode).toBe(401);
+    // CLI (T016/T027): credencial de serviço; eventos simulados desligados fora de local e teste.
+    const bearer = { authorization: `Bearer ${'s'.repeat(40)}` };
+    expect((await app.inject({ method: 'POST', url: '/v1/internal/tenancy/terms-documents', payload: { document_type: 'terms', version: '3', url: 'https://koovela.com/termos/3', sha256: 'a'.repeat(64) } })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/v1/internal/tenancy/terms-documents', headers: bearer, payload: { document_type: 'terms', version: '3', url: 'https://koovela.com/termos/3', sha256: 'a'.repeat(64) } })).statusCode).toBe(201);
+    expect((await app.inject({ method: 'POST', url: '/v1/internal/tenancy/fake-events', headers: bearer, payload: { tenant_id: T, event_type: 'catalog.service.published.v1', data: {} } })).statusCode).toBe(404);
   });
 });

@@ -193,6 +193,9 @@ actions:
   public.business.read: { spec: '005', scope: public, description: 'Página pública do estabelecimento', cells: {} }
   tenant.client_profile.update: { spec: '005', scope: network, audit_category: tenant_admin, description: 'Dados cadastrais do Cliente (REQ-NEG-060/070)', cells: { owner: allow } }
   tenant.client_profile.read: { spec: '005', scope: network, description: 'Ler os dados cadastrais (documento mascarado)', cells: { owner: allow } }
+  internal.tenancy.terms_status: { spec: '005', scope: internal, description: 'Portão dos termos do gateway (T063)', cells: {} }
+  internal.tenancy.terms_publish: { spec: '005', scope: internal, description: 'Versão nova dos termos (CLI do SRE)', cells: {} }
+  internal.tenancy.fake_event: { spec: '005', scope: internal, description: 'Eventos simulados de 006 e 007 (só local e teste)', cells: {} }
   public.business.visit: { spec: '005', scope: public, description: 'Contagem de visitas da página pública', cells: {} }
   tenant.cnpj.lookup: { spec: '005', scope: network, description: 'Consulta pública de CNPJ para preencher o cadastro', cells: { owner: allow } }
   tenant.terms.read: { spec: '005', scope: network, description: 'Termos vigentes e se já foram aceitos', cells: { professional: allow, receptionist: allow, manager: allow, owner: allow } }

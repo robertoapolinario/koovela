@@ -14,7 +14,8 @@ import { changeBranchState, cloneBranch, createBranch, getBranch, listBranches, 
 import { nominatimGeocoder, type Geocoder } from './branches/address.ts';
 import { lookupCnpj } from './client-profile/cnpj.ts';
 import { getProfile, upsertProfile } from './client-profile/profile.ts';
-import { acceptTerms, currentTerms } from './client-profile/terms.ts';
+import { acceptTerms, currentTerms, publishTermsDocument, termsPending } from './client-profile/terms.ts';
+import { createEnvelope, enqueue, newId } from '@koovela/platform-outbox';
 import { getHolidaySuggestions, getOpeningHours, setOpeningHours, type OutsideCounter } from './hours/hours.ts';
 import { progressFor, startOnboarding } from './onboarding/orchestrator.ts';
 import { identityOwnerGranter, type OwnerGranter } from './onboarding/owner.ts';
@@ -24,7 +25,7 @@ import { countVisit, pageVisits, redisCounter, type Counter } from './public/vis
 import { checkSlug } from './slugs/registry.ts';
 import { supportChangeSlug } from './slugs/support-change.ts';
 import { sharedRedis } from './redis.ts';
-import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
+import { binToUuid, redisKey, runWithTenant, uuidToBin } from '@koovela/platform-tenancy';
 
 /**
  * Implementação da API da spec 005 sobre o domínio, com as dependências reais (geocodificação, mídia,
@@ -43,7 +44,13 @@ export interface ApiDeps {
   readonly env?: string;
   readonly cdnBaseUrl?: string;
   readonly maxBytes?: number;
+  readonly dropTermsCache?: (tenantId: string) => Promise<unknown>;
 }
+
+const dropTermsCache = async (tenantId: string) => {
+  const r = await sharedRedis();
+  return runWithTenant(tenantId, () => r.del(redisKey('terms')).catch(() => 0));
+};
 
 type Cfg = Record<string, string | number | boolean | undefined>;
 let cfg: Cfg | undefined;
@@ -86,8 +93,14 @@ export function businessApi(d: ApiDeps): BusinessApi {
       const r = await (d.lookupCnpj ?? ((x: string) => lookupCnpj(x, { baseUrl: String(c().BRASILAPI_BASE_URL) })))(cnpj);
       return r ? { ...r } : null;
     },
+    termsPending: (tenantId) => termsPending(d.spaces.platform, tenantOf(tenantId)),
     terms: async (k) => (await currentTerms(d.spaces.platform, tenantOf(k.tenantId))).map((x) => ({ ...x })),
-    acceptTerms: async (k, i) => ({ ...(await acceptTerms({ platform: d.spaces.platform, tenant: tenantOf(k.tenantId), crypto: await d.crypto() }, k, i)) }),
+    acceptTerms: async (k, i) => {
+      const r = await acceptTerms({ platform: d.spaces.platform, tenant: tenantOf(k.tenantId), crypto: await d.crypto() }, k, i);
+      // O gateway relê o estado dos termos no próximo acesso (cache `t:{tenant}:terms`).
+      await (d.dropTermsCache ?? dropTermsCache)(k.tenantId);
+      return { ...r };
+    },
     listBusinesses: async (k) => (await listBusinesses(tenantOf(k.tenantId))).map((x) => ({ ...x })),
     createBusiness: async (k, i) => ({ ...(await createBusiness(bdeps(k.tenantId), k, i)) }),
     updateBusiness: async (k, id, p) => ({ ...(await updateBusiness(bdeps(k.tenantId), k, id, p)) }),
@@ -139,6 +152,12 @@ export function businessApi(d: ApiDeps): BusinessApi {
       return r ? { ...r } : null;
     },
     setDepositRange: async (admin, i) => ({ ...(await setDepositRange(d.spaces.platform, admin, i)) }),
+    publishTerms: (i) => publishTermsDocument(d.spaces.platform, i),
+    async fakeEvent(i) {
+      const env = createEnvelope({ event_type: i.eventType, data: i.data, correlation_id: newId(), actor: { type: 'system', id: 'koovela-cli' }, tenant_id: i.tenantId });
+      await enqueue(tenantOf(i.tenantId) as never, 'tenancy', i.eventType.startsWith('catalog.') ? 'catalog.events' : 'workforce.events', env);
+      return { event_id: env.event_id };
+    },
     supportChangeSlug: async (actor, i) => ({ ...(await supportChangeSlug({ spaces: d.spaces, purge }, actor, i)) }),
   };
 }

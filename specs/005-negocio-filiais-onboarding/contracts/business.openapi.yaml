@@ -357,6 +357,31 @@ paths:
                         branch_id: { type: [string, 'null'], format: uuid }
                         source: { type: string, enum: [link, qr, direct] }
                         visits: { type: integer, minimum: 0 }
+  /v1/internal/tenancy/terms-status:
+    get:
+      operationId: getTermsStatus
+      x-koovela-action: internal.tenancy.terms_status
+      summary: 'Portão dos termos do gateway (T063): há versão em vigor sem aceite? Só com a credencial do gateway'
+      responses:
+        '200':
+          description: Estado dos termos do tenant
+          content:
+            application/json:
+              schema: { type: object, required: [pending], properties: { pending: { type: boolean } } }
+  /v1/internal/tenancy/terms-documents:
+    post:
+      operationId: publishTermsDocument
+      x-koovela-action: internal.tenancy.terms_publish
+      summary: 'Versão nova dos termos ou da política (pnpm koovela terms publish; T016). Credencial de serviço'
+      responses:
+        '201': { description: 'Publicada; o painel pede o aceite a partir da vigência' }
+  /v1/internal/tenancy/fake-events:
+    post:
+      operationId: publishFakeEvent
+      x-koovela-action: internal.tenancy.fake_event
+      summary: 'Só local e teste (T027): simula catalog.service.published.v1 e workforce.professional.availability_set.v1 até as specs 006 e 007'
+      responses:
+        '202': { description: 'Evento enfileirado' }
   /v1/admin/settings/health-deposit-range:
     get:
       operationId: getHealthDepositRange

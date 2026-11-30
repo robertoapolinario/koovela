@@ -661,6 +661,24 @@ export const matrix: Matrix = {
         "owner": "allow"
       }
     },
+    "internal.tenancy.terms_status": {
+      "spec": "005",
+      "scope": "internal",
+      "description": "Portão dos termos do gateway (T063)",
+      "cells": {}
+    },
+    "internal.tenancy.terms_publish": {
+      "spec": "005",
+      "scope": "internal",
+      "description": "Versão nova dos termos (CLI do SRE)",
+      "cells": {}
+    },
+    "internal.tenancy.fake_event": {
+      "spec": "005",
+      "scope": "internal",
+      "description": "Eventos simulados de 006 e 007 (só local e teste)",
+      "cells": {}
+    },
     "public.business.visit": {
       "spec": "005",
       "scope": "public",
@@ -1032,6 +1050,9 @@ export type ActionId =
   | 'public.business.read'
   | 'tenant.client_profile.update'
   | 'tenant.client_profile.read'
+  | 'internal.tenancy.terms_status'
+  | 'internal.tenancy.terms_publish'
+  | 'internal.tenancy.fake_event'
   | 'public.business.visit'
   | 'tenant.cnpj.lookup'
   | 'tenant.terms.read'

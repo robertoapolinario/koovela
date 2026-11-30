@@ -19,6 +19,8 @@ export interface CoreProxyOptions {
   readonly gatewayToken?: string | undefined;
   /** Autorização pela matriz antes de repassar (T043). */
   readonly authorize?: Authorize;
+  /** Termos novos sem aceite bloqueiam o painel (spec 005, T063). */
+  readonly termsGate?: (req: FastifyRequest) => Promise<void>;
   /** Testes: o `fetch` até o core. */
   readonly fetch?: typeof fetch;
 }
@@ -35,6 +37,7 @@ export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
   if (!app.hasContentTypeParser('multipart/form-data')) app.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: MULTIPART_LIMIT }, (_req, body, done) => done(null, body));
   const handler = async (req: FastifyRequest, reply: FastifyReply) => {
     if (opts.authorize) await opts.authorize(req);
+    if (opts.termsGate) await opts.termsGate(req);
     const headers: Record<string, string> = { [CLIENT_IP_HEADER]: String(req.headers['cf-connecting-ip'] ?? req.ip), 'x-request-id': req.id };
     const ctx = currentContext();
     if (ctx?.correlation_id) headers[CORRELATION_HEADER] = ctx.correlation_id;

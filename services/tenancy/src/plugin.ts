@@ -68,6 +68,8 @@ export const tenancyPlugin = fp(
     await app.register(businessRoutes, {
       api: businessApi({ crypto: () => cryptoFor(spaces.platform), ...opts.business, spaces }),
       gatewayToken: () => opts.gatewayToken ?? loadKeys(['GATEWAY_SERVICE_TOKEN']).GATEWAY_SERVICE_TOKEN,
+      serviceToken: () => opts.serviceToken ?? cfg?.TENANCY_SERVICE_TOKEN,
+      allowFakeEvents: opts.allowFaultInjection ?? ['local', 'test'].includes(String(cfg?.KOOVELA_ENV)),
     });
   },
   { name: 'koovela-tenancy', fastify: '5.x' },
