@@ -27,7 +27,8 @@ beforeAll(async () => {
     async seedBusiness() {
       const tenant = currentTenant() as string;
       const deps = { platform: env.spaces.platform, tenant: env.spaces.tenant(tenant), crypto: env.crypto, geocoder: env.geocoder };
-      const b = await createBusiness(deps, ownerOf(tenant), { name: `Isolado ${newId().slice(-8)}`, verticalCode: 'nails' });
+      const tag = newId().slice(-8).replace(/\d/g, (d) => String.fromCharCode(103 + Number(d)));
+      const b = await createBusiness(deps, ownerOf(tenant), { name: `Isolado ${tag}`, verticalCode: 'nails' });
       const br = await createBranch(deps, ownerOf(tenant), { businessId: b.business_id, name: 'Centro' });
       return { businessId: b.business_id, branchId: br.branch_id };
     },

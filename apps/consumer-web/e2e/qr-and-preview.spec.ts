@@ -17,6 +17,7 @@ test('QR conta como qr, link como link, sem origem como direto; cookie só com a
   await page.goto('http://koovela.localhost:4170/salao-agata?src=qr');
   await expect.poll(() => visits.length).toBe(1);
   await page.goto('http://koovela.localhost:4170/salao-agata/centro?src=link');
+  await expect.poll(() => visits.length).toBe(2);
   await page.goto('http://koovela.localhost:4170/salao-agata');
   await expect.poll(() => visits.length).toBe(3);
   expect(visits).toEqual([{ src: 'qr' }, { src: 'link', branch: 'centro' }, { src: 'direct' }]);

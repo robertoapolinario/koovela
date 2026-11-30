@@ -28,8 +28,8 @@ export interface TenancyPluginOptions {
   readonly environment?: string;
   /** Medidas do registro (T050). Desligadas nos testes que não precisam delas. */
   readonly gauges?: false | { readonly environment: string; readonly schemaLimit: number };
-  /** Spec 005: espaços e dependências da API de negócio (os testes injetam). Padrão: da configuração. */
-  readonly business?: Partial<ApiDeps> | undefined;
+  /** Spec 005: espaços e dependências da API de negócio (os testes injetam; `false` desliga). Padrão: da configuração. */
+  readonly business?: false | Partial<ApiDeps> | undefined;
   /** Flag de liberação da 005 (padrão: snapshot das flags no Redis, como na borda). */
   readonly releaseOn?: (ctx: { readonly tenantId?: string | undefined }) => boolean;
 }
@@ -67,14 +67,16 @@ export const tenancyPlugin = fp(
       gatewayToken: () => opts.gatewayToken ?? loadKeys(['GATEWAY_SERVICE_TOKEN']).GATEWAY_SERVICE_TOKEN,
     });
     // Spec 005: negócio, filiais, onboarding, página pública e ações mínimas do back-office.
-    const spaces = opts.business?.spaces ?? sharedSpaces();
-    await app.register(businessRoutes, {
-      api: businessApi({ crypto: () => cryptoFor(spaces.platform), ...opts.business, spaces }),
-      gatewayToken: () => opts.gatewayToken ?? loadKeys(['GATEWAY_SERVICE_TOKEN']).GATEWAY_SERVICE_TOKEN,
-      serviceToken: () => opts.serviceToken ?? cfg?.TENANCY_SERVICE_TOKEN,
-      allowFakeEvents: opts.allowFaultInjection ?? ['local', 'test'].includes(String(cfg?.KOOVELA_ENV)),
-      releaseOn: opts.releaseOn ?? releaseFromSnapshot(),
-    });
+    const spaces = opts.business === false || (opts.business === undefined && opts.serviceToken !== undefined && !process.env.MYSQL_HOST) ? undefined : (opts.business?.spaces ?? sharedSpaces());
+    if (spaces) {
+      await app.register(businessRoutes, {
+        api: businessApi({ crypto: () => cryptoFor(spaces.platform), ...(opts.business || {}), spaces }),
+        gatewayToken: () => opts.gatewayToken ?? loadKeys(['GATEWAY_SERVICE_TOKEN']).GATEWAY_SERVICE_TOKEN,
+        serviceToken: () => opts.serviceToken ?? cfg?.TENANCY_SERVICE_TOKEN,
+        allowFakeEvents: opts.allowFaultInjection ?? ['local', 'test'].includes(String(cfg?.KOOVELA_ENV)),
+        releaseOn: opts.releaseOn ?? releaseFromSnapshot(),
+      });
+    }
   },
   { name: 'koovela-tenancy', fastify: '5.x' },
 );

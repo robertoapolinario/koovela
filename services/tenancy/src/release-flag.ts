@@ -9,9 +9,11 @@ import { sharedRedis } from './redis.ts';
  */
 export function releaseFromSnapshot(): (ctx: { readonly tenantId?: string | undefined }) => boolean {
   let flags: ServerFlags | undefined;
-  void sharedRedis().then((redis) => {
-    flags = new ServerFlags(redisSnapshotSource(redis as never, String(loadKeys(['KOOVELA_ENV']).KOOVELA_ENV)), { pollMs: 30_000 });
-    flags.start();
-  });
+  void sharedRedis()
+    .then((redis) => {
+      flags = new ServerFlags(redisSnapshotSource(redis as never, String(loadKeys(['KOOVELA_ENV']).KOOVELA_ENV)), { pollMs: 30_000 });
+      flags.start();
+    })
+    .catch(() => undefined);
   return (ctx) => flags?.isEnabled('tenancy.business_onboarding', ctx.tenantId ? { tenantId: ctx.tenantId } : {}) ?? false;
 }
