@@ -26,7 +26,7 @@ Caminho "tenho equipe", 3 filiais com horários diferentes; convidar Gerente da 
 
 ## 4. Página pública e publicação (História 4)
 
-`http://koovela.localhost/<slug>`: nome, logo, capa, descrição, filiais, mapa (OpenFreeMap), horários. Negócio de saúde → nenhum preço. Despublicar ou suspender o tenant → mensagem neutra. `pnpm test:lighthouse --url /<slug>` → LCP < 2,5 s (perfil 4G); `pnpm test:a11y` → zero violações AA. Visitas por `?src=qr` e `?src=link` aparecem em P26 no dia seguinte (ou após `pnpm koovela jobs run page-visits-flush`).
+`http://koovela.localhost/<slug>`: nome, logo, capa, descrição, filiais, mapa (OpenFreeMap), horários. Negócio de saúde → nenhum preço; com a faixa configurada no back-office e o sinal definido pelo negócio, a página mostra o valor do sinal (`[D48]`). Despublicar ou suspender o tenant → mensagem neutra. `pnpm test:lighthouse --url /<slug>` → LCP < 2,5 s (perfil 4G); `pnpm test:a11y` → zero violações AA. Visitas por `?src=qr` e `?src=link` aparecem em P26 no dia seguinte (ou após `pnpm koovela jobs run page-visits-flush`).
 
 ## 5. Horário de funcionamento (História 5)
 

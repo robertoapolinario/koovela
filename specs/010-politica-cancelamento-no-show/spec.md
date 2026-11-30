@@ -345,6 +345,7 @@ Regras: o contador de faltas não é compartilhado entre negócios nem tenants (
 
 | Item | Padrão assumido (explícito e reversível) |
 |---|---|
+| **`[D48]`** (DF v0.9) — sinal do consumidor em saúde | Em saúde o sinal é obrigatório (resolve a `[PEN-15]` e a `[PEN-13]` só para saúde): abatido na presença, estornado no cancelamento dentro do prazo da política versionada, retido pela Koovela no cancelamento tardio ou no-show. Valor definido pelo negócio dentro da faixa do back-office (spec 005, REQ-NEG-057). Esta spec ainda cita a "taxa de agendamento fixa" do clarify de 2026-11-25: reconciliar com a D48 no `/speckit-analyze` da 010 |
 | **C1** / **PEN-25** | Os avisos de multa e de política usam a spec 011, que nasce multicanal |
 | Modelos por vertical | ASSUMIDO: beleza 2 h e saúde 24 h, ambos sem multa e sem sinal |
 | Contestação | ASSUMIDO: 7 dias para contestar; aceita automaticamente sem decisão em 7 dias |

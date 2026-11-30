@@ -333,6 +333,37 @@ paths:
                         branch_id: { type: [string, 'null'], format: uuid }
                         source: { type: string, enum: [link, qr, direct] }
                         visits: { type: integer, minimum: 0 }
+  /v1/admin/settings/health-deposit-range:
+    get:
+      operationId: getHealthDepositRange
+      x-koovela-action: tenancy_setting.health_deposit_range.read
+      summary: 'Faixa do sinal do consumidor em saúde (DF v0.9 D48; REQ-NEG-057). Sem padrão no código: limites pendentes da PEN-08'
+      responses:
+        '200':
+          description: Faixa em centavos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthDepositRange' }
+        '404': { description: 'Ainda não configurada: o sinal não se aplica (tenancy.setting_missing)' }
+    put:
+      operationId: setHealthDepositRange
+      x-koovela-action: tenancy_setting.health_deposit_range.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/HealthDepositRange' }
+                - type: object
+                  required: [justification]
+                  properties: { justification: { type: string, minLength: 10, maxLength: 500 } }
+      responses:
+        '200':
+          description: 'Nova versão da faixa; sinais de negócio fora dela deixam de valer até o negócio ajustar'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthDepositRange' }
   /v1/admin/slugs/{slug}/change:
     post:
       operationId: supportChangeSlug
@@ -356,6 +387,15 @@ components:
     BusinessId: { name: business_id, in: path, required: true, schema: { type: string, format: uuid } }
     BranchId: { name: branch_id, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
+    HealthDepositRange:
+      type: object
+      additionalProperties: false
+      required: [min_cents, max_cents, currency]
+      properties:
+        min_cents: { type: integer, minimum: 0 }
+        max_cents: { type: integer, minimum: 0 }
+        currency: { type: string, const: BRL }
+        version: { type: integer, readOnly: true }
     AddressInput:
       type: object
       required: [cep, number]
@@ -376,6 +416,7 @@ components:
         vertical_code: { type: string }
         slug: { type: string }
         description: { type: string, maxLength: 1000 }
+        health_deposit_cents: { type: [integer, 'null'], minimum: 0, description: 'Só saúde (DF v0.9 D48): valor do sinal dentro da faixa do back-office; null = sem sinal; recusado se não houver faixa configurada ou fora dela' }
     BranchInput:
       type: object
       properties:
@@ -453,6 +494,7 @@ components:
         logo_url: { type: string }
         cover_url: { type: string }
         price_display: { type: string, enum: [public, never] }
+        health_deposit: { type: [object, 'null'], required: [amount_cents, currency], properties: { amount_cents: { type: integer }, currency: { type: string, const: BRL } }, description: 'Sinal do consumidor em saúde (D48), abatido do atendimento e estornado no cancelamento no prazo; nunca o preço' }
         payment_mode: { type: string, enum: [online_and_on_site, on_site_only] }
         branches:
           type: array

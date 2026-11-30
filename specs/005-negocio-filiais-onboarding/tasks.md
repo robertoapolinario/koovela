@@ -48,6 +48,7 @@ description: "Lista de tarefas da spec 005 — Negócio, filiais e onboarding"
 - [ ] T010 Criar as migrações globais em `services/tenancy/migrations/0101_business_globals.ts`, em `koovela_platform`:
   - `tenancy_slug_registry`: PK `slug`; CHECK em `data-model.md` `tenancy_slug_registry.state` e `tenancy_slug_registry.kind` (só `business`); `redirect_to`;
   - `tenancy_reserved_term`, `tenancy_vertical` e `tenancy_terms_document`;
+  - `tenancy_setting` (`data-model.md` `tenancy_setting`), sem semente (faixa do sinal de saúde pendente da `[PEN-08]`);
   - `tenancy_slug_registry.reserved_at`;
   - em `koovela_projections`, a `tenancy_business_slug` já existe (003, `0004_business_slug_projection.ts`) com o `tenancy` como dono de escrita; nada a criar.
   - Numeração: as migrações do `tenancy` seguem a sequência do domínio (`0005_…`, `0006_…`), não `0101`/`0102`.
@@ -175,7 +176,7 @@ description: "Lista de tarefas da spec 005 — Negócio, filiais e onboarding"
 
 ## Phase 6: User Story 4 - Página pública do estabelecimento e publicação (Priority: P2)
 
-**Goal**: página pública com SSR, rápida, acessível e indexável; preço oculto em saúde; mensagem neutra quando indisponível; visitas contadas por origem.
+**Goal**: página pública com SSR, rápida, acessível e indexável; preço oculto em saúde e sinal exibido (D48); mensagem neutra quando indisponível; visitas contadas por origem.
 
 **Independent Test**: preencher o perfil, publicar e abrir a página no navegador e no app (quickstart §4).
 
@@ -188,7 +189,12 @@ description: "Lista de tarefas da spec 005 — Negócio, filiais e onboarding"
 ### Implementation for User Story 4
 
 - [ ] T047 [US4] Implementar `GET /v1/public/businesses/{slug}` em `services/tenancy/src/public/business.ts`, com dados públicos, filiais com endereço ou bairro, horários e `price_display`.
-- [ ] T048 [US4] ~~Taxa de agendamento de saúde~~ — **fora desta spec** (2026-11-30): o conceito não tem origem no DF v0.7. Se voltar, valores pendentes da `[PEN-08]`, configurados no back-office, sem padrão no código; sem configuração, a taxa não se aplica. Registrada na issue de pendências da 005.
+- [ ] T048 [US4] Implementar o sinal do consumidor em saúde (`[D48]`, DF v0.9; REQ-NEG-057) em `services/tenancy/src/business/health-deposit.ts`:
+  - faixa em `tenancy_setting` (`data-model.md` `tenancy_setting` chave `health_deposit_range`), sem semente e sem padrão no código; rotas `getHealthDepositRange` e `setHealthDepositRange` (SRE, justificativa, auditoria) e tela do back-office em `apps/admin-web/app/routes/health-deposit-range.tsx`;
+  - valor do negócio dentro da faixa (`data-model.md` `tenancy_business.health_deposit_cents`, `tenancy_business.health_deposit_currency` = `BRL`), editável pelo Proprietário só em vertical de saúde; sem faixa configurada, o campo não aparece e o sinal não se aplica;
+  - exibição do valor do sinal em `getPublicBusiness` (nunca o preço), com o texto de abatimento e estorno;
+  - nenhum valor numérico no código, no contrato ou nos dados de exemplo; os testes configuram a faixa no próprio teste;
+  - cobrança, estorno, retenção, fee e repasse ficam nas specs 010, 012 e 018.
 - [ ] T049 [US4] Implementar o envio de logo, capa e fotos em `services/tenancy/src/business/media.ts` (`packages/platform/media`) e o purge da Cloudflare ao publicar ou editar.
 - [ ] T050 [US4] Implementar a contagem de visitas no SSR e o job horário `page-visits-flush` em `services/tenancy/src/public/visits.ts`.
 - [ ] T051 [P] [US4] Implementar a página W04/W07 com SSR na rota que já existe `apps/consumer-web/app/routes/public-slug.tsx` (e a da filial), lendo `GET /v1/public/{slug}`: cache `s-maxage=60, stale-while-revalidate`, mapa, meta tags e página neutra.
@@ -341,9 +347,9 @@ Ordem sugerida: Fase 1 → Fase 2 → US1 → US3 → US4 → US2 → US5 → US
   - H1: outbox e inbox no schema do tenant e relay por tenant (T011, T074; research R14), no lugar da `tenancy_audit_outbox`;
   - H2: página pública em `GET /v1/public/{slug}`;
   - H3: reserva de slug antes do negócio, com limpeza das órfãs (T013);
-  - H4: a tabela de configuração (`platform_setting`/`tenancy_setting`) saiu com a taxa de saúde;
-  - H5: a taxa de agendamento de saúde saiu da spec (2026-11-30): os números propostos não tinham origem, e o próprio conceito não tem origem no DF v0.7;
-  - M3: `listBranches`, `getPageVisits` e troca de slug no back-office;
+  - H4: `tenancy_setting` no lugar de `platform_setting` (agora com a faixa do sinal de saúde);
+  - H5: os números propostos para a taxa de saúde não tinham origem e saíram; em 2026-11-30 o DF v0.9 reescreveu a `[D48]` como sinal do consumidor em saúde, e a T048 passou a implementar só a faixa, o valor do negócio e a exibição;
+  - M3: `listBranches`, `getPageVisits`, faixa do sinal de saúde e troca de slug no back-office;
   - M4: a flag de liberação entra na T068;
   - M5: os cenários de auditoria entram na T004;
   - M6: os 10 minutos da clonagem são medidos pela métrica do painel (T069); a T035 confere o fluxo;

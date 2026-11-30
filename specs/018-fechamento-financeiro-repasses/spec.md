@@ -321,6 +321,7 @@ O Suporte em sessão de suporte não aprova fechamentos nem registra repasses (R
 
 | Item | Padrão assumido (explícito e reversível) |
 |---|---|
+| **`[D48]`** (DF v0.9) — sinal do consumidor em saúde | No fechamento do ciclo, a Koovela repassa ao estabelecimento o sinal retido (cancelamento tardio ou no-show), descontado o seu fee; percentual do fee pendente da `[PEN-08]`, configurado no back-office, sem padrão no código. Reconciliar no `/speckit-analyze` da 018 |
 | Período | ASSUMIDO: mensal por padrão |
 | Conferência | ASSUMIDO: 3 dias para o colaborador contestar |
 | Aprovação | ASSUMIDO: do Proprietário, delegável ao Gerente da filial |

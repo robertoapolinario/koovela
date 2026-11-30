@@ -33,6 +33,7 @@ Dono: `tenancy`. Tabelas no schema do tenant `t_<hex32>` com prefixo `tenancy_`,
 | `logo_media_id`, `cover_media_id` | Mídia em `cdn.koovela.com` |
 | `geo_point` | `POINT SRID 4326` (principal) |
 | `price_display` | `public` \| `never` (copiado da vertical) |
+| `health_deposit_cents`, `health_deposit_currency` | Só saúde (`[D48]`, DF v0.9): valor do sinal definido pelo negócio dentro da faixa de `tenancy_setting.health_deposit_range`; NULL = sem sinal; `BIGINT` em centavos + `BRL` |
 | `payee_level` | `business` (padrão) \| `branch` (futuro, PEN-11) |
 | `state` | `draft` → `published` ↔ `unpublished` |
 | `published_at` | — |
@@ -109,6 +110,10 @@ Um slug com estado `redirect` ou `blocked` nunca volta a `reserved` para outro n
 ### `tenancy_terms_document`
 
 `document_type`, `version`, `url`, `sha256`, `effective_at`; PK `(document_type, version)`.
+
+### `tenancy_setting` (chave `health_deposit_range`)
+
+`setting_key` (PK), `value` (JSON), `version`, `updated_by`, `updated_at`. `health_deposit_range` = `{ min_cents, max_cents, currency }` da `[D48]` (DF v0.9), editado no back-office pelo SRE com justificativa e auditoria. **Sem semente e sem padrão no código**: os limites estão pendentes da `[PEN-08]`, e sem a chave o sinal não se aplica. O percentual do fee da Koovela sobre o sinal retido não fica aqui: é da 012/018.
 
 ## 3. `koovela_projections.tenancy_business_slug` (dono `tenancy`, alimentada por evento; já criada pela 003 em `services/tenancy/migrations/0004_business_slug_projection.ts`)
 

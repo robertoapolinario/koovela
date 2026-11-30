@@ -447,6 +447,7 @@ Suporte em sessão de suporte não faz estorno nem altera recebedor (REQ-IDN-063
 
 | Item | Padrão assumido (explícito e reversível) |
 |---|---|
+| **`[D48]`** (DF v0.9) — sinal do consumidor em saúde | Cobrança do sinal ao agendar em saúde, estorno no cancelamento dentro do prazo e retenção pela Koovela no cancelamento tardio ou no-show; percentual do fee da Koovela pendente da `[PEN-08]`, configurado no back-office, sem padrão no código. Valor do sinal vem do negócio (spec 005, REQ-NEG-057). Reconciliar no `/speckit-analyze` da 012 |
 | Cartão | ASSUMIDO: crédito à vista na v1.0; parcelamento e débito ficam fora |
 | Pagamento no local | ASSUMIDO: registrado pela equipe, sem split, contando para comissão e North Star |
 | Arredondamento | ASSUMIDO: cada parte para baixo, resto para o estabelecimento |

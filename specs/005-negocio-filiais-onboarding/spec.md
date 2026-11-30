@@ -14,7 +14,7 @@
 
 **Depende de**: 002 `tenancy-provisionamento` · 003 `identidade-acesso` (inclusive a correção da 003 com o cadastro de conta de equipe pela própria pessoa e a sessão sem tenant, decidida no `/speckit-analyze` de 2026-11-29) · 004 `auditoria-flags`
 
-**Documentos-fonte**: Constituição v1.0.0 (`.specify/memory/constitution.md`), Princípios II, IV, V, VI, XI, seções 2, 3, 5, 8 e 10 · Documento Fundamental v0.8 (`docs/fundamental/koovela-inicioII.md`), seções 1.1, 2.2, 2.4, 3.2, 3.4.4, 4, 6, 7, 8 (J3, J4), 9.1 a 9.3, 9.8, 12, 14 e 18. Abreviações usadas nas origens: **CONST** = constituição, **DF** = Documento Fundamental.
+**Documentos-fonte**: Constituição v1.0.0 (`.specify/memory/constitution.md`), Princípios II, IV, V, VI, XI, seções 2, 3, 5, 8 e 10 · Documento Fundamental v0.9 (`docs/fundamental/koovela-inicioII.md`), seções 1.1, 2.2, 2.4, 3.2, 3.4.4, 4, 6, 7, 8 (J3, J4), 9.1 a 9.3, 9.8, 12, 14 e 18. Abreviações usadas nas origens: **CONST** = constituição, **DF** = Documento Fundamental.
 
 ---
 
@@ -56,6 +56,7 @@ Personas: prestador autônomo; Proprietário de rede; Gerente de filial; consumi
 - Q: A conta de equipe que o onboarding cria existe no `identity`? → A: Não; hoje ela só nasce por convite. Uma correção da 003 (cadastro de conta de equipe pela própria pessoa, sessão sem tenant restrita ao onboarding e vínculo de Proprietário direto) entra e é integrada antes da 005.
 - Q: Onde ficam os eventos e a auditoria das gravações no schema do tenant? → A: No outbox do `tenancy` dentro de cada schema de tenant (`tenancy_outbox`), com um relay que percorre os tenants ativos; a transação nunca sai do schema do tenant.
 - Q: A taxa de agendamento de saúde fica nesta spec? → A: Não. O conceito não tem origem no DF v0.7: lá a `[PEN-06]` segue aberta e só restringe a divulgação de preço (DF 2.4 e tabela de pendências); a taxa só aparece na constituição (CONST 9, `[PEN-06]`), que registra a resposta do clarify de 2026-11-25 desta própria spec. Por decisão do Roberto (2026-11-30), a taxa sai da 005 até ter origem no DF; ficam o preço oculto e as restrições de saúde, que têm origem na constituição. A resposta de 2026-11-25 acima continua registrada como histórico.
+- Q: Como fica a cobrança antecipada em saúde depois do DF v0.9? → A: Vale a `[D48]` do DF v0.9: **sinal do consumidor em saúde**, com valor definido pelo negócio dentro de uma faixa configurada pela Koovela no back-office (limites pendentes da `[PEN-08]`, sem padrão no código; sem faixa configurada, o sinal não se aplica). Nesta spec entram só a configuração do valor pelo negócio dentro da faixa e a exibição ao consumidor; cobrança, estorno, retenção e repasse são das specs 010, 012 e 018 (decisão do Roberto, 2026-11-30).
 
 ---
 
@@ -132,7 +133,8 @@ Como estabelecimento, quero uma página pública com nome, logo, foto de capa, d
 1. **Given** um negócio, **When** o Proprietário abre o painel, **Then** vê uma lista de passos com estado (feito, pendente, opcional), com o tempo estimado de cada um e o que falta para publicar.
 2. **Given** os requisitos mínimos de publicação, **When** todos estão cumpridos, **Then** o Proprietário pode publicar: bastam aceite dos termos, 1 serviço com preço (em saúde, sem preço público) e 1 profissional com horário; sem recebedor com KYC aprovado (spec 012), o negócio só aceita pagamento no local; sem assinatura ativa (spec 019), entra no período de teste.
 3. **Given** a página publicada, **When** um consumidor a abre, **Then** vê nome, logo, capa, descrição, categoria, endereço (ou só o bairro, se o autônomo escolheu), mapa, horário de cada filial e, a partir das specs 006 e 009, serviços e o botão de agendar.
-4. **Given** um negócio numa vertical de saúde, **When** a página é exibida, **Then** nenhum preço aparece (nem na página, nem na vitrine, nem no app, nem nas confirmações); não há conteúdo promocional com preço.
+4. **Given** um negócio numa vertical de saúde, **When** a página é exibida, **Then** nenhum preço aparece (nem na página, nem na vitrine, nem no app, nem nas confirmações); não há conteúdo promocional com preço; e, se o negócio tem sinal configurado (`[D48]`), a página informa o valor do sinal, que é abatido do valor do atendimento e estornado no cancelamento dentro do prazo.
+8. **Given** um negócio de saúde e a faixa do sinal configurada no back-office, **When** o Proprietário define o valor do sinal, **Then** só aceita valor dentro da faixa; sem faixa configurada, o campo não aparece e o sinal não se aplica (`[D48]`).
 5. **Given** um negócio despublicado pelo Proprietário, **When** alguém abre o link, **Then** vê "este estabelecimento não está recebendo agendamentos pela Koovela no momento", com a identidade visual, e não um erro.
 6. **Given** um tenant `suspenso` (spec 002), **When** alguém abre o link, **Then** vê a mesma mensagem, sem revelar o motivo.
 7. **Given** a página pública, **When** medida em 4G, **Then** carrega com LCP abaixo de 2,5 s (CONST 6).
@@ -244,10 +246,11 @@ Formato: `REQ-NEG-NNN (origem: …)`.
 
 - **REQ-NEG-050** (origem: DF 9.1 "Página do estabelecimento" | DF 9.8): A página pública do negócio DEVE mostrar nome, logo, foto de capa, descrição, categoria, filiais com endereço (ou bairro), mapa e horário; serviços e botão de agendar são acrescentados pelas specs 006 e 009.
 - **REQ-NEG-051** (origem: CONST IV | edge case): O autônomo DEVE poder ocultar o endereço exato publicamente, mostrando só o bairro; o endereço completo vai ao consumidor só após a confirmação do agendamento.
-- **REQ-NEG-052** (origem: DF v0.8 `[D47]`, que resolve a `[PEN-06]` | CONST 5): Nas verticais de saúde, o preço NÃO DEVE aparecer em nenhuma superfície (página, vitrine, app, confirmações, campanhas). A taxa de agendamento paga pelo consumidor aguarda o registro do mecanismo no DF (v0.9); a `[D48]` do DF v0.8 é a taxa que o estabelecimento paga à Koovela (cobrança da 019 e da 012). Promoções de preço, horário ocioso com desconto, vale-presente com valor e benchmark de preço ficam desligados; avaliações são privadas; fidelidade não dá desconto em dinheiro; destaque pago é permitido sem preço.
+- **REQ-NEG-052** (origem: DF v0.8 `[D47]`, que resolve a `[PEN-06]` | CONST 5): Nas verticais de saúde, o preço NÃO DEVE aparecer em nenhuma superfície (página, vitrine, app, confirmações, campanhas). O sinal do consumidor em saúde segue a REQ-NEG-057. Promoções de preço, horário ocioso com desconto, vale-presente com valor e benchmark de preço ficam desligados; avaliações são privadas; fidelidade não dá desconto em dinheiro; destaque pago é permitido sem preço.
 - **REQ-NEG-053** (origem: edge case | REQ-TEN-045): Negócio despublicado, tenant suspenso ou filial encerrada DEVEM mostrar mensagem neutra com a identidade visual, sem revelar o motivo e sem erro técnico.
 - **REQ-NEG-054** (origem: CONST 6): A página pública DEVE ter LCP abaixo de 2,5 s em 4G e ser indexável por buscadores (pré-renderizada).
 - **REQ-NEG-055** (origem: CONST XI): A página pública DEVE cumprir WCAG 2.1 AA.
+- **REQ-NEG-057** (origem: DF v0.9 `[D48]`): Nas verticais de saúde, o negócio DEVE poder definir o valor do sinal do consumidor dentro da faixa mínima e máxima configurada pela Koovela no back-office; os limites da faixa estão pendentes da `[PEN-08]`, sem padrão no código, e sem faixa configurada o sinal não se aplica. A página pública, o app e o resumo do agendamento DEVEM mostrar o valor do sinal (não o preço), em centavos e `BRL`, informando que é abatido do valor do atendimento e estornado no cancelamento dentro do prazo. Cobrança, estorno, retenção, fee e repasse NÃO são desta spec: são das specs 010, 012 e 018.
 - **REQ-NEG-056** (origem: CONST 3 `cdn.koovela.com`): Logo, capa e fotos DEVEM ser enviadas pelo painel, com limite de tamanho, conversão para formatos leves e servidas por `cdn.koovela.com`.
 
 **Dados cadastrais e termos**
@@ -400,7 +403,7 @@ Nomes conforme o contrato [business-events.asyncapi.yaml](./contracts/business-e
 | **PEN-02** | ASSUMIDO (spec 001): koovela.com pertence a esta plataforma |
 | **PEN-04** | Não afeta esta spec; a ligação colaborador × filial é da spec 007 |
 | **PEN-30** | O critério de "tenant ativado" para parceiros (fase 3) usa os eventos desta spec; a definição fica para a spec 038 |
-| Taxa de agendamento de saúde paga pelo consumidor | AGUARDA O DF v0.9 (decisão de 2026-11-30): o Roberto registra o mecanismo (paga no agendamento, abatida do atendimento, devolvida no cancelamento no prazo, retida na falta) no DF; depois a taxa volta à 005 com valores pendentes da `[PEN-08]`, configurados no back-office, sem padrão no código e, sem configuração, sem aplicação. A `[D48]` (taxa que o estabelecimento paga à Koovela) é da 019 e da 012 |
+| Sinal do consumidor em saúde `[D48]` (DF v0.9) | Nesta spec: valor pelo negócio dentro da faixa e exibição. Limites da faixa e percentual do fee da Koovela pendentes da `[PEN-08]`, configurados no back-office, sem padrão no código; sem faixa configurada, o sinal não se aplica. Cobrança, estorno, retenção e repasse: specs 010, 012 e 018 (referência registrada nelas). Na issue de pendências da 005 |
 | Troca de slug publicado | ASSUMIDO: só pelo Suporte, com redirecionamento permanente (CONST 3: "imutável depois de publicado, com redirecionamento a partir de slugs antigos") |
 
 ---

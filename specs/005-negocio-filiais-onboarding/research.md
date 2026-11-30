@@ -60,7 +60,7 @@ Base: 001 (borda, CDN, R2, SSR), 002 (`tenancy`, provisionamento, schema por ten
 
 ## R11. Verticais e saúde
 
-- **Decisão**: `tenancy_vertical` global (cluster, categoria, vocabulário, campos padrão, `price_display` = `public` \| `never`, flags de restrição de saúde) semeada com as categorias da DF 4.1 (clusters A e B) e já com os registros das fases 2 e 3 desativados (REQ-NEG-002). Em saúde (CONST 9, `[PEN-06]` decidido): `price_display = never`. A taxa de agendamento fixa saiu desta spec em 2026-11-30 (o conceito não tem origem no DF v0.7). Todas as superfícies leem `price_display` do negócio, nunca decidem por conta própria.
+- **Decisão**: `tenancy_vertical` global (cluster, categoria, vocabulário, campos padrão, `price_display` = `public` \| `never`, flags de restrição de saúde) semeada com as categorias da DF 4.1 (clusters A e B) e já com os registros das fases 2 e 3 desativados (REQ-NEG-002). Em saúde (CONST 9, `[PEN-06]` decidido): `price_display = never`. Sinal do consumidor em saúde (`[D48]`, DF v0.9): faixa em `tenancy_setting.health_deposit_range` (sem padrão no código; limites pendentes da `[PEN-08]`), valor do negócio em `business.health_deposit_cents`, exibido nas superfícies públicas; cobrança, estorno, retenção, fee e repasse ficam nas specs 010, 012 e 018. Todas as superfícies leem `price_display` do negócio, nunca decidem por conta própria.
 
 ## R12. Termos de uso
 

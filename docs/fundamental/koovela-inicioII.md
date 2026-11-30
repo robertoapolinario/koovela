@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Versão** | 0.8 |
+| **Versão** | 0.9 |
 | **Data** | 30/11/2026 |
 | **Autor** | Roberto Apolinário Sobrinho |
 | **Status** | 48 decisões incorporadas (D47–D48 novas nesta versão). 7 conflitos abertos. 33 decisões pendentes (seção 18) |
@@ -19,6 +19,8 @@
 **O que mudou na v0.6 (24/11/2026, imagens).** Cria-se a **fase 4**, dedicada a imagens dos tenants `[D44]`: logo e capa, galeria do espaço, foto por serviço, antes e depois e vídeo `[D45]`, com moderação automática e revisão da Gestão só sob denúncia `[D46]`. Até a fase 4, nenhuma superfície exibe imagem enviada pelo tenant; o protótipo mostra placeholders. Novo conflito `[C7]` com o portfólio do colaborador (v1.0) e as fotos de orçamento (fase 3). Novas pendências `[PEN-32]` a `[PEN-34]`.
 
 **O que mudou na v0.8 (30/11/2026, spec 005).** Resolvida a `[PEN-06]` `[D47]`: nas verticais de saúde o preço não é divulgado publicamente, com as restrições de promoção, avaliações, fidelidade e destaque pago definidas no clarify da spec 005 (REQ-NEG-052). Criada a **taxa fixa por agendamento em saúde** `[D48]`, com valores pendentes da `[PEN-08]`.
+
+**O que mudou na v0.9 (30/11/2026, spec 005).** A `[D48]` foi reescrita: não é uma taxa paga pelo estabelecimento, e sim um **sinal pago pelo consumidor** ao agendar nas verticais de saúde, abatido no atendimento, estornado no cancelamento dentro do prazo e retido na falta ou no cancelamento tardio, com repasse ao estabelecimento no fechamento do ciclo, descontado o fee da Koovela. Isso resolve a `[PEN-13]` e a `[PEN-15]` para saúde; nas demais verticais elas seguem abertas.
 
 **O que mudou na v0.7 (29/11/2026, implementação da spec 002).** Registrada a `[PEN-35]`, aberta durante a análise da spec 002 (commit `708c7df`, `specs/002-tenancy-provisionamento/spec.md`): destino dos dados com guarda legal de cinco anos quando um tenant é eliminado.
 
@@ -259,7 +261,7 @@ Falta definir também como a taxa é arrecadada: retida no split da transação 
 | Assinatura SaaS | Plano por filial, faixas por colaborador | v1.0 `[D13]` |
 | Taxa por agendamento | Valor fixo ou percentual por agendamento | v1.0 `[D13]` |
 | Take rate no pagamento | Percentual sobre o transacionado no split | v1.0 `[D04]` |
-| Taxa fixa por agendamento em saúde | Valor fixo por agendamento nas verticais de saúde, onde o preço não é divulgado; valores pendentes `[PEN-08]` `[D48]` | v1.0 |
+| Fee sobre sinal retido em saúde | No cancelamento tardio e no no-show em saúde, a Koovela retém o sinal e cobra o seu fee no fechamento do ciclo com o estabelecimento `[D48]` | v1.0 |
 | Taxa de horário ocioso | Cobrança sobre agendamento em slot que estava vago | v1.0 `[D15]` |
 | Pacotes e vale-presente | Venda antecipada de serviço `[D33]` | Fase 2 |
 | Plano mensal de aulas | Cobrança recorrente do aluno, com split `[D30]` | Fase 2 |
@@ -708,8 +710,8 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 
 | # | Decisão | Consequência |
 |---|---|---|
-| **D47** | Resolve a `[PEN-06]`: nas verticais de saúde (cluster B), **o preço não é divulgado** na página pública, e valem as restrições de promoção, avaliações, fidelidade e destaque pago registradas no clarify da spec 005 (REQ-NEG-052, 25/11/2026) | Página do estabelecimento e vitrine tratam saúde de forma própria; termos de uso refletem as restrições |
-| **D48** | Estabelecimentos de saúde pagam **taxa fixa por agendamento**. Valores pendentes da `[PEN-08]`, **configurados no back-office, sem padrão no código**; sem configuração, a taxa não se aplica | Nova fonte de receita (5.2); afeta cobrança (019) e pagamentos (012) |
+| **D47** | Resolve a `[PEN-06]`: nas verticais de saúde (cluster B), **o preço não é divulgado** na página pública, e valem as restrições de promoção, avaliações, fidelidade e destaque pago registradas no clarify da spec 005 (REQ-NEG-052, 25/11/2026) | Página do estabelecimento e vitrine tratam saúde de forma própria; termos de uso refletem as restrições. Com o preço oculto, a cobrança antecipada em saúde é o sinal da `[D48]` |
+| **D48** | **Sinal do consumidor em saúde** (revista na v0.9). Nas verticais de saúde o consumidor paga um **sinal ao agendar**. **Valor:** cada negócio define dentro de uma **faixa mínima e máxima configurada pela Koovela no back-office**; os limites da faixa estão pendentes da `[PEN-08]`, sem padrão no código, e sem faixa configurada o sinal não se aplica. **Presença:** o sinal é abatido do valor total do serviço. **Cancelamento dentro do prazo:** o sinal é estornado ao consumidor. **Cancelamento fora do prazo ou no-show:** a Koovela retém o sinal e, no fechamento do ciclo com o estabelecimento, repassa o valor descontado o seu fee | Resolve `[PEN-15]` (sinal obrigatório) e `[PEN-13]` (multa retida do sinal) **para saúde**. Afeta checkout e política (010), pagamentos e split (012), fechamento e repasses (018). O prazo de cancelamento segue a política versionada do tenant (10.3) |
 
 ### 18.1 Pendências abertas
 
@@ -726,9 +728,9 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 | **PEN-10** | Quem acessa anotação de atendimento: Gerente, Proprietário, ambos? | RBAC |
 | **PEN-11** | Recebedor do split é por negócio ou por filial? | Onboarding, KYC, repasse |
 | **PEN-12** | Quantas ocorrências de série são materializadas à frente? | Motor de agenda, volume de dados |
-| **PEN-13** | A multa de no-show é retida do sinal, cobrada no cartão salvo ou perdida? | Pagamento, política, suporte |
+| **PEN-13** | (resolvida para saúde pela `[D48]`; aberta nas demais verticais) A multa de no-show é retida do sinal, cobrada no cartão salvo ou perdida? | Pagamento, política, suporte |
 | **PEN-14** | Comissão na v1.0: só cálculo e prévia, ou repasse automático via split? | Financeiro, app do colaborador |
-| **PEN-15** | Sinal é obrigatório, opcional por serviço ou exigido só de consumidor novo? | Checkout, conversão, no-show |
+| **PEN-15** | (resolvida para saúde pela `[D48]`; aberta nas demais verticais) Sinal é obrigatório, opcional por serviço ou exigido só de consumidor novo? | Checkout, conversão, no-show |
 | **PEN-16** | Mecânica concreta de pontos: acúmulo, critério de tier, expiração, teto de custo | Motor de fidelidade, simulador |
 | **PEN-17** | Saldo de pontos é por filial ou por negócio? | Fidelidade em rede multi-filial |
 | **PEN-18** | Parâmetros do horário ocioso: elegibilidade, desconto máximo, antecedência, limite por consumidor | Motor de oferta |
