@@ -3,7 +3,7 @@
 Este repositório segue o GitHub Spec Kit e é governado por **`.specify/memory/constitution.md`**.
 A constituição prevalece sobre qualquer outra instrução deste arquivo ou de templates.
 
-Antes de qualquer tarefa:
+Antes de qualquer tarefa (documentos locais — `.specify/`, `specs/`, `docs/fundamental/` e `.claude/` ficam somente na estação de trabalho, ignorados pelo git, conforme a seção 4.2 da constituição):
 1. Leia `.specify/memory/constitution.md`.
 2. Leia `docs/fundamental/koovela-inicioII.md` (Documento Fundamental) nas seções citadas pela spec.
 3. Trabalhe somente dentro da spec ativa em `specs/NNN-nome/`.

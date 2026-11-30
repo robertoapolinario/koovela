@@ -75,14 +75,17 @@ pnpm-debug.log*
 *.swp
 *.swo
 
-# Anotações locais
+# Anotações locais e documentos somente da estação de trabalho (CONST 4.2 — nunca vão ao GitHub)
 bkp/
+.specify/
+specs/
+docs/fundamental/
+.claude/
 .turbo/
 coverage/
 .terraform/
 *.tfstate*
 *.tfvars
-.claude/settings.local.json
 
 # fixtures temporárias dos testes do executor (infra/migrations)
 .fixtures-*/

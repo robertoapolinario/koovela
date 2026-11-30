@@ -149,7 +149,7 @@ describe('ações da tela G03', () => {
   });
 
   it('registros provisórios (anteriores à 004) exportados no formato audit-record.v1, na ordem original, e publicados sem duplicar (T019)', async () => {
-    const schema = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../specs/004-auditoria-flags/contracts/audit-record.schema.json', import.meta.url)), 'utf8'));
+    const schema = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../packages/contracts/schemas/audit-record.schema.json', import.meta.url)), 'utf8'));
     const ajv = new Ajv2020({ strict: false });
     addFormats.default(ajv);
     const validate = ajv.compile(schema);
