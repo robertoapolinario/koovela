@@ -4,7 +4,7 @@ title = "koovela"
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Valores sintéticos dos testes de PII e de configuração (não são segredos reais)"
 paths = [
   '''packages/platform/logger/(src|__tests__)/.*\.test\.ts''',
@@ -15,3 +15,11 @@ paths = [
 ]
 regexTarget = "match"
 regexes = ['''S3gredo-''', '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiI''']
+
+[[allowlists]]
+description = "Falso positivo em authn.test.ts: expressão TypeScript k2.privateKey no commit da spec 003"
+condition = "AND"
+paths = ['''services/gateway/src/plugins/authn\.test\.ts''']
+commits = ["d4c93f35fed3532785f4795d9104d4dcdcb2b4a2"]
+regexTarget = "match"
+regexes = ['''k2\.privateKey''']
