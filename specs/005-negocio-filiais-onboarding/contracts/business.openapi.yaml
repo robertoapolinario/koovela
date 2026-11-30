@@ -63,6 +63,12 @@ paths:
                   reason: { type: [string, 'null'], enum: [taken, reserved, offensive, invalid_format, null] }
                   suggestions: { type: array, items: { type: string } }
   /v1/tenant/client-profile:
+    get:
+      operationId: getClientProfile
+      x-koovela-action: tenant.client_profile.read
+      summary: 'Dados cadastrais (documento mascarado; nunca em claro na resposta)'
+      responses:
+        '200': { description: 'Tipo, documento mascarado, razão social, nome fantasia, endereço fiscal e caminho do onboarding' }
     put:
       operationId: upsertClientProfile
       x-koovela-action: tenant.client_profile.update
@@ -305,6 +311,24 @@ paths:
           description: Página pública; status unavailable para despublicado, suspenso ou encerrado
         '301': { description: 'Slug antigo → atual' }
         '404': { description: 'Slug inexistente' }
+  /v1/public/{slug}/visits:
+    post:
+      operationId: recordPageVisit
+      x-koovela-action: public.business.visit
+      summary: 'Conta uma visita à página pública por origem e filial (REQ-NEG-045; SC-006). Agregado, sem identificar o visitante'
+      security: []
+      parameters: [ { name: slug, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                src: { type: string, enum: [link, qr, direct] }
+                branch: { type: string }
+      responses:
+        '204': { description: 'Contada' }
   /v1/tenant/businesses/{business_id}/visits:
     get:
       operationId: getPageVisits
@@ -491,8 +515,8 @@ components:
         name: { type: string }
         vertical: { type: object, properties: { code: { type: string }, category: { type: string }, customer_label: { type: string } } }
         description: { type: string }
-        logo_url: { type: string }
-        cover_url: { type: string }
+        logo_url: { type: [string, 'null'] }
+        cover_url: { type: [string, 'null'] }
         price_display: { type: string, enum: [public, never] }
         health_deposit: { type: [object, 'null'], required: [amount_cents, currency], properties: { amount_cents: { type: integer }, currency: { type: string, const: BRL } }, description: 'Sinal do consumidor em saúde (D48), abatido do atendimento e estornado no cancelamento no prazo; nunca o preço' }
         payment_mode: { type: string, enum: [online_and_on_site, on_site_only] }
@@ -508,4 +532,4 @@ components:
               public_geo_point: { type: object }
               timezone: { type: string }
               opening_hours_summary: { type: array, items: { type: string } }
-        og: { type: object, properties: { title: { type: string }, image: { type: string }, city: { type: string } } }
+        og: { type: object, properties: { title: { type: string }, image: { type: [string, 'null'] }, city: { type: [string, 'null'] } } }

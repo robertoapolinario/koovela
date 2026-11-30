@@ -615,6 +615,243 @@ export const matrix: Matrix = {
         "finance_ops": "allow"
       }
     },
+    "onboarding.start": {
+      "spec": "005",
+      "scope": "self",
+      "description": "Cria o Cliente e o negócio no onboarding (conta de equipe sem tenant; REQ-IDN-083)",
+      "cells": {
+        "staff_no_tenant": "allow_scoped"
+      }
+    },
+    "onboarding.progress.read": {
+      "spec": "005",
+      "scope": "self",
+      "description": "Progresso do onboarding",
+      "cells": {
+        "staff_no_tenant": "allow_scoped",
+        "owner": "allow_scoped"
+      }
+    },
+    "public.slug.check": {
+      "spec": "005",
+      "scope": "public",
+      "description": "Disponibilidade de slug com sugestões",
+      "cells": {}
+    },
+    "public.business.read": {
+      "spec": "005",
+      "scope": "public",
+      "description": "Página pública do estabelecimento",
+      "cells": {}
+    },
+    "tenant.client_profile.update": {
+      "spec": "005",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Dados cadastrais do Cliente (REQ-NEG-060/070)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "tenant.client_profile.read": {
+      "spec": "005",
+      "scope": "network",
+      "description": "Ler os dados cadastrais (documento mascarado)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "public.business.visit": {
+      "spec": "005",
+      "scope": "public",
+      "description": "Contagem de visitas da página pública",
+      "cells": {}
+    },
+    "tenant.cnpj.lookup": {
+      "spec": "005",
+      "scope": "network",
+      "description": "Consulta pública de CNPJ para preencher o cadastro",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "tenant.terms.read": {
+      "spec": "005",
+      "scope": "network",
+      "description": "Termos vigentes e se já foram aceitos",
+      "cells": {
+        "professional": "allow",
+        "receptionist": "allow",
+        "manager": "allow",
+        "owner": "allow"
+      }
+    },
+    "tenant.terms.accept": {
+      "spec": "005",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Aceite dos termos (REQ-NEG-061)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "business.read": {
+      "spec": "005",
+      "scope": "branch",
+      "description": "Negócio, prontidão e visitas",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "business.create": {
+      "spec": "005",
+      "scope": "network",
+      "description": "Criar negócio (REQ-NEG-070)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "business.update": {
+      "spec": "005",
+      "scope": "network",
+      "description": "Perfil público do negócio",
+      "cells": {
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "business.publish": {
+      "spec": "005",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Publicar o negócio (REQ-NEG-071)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "business.unpublish": {
+      "spec": "005",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Despublicar o negócio (REQ-NEG-071)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "business.qr.download": {
+      "spec": "005",
+      "scope": "branch",
+      "description": "Link e QR do negócio e das filiais",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "branch.read": {
+      "spec": "005",
+      "scope": "branch",
+      "description": "Filiais (Gerente e Recepção: só as do escopo)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "branch.create": {
+      "spec": "005",
+      "scope": "network",
+      "description": "Criar filial (REQ-NEG-070)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "branch.update": {
+      "spec": "005",
+      "scope": "branch",
+      "description": "Editar filial (Gerente: só contato da própria filial)",
+      "cells": {
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "branch.clone": {
+      "spec": "005",
+      "scope": "network",
+      "description": "Clonar filial (REQ-NEG-021)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "branch.change_state": {
+      "spec": "005",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Ativar, pausar e encerrar filial (REQ-NEG-071)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "branch.hours.read": {
+      "spec": "005",
+      "scope": "branch",
+      "description": "Horário de funcionamento e feriados",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "branch.hours.update": {
+      "spec": "005",
+      "scope": "branch",
+      "description": "Editar horário e exceções (REQ-NEG-070)",
+      "cells": {
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "slug.change_by_support": {
+      "spec": "005",
+      "scope": "platform",
+      "audit_category": "support",
+      "justification_required": true,
+      "description": "Trocar ou bloquear slug publicado (REQ-NEG-041)",
+      "cells": {
+        "support": "allow",
+        "sre": "allow"
+      }
+    },
+    "tenancy_setting.health_deposit_range.read": {
+      "spec": "005",
+      "scope": "platform",
+      "description": "Faixa do sinal de saúde (DF v0.9 D48)",
+      "cells": {
+        "support": "allow",
+        "sre": "allow"
+      }
+    },
+    "tenancy_setting.health_deposit_range.update": {
+      "spec": "005",
+      "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
+      "description": "Faixa do sinal de saúde (DF v0.9 D48; limites da PEN-08)",
+      "cells": {
+        "sre": "allow"
+      }
+    },
     "audit.search": {
       "spec": "004",
       "scope": "platform",
@@ -789,6 +1026,32 @@ export type ActionId =
   | 'review.reply'
   | 'payout.recipient.manage'
   | 'payment.refund'
+  | 'onboarding.start'
+  | 'onboarding.progress.read'
+  | 'public.slug.check'
+  | 'public.business.read'
+  | 'tenant.client_profile.update'
+  | 'tenant.client_profile.read'
+  | 'public.business.visit'
+  | 'tenant.cnpj.lookup'
+  | 'tenant.terms.read'
+  | 'tenant.terms.accept'
+  | 'business.read'
+  | 'business.create'
+  | 'business.update'
+  | 'business.publish'
+  | 'business.unpublish'
+  | 'business.qr.download'
+  | 'branch.read'
+  | 'branch.create'
+  | 'branch.update'
+  | 'branch.clone'
+  | 'branch.change_state'
+  | 'branch.hours.read'
+  | 'branch.hours.update'
+  | 'slug.change_by_support'
+  | 'tenancy_setting.health_deposit_range.read'
+  | 'tenancy_setting.health_deposit_range.update'
   | 'audit.search'
   | 'audit.export'
   | 'audit.seals.read'

@@ -82,6 +82,156 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "internal.backoffice.flags_hygiene"
   },
   {
+    "method": "POST",
+    "path": "/v1/onboarding/clients",
+    "action": "onboarding.start"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/onboarding/progress",
+    "action": "onboarding.progress.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/slugs/availability",
+    "action": "public.slug.check"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/client-profile",
+    "action": "tenant.client_profile.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/client-profile",
+    "action": "tenant.client_profile.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/cnpj-lookup/{cnpj}",
+    "action": "tenant.cnpj.lookup"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/terms",
+    "action": "tenant.terms.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/terms",
+    "action": "tenant.terms.accept"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/businesses",
+    "action": "business.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/businesses",
+    "action": "business.create"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/tenant/businesses/{business_id}",
+    "action": "business.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/businesses/{business_id}/readiness",
+    "action": "business.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/businesses/{business_id}/publish",
+    "action": "business.publish"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/businesses/{business_id}/unpublish",
+    "action": "business.unpublish"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/businesses/{business_id}/media",
+    "action": "business.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/businesses/{business_id}/qr",
+    "action": "business.qr.download"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/branches",
+    "action": "branch.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/branches",
+    "action": "branch.create"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/tenant/branches/{branch_id}",
+    "action": "branch.update"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/branches/{branch_id}/clone",
+    "action": "branch.clone"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/branches/{branch_id}/state",
+    "action": "branch.change_state"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/branches/{branch_id}/opening-hours",
+    "action": "branch.hours.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/branches/{branch_id}/opening-hours",
+    "action": "branch.hours.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/branches/{branch_id}/holiday-suggestions",
+    "action": "branch.hours.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/public/{slug}",
+    "action": "public.business.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/public/{slug}/visits",
+    "action": "public.business.visit"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/businesses/{business_id}/visits",
+    "action": "business.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/settings/health-deposit-range",
+    "action": "tenancy_setting.health_deposit_range.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/settings/health-deposit-range",
+    "action": "tenancy_setting.health_deposit_range.update"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/slugs/{slug}/change",
+    "action": "slug.change_by_support"
+  },
+  {
     "method": "GET",
     "path": "/v1/health",
     "action": "public.health.read"

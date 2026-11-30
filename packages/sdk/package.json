@@ -12,7 +12,9 @@
     "./zod/identity": "./src/generated/identity/zod.ts",
     "./otp": "./src/otp.ts",
     "./backoffice": "./src/generated/backoffice/client.ts",
-    "./zod/backoffice": "./src/generated/backoffice/zod.ts"
+    "./zod/backoffice": "./src/generated/backoffice/zod.ts",
+    "./business": "./src/generated/business/client.ts",
+    "./zod/business": "./src/generated/business/zod.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",
