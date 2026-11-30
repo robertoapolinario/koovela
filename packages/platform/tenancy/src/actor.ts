@@ -46,6 +46,8 @@ export function trustedActor(headers: Readonly<Record<string, unknown>>, gateway
 
 /** Papéis do ator já decididos pela autorização na borda (spec 004: recorte da trilha por perfil). */
 export const ROLES_HEADER = 'x-koovela-roles';
+/** Filiais do escopo (Gerente e Recepção) repassadas pelo gateway; ausente = rede inteira (spec 005, REQ-NEG-070). */
+export const BRANCH_SCOPE_HEADER = 'x-koovela-branch-scope';
 
 /** Papéis repassados pelo gateway; sem a credencial do gateway, nenhum. */
 export function trustedRoles(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): string[] {
@@ -54,6 +56,20 @@ export function trustedRoles(headers: Readonly<Record<string, unknown>>, gateway
   if (!timingSafeEqual(Buffer.from(got), Buffer.from(gatewayToken))) return [];
   const raw = headers[ROLES_HEADER];
   return typeof raw === 'string' ? raw.split(',').map((r) => r.trim()).filter((r) => /^[a-z_]{2,20}$/.test(r)) : [];
+}
+
+/**
+ * Filiais que a credencial alcança no tenant ativo (spec 005): `null` = rede inteira (Proprietário,
+ * Colaborador ou algum papel sem escopo de filial); lista = só essas filiais. Sem a credencial do
+ * gateway, lista vazia (nada).
+ */
+export function trustedBranchScope(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): string[] | null {
+  const got = headers[GATEWAY_TOKEN_HEADER];
+  if (!gatewayToken || typeof got !== 'string' || got.length !== gatewayToken.length) return [];
+  if (!timingSafeEqual(Buffer.from(got), Buffer.from(gatewayToken))) return [];
+  const raw = headers[BRANCH_SCOPE_HEADER];
+  if (typeof raw !== 'string') return null;
+  return raw.split(',').map((x) => x.trim()).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
 }
 
 /**

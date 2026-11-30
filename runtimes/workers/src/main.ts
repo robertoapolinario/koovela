@@ -49,6 +49,20 @@ for (const d of domains) {
       setInterval(() => void tick(), job.everyMs).unref();
     }, 60_000).unref();
   }
+  if (d.extraRelay) {
+    const relay = d.extraRelay;
+    void (async () => {
+      while (!stopping) {
+        try {
+          const n = await relay(db, publisher);
+          if (n === 0) await new Promise((r) => setTimeout(r, 1000));
+        } catch (err) {
+          log.error({ err, domain: d.name }, 'falha no relay extra');
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      }
+    })();
+  }
   if (d.hasOutbox) {
     void (async () => {
       while (!stopping) {

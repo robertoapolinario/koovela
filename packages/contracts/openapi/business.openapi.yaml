@@ -1,0 +1,679 @@
+openapi: 3.1.0
+info:
+  title: Koovela Tenancy — negócio, filiais, onboarding e página pública
+  version: 1.0.0
+  description: >
+    Spec 005. Toda operação declara x-koovela-action (matriz RBAC). Rotas /v1/tenant usam o tenant
+    da credencial; /v1/public usa o slug resolvido pelo gateway. Erros Problem Details (spec 001).
+servers:
+  - url: https://api.koovela.com
+paths:
+  /v1/onboarding/clients:
+    post:
+      operationId: startOnboarding
+      tags: [client]
+      x-koovela-action: onboarding.start
+      summary: Cria o Cliente, pede o provisionamento e cria Proprietário + negócio (+ filial única no caminho solo)
+      parameters: [ { name: Idempotency-Key, in: header, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [path, business_name, vertical_code]
+              properties:
+                path: { type: string, enum: [solo, network] }
+                business_name: { type: string, minLength: 1, maxLength: 80 }
+                vertical_code: { type: string }
+                slug: { type: string, pattern: '^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$' }
+                solo_location: { $ref: '#/components/schemas/AddressInput' }
+                acquisition:
+                  type: object
+                  additionalProperties: false
+                  description: 'Canal de aquisição (T072): UTM ou código de parceiro da 038, sem dado de pessoa'
+                  properties:
+                    channel: { type: string, enum: [organic, qr_link, partner, sales, paid_ads, other] }
+                    ref: { type: string, maxLength: 128 }
+      responses:
+        '202':
+          description: Em preparo; consultar o progresso
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingProgress' }
+  /v1/onboarding/progress:
+    get:
+      operationId: getOnboardingProgress
+      tags: [client]
+      x-koovela-action: onboarding.progress.read
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingProgress' }
+          description: Passos e estado do tenant (provisioning | active)
+  /v1/verticals:
+    get:
+      operationId: listVerticals
+      tags: [client]
+      x-koovela-action: public.vertical.list
+      summary: 'Verticais disponíveis na v1.0 (DF 4.1), com o vocabulário de cada uma (REQ-NEG-002/003)'
+      security: []
+      responses:
+        '200':
+          description: Verticais ativas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [vertical_code, cluster, category, customer_label, price_display]
+                      properties:
+                        vertical_code: { type: string }
+                        cluster: { type: string }
+                        category: { type: string }
+                        customer_label: { type: string }
+                        price_display: { type: string, enum: [public, never] }
+  /v1/cep/{cep}:
+    get:
+      operationId: lookupCep
+      tags: [client]
+      x-koovela-action: public.cep.lookup
+      summary: 'Rua, bairro, cidade e UF pelo CEP (BrasilAPI pelo servidor; só o CEP sai; research R6)'
+      security: []
+      parameters: [ { name: cep, in: path, required: true, schema: { type: string, pattern: '^[0-9]{8}$' } } ]
+      responses:
+        '200':
+          description: Endereço do CEP
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cep, city, state]
+                properties:
+                  cep: { type: string }
+                  street: { type: [string, 'null'] }
+                  neighborhood: { type: [string, 'null'] }
+                  city: { type: string }
+                  state: { type: string }
+        '404': { description: 'CEP não encontrado: o preenchimento é manual' }
+  /v1/slugs/availability:
+    get:
+      operationId: checkSlug
+      tags: [client]
+      x-koovela-action: public.slug.check
+      security: []
+      parameters: [ { name: slug, in: query, required: true, schema: { type: string } } ]
+      responses:
+        '200':
+          description: Disponível ou não, com até 5 sugestões
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available: { type: boolean }
+                  reason: { type: [string, 'null'], enum: [taken, reserved, offensive, invalid_format, null] }
+                  suggestions: { type: array, items: { type: string } }
+  /v1/tenant/client-profile:
+    get:
+      operationId: getClientProfile
+      tags: [client]
+      x-koovela-action: tenant.client_profile.read
+      summary: 'Dados cadastrais (documento mascarado; nunca em claro na resposta)'
+      responses:
+        '200': { description: 'Tipo, documento mascarado, razão social, nome fantasia, endereço fiscal e caminho do onboarding' }
+    put:
+      operationId: upsertClientProfile
+      tags: [client]
+      x-koovela-action: tenant.client_profile.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [person_type, document, legal_name]
+              properties:
+                person_type: { type: string, enum: [individual, company] }
+                document: { type: string, pattern: '^[0-9]{11}$|^[0-9]{14}$' }
+                legal_name: { type: string }
+                trade_name: { type: string }
+                fiscal_address: { $ref: '#/components/schemas/AddressInput' }
+      responses:
+        '200': { description: 'Salvo (documento cifrado)' }
+  /v1/tenant/cnpj-lookup/{cnpj}:
+    get:
+      operationId: lookupCnpj
+      tags: [client]
+      x-koovela-action: tenant.cnpj.lookup
+      parameters: [ { name: cnpj, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: 'Razão social e endereço da consulta pública, para confirmar' }
+  /v1/tenant/terms:
+    get:
+      operationId: getCurrentTerms
+      tags: [client]
+      x-koovela-action: tenant.terms.read
+      responses:
+        '200': { description: 'Versões vigentes de termos e privacidade e se já foram aceitas' }
+    post:
+      operationId: acceptTerms
+      tags: [client]
+      x-koovela-action: tenant.terms.accept
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document_type, version, document_sha256]
+              properties:
+                document_type: { type: string, enum: [terms, privacy] }
+                version: { type: string }
+                document_sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+      responses:
+        '201': { description: 'Aceite registrado com IP, aparelho e horário' }
+  /v1/tenant/businesses:
+    get:
+      operationId: listBusinesses
+      tags: [client]
+      x-koovela-action: business.read
+      responses:
+        '200': { description: 'Negócios do tenant' }
+    post:
+      operationId: createBusiness
+      tags: [client]
+      x-koovela-action: business.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateBusinessInput' }
+      responses:
+        '201': { description: 'Negócio em draft' }
+  /v1/tenant/businesses/{business_id}:
+    patch:
+      operationId: updateBusiness
+      tags: [client]
+      x-koovela-action: business.update
+      parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateBusinessInput' }
+      responses:
+        '200': { description: 'Atualizado; slug só editável em draft; health_deposit_cents só pelo Proprietário (nunca em support_session)' }
+  /v1/tenant/businesses/{business_id}/readiness:
+    get:
+      operationId: getReadiness
+      tags: [client]
+      x-koovela-action: business.read
+      parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Readiness' }
+          description: Lista de passos e o que falta para publicar
+  /v1/tenant/businesses/{business_id}/publish:
+    post:
+      operationId: publishBusiness
+      tags: [client]
+      x-koovela-action: business.publish
+      parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
+      responses:
+        '200': { description: 'Publicado; slug ativo' }
+        '409': { description: 'Requisitos pendentes (tenancy.publication_not_ready)' }
+  /v1/tenant/businesses/{business_id}/unpublish:
+    post:
+      operationId: unpublishBusiness
+      tags: [client]
+      x-koovela-action: business.unpublish
+      parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
+      responses:
+        '200': { description: 'Despublicado' }
+  /v1/tenant/businesses/{business_id}/media:
+    post:
+      operationId: uploadBusinessMedia
+      tags: [client]
+      x-koovela-action: business.update
+      parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                kind: { type: string, enum: [logo, cover] }
+                file: { type: string, format: binary, description: Até 5 MB; JPG, PNG ou WebP }
+      responses:
+        '201': { description: 'Convertida para AVIF/WebP em 3 larguras e servida por cdn.koovela.com' }
+  /v1/tenant/businesses/{business_id}/qr:
+    get:
+      operationId: getQr
+      tags: [client]
+      x-koovela-action: business.qr.download
+      parameters:
+        - { $ref: '#/components/parameters/BusinessId' }
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [svg, pdf] } }
+      responses:
+        '200': { description: 'QR apontando para koovela.com/{slug}[/{filial}]?src=qr' }
+  /v1/tenant/branches:
+    get:
+      operationId: listBranches
+      tags: [client]
+      x-koovela-action: branch.read
+      summary: Filiais do negócio (P25); o Gerente vê só as do próprio escopo
+      parameters: [ { name: business_id, in: query, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200':
+          description: Filiais com estado, fuso e slug (sem endereço completo para quem não é Proprietário ou Gerente da filial)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object } }
+    post:
+      operationId: createBranch
+      tags: [client]
+      x-koovela-action: branch.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BranchInput' }
+      responses:
+        '201': { description: 'Filial em draft' }
+  /v1/tenant/branches/{branch_id}:
+    patch:
+      operationId: updateBranch
+      tags: [client]
+      x-koovela-action: branch.update
+      parameters: [ { $ref: '#/components/parameters/BranchId' } ]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BranchInput' }
+      responses:
+        '200': { description: 'Atualizada (Gerente: só contato da própria filial)' }
+  /v1/tenant/branches/{branch_id}/clone:
+    post:
+      operationId: cloneBranch
+      tags: [client]
+      x-koovela-action: branch.clone
+      parameters: [ { $ref: '#/components/parameters/BranchId' } ]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80, description: 'Nome da nova filial (padrão: o da original + "(nova)")' }
+      responses:
+        '201': { description: 'Nova filial em draft; o catálogo é copiado pela spec 006 via evento (a comissão da 007 é por negócio e não é copiada)' }
+  /v1/tenant/branches/{branch_id}/state:
+    post:
+      operationId: changeBranchState
+      tags: [client]
+      x-koovela-action: branch.change_state
+      parameters: [ { $ref: '#/components/parameters/BranchId' } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_state]
+              properties:
+                to_state: { type: string, enum: [active, paused, closed] }
+      responses:
+        '200': { description: 'Estado alterado' }
+        '409': { description: 'Agendamentos futuros impedem o encerramento (tenancy.branch_has_future_appointments)' }
+  /v1/tenant/branches/{branch_id}/opening-hours:
+    get:
+      operationId: getOpeningHours
+      tags: [client]
+      x-koovela-action: branch.hours.read
+      parameters: [ { $ref: '#/components/parameters/BranchId' } ]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpeningHours' }
+          description: Semana e exceções (também consumido pela spec 008)
+    put:
+      operationId: setOpeningHours
+      tags: [client]
+      x-koovela-action: branch.hours.update
+      parameters: [ { $ref: '#/components/parameters/BranchId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpeningHours' }
+      responses:
+        '200':
+          description: Salvo; informa quantos agendamentos futuros ficam fora (sem cancelar)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  appointments_outside: { type: [integer, 'null'] }
+  /v1/tenant/branches/{branch_id}/holiday-suggestions:
+    get:
+      operationId: getHolidaySuggestions
+      tags: [client]
+      x-koovela-action: branch.hours.read
+      parameters:
+        - { $ref: '#/components/parameters/BranchId' }
+        - { name: year, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: 'Feriados nacionais (e estaduais/municipais opcionais) para confirmar' }
+  # Caminho /v1/public/{slug} porque o gateway da 003 resolve o tenant pelo primeiro segmento depois
+  # de /v1/public/ (services/gateway/src/plugins/tenant-resolution.ts; análise de 2026-11-29, H2).
+  /v1/public/{slug}:
+    get:
+      operationId: getPublicBusiness
+      tags: [client]
+      x-koovela-action: public.business.read
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - { name: branch, in: query, schema: { type: string }, description: 'Slug da filial (página /{slug}/{filial})' }
+        - { name: src, in: query, schema: { type: string, enum: [link, qr] } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicBusiness' }
+          description: Página pública; status unavailable para negócio despublicado ou tenant suspenso
+        '301': { description: 'Slug antigo → atual, ou filial encerrada → página do negócio' }
+        '404': { description: 'Slug inexistente' }
+  /v1/public/{slug}/visits:
+    post:
+      operationId: recordPageVisit
+      tags: [client]
+      x-koovela-action: public.business.visit
+      summary: 'Conta uma visita à página pública por origem e filial (REQ-NEG-045; SC-006). Agregado, sem identificar o visitante'
+      security: []
+      parameters: [ { name: slug, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                src: { type: string, enum: [link, qr, direct] }
+                branch: { type: string }
+      responses:
+        '204': { description: 'Contada' }
+  /v1/tenant/businesses/{business_id}/visits:
+    get:
+      operationId: getPageVisits
+      tags: [client]
+      x-koovela-action: business.read
+      summary: Visitas à página pública por origem e por filial (P26; REQ-NEG-045)
+      parameters:
+        - { $ref: '#/components/parameters/BusinessId' }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Contagem diária agregada, sem identificação de visitante
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, source, visits]
+                      properties:
+                        date: { type: string, format: date }
+                        branch_id: { type: [string, 'null'], format: uuid }
+                        source: { type: string, enum: [link, qr, direct] }
+                        visits: { type: integer, minimum: 0 }
+  /v1/internal/tenancy/terms-status:
+    get:
+      operationId: getTermsStatus
+      tags: [internal]
+      x-koovela-action: internal.tenancy.terms_status
+      summary: 'Portão dos termos do gateway (T063): há versão em vigor sem aceite? Só com a credencial do gateway'
+      responses:
+        '200':
+          description: Estado dos termos do tenant
+          content:
+            application/json:
+              schema: { type: object, required: [pending], properties: { pending: { type: boolean } } }
+  /v1/internal/tenancy/terms-documents:
+    post:
+      operationId: publishTermsDocument
+      tags: [internal]
+      x-koovela-action: internal.tenancy.terms_publish
+      summary: 'Versão nova dos termos ou da política (pnpm koovela terms publish; T016). Credencial de serviço'
+      responses:
+        '201': { description: 'Publicada; o painel pede o aceite a partir da vigência' }
+  /v1/internal/tenancy/fake-events:
+    post:
+      operationId: publishFakeEvent
+      tags: [internal]
+      x-koovela-action: internal.tenancy.fake_event
+      summary: 'Só local e teste (T027): simula catalog.service.published.v1 e workforce.professional.availability_set.v1 até as specs 006 e 007'
+      responses:
+        '202': { description: 'Evento enfileirado' }
+  /v1/admin/settings/health-deposit-range:
+    get:
+      operationId: getHealthDepositRange
+      tags: [client]
+      x-koovela-action: tenancy_setting.health_deposit_range.read
+      summary: 'Faixa do sinal do consumidor em saúde (DF v0.9 D48; REQ-NEG-057). Sem padrão no código: limites pendentes da PEN-08'
+      responses:
+        '200':
+          description: Faixa em centavos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthDepositRange' }
+        '404': { description: 'Ainda não configurada: o sinal não se aplica (tenancy.setting_missing)' }
+    put:
+      operationId: setHealthDepositRange
+      tags: [client]
+      x-koovela-action: tenancy_setting.health_deposit_range.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/HealthDepositRange' }
+                - type: object
+                  required: [justification]
+                  properties: { justification: { type: string, minLength: 10, maxLength: 500 } }
+      responses:
+        '200':
+          description: 'Nova versão da faixa; sinais de negócio fora dela deixam de valer até o negócio ajustar'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthDepositRange' }
+  /v1/admin/slugs/{slug}/change:
+    post:
+      operationId: supportChangeSlug
+      tags: [client]
+      x-koovela-action: slug.change_by_support
+      parameters: [ { name: slug, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [new_slug, justification]
+              properties:
+                new_slug: { type: string }
+                justification: { type: string, minLength: 10 }
+                block_old: { type: boolean, description: Marca, ofensa — o antigo fica blocked em vez de redirect }
+      responses:
+        '200': { description: 'Slug trocado; antigo redireciona (301) ou é bloqueado' }
+components:
+  parameters:
+    BusinessId: { name: business_id, in: path, required: true, schema: { type: string, format: uuid } }
+    BranchId: { name: branch_id, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    HealthDepositRange:
+      type: object
+      additionalProperties: false
+      description: 'Faixa válida com min_cents <= max_cents'
+      required: [min_cents, max_cents, currency]
+      properties:
+        min_cents: { type: integer, minimum: 1 }
+        max_cents: { type: integer, minimum: 1 }
+        currency: { type: string, const: BRL }
+        version: { type: integer, readOnly: true }
+    AddressInput:
+      type: object
+      required: [cep]
+      description: 'number é opcional em endereços rurais ou sem número (exige geo_point manual quando omitido ou se a geocodificação falhar)'
+      properties:
+        cep: { type: string, pattern: '^[0-9]{8}$' }
+        street: { type: string }
+        number: { type: string }
+        complement: { type: string }
+        neighborhood: { type: string }
+        city: { type: string }
+        state: { type: string, minLength: 2, maxLength: 2 }
+        geo_point: { type: object, properties: { lat: { type: number }, lng: { type: number } }, description: Ponto manual quando a geocodificação falha }
+        visibility: { type: string, enum: [full, neighborhood], default: full }
+    CreateBusinessInput:
+      type: object
+      additionalProperties: false
+      required: [name, vertical_code]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        vertical_code: { type: string }
+        slug: { type: string, pattern: '^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$' }
+    UpdateBusinessInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        vertical_code: { type: string }
+        slug: { type: string, pattern: '^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$' }
+        description: { type: [string, 'null'], maxLength: 1000 }
+        health_deposit_cents: { type: [integer, 'null'], minimum: 1, description: 'Só saúde (DF v0.9 D48), editável apenas pelo Proprietário (nunca em support_session): valor do sinal (>= 1 centavo) dentro da faixa do back-office; null = sem sinal; recusado se não houver faixa configurada ou fora dela' }
+    BranchInput:
+      type: object
+      properties:
+        business_id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        address: { $ref: '#/components/schemas/AddressInput' }
+        contact_phone: { type: [string, 'null'] }
+        show_phone: { type: boolean }
+        timezone: { type: string, default: America/Sao_Paulo }
+        slug: { type: [string, 'null'], pattern: '^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$' }
+        accessibility:
+          type: array
+          items: { type: string, enum: [step_free_access, accessible_restroom, parking, elevator] }
+    OpeningHours:
+      type: object
+      required: [timezone, weekly]
+      properties:
+        timezone: { type: string }
+        weekly:
+          type: array
+          items:
+            type: object
+            required: [weekday, intervals]
+            properties:
+              weekday: { type: integer, minimum: 1, maximum: 7 }
+              intervals:
+                type: array
+                items:
+                  type: object
+                  required: [start, end]
+                  properties:
+                    start: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+                    end: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        exceptions:
+          type: array
+          items:
+            type: object
+            required: [date, kind]
+            properties:
+              date: { type: string, format: date }
+              kind: { type: string, enum: [closed, special_hours] }
+              intervals: { type: array, items: { type: object } }
+              source: { type: string, enum: [suggested_holiday, manual] }
+              holiday_code: { type: [string, 'null'] }
+              confirmed: { type: boolean }
+    OnboardingProgress:
+      type: object
+      required: [tenant_state, path, steps]
+      properties:
+        tenant_id: { type: string, format: uuid }
+        tenant_state: { type: string, enum: [provisioning, active, provisioning_failed] }
+        path: { type: string, enum: [solo, network] }
+        current_step: { type: string }
+        steps:
+          type: object
+          additionalProperties: { type: string, enum: [done, pending, optional] }
+        continues_in_background: { type: boolean }
+    Readiness:
+      type: object
+      required: [can_publish, requirements]
+      properties:
+        can_publish: { type: boolean }
+        requirements:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string, enum: [terms_accepted, service_published, professional_with_hours, kyc_approved, subscription_active] }
+              state: { type: string, enum: [done, pending, optional] }
+              blocking: { type: boolean }
+              estimated_minutes: { type: integer }
+    PublicBusiness:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [published, unavailable] }
+        business_id: { type: string, format: uuid }
+        name: { type: string }
+        vertical: { type: object, properties: { code: { type: string }, category: { type: string }, customer_label: { type: string } } }
+        description: { type: string }
+        logo_url: { type: [string, 'null'] }
+        cover_url: { type: [string, 'null'] }
+        price_display: { type: string, enum: [public, never] }
+        health_deposit: { type: [object, 'null'], required: [amount_cents, currency], properties: { amount_cents: { type: integer }, currency: { type: string, const: BRL } }, description: 'Sinal do consumidor em saúde (D48), abatido do atendimento e estornado no cancelamento no prazo; nunca o preço' }
+        payment_mode: { type: string, enum: [online_and_on_site, on_site_only] }
+        branches:
+          type: array
+          items:
+            type: object
+            properties:
+              branch_id: { type: string, format: uuid }
+              name: { type: string }
+              slug: { type: [string, 'null'] }
+              address_display: { type: string, description: Endereço completo ou só bairro e cidade }
+              public_geo_point: { type: object }
+              timezone: { type: string }
+              opening_hours_summary: { type: array, items: { type: string } }
+              accessibility:
+                type: array
+                items: { type: string, enum: [step_free_access, accessible_restroom, parking, elevator] }
+        og: { type: object, properties: { title: { type: string }, image: { type: [string, 'null'] }, city: { type: [string, 'null'] } } }

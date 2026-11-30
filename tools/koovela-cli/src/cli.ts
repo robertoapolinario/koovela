@@ -11,6 +11,8 @@ import { tenantCommand } from './commands/tenant.ts';
 import { staffCommand } from './commands/staff.ts';
 import { auditCommand } from './commands/audit.ts';
 import { flagsCommand } from './commands/flags.ts';
+import { termsCommand } from './commands/terms.ts';
+import { fakeEventCommand } from './commands/fake-event.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const FILE = join(ROOT, 'infra/compose/dev.yml');
@@ -145,6 +147,12 @@ switch (cmd) {
   case 'flags':
     process.exitCode = await flagsCommand(args.slice(1));
     break;
+  case 'terms':
+    process.exitCode = await termsCommand(args.slice(1));
+    break;
+  case 'fake-event':
+    process.exitCode = await fakeEventCommand(args.slice(1));
+    break;
   case 'migrate':
     process.exitCode = await migrateCommand(args.slice(1));
     break;
@@ -156,5 +164,5 @@ switch (cmd) {
     });
     break;
   default:
-    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | staff create-owner … | audit import-provisional | verify … | flags simulate … | migrate … | otp last <celular>>');
+    console.log('uso: pnpm koovela <up [--no-web] | down | reset | doctor | tenant … | staff create-owner … | audit import-provisional | verify … | flags simulate … | terms publish … | fake-event <tipo> … | migrate … | otp last <celular>>');
 }

@@ -13,5 +13,6 @@
   "KOOVELA_ENV": "no script de build dos links universais: só decide se a ausência do fingerprint falha",
   "EXPO_PUBLIC_TURNSTILE_SITE_KEY": "chave pública do Cloudflare Turnstile embutida no build do app (não é segredo; spec 003)",
   "VITE_TURNSTILE_SITE_KEY": "chave pública do Cloudflare Turnstile embutida no build da web (não é segredo; spec 003)",
-  "AUDIT_PERF": "liga o teste de desempenho da trilha com 10 milhões de registros (spec 004, T043; opcional e pesado, fora do PR)"
+  "AUDIT_PERF": "liga o teste de desempenho da trilha com 10 milhões de registros (spec 004, T043; opcional e pesado, fora do PR)",
+  "MOCK_API_PORT": "porta opcional do servidor mock de E2E e Lighthouse CI da web do consumidor (spec 005)"
 }

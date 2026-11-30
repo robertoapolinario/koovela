@@ -1,7 +1,7 @@
 // Gerado por `pnpm flags:generate` de packages/contracts/flags/flags.yaml. Não edite.
 import type { FlagDefinition } from '../types.ts';
 
-export const FLAG_KEYS = ["discovery.home_tab","payments.checkout_kill","platform.example_banner"] as const;
+export const FLAG_KEYS = ["discovery.home_tab","payments.checkout_kill","platform.example_banner","tenancy.business_onboarding"] as const;
 export type FlagKey = (typeof FLAG_KEYS)[number];
 export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
   "discovery.home_tab": {
@@ -29,5 +29,14 @@ export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
     "safe_value": false,
     "remove_by": "2027-03-31",
     "spec": "004"
+  },
+  "tenancy.business_onboarding": {
+    "client": true,
+    "description": "Onboarding self-service de negócio e página pública do estabelecimento (spec 005); desligada até a liberação gradual",
+    "owner": "sre",
+    "type": "release",
+    "safe_value": false,
+    "remove_by": "2027-06-30",
+    "spec": "005"
   }
 };

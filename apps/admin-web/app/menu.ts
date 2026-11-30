@@ -7,6 +7,7 @@ import type { NavItem } from '@koovela/ui-web';
  * existem na matriz (chegam com as próprias specs) aparecem para todos os perfis da Gestão.
  */
 export const SCREEN_ACTION: Readonly<Record<string, string>> = {
+  G02: 'slug.change_by_support',
   G03: 'ops.tenancy.list',
   G05: 'support_session.open',
   G07: 'billing.network_revenue.view',

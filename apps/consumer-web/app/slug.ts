@@ -8,21 +8,14 @@ export function normalizeSlug(raw: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/**
- * Até a spec 005 (negócios e slugs), só existem slugs sintéticos de teste.
- * A fonte passa a ser o catálogo de slugs publicado pela 005.
- */
-export const SYNTHETIC_SLUGS: ReadonlyMap<string, readonly string[]> = new Map([
-  ['exemplo-sintetico', ['centro']],
-  ['salao-agata', ['centro', 'jardins']],
-]);
-
 /** Caminhos do shell e técnicos: nunca podem virar slug de negócio (a 005 valida no cadastro). */
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'appointments', 'series', 'loyalty', 'profile', 'assets', 'healthz', 'well-known', 'api', 'app', 'admin', 'painel',
   'bi', 'cdn', 'status', 'parceiros', 'seguranca', 'privacidade', 'suporte', 'termos', 'login', 'entrar',
   // spec 003: etapa 2 e confirmação de e-mail (W12)
   'perfil', 'confirmar-email',
+  // spec 005: rotas técnicas e de cadastro (o registro global de slugs também as reserva)
+  'businesses', 'public', 'v1', 'criar-conta', 'confirmar-conta', 'onboarding',
 ]);
 
 /**

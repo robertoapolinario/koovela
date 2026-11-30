@@ -325,6 +325,70 @@ export const keys = {
     description: 'Segredo da chave de acesso S3 do armazenamento dos selos e exportações',
     secret: true,
   },
+  // spec 005: endereço, mapa, mídia e CDN (research R5/R6/R10), todos gratuitos (R$ 0).
+  BRASILAPI_BASE_URL: {
+    schema: z.url().default('https://brasilapi.com.br'),
+    group: 'process',
+    description: 'API pública da BrasilAPI (CEP e CNPJ) usada no onboarding (spec 005)',
+    example: 'https://brasilapi.com.br',
+  },
+  NOMINATIM_BASE_URL: {
+    schema: z.url().default('https://nominatim.openstreetmap.org'),
+    group: 'process',
+    description: 'Geocodificação pelo Nominatim (OpenStreetMap), com cache e no máximo 1 requisição por segundo (spec 005, R6)',
+    example: 'https://nominatim.openstreetmap.org',
+  },
+  NOMINATIM_USER_AGENT: {
+    schema: z.string().min(3).default('Koovela/1.0'),
+    group: 'process',
+    description: 'User-Agent genérico enviado ao Nominatim (sem dado de pessoa)',
+    example: 'Koovela/1.0',
+  },
+  CLOUDFLARE_PURGE_TOKEN: {
+    schema: z.string().min(1).optional(),
+    group: 'process',
+    description: 'Token da API da Cloudflare só com permissão de purge de cache, para a página pública (spec 005, R5); sem ele o purge é ignorado',
+    secret: true,
+  },
+  CLOUDFLARE_ZONE_ID: {
+    schema: z.string().min(1).optional(),
+    group: 'process',
+    description: 'Zona da Cloudflare do koovela.com, para o purge da página pública',
+  },
+  CDN_BASE_URL: {
+    schema: z.url().default('https://cdn.koovela.com'),
+    group: 'process',
+    description: 'Base pública das imagens enviadas pelo painel (R2 com domínio próprio; em dev, o versitygw)',
+    example: 'http://localhost:7070/koovela-media',
+  },
+  MEDIA_MAX_BYTES: {
+    schema: z.coerce.number().int().min(100_000).max(20_000_000).default(5_000_000),
+    group: 'process',
+    description: 'Tamanho máximo de imagem enviada pelo painel (logo, capa, fotos; spec 005, REQ-NEG-056)',
+  },
+  MEDIA_S3_ENDPOINT: {
+    schema: z.url().optional(),
+    group: 'process',
+    description: 'Endpoint S3 do armazenamento das imagens públicas (Cloudflare R2; em dev, o versitygw)',
+    example: 'http://audit-s3:7070',
+  },
+  MEDIA_BUCKET: {
+    schema: z.string().min(3).default('koovela-media'),
+    group: 'process',
+    description: 'Bucket das imagens públicas servidas por cdn.koovela.com',
+  },
+  MEDIA_S3_KEY_ID: {
+    schema: z.string().min(1).optional(),
+    group: 'process',
+    description: 'Chave de acesso S3 do bucket de imagens públicas',
+    secret: true,
+  },
+  MEDIA_S3_SECRET: {
+    schema: z.string().min(1).optional(),
+    group: 'process',
+    description: 'Segredo da chave de acesso S3 do bucket de imagens públicas',
+    secret: true,
+  },
   AUDIT_SYNC_QUERY_MAX_DAYS: {
     schema: z.coerce.number().int().min(1).max(366).default(90),
     group: 'process',
@@ -334,6 +398,11 @@ export const keys = {
     schema: z.coerce.number().int().min(1000).max(60000).default(30000),
     group: 'process',
     description: 'Intervalo do polling do snapshot de flags no Redis pelos serviços (REQ-FLG-005: propagação ≤ 60 s)',
+  },
+  KOOVELA_API_INTERNAL_URL: {
+    schema: z.url().optional(),
+    group: 'process',
+    description: 'URL interna do gateway para o SSR do consumer-web (spec 005, W04/W07)',
   },
   CORS_ALLOWED_ORIGINS: {
     schema: csv,

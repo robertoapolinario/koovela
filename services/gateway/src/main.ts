@@ -8,6 +8,7 @@ import { buildGateway } from './app.ts';
 import { authorizer, coreAuthzDeps } from './plugins/authz.ts';
 import { slugLookup } from './slugs.ts';
 import { coreProbe, mysqlProbe, rabbitProbe, redisProbe } from './probes.ts';
+import { termsGate } from './plugins/terms-gate.ts';
 import { EDGE_POLL_MS, redisLastUse, redisSnapshotSource, ServerFlags } from '@koovela/platform-flags';
 
 const cfg = loadConfig();
@@ -50,6 +51,7 @@ const app = await buildGateway({
     coreUrl: cfg.CORE_URL,
     gatewayToken: cfg.GATEWAY_SERVICE_TOKEN,
     authorize: authorizer(coreAuthzDeps({ coreUrl: cfg.CORE_URL, gatewayToken: cfg.GATEWAY_SERVICE_TOKEN, redis })),
+    termsGate: termsGate({ coreUrl: cfg.CORE_URL, gatewayToken: cfg.GATEWAY_SERVICE_TOKEN, redis }),
   },
   admin: {
     coreUrl: cfg.CORE_URL,

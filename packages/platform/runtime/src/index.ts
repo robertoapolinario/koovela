@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { Kysely, MysqlDialect, sql, type KyselyPlugin } from 'kysely';
 import { createPool } from 'mysql2';
 import { domainDbCredentials } from '@koovela/platform-config';
-import type { Envelope, Topology } from '@koovela/platform-outbox';
+import type { Envelope, Publisher, Topology } from '@koovela/platform-outbox';
 
 /**
  * Contrato entre um domínio (services/*) e os processos implantáveis (D44).
@@ -28,6 +28,12 @@ export interface DomainModule {
    * trava `GET_LOCK('koovela:job:<domínio>:<nome>')`: com vários `workers`, só um executa por vez.
    */
   readonly jobs?: readonly DomainJob[];
+  /**
+   * Relay extra do `workers`, além do outbox do banco padrão (spec 005, research R14): o `tenancy`
+   * publica o outbox de cada schema de tenant. Devolve quantos eventos publicou na rodada.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly extraRelay?: (db: Kysely<any>, publisher: Publisher) => Promise<number>;
   /** Plugins do Kysely na conexão do domínio (ex.: guarda de PII em repouso do `identity`). */
   readonly dbPlugins?: readonly KyselyPlugin[];
 }
