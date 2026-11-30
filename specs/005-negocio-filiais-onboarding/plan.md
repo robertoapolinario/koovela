@@ -42,7 +42,7 @@ Decisões e alternativas em [research.md](./research.md).
 
 **Project Type**: extensão de domínio + página pública com SSR + telas de onboarding e painel.
 
-**Performance Goals**: LCP < 2,5 s em 4G; resolução de slug no gateway ≤ 2 ms p95 (cache); onboarding do autônomo até o link publicado em ≤ 10 min de trabalho (meta de ativação DF 14); abrir filial por clonagem ≤ 10 min.
+**Performance Goals**: LCP < 2,5 s em 4G; resolução de slug no gateway ≤ 2 ms p95 (cache); onboarding do autônomo até o link publicado em ≤ 15 min de trabalho (mediana, SC-001; meta de ativação DF 14); abrir filial por clonagem ≤ 10 min.
 
 **Constraints**: slug único global e estável; nenhum dado pessoal (endereço, telefone, documento) em evento ou log; endereço exato oculto quando pedido; preço nunca exibido em saúde; geocodificação respeitando o limite de 1 req/s do Nominatim; R$ 0.
 
@@ -91,14 +91,14 @@ services/tenancy/src/
 ├── hours/                 # horário semanal, exceções, feriados
 ├── slugs/                 # registro global, normalização, reservados, troca pelo suporte, projeção
 ├── client-profile/        # PF/PJ, documento, CNPJ, termos
-└── public/                # GET /v1/public/businesses/{slug}, contador de visitas
+└── public/                # GET /v1/public/{slug}, contador de visitas
 services/tenancy/migrations/          # tabelas tenancy_* (tenant e globais)
 services/gateway/src/plugins/tenant-resolution.ts   # passa a ler a projeção business_slug
 apps/tenant-web/app/routes/onboarding-*.tsx  # O01–O05
 apps/tenant-web/app/routes/{dashboard,branches,hours,settings-*}.tsx  # P01 · P25 · P18 · P26
 apps/consumer-web/app/routes/public-slug.tsx  # W04/W07 (SSR) + página neutra (rota já existente)
 apps/admin-web/app/routes/{health-deposit-range,slug-change}.tsx  # back-office: faixa do sinal de saúde e troca de slug
-apps/consumer-mobile/app/business/[slug].tsx  # C04
+apps/consumer-mobile/app/[slug]/        # C04 (página pública do negócio e filial)
 packages/platform/geo/                # CEP, geocodificação com cache e limite
 packages/platform/media/              # sharp → R2 / cdn.koovela.com
 ```

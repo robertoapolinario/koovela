@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Versão** | 0.9 |
+| **Versão** | 0.10 |
 | **Data** | 30/11/2026 |
 | **Autor** | Roberto Apolinário Sobrinho |
-| **Status** | 48 decisões incorporadas (D47–D48 novas nesta versão). 7 conflitos abertos. 33 decisões pendentes (seção 18) |
-| **Constituição** | `.specify/memory/constitution.md` v1.1.0 (Spec Kit) |
+| **Status** | 50 decisões incorporadas (D49–D50 novas nesta versão; D44–D45 atualizadas). 7 conflitos abertos. 32 decisões pendentes (seção 18) |
+| **Constituição** | `.specify/memory/constitution.md` v1.1.1 (Spec Kit) |
 | **Repositório** | `https://github.com/robertoapolinario/koovela` (privado) |
-| **Registro de decisões** | `koovela-escopo-mvp-e-decisoes.md` v0.2 · decisões D26–D48 registradas nas seções 17.1 a 17.4 deste documento, a transcrever no registro |
+| **Registro de decisões** | `koovela-escopo-mvp-e-decisoes.md` v0.2 · decisões D26–D50 registradas nas seções 17.1 a 17.4 deste documento, a transcrever no registro |
 | **Domínio** | `koovela.com` (assumido para esta plataforma; ver `[PEN-02]`) |
 | **Protótipo** | Figma "Koovela — Protótipo v1.0" (`https://www.figma.com/design/uHnkbY8CjhyvGU31WrpKN0`) |
 
@@ -19,6 +19,8 @@
 **O que mudou na v0.6 (24/11/2026, imagens).** Cria-se a **fase 4**, dedicada a imagens dos tenants `[D44]`: logo e capa, galeria do espaço, foto por serviço, antes e depois e vídeo `[D45]`, com moderação automática e revisão da Gestão só sob denúncia `[D46]`. Até a fase 4, nenhuma superfície exibe imagem enviada pelo tenant; o protótipo mostra placeholders. Novo conflito `[C7]` com o portfólio do colaborador (v1.0) e as fotos de orçamento (fase 3). Novas pendências `[PEN-32]` a `[PEN-34]`.
 
 **O que mudou na v0.8 (30/11/2026, spec 005).** Resolvida a `[PEN-06]` `[D47]`: nas verticais de saúde o preço não é divulgado publicamente, com as restrições de promoção, avaliações, fidelidade e destaque pago definidas no clarify da spec 005 (REQ-NEG-052). Criada a **taxa fixa por agendamento em saúde** `[D48]`, com valores pendentes da `[PEN-08]`.
+
+**O que mudou na v0.10 (30/11/2026, spec 005).** Ajustadas `[D44]` e `[D45]`: **logo e capa do negócio** entram na **v1.0** (spec 005), mantendo galeria do espaço, foto por serviço, antes e depois e vídeo na fase 4 (`[C7]` atualizado). Registrada a `[D49]`, que resolve a `[PEN-11]` (recebedor do split por negócio, modelo pronto para por filial no futuro). Registrada a `[D50]` (requisitos mínimos de publicação da página do estabelecimento: termos aceitos, 1 serviço publicado e 1 profissional com horário).
 
 **O que mudou na v0.9 (30/11/2026, spec 005).** A `[D48]` foi reescrita: não é uma taxa paga pelo estabelecimento, e sim um **sinal pago pelo consumidor** ao agendar nas verticais de saúde, abatido no atendimento, estornado no cancelamento dentro do prazo e retido na falta ou no cancelamento tardio, com repasse ao estabelecimento no fechamento do ciclo, descontado o fee da Koovela. Isso resolve a `[PEN-13]` e a `[PEN-15]` para saúde; nas demais verticais elas seguem abertas.
 
@@ -36,7 +38,7 @@ Documento-raiz do projeto. Toda especificação posterior deve ser rastreável a
 - **Seções 14 a 17** definem medição, ordem de entrega e riscos.
 - **Seção 18** lista tudo que ainda falta decidir. É a seção a ler primeiro para validação.
 
-**Marcações.** `[D##]` remete a uma decisão já tomada, registrada em `koovela-escopo-mvp-e-decisoes.md`. `[PEN-##]` remete a uma decisão pendente da seção 18. `[C#]` remete a um dos sete conflitos abertos, descritos na seção 18.2. As decisões D26 a D35 estão na seção 17.1, D36 a D43 na seção 17.2 e D44 a D46 na seção 17.3.
+**Marcações.** `[D##]` remete a uma decisão já tomada, registrada em `koovela-escopo-mvp-e-decisoes.md`. `[PEN-##]` remete a uma decisão pendente da seção 18. `[C#]` remete a um dos sete conflitos abertos, descritos na seção 18.2. As decisões D26 a D35 estão na seção 17.1, D36 a D43 na seção 17.2, D44 a D46 na seção 17.3 e D47 a D50 na seção 17.4.
 
 **Escopo declarado.** O que foi decidido descreve a **versão 1.0** do produto, não um MVP enxuto. Este documento especifica a v1.0. A seção 15 propõe um recorte de validação dentro dela.
 
@@ -388,7 +390,7 @@ Devem virar teste automatizado no CI:
 
 **J3 — Onboarding do autônomo.** Conta e negócio → vertical → serviços e preços → horário de trabalho → recebedor e KYC → link e QR prontos.
 
-**J4 — Onboarding da rede.** Conta e negócio → filiais → serviços padronizados → colaboradores por filial → regras de comissão → recebedor por filial `[PEN-11]` → certificado para NFS-e.
+**J4 — Onboarding da rede.** Conta e negócio → filiais → serviços padronizados → colaboradores por filial → regras de comissão → recebedor por negócio `[D49]` (modelo pronto para por filial) → certificado para NFS-e.
 
 **J5 — Série recorrente.** Definição da série → materialização de N ocorrências `[PEN-12]` → tratamento de feriado e bloqueio → alteração de uma ocorrência ou da série → encerramento.
 
@@ -625,8 +627,8 @@ Fase 2: ocupação das turmas, conversão de plano mensal, uso do saldo de vale-
 - Parceiros indicadores, com valor fixo por tenant ativado `[D43]`.
 - Favoritos.
 
-**Fase 4** `[D44]`. Imagens dos tenants em todas as plataformas:
-- Logo e capa do negócio e da filial, galeria do espaço, foto por serviço `[D45]`.
+**Fase 4** `[D44]`. Imagens dos tenants em todas as plataformas (logo e capa do negócio já entram na v1.0, spec 005):
+- Galeria do espaço, foto por serviço (e logo/capa por filial, se aplicável) `[D45]`.
 - Antes e depois e vídeo, com consentimento da pessoa retratada `[D45]` `[PEN-32]` `[PEN-34]`.
 - Moderação automática na publicação, revisão da Gestão sob denúncia `[D46]`.
 - Limites de armazenamento por plano `[PEN-33]`.
@@ -652,7 +654,7 @@ Fase 2: ocupação das turmas, conversão de plano mensal, uso do saldo de vale-
 | Fraude e abuso de pontos | Média | Teto de custo, expiração, auditoria de resgate |
 | Colaborador marcado em dois negócios no mesmo horário | Média | Aviso de choque no app do colaborador; ver `[C6]` |
 | Vitrine vazia em regiões com poucos estabelecimentos | Média | Abrir a vitrine por bairro só com base mínima de tenants |
-| Vitrine e página do estabelecimento sem imagem até a fase 4, reduzindo conversão | Alta | Cartões e páginas desenhados para funcionar sem foto (iniciais, cor da vertical); medir conversão para rever a fase `[D44]` |
+| Vitrine e página do estabelecimento sem galeria de fotos nem foto por serviço até a fase 4, reduzindo conversão | Alta | Logo e capa do negócio já entram na v1.0 (`[D44]`); cartões de serviço e galeria desenhados para funcionar sem foto (iniciais, cor da vertical); medir conversão para rever a fase `[D44]` |
 | Imagem imprópria, de terceiro sem autorização ou de paciente exposto | Alta | Moderação automática, consentimento registrado, denúncia com prazo `[D46]` `[PEN-34]` |
 | Custo de armazenamento e banda de imagem e vídeo | Média | Limite por plano, compressão e variantes, CDN `[PEN-33]` |
 | Custo de SMS e e-mail acima da cota | Baixa | Cota por plano, excedente faturado, alerta de consumo `[D32]` |
@@ -702,8 +704,8 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 
 | # | Decisão | Consequência |
 |---|---|---|
-| **D44** | Imagens enviadas pelos tenants entram **todas na fase 4**. Até lá, nenhuma superfície exibe imagem do tenant | Vitrine (fase 2) e página do estabelecimento (v1.0) sem foto; layouts precisam funcionar sem imagem. Ver `[C7]` |
-| **D45** | Tipos suportados: **logo e capa**, **galeria do espaço**, **foto por serviço**, **antes e depois e vídeo** | Antes e depois em saúde é dado sensível e sujeito aos conselhos `[PEN-06]` `[PEN-32]`; pessoa retratada exige consentimento `[PEN-34]` |
+| **D44** | **Logo e capa do negócio** entram na **v1.0** (spec 005); as demais imagens enviadas pelos tenants (galeria do espaço, foto por serviço, antes e depois e vídeo) entram na **fase 4**. Até lá, superfícies não exibem essas outras imagens do tenant | Página do estabelecimento (v1.0) já tem logo e capa; vitrine (fase 2) e cards de serviço funcionam sem foto adicional. Ver `[C7]` |
+| **D45** | Tipos suportados: **logo e capa** (negócio na v1.0; filial se aplicável na fase 4), **galeria do espaço**, **foto por serviço**, **antes e depois e vídeo** (fase 4) | Antes e depois em saúde é dado sensível e sujeito aos conselhos `[PEN-06]` `[PEN-32]`; pessoa retratada exige consentimento `[PEN-34]` |
 | **D46** | Moderação **automática** na publicação; a Gestão revisa **só o que for denunciado** | Provedor de moderação automática; fila de denúncias no back-office; prazo de resposta a definir |
 
 ### 17.4 Decisões de 25 a 30/11/2026 (spec 005)
@@ -712,6 +714,8 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 |---|---|---|
 | **D47** | Resolve a `[PEN-06]`: nas verticais de saúde (cluster B), **o preço não é divulgado** na página pública, e valem as restrições de promoção, avaliações, fidelidade e destaque pago registradas no clarify da spec 005 (REQ-NEG-052, 25/11/2026) | Página do estabelecimento e vitrine tratam saúde de forma própria; termos de uso refletem as restrições. Com o preço oculto, a cobrança antecipada em saúde é o sinal da `[D48]` |
 | **D48** | **Sinal do consumidor em saúde** (revista na v0.9). Nas verticais de saúde o consumidor paga um **sinal ao agendar**. **Valor:** cada negócio define dentro de uma **faixa mínima e máxima configurada pela Koovela no back-office**; os limites da faixa estão pendentes da `[PEN-08]`, sem padrão no código, e sem faixa configurada o sinal não se aplica. **Presença:** o sinal é abatido do valor total do serviço. **Cancelamento dentro do prazo:** o sinal é estornado ao consumidor. **Cancelamento fora do prazo ou no-show:** a Koovela retém o sinal e, no fechamento do ciclo com o estabelecimento, repassa o valor descontado o seu fee | Resolve `[PEN-15]` (sinal obrigatório) e `[PEN-13]` (multa retida do sinal) **para saúde**. Afeta checkout e política (010), pagamentos e split (012), fechamento e repasses (018). O prazo de cancelamento segue a política versionada do tenant (10.3) |
+| **D49** | **Recebedor do split por negócio** (resolve a `[PEN-11]`, 30/11/2026): uma conta de recebedor e um KYC por **negócio**, usados por todas as suas filiais; o modelo mantém atributo de nível (`business` \| `branch`) para suportar recebedor por filial no futuro sem migração destrutiva | Simplifica o onboarding da rede (J4) e o split (012), mantendo compatibilidade futura para redes com CNPJs distintos por filial |
+| **D50** | **Requisitos mínimos de publicação** (30/11/2026): para publicar a página pública e aceitar agendamentos bastam **aceite dos termos**, **1 serviço publicado** e **1 profissional com horário**. Sem KYC aprovado, o negócio aceita apenas pagamento no local; sem assinatura ativa, opera em período de teste | Evita bloqueio de ativação no onboarding (J3/J4, DF 14); conecta 005 com 006, 007, 012 e 019 sem acoplamento bloqueante |
 
 ### 18.1 Pendências abertas
 
@@ -726,7 +730,6 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 | **PEN-08** | Valores da assinatura, faixas por porte e política para o autônomo | Monetização, tela de planos |
 | **PEN-09** | A taxa por agendamento é retida no split ou cobrada na fatura? | Fluxo financeiro, conciliação |
 | **PEN-10** | Quem acessa anotação de atendimento: Gerente, Proprietário, ambos? | RBAC |
-| **PEN-11** | Recebedor do split é por negócio ou por filial? | Onboarding, KYC, repasse |
 | **PEN-12** | Quantas ocorrências de série são materializadas à frente? | Motor de agenda, volume de dados |
 | **PEN-13** | (resolvida para saúde pela `[D48]`; aberta nas demais verticais) A multa de no-show é retida do sinal, cobrada no cartão salvo ou perdida? | Pagamento, política, suporte |
 | **PEN-14** | Comissão na v1.0: só cálculo e prévia, ou repasse automático via split? | Financeiro, app do colaborador |
@@ -751,7 +754,7 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 | **PEN-35** | Eliminação de tenant (*purge*): onde ficam os dados com guarda legal de cinco anos (pagamentos, notas fiscais)? Remoção em duas etapas com retenção, ou cada domínio move os próprios dados para um arquivo legal antes do *purge*? | Spec 002 (purge), 012, 017, `[C4]`, LGPD |
 | **PEN-34** | Direito de imagem: como registrar o consentimento de cliente ou colaborador que aparece na foto, e o que acontece quando ele revoga | `[D45]`, LGPD, jurídico |
 
-**Resolvidas.** PEN-06 pela `[D47]` (30/11/2026). PEN-22: o protótipo cobre todas as telas da v1.0 (68), mais desktop e fase 2.
+**Resolvidas.** PEN-06 pela `[D47]` (30/11/2026). PEN-11 pela `[D49]` (30/11/2026). PEN-22: o protótipo cobre todas as telas da v1.0 (68), mais desktop e fase 2.
 
 ### 18.2 Conflitos entre decisões já tomadas
 
@@ -763,7 +766,7 @@ Revistas em 23/11/2026: `[D01]` passa a ter a vitrine na fase 2 (ver D26) · `[D
 | **C4** | Retenção do dado do consumidor colide com portabilidade sob LGPD, agravada por dado de saúde no escopo, e tende a travar a venda na entrada | `[D23]` com `[D02]` e 12 |
 | **C5** | Com schema por tenant, a identidade do consumidor e a lista de "meus agendamentos" no app precisam atravessar schemas. Exige um schema global de identidade mais agregação entre tenants, que ainda não está desenhado | `[D06]` com `[D03]` e 6 |
 | **C6** | Agendas separadas por negócio permitem marcar o mesmo colaborador em dois lugares no mesmo horário. A reserva dupla é a falha mais cara do produto (10.2) e o invariante 1 só protege dentro de uma filial | `[D31]` com 10.2 e 6.1 |
-| **C7** | O protótipo da v1.0 tem "Perfil e portfólio" do colaborador (9.4, 9.9) e a fase 3 tem orçamento com fotos `[D40]`, mas as imagens só entram na fase 4. Até lá o perfil sai sem portfólio; as fotos do orçamento, enviadas pelo consumidor e não pelo tenant, ficam na fase 3 e criam antes a infraestrutura de upload, que a fase 4 reaproveita | `[D44]` com 9.4, 9.9 e `[D40]` |
+| **C7** | O protótipo da v1.0 tem "Perfil e portfólio" do colaborador (9.4, 9.9) e a fase 3 tem orçamento com fotos `[D40]`, mas galeria, portfólio, foto por serviço, antes/depois e vídeo só entram na fase 4 `[D44]`. Logo e capa do negócio entram já na v1.0 (spec 005) e criam a infraestrutura de upload e remoção de EXIF; o portfólio do colaborador segue sem fotos até a fase 4 e as fotos do orçamento ficam na fase 3 | `[D44]` com 9.4, 9.9, spec 005 e `[D40]` |
 
 Atualização de `[C1]`: a web do consumidor `[D27]` tira a obrigação de instalar o app para agendar, mas no navegador também não há push. Ver `[PEN-25]`. Atualização de `[C2]`: a entidade do atendido está decidida para a fase 2 `[D28]`; o recurso compartilhado continua em aberto `[PEN-23]`.
 
