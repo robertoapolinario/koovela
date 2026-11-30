@@ -77,6 +77,8 @@ export type Authorize = (req: FastifyRequest) => Promise<void>;
 declare module 'fastify' {
   interface FastifyRequest {
     authzRoles?: readonly string[];
+    /** Filiais do escopo no tenant ativo; `null` = rede inteira (spec 005). */
+    authzBranchScope?: readonly string[] | null;
   }
 }
 
@@ -93,6 +95,8 @@ export function authorizer(deps: AuthzDeps): Authorize {
     const decision = can(matrix, ctx, action, ctx.tenant_id ? { tenant_id: ctx.tenant_id } : {});
     // Papéis decididos aqui seguem para o core (recorte por perfil da trilha, spec 004).
     req.authzRoles = ctx.roles.map((r) => r.role);
+    const tenantRoles = ctx.roles.filter((r) => !r.tenant_id || r.tenant_id === ctx.tenant_id);
+    req.authzBranchScope = tenantRoles.some((r) => !r.branch_scope) ? null : [...new Set(tenantRoles.flatMap((r) => r.branch_scope ?? []))];
     const allowed = decision === 'allow';
     // Sessão de suporte em tenant suspenso: só leitura (REQ-IDN-063; data-model.md `support_session.read_only`).
     const blockedWrite = allowed && ctx.read_only === true && req.method !== 'GET' && req.method !== 'HEAD';

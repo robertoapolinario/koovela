@@ -8,7 +8,7 @@ import type { SlugTarget } from './plugins/tenant-resolution.ts';
  * (`slug:{slug}`). Slug inexistente também é guardado (como `null`) para não martelar o banco.
  */
 interface ProjectionsDb {
-  tenancy_business_slug: { slug: string; tenant_id: Buffer; state: SlugTarget['state'] };
+  tenancy_business_slug: { slug: string; tenant_id: Buffer; state: SlugTarget['state']; redirect_to: string | null };
 }
 
 export const SLUG_CACHE_SECONDS = 300;
@@ -19,8 +19,8 @@ export function slugLookup(redis: Pick<Redis, 'get' | 'set'>) {
     const cached = await redis.get(globalKey('slug', slug)).catch(() => null);
     if (cached) return (JSON.parse(cached) as SlugTarget | null) ?? undefined;
     db ??= createTenancyDb<ProjectionsDb>({ domain: 'gateway' }).global('koovela_projections');
-    const row = await db.selectFrom('tenancy_business_slug').select(['tenant_id', 'state']).where('slug', '=', slug).executeTakeFirst();
-    const target = row ? { tenant_id: binToUuid(row.tenant_id), state: row.state } : null;
+    const row = await db.selectFrom('tenancy_business_slug').select(['tenant_id', 'state', 'redirect_to']).where('slug', '=', slug).executeTakeFirst();
+    const target = row ? { tenant_id: binToUuid(row.tenant_id), state: row.state, redirect_to: row.redirect_to } : null;
     await redis.set(globalKey('slug', slug), JSON.stringify(target), 'EX', SLUG_CACHE_SECONDS).catch(() => undefined);
     return target ?? undefined;
   };

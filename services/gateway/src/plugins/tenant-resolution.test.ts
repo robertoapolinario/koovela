@@ -19,7 +19,7 @@ async function gw(actor: Record<string, unknown> | null) {
     probes: [],
     rateLimit: { max: 1000, windowSeconds: 60 },
     authn: { jwks: async () => ({ keys: [] }), revoked: { exists: async () => 0 } },
-    tenants: { lookupSlug: async (s) => (s === 'salao-a' ? { tenant_id: TA, state: 'active' } : s === 'bloqueado' ? { tenant_id: TB, state: 'blocked' } : undefined) },
+    tenants: { lookupSlug: async (s) => (s === 'salao-a' ? { tenant_id: TA, state: 'active' } : s === 'bloqueado' ? { tenant_id: TB, state: 'blocked' } : s === 'salao-antigo' ? { tenant_id: TA, state: 'redirect', redirect_to: 'salao-a' } : undefined) },
     core: { coreUrl: 'http://core:3000', fetch: f, gatewayToken: 'g'.repeat(40) },
   });
   // O authn de verdade valida JWT; aqui o ator é posto direto, depois dele.
@@ -54,6 +54,14 @@ describe('resolução de tenant na borda', () => {
     const { app, forwarded } = await gw(actorFor('consumer'));
     await app.inject({ url: '/v1/consumer/me', headers: { 'x-tenant-id': TB } });
     expect(forwarded[0]?.['x-tenant-id']).toBeUndefined();
+  });
+
+  it('slug trocado pelo Suporte: 301 permanente para o atual, com o resto do caminho e a query (spec 005, T018)', async () => {
+    const { app, forwarded } = await gw(null);
+    const r = await app.inject({ url: '/v1/public/salao-antigo?branch=centro&src=qr' });
+    expect(r.statusCode).toBe(301);
+    expect(r.headers.location).toBe('/v1/public/salao-a?branch=centro&src=qr');
+    expect(forwarded).toHaveLength(0);
   });
 
   it('slugOf reconhece só as rotas de estabelecimento', () => {

@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { AppError } from '@koovela/platform-errors';
 import { runWithTenant, TENANT_HEADER } from '@koovela/platform-tenancy';
@@ -16,6 +16,8 @@ import { runWithTenant, TENANT_HEADER } from '@koovela/platform-tenancy';
 export interface SlugTarget {
   readonly tenant_id: string;
   readonly state: 'reserved' | 'active' | 'redirect' | 'blocked';
+  /** Slug atual quando `redirect` (spec 005, T018; REQ-NEG-042: 301 para sempre). */
+  readonly redirect_to?: string | null;
 }
 
 export interface TenantResolutionOptions {
@@ -47,10 +49,15 @@ export const tenantResolutionPlugin = fp(
       delete req.headers[TENANT_HEADER];
     });
     // Depois do authn (o ator já está em `request.actor`).
-    app.addHook('preHandler', async (req: FastifyRequest) => {
+    app.addHook('preHandler', async (req: FastifyRequest, reply: FastifyReply) => {
       const slug = slugOf(req.url);
       if (slug) {
         const target = await opts.lookupSlug(slug);
+        // Slug trocado pelo Suporte: 301 permanente para o atual, preservando o resto do caminho e a query.
+        if (target?.state === 'redirect' && target.redirect_to) {
+          const location = req.url.replace(`/${slug}`, `/${target.redirect_to}`);
+          return reply.code(301).header('location', location).header('cache-control', 'public, max-age=86400').send();
+        }
         if (!target || target.state !== 'active') throw new AppError('platform.not_found', 404);
         req.tenantId = target.tenant_id;
         return;
