@@ -25,6 +25,8 @@ export interface BusinessApi {
   startOnboarding(actor: { accountId: string; correlationId: string }, idem: string, input: StartInput): Promise<Any>;
   progress(accountId: string): Promise<Any>;
   checkSlug(slug: string): Promise<Any>;
+  verticals(): Promise<Any[]>;
+  cep(cep: string): Promise<Any | null>;
   getProfile(c: Caller): Promise<Any>;
   upsertProfile(c: Caller, input: ProfileInput): Promise<Any>;
   lookupCnpj(cnpj: string): Promise<Any | null>;
@@ -70,8 +72,9 @@ const address = z.strictObject({
   geo_point: z.strictObject({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
   visibility: z.enum(['full', 'neighborhood']).optional(),
 });
-const interval = z.strictObject({ start: z.string().regex(/^[0-2]\d:[0-5]\d$/), end: z.string().regex(/^[0-2]\d:[0-5]\d$/) });
-const cents = z.union([z.number().int().min(0).max(Number.MAX_SAFE_INTEGER), z.string().regex(/^\d{1,15}$/)]).transform((v) => BigInt(v));
+const timeRe = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const interval = z.strictObject({ start: z.string().regex(timeRe), end: z.string().regex(timeRe) });
+const positiveCents = z.union([z.number().int().min(1).max(Number.MAX_SAFE_INTEGER), z.string().regex(/^[1-9]\d{0,14}$/)]).transform((v) => BigInt(v));
 const b = {
   start: z.strictObject({
     path: z.enum(['solo', 'network']),
@@ -83,7 +86,8 @@ const b = {
   }),
   profile: z.strictObject({ person_type: z.enum(['individual', 'company']), document: z.string().regex(/^\d{11}$|^\d{14}$/), legal_name: z.string().trim().min(1).max(160), trade_name: z.string().max(160).optional(), fiscal_address: address.optional() }),
   terms: z.strictObject({ document_type: z.enum(['terms', 'privacy']), version: z.string().min(1).max(16), document_sha256: z.string().regex(/^[a-f0-9]{64}$/) }),
-  business: z.strictObject({ name: z.string().max(80).optional(), vertical_code: z.string().max(48).optional(), slug: z.string().regex(slugRe).optional(), description: z.string().max(1000).nullable().optional(), health_deposit_cents: cents.nullable().optional() }),
+  createBusiness: z.strictObject({ name: z.string().trim().min(1).max(80), vertical_code: z.string().max(48), slug: z.string().regex(slugRe).optional() }),
+  business: z.strictObject({ name: z.string().trim().min(1).max(80).optional(), vertical_code: z.string().max(48).optional(), slug: z.string().regex(slugRe).optional(), description: z.string().max(1000).nullable().optional(), health_deposit_cents: positiveCents.nullable().optional() }),
   branch: z.strictObject({
     business_id: uuid.optional(),
     name: z.string().trim().min(1).max(80).optional(),
@@ -101,7 +105,7 @@ const b = {
     weekly: z.array(z.strictObject({ weekday: z.number().int().min(1).max(7), intervals: z.array(interval).max(6) })).max(7),
     exceptions: z.array(z.strictObject({ date: z.iso.date(), kind: z.enum(['closed', 'special_hours']), intervals: z.array(interval).max(6).default([]), source: z.enum(['suggested_holiday', 'manual']).default('manual'), holiday_code: z.string().max(64).nullable().optional(), confirmed: z.boolean().optional() })).max(400).default([]),
   }),
-  range: z.strictObject({ min_cents: cents, max_cents: cents, currency: z.literal('BRL'), justification: z.string().trim().min(10).max(500) }),
+  range: z.strictObject({ min_cents: positiveCents, max_cents: positiveCents, currency: z.literal('BRL'), justification: z.string().trim().min(10).max(500) }),
   slugChange: z.strictObject({ new_slug: z.string().regex(slugRe), justification: z.string().trim().min(10).max(500), block_old: z.boolean().optional() }),
   visit: z.strictObject({ src: z.enum(['link', 'qr', 'direct']).optional(), branch: z.string().max(50).optional() }).optional(),
 };
@@ -160,6 +164,16 @@ export async function businessRoutes(
     return reply.status(202).send(out);
   });
   app.get('/v1/onboarding/progress', async (req) => opts.api.progress(actorOf(req, gw(), ['staff']).subject_id));
+  app.get('/v1/verticals', async (_req, reply) => {
+    void reply.header('cache-control', 'public, max-age=300');
+    return { items: await opts.api.verticals() };
+  });
+  app.get<{ Params: { cep: string } }>('/v1/cep/:cep', async (req) => {
+    if (!/^\d{8}$/.test(req.params.cep)) throw new AppError('tenancy.cep_invalid', 422);
+    const r = await opts.api.cep(req.params.cep);
+    if (!r) throw new AppError('tenancy.cep_not_found', 404);
+    return r;
+  });
   app.get<{ Querystring: { slug?: string } }>('/v1/slugs/availability', async (req) => {
     const slug = req.query.slug;
     if (typeof slug !== 'string' || slug.length > 80) throw new AppError('platform.validation', 400);
@@ -187,8 +201,7 @@ export async function businessRoutes(
   // Negócio (US1/US3/US4).
   app.get('/v1/tenant/businesses', async (req) => ({ items: await opts.api.listBusinesses(caller(req)) }));
   app.post('/v1/tenant/businesses', async (req, reply) => {
-    const i = parse(b.business, req.body, '/body');
-    if (!i.name || !i.vertical_code) throw new AppError('platform.validation', 400);
+    const i = parse(b.createBusiness, req.body, '/body');
     return reply.status(201).send(await opts.api.createBusiness(caller(req), { name: i.name, verticalCode: i.vertical_code, slug: i.slug }));
   });
   app.patch<{ Params: { business_id: string } }>('/v1/tenant/businesses/:business_id', async (req) => {

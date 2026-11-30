@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { newId } from '@koovela/platform-outbox';
 import { uuidToBin } from '@koovela/platform-tenancy';
 import { startBusinessEnv, ownerOf, type BusinessEnv } from '../__tests__/business-env.ts';
-import { createBusiness, publishBusiness } from '../business/business.ts';
+import { createBusiness, effectiveDeposit, publishBusiness, updateBusiness } from '../business/business.ts';
+import { setDepositRange } from '../business/health-deposit.ts';
 import { markFromEvent, markTerms } from '../business/readiness.ts';
 import { setOpeningHours } from '../hours/hours.ts';
 import { changeBranchState, cloneBranch, createBranch, listBranches, updateBranch } from './branches.ts';
@@ -72,5 +74,27 @@ describe('filiais', () => {
     const b = await createBusiness(deps(), owner, { name: 'Rede Slug', verticalCode: 'nails' });
     await createBranch(deps(), owner, { businessId: b.business_id, name: 'A', slug: 'centro' });
     await expect(createBranch(deps(), owner, { businessId: b.business_id, name: 'B', slug: 'centro' })).rejects.toMatchObject({ code: 'tenancy.branch_slug_taken', status: 409 });
+  });
+
+  it('endereço oculto usa centróide no geo_point do negócio; sinal de saúde bloqueia support_session e inativa fora da faixa', async () => {
+    const owner = ownerOf(tenant);
+    const b = await createBusiness(deps(), owner, { name: 'Clínica Saúde', verticalCode: 'dentistry' });
+    const br = await createBranch(deps(), owner, { businessId: b.business_id, name: 'Matriz', address: { ...address, visibility: 'neighborhood' } });
+    await updateBranch(deps(), owner, br.branch_id, { address: { ...address, number: '999', visibility: 'neighborhood' } });
+    const [rowBr, rowBiz] = await Promise.all([
+      env.spaces.tenant(tenant).selectFrom('tenancy_branch').select(['public_geo_lat', 'public_geo_lng']).where('branch_id', '=', uuidToBin(br.branch_id)).executeTakeFirstOrThrow(),
+      env.spaces.tenant(tenant).selectFrom('tenancy_business').select(['geo_lat', 'geo_lng']).where('business_id', '=', uuidToBin(b.business_id)).executeTakeFirstOrThrow(),
+    ]);
+    expect(Number(rowBiz.geo_lat)).toBeCloseTo(Number(rowBr.public_geo_lat), 5);
+    expect(Number(rowBiz.geo_lng)).toBeCloseTo(Number(rowBr.public_geo_lng), 5);
+
+    await setDepositRange(env.spaces.platform, { accountId: newId(), profile: 'sre', ip: '10.0.0.1', requestId: newId(), correlationId: newId() }, { minCents: 1000n, maxCents: 5000n, justification: 'Faixa inicial de teste' });
+    const support = ownerOf(tenant, { roles: ['support'], supportSessionId: newId() });
+    await expect(updateBusiness(deps(), support, b.business_id, { healthDepositCents: 2000n })).rejects.toMatchObject({ status: 403 });
+    await expect(updateBusiness(deps(), owner, b.business_id, { healthDepositCents: 0n })).rejects.toMatchObject({ code: 'tenancy.deposit_out_of_range' });
+    await updateBusiness(deps(), owner, b.business_id, { healthDepositCents: 2000n });
+    expect(await effectiveDeposit(env.spaces.platform, 2000n)).toEqual({ amount_cents: 2000n, currency: 'BRL' });
+    await setDepositRange(env.spaces.platform, { accountId: newId(), profile: 'sre', ip: '10.0.0.1', requestId: newId(), correlationId: newId() }, { minCents: 3000n, maxCents: 6000n, justification: 'Faixa reajustada em teste' });
+    expect(await effectiveDeposit(env.spaces.platform, 2000n)).toBeNull();
   });
 });

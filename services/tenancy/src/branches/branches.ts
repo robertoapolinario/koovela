@@ -187,13 +187,21 @@ export async function updateBranch(deps: BranchDeps, c: Caller, branchId: string
   }
   if (patch.slug !== undefined) set.slug = branchSlug(patch.slug);
   if (patch.accessibility !== undefined) set.accessibility = JSON.stringify(parseAccessibility(patch.accessibility));
+  let publicPoint: { lat: number; lng: number } | undefined;
   if (patch.address) {
     const loc = await locateAddress(patch.address, deps.geocoder, (j) => deps.crypto.seal('tenancy_branch.address', j));
+    publicPoint = loc.publicPoint;
     Object.assign(set, { address: loc.sealedJson, neighborhood: loc.neighborhood, city: loc.city, state_code: loc.state, geo_lat: loc.point.lat, geo_lng: loc.point.lng, public_geo_lat: loc.publicPoint.lat, public_geo_lng: loc.publicPoint.lng, address_visibility: loc.visibility });
   }
   try {
     await deps.tenant.transaction().execute(async (trx) => {
       await trx.updateTable('tenancy_branch').set(set).where('branch_id', '=', uuidToBin(branchId)).execute();
+      if (publicPoint) {
+        const primary = await trx.selectFrom('tenancy_branch').select('branch_id').where('business_id', '=', b.business_id).orderBy('created_at').limit(1).executeTakeFirst();
+        if (primary && binToUuid(primary.branch_id) === branchId) {
+          await trx.updateTable('tenancy_business').set({ geo_lat: publicPoint.lat, geo_lng: publicPoint.lng }).where('business_id', '=', b.business_id).execute();
+        }
+      }
       const after = await trx.selectFrom('tenancy_branch').select(['state', 'timezone', 'accessibility', 'business_id']).where('branch_id', '=', uuidToBin(branchId)).executeTakeFirstOrThrow();
       await publishEvent(trx, 'tenancy.branch.state_changed.v1', { branch_id: branchId, business_id: binToUuid(after.business_id), state: after.state, timezone: String(after.timezone), accessibility: accessibilityOf(after.accessibility) }, c);
     });

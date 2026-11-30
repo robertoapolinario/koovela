@@ -1,6 +1,6 @@
 import { loadKeys } from '@koovela/platform-config';
 import { AppError } from '@koovela/platform-errors';
-import { intervalLimiter, redisSpacingLock } from '@koovela/platform-geo';
+import { intervalLimiter, lookupCep as lookupCepGeo, redisSpacingLock } from '@koovela/platform-geo';
 import { s3Store, type ObjectStore } from '@koovela/platform-media';
 import type { TenancyCrypto } from './crypto.ts';
 import type { Spaces } from './tenant-db.ts';
@@ -41,6 +41,7 @@ export interface ApiDeps {
   readonly grantOwner?: OwnerGranter;
   readonly outside?: OutsideCounter;
   readonly lookupCnpj?: (cnpj: string) => ReturnType<typeof lookupCnpj>;
+  readonly lookupCep?: (cep: string) => ReturnType<typeof lookupCepGeo>;
   readonly env?: string;
   readonly cdnBaseUrl?: string;
   readonly maxBytes?: number;
@@ -86,6 +87,14 @@ export function businessApi(d: ApiDeps): BusinessApi {
   return {
     startOnboarding: async (actor, idem, input) => ({ ...(await startOnboarding(await onboardingDeps(), actor, idem, input)) }),
     progress: async (accountId) => ({ ...(await progressFor({ spaces: d.spaces }, accountId)) }),
+    async verticals() {
+      const rows = await d.spaces.platform.selectFrom('tenancy_vertical').selectAll().where('enabled', '=', true).orderBy('cluster').orderBy('category').execute();
+      return rows.map((v) => ({ vertical_code: v.vertical_code, cluster: v.cluster, category: v.category, customer_label: ((typeof v.vocabulary === 'string' ? JSON.parse(v.vocabulary) : v.vocabulary) as { customer_label: string }).customer_label, price_display: v.price_display }));
+    },
+    cep: async (cep) => {
+      const r = await (d.lookupCep ?? ((x: string) => lookupCepGeo(x, { baseUrl: String(c().BRASILAPI_BASE_URL) })))(cep);
+      return r ? { ...r } : null;
+    },
     checkSlug: async (slug) => ({ ...(await checkSlug(d.spaces.platform, slug)) }),
     getProfile: async (k) => ({ ...(await getProfile(tenantOf(k.tenantId), await d.crypto(), k.tenantId)) }),
     upsertProfile: async (k, i) => ({ ...(await upsertProfile({ tenant: tenantOf(k.tenantId), crypto: await d.crypto() }, k, i)) }),

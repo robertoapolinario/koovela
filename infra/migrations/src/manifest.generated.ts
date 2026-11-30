@@ -25,7 +25,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'tenancy', fileName: '0003_ops_action_idempotency.ts', path: 'services/tenancy/migrations/0003_ops_action_idempotency.ts', checksum: '4910d6f4e2f6595083681d06f4a7aeb89ef89338ff76a8a9212c68c8b9f0d95e', mod: m_tenancy_0003_ops_action_idempotency },
   { domain: 'tenancy', fileName: '0004_business_slug_projection.ts', path: 'services/tenancy/migrations/0004_business_slug_projection.ts', checksum: '85e507e9ede4bb178d6c4886ecffd638f2fa8d03be56a63431733608dd84415a', mod: m_tenancy_0004_business_slug_projection },
   { domain: 'tenancy', fileName: '0005_business_globals.ts', path: 'services/tenancy/migrations/0005_business_globals.ts', checksum: 'eec250b4d54e80946d0aec3b7d30ab7f5e667387fa0e52a9fce0d73ba46b6e8b', mod: m_tenancy_0005_business_globals },
-  { domain: 'tenancy', fileName: '0006_business_tenant.ts', path: 'services/tenancy/migrations/0006_business_tenant.ts', checksum: 'b9bb02a9b92c709854be483ae385b47c871207cfa4917f6807906bd37b52edd8', mod: m_tenancy_0006_business_tenant },
+  { domain: 'tenancy', fileName: '0006_business_tenant.ts', path: 'services/tenancy/migrations/0006_business_tenant.ts', checksum: '71c401057efdadc8894698dd711cb6bb82bf05c462296b68945314b579627df4', mod: m_tenancy_0006_business_tenant },
 ];
 
 /** Todas as migrações do repositório, embutidas no bundle. */

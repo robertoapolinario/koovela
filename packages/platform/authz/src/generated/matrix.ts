@@ -648,6 +648,7 @@ export const matrix: Matrix = {
       "spec": "005",
       "scope": "network",
       "audit_category": "tenant_admin",
+      "sensitive": true,
       "description": "Dados cadastrais do Cliente (REQ-NEG-060/070)",
       "cells": {
         "owner": "allow"
@@ -679,6 +680,18 @@ export const matrix: Matrix = {
       "description": "Eventos simulados de 006 e 007 (só local e teste)",
       "cells": {}
     },
+    "public.vertical.list": {
+      "spec": "005",
+      "scope": "public",
+      "description": "Verticais disponíveis (onboarding)",
+      "cells": {}
+    },
+    "public.cep.lookup": {
+      "spec": "005",
+      "scope": "public",
+      "description": "Endereço pelo CEP (onboarding e filiais)",
+      "cells": {}
+    },
     "public.business.visit": {
       "spec": "005",
       "scope": "public",
@@ -708,6 +721,7 @@ export const matrix: Matrix = {
       "spec": "005",
       "scope": "network",
       "audit_category": "tenant_admin",
+      "sensitive": true,
       "description": "Aceite dos termos (REQ-NEG-061)",
       "cells": {
         "owner": "allow"
@@ -813,6 +827,7 @@ export const matrix: Matrix = {
       "spec": "005",
       "scope": "network",
       "audit_category": "tenant_admin",
+      "sensitive": true,
       "description": "Ativar, pausar e encerrar filial (REQ-NEG-071)",
       "cells": {
         "owner": "allow"
@@ -845,6 +860,7 @@ export const matrix: Matrix = {
       "scope": "platform",
       "audit_category": "support",
       "justification_required": true,
+      "sensitive": true,
       "description": "Trocar ou bloquear slug publicado (REQ-NEG-041)",
       "cells": {
         "support": "allow",
@@ -865,6 +881,7 @@ export const matrix: Matrix = {
       "scope": "platform",
       "audit_category": "management",
       "justification_required": true,
+      "sensitive": true,
       "description": "Faixa do sinal de saúde (DF v0.9 D48; limites da PEN-08)",
       "cells": {
         "sre": "allow"
@@ -1053,6 +1070,8 @@ export type ActionId =
   | 'internal.tenancy.terms_status'
   | 'internal.tenancy.terms_publish'
   | 'internal.tenancy.fake_event'
+  | 'public.vertical.list'
+  | 'public.cep.lookup'
   | 'public.business.visit'
   | 'tenant.cnpj.lookup'
   | 'tenant.terms.read'

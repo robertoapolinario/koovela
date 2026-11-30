@@ -399,6 +399,11 @@ export const keys = {
     group: 'process',
     description: 'Intervalo do polling do snapshot de flags no Redis pelos serviços (REQ-FLG-005: propagação ≤ 60 s)',
   },
+  KOOVELA_API_INTERNAL_URL: {
+    schema: z.url().optional(),
+    group: 'process',
+    description: 'URL interna do gateway para o SSR do consumer-web (spec 005, W04/W07)',
+  },
   CORS_ALLOWED_ORIGINS: {
     schema: csv,
     group: 'edge',

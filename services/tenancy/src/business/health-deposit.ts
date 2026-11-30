@@ -32,7 +32,7 @@ export async function setDepositRange(
   admin: { readonly accountId: string; readonly profile: 'sre'; readonly ip: string; readonly requestId: string; readonly correlationId: string },
   input: { readonly minCents: bigint; readonly maxCents: bigint; readonly justification: string },
 ): Promise<DepositRange> {
-  if (input.minCents < 0n || input.maxCents < input.minCents) throw new AppError('tenancy.deposit_range_invalid', 422);
+  if (input.minCents < 1n || input.maxCents < input.minCents) throw new AppError('tenancy.deposit_range_invalid', 422);
   return platform.transaction().execute(async (trx) => {
     const cur = await trx.selectFrom('tenancy_setting').select('version').where('setting_key', '=', RANGE_KEY).forUpdate().executeTakeFirst();
     const version = (cur ? Number(cur.version) : 0) + 1;
@@ -59,6 +59,7 @@ export async function setDepositRange(
 export async function validateDeposit(platform: Kysely<TenancyDb>, healthRestricted: boolean, cents: bigint | null): Promise<bigint | null> {
   if (cents === null) return null;
   if (!healthRestricted) throw new AppError('tenancy.deposit_not_applicable', 422);
+  if (cents < 1n) throw new AppError('tenancy.deposit_out_of_range', 422);
   const range = await getDepositRange(platform);
   if (!range) throw new AppError('tenancy.deposit_range_missing', 422);
   if (cents < range.min_cents || cents > range.max_cents) throw new AppError('tenancy.deposit_out_of_range', 422);

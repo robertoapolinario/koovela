@@ -63,7 +63,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addCheckConstraint('tenancy_business_state_ck', sql`state IN ('draft', 'published', 'unpublished')`)
     .addCheckConstraint('tenancy_business_price_ck', sql`price_display IN ('public', 'never')`)
     .addCheckConstraint('tenancy_business_payee_ck', sql`payee_level IN ('business', 'branch')`)
-    .addCheckConstraint('tenancy_business_deposit_ck', sql`health_deposit_cents IS NULL OR (health_deposit_cents >= 0 AND health_deposit_currency = 'BRL')`)
+    .addCheckConstraint('tenancy_business_deposit_ck', sql`health_deposit_cents IS NULL OR (health_deposit_cents >= 1 AND health_deposit_currency = 'BRL')`)
     .execute();
   await db.schema.createIndex('tenancy_business_slug_uq').on('tenancy_business').column('slug').unique().execute();
 

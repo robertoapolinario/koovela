@@ -6,7 +6,7 @@ import type { BusinessState, TenancyDb, TenantSchemaDb } from '../db.ts';
 import { activateSlug, replaceDraftSlug, reserveSlug } from '../slugs/registry.ts';
 import { normalizeSlug } from '../slugs/normalize.ts';
 import { termsPending } from '../client-profile/terms.ts';
-import { audit, notFound, publishEvent, type Caller } from './context.ts';
+import { audit, forbidden, notFound, publishEvent, type Caller } from './context.ts';
 import { effectiveDeposit, validateDeposit } from './health-deposit.ts';
 import { ensureReadiness, readinessOf } from './readiness.ts';
 import { assertBusinessTransition } from './states.ts';
@@ -153,6 +153,8 @@ export async function updateBusiness(
     set.price_display = vertical.price_display;
   }
   if (patch.healthDepositCents !== undefined) {
+    // Sinal do consumidor em saúde é decisão financeira do negócio: vedado em sessão de suporte (CONST V).
+    if (c.supportSessionId != null || !c.roles.includes('owner')) throw forbidden();
     set.health_deposit_cents = await validateDeposit(deps.platform, Boolean(vertical?.health_restrictions), patch.healthDepositCents);
     set.health_deposit_currency = set.health_deposit_cents === null ? null : 'BRL';
   }

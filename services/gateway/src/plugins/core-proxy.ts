@@ -30,7 +30,7 @@ const FORWARD_REQ = ['content-type', 'accept', 'idempotency-key', 'x-koovela-web
 const FORWARD_RES = ['content-type', 'cache-control', 'retry-after', 'location', 'content-disposition', 'x-robots-tag'] as const;
 /** Upload de imagem do painel (spec 005, REQ-NEG-056): o corpo multipart segue cru, até 6 MB. */
 export const MULTIPART_LIMIT = 6 * 1024 * 1024;
-const DEFAULT_PREFIXES = ['/v1/auth/', '/v1/webhooks/', '/v1/consumer/', '/v1/me/', '/v1/tenant/', '/v1/public/', '/v1/invitations/', '/v1/admin/support-sessions', '/v1/admin/platform-admins', '/v1/admin/audit', '/v1/admin/flags', '/v1/onboarding/', '/v1/slugs/', '/v1/admin/slugs', '/v1/admin/settings/'];
+const DEFAULT_PREFIXES = ['/v1/auth/', '/v1/webhooks/', '/v1/consumer/', '/v1/me/', '/v1/tenant/', '/v1/public/', '/v1/invitations/', '/v1/admin/support-sessions', '/v1/admin/platform-admins', '/v1/admin/audit', '/v1/admin/flags', '/v1/onboarding/', '/v1/slugs/', '/v1/verticals', '/v1/cep/', '/v1/admin/slugs', '/v1/admin/settings/'];
 
 export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
   const doFetch = opts.fetch ?? fetch;

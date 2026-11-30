@@ -67,6 +67,8 @@ const log = (k: string, v: unknown) => ((calls[k] ??= []).push(v), undefined);
 const api: BusinessApi = {
   startOnboarding: async (_a, idem, i) => (log('start', { idem, i }), progress),
   progress: async () => ({ ...progress, tenant_state: 'active', current_step: 'services' }),
+  verticals: async () => [{ vertical_code: 'nails', cluster: 'A', category: 'Manicure e pedicure', customer_label: 'cliente', price_display: 'public' }],
+  cep: async (c) => (c === '00000000' ? null : { cep: c, street: 'Avenida Paulista', neighborhood: 'Bela Vista', city: 'São Paulo', state: 'SP' }),
   checkSlug: async (s) => (s === 'app' ? { available: false, reason: 'reserved', suggestions: ['app-2'] } : { available: true, reason: null, suggestions: [] }),
   getProfile: async () => ({ person_type: 'company', document_masked: '11.222.333/0001-81', legal_name: 'X', trade_name: null, fiscal_address: null, onboarding_path: 'network' }),
   upsertProfile: async (_c, i) => (log('profile', i), { person_type: i.personType }),
@@ -128,12 +130,18 @@ describe('contrato da spec 005', () => {
     expect(conforms('/v1/onboarding/clients', 'post', 202, r.json())).toBe(true);
     expect(calls.start?.[0]).toMatchObject({ idem: 'idem-0000000001', i: { soloLocation: { cep: '01310100' } } });
     expect(conforms('/v1/onboarding/progress', 'get', 200, (await app.inject({ url: '/v1/onboarding/progress', headers: staff('staff_no_tenant', null) })).json())).toBe(true);
+    expect(conforms('/v1/verticals', 'get', 200, (await app.inject({ url: '/v1/verticals' })).json())).toBe(true);
+    expect(conforms('/v1/cep/{cep}', 'get', 200, (await app.inject({ url: '/v1/cep/01310100' })).json())).toBe(true);
+    expect((await app.inject({ url: '/v1/cep/00000000' })).statusCode).toBe(404);
     expect(conforms('/v1/slugs/availability', 'get', 200, (await app.inject({ url: '/v1/slugs/availability?slug=app' })).json())).toBe(true);
     expect(conforms('/v1/tenant/businesses/{business_id}/readiness', 'get', 200, (await app.inject({ url: `/v1/tenant/businesses/${BZ}/readiness`, headers: staff() })).json())).toBe(true);
     const pub = await app.inject({ method: 'POST', url: `/v1/tenant/businesses/${BZ}/publish`, headers: staff() });
     expect(pub.statusCode).toBe(409);
     expect(conforms('/v1/tenant/businesses/{business_id}/publish', 'post', 409, pub.json())).toBe(true);
     expect((await app.inject({ method: 'PATCH', url: `/v1/tenant/businesses/${BZ}`, headers: staff(), payload: { slug: 'travado' } })).statusCode).toBe(409);
+    expect((await app.inject({ method: 'POST', url: '/v1/tenant/businesses', headers: staff(), payload: { name: '   ', vertical_code: 'nails' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/v1/tenant/businesses', headers: staff(), payload: { name: 'Segundo Negócio', vertical_code: 'nails' } })).statusCode).toBe(201);
+    expect((await app.inject({ method: 'PATCH', url: `/v1/tenant/businesses/${BZ}`, headers: staff(), payload: { health_deposit_cents: 0 } })).statusCode).toBe(400);
     // Sem credencial do gateway: nada passa.
     expect((await app.inject({ url: '/v1/tenant/businesses' })).statusCode).toBe(401);
   });
@@ -199,6 +207,7 @@ describe('contrato da spec 005', () => {
     const put = await app.inject({ method: 'PUT', url: `/v1/tenant/branches/${BR}/opening-hours`, headers: staff('manager', T, BR), payload: hours });
     expect(conforms('/v1/tenant/branches/{branch_id}/opening-hours', 'put', 200, put.json())).toBe(true);
     expect((await app.inject({ method: 'PUT', url: `/v1/tenant/branches/${BR}/opening-hours`, headers: staff(), payload: { ...hours, weekly: [{ weekday: 8, intervals: [] }] } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'PUT', url: `/v1/tenant/branches/${BR}/opening-hours`, headers: staff(), payload: { ...hours, weekly: [{ weekday: 1, intervals: [{ start: '24:00', end: '25:00' }] }] } })).statusCode).toBe(400);
     expect((await app.inject({ url: `/v1/tenant/branches/${BR}/holiday-suggestions?year=2027`, headers: staff() })).json().items[0]).toMatchObject({ name: 'Ano Novo' });
   });
 
@@ -206,6 +215,7 @@ describe('contrato da spec 005', () => {
     const app = await build();
     expect((await app.inject({ method: 'PUT', url: '/v1/tenant/client-profile', headers: staff(), payload: { person_type: 'individual', document: '529.982.247-25', legal_name: 'Ana' } })).statusCode).toBe(400);
     expect((await app.inject({ method: 'PUT', url: '/v1/tenant/client-profile', headers: staff(), payload: { person_type: 'individual', document: '52998224725', legal_name: 'Ana' } })).statusCode).toBe(200);
+    expect((await app.inject({ url: '/v1/tenant/client-profile', headers: staff() })).json()).toMatchObject({ person_type: 'company', document_masked: '11.222.333/0001-81' });
     expect((await app.inject({ url: '/v1/tenant/cnpj-lookup/11222333000181', headers: staff() })).json()).toMatchObject({ legal_name: 'Studio Bela LTDA' });
     expect((await app.inject({ url: '/v1/tenant/cnpj-lookup/01222333000181', headers: staff() })).statusCode).toBe(404);
     expect((await app.inject({ url: '/v1/tenant/terms', headers: staff() })).json().items[0]).toMatchObject({ accepted: false });

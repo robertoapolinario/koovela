@@ -93,6 +93,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/verticals",
+    "action": "public.vertical.list"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/cep/{cep}",
+    "action": "public.cep.lookup"
+  },
+  {
+    "method": "GET",
     "path": "/v1/slugs/availability",
     "action": "public.slug.check"
   },
