@@ -14,6 +14,7 @@ const METHODS = ['get', 'put', 'post', 'patch', 'delete'];
 const OWNER: Readonly<Record<string, string>> = {
   'identity.openapi.yaml': 'identity',
   'tenancy.openapi.yaml': 'tenancy',
+  'business.openapi.yaml': 'tenancy',
   'backoffice-audit-flags.openapi.yaml': 'backoffice',
 };
 

@@ -6,6 +6,7 @@ import { otpSendConsumer } from './otp/send-worker.ts';
 import { identityPlugin as plugin } from './plugin.ts';
 import { emailSendConsumer } from './consumer/email-worker.ts';
 import { tenantStateConsumer } from './support-sessions/consumers.ts';
+import { onboardingReadyConsumer } from './team/onboarding-ready.ts';
 import { expireSupportSessions } from './support-sessions/sessions.ts';
 import type { IdentityDb } from './db.ts';
 import type { Kysely } from 'kysely';
@@ -26,7 +27,7 @@ export const domainModule: DomainModule = {
   dbPlugins: [piiGuardPlugin(PII_COLUMNS)],
   // Envio do SMS do OTP no `workers` (T028).
   // Sessão de suporte em tenant suspenso fica só leitura (T072).
-  consumers: [otpSendConsumer({ crypto: cryptoFor, sms: smsFromConfig }), emailSendConsumer({ crypto: cryptoFor, email: emailFromConfig, links: webLinksFromConfig }), tenantStateConsumer()],
+  consumers: [otpSendConsumer({ crypto: cryptoFor, sms: smsFromConfig }), emailSendConsumer({ crypto: cryptoFor, email: emailFromConfig, links: webLinksFromConfig }), tenantStateConsumer(), onboardingReadyConsumer({ crypto: cryptoFor })],
   // Expiração das sessões de suporte (T072): a cada minuto, com a trava do `workers`.
   jobs: [
     {

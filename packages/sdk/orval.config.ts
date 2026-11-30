@@ -14,6 +14,8 @@ const tenancy = { target: '../contracts/openapi/tenancy.openapi.yaml', parserOpt
 const identity = { target: '../contracts/openapi/identity.openapi.yaml', parserOptions };
 // Spec 004: G09, G10 e a trilha do painel (tag `client`); a rota interna do gateway fica de fora.
 const backoffice = { target: '../contracts/openapi/backoffice-audit-flags.openapi.yaml', parserOptions };
+// Spec 005: negócio, filiais, onboarding, página pública e as ações mínimas do back-office (tag `client`).
+const business = { target: '../contracts/openapi/business.openapi.yaml', parserOptions };
 
 export default defineConfig({
   client: {
@@ -72,5 +74,19 @@ export default defineConfig({
   tenancyZod: {
     input: tenancy,
     output: { target: 'src/generated/tenancy/zod.ts', client: 'zod', mode: 'single' },
+  },
+  businessClient: {
+    input: { ...business, filters: { tags: ['client'] } },
+    output: {
+      target: 'src/generated/business/client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  businessZod: {
+    input: business,
+    output: { target: 'src/generated/business/zod.ts', client: 'zod', mode: 'single' },
   },
 });

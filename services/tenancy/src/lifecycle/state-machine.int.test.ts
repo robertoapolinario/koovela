@@ -18,7 +18,7 @@ beforeAll(async () => {
   mysql = await startMysql();
   const admin = { host: mysql.getHost(), port: mysql.getPort(), user: 'root', password: 'test-root' };
   await sql`CREATE DATABASE koovela_platform`.execute(db(admin));
-  await applyPending(admin, 'koovela_platform', await loadDomainMigrations(SERVICES, 'tenancy'));
+  await applyPending(admin, 'koovela_platform', (await loadDomainMigrations(SERVICES, 'tenancy')).filter((m) => m.space === 'koovela_platform'));
   k = db(admin, 'koovela_platform') as Kysely<TenancyDb>;
 });
 afterAll(async () => {

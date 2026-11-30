@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CORRELATION_HEADER } from '@koovela/platform-otel';
-import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER } from '@koovela/platform-tenancy';
+import { ACTOR_HEADER, BRANCH_SCOPE_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
 import type { Authorize } from './authz.ts';
 
@@ -19,19 +19,25 @@ export interface CoreProxyOptions {
   readonly gatewayToken?: string | undefined;
   /** Autorização pela matriz antes de repassar (T043). */
   readonly authorize?: Authorize;
+  /** Termos novos sem aceite bloqueiam o painel (spec 005, T063). */
+  readonly termsGate?: (req: FastifyRequest) => Promise<void>;
   /** Testes: o `fetch` até o core. */
   readonly fetch?: typeof fetch;
 }
 
 export const CLIENT_IP_HEADER = 'x-koovela-client-ip';
 const FORWARD_REQ = ['content-type', 'accept', 'idempotency-key', 'x-koovela-webhook-secret', 'cf-ipcountry'] as const;
-const FORWARD_RES = ['content-type', 'cache-control', 'retry-after'] as const;
-const DEFAULT_PREFIXES = ['/v1/auth/', '/v1/webhooks/', '/v1/consumer/', '/v1/me/', '/v1/tenant/', '/v1/public/', '/v1/invitations/', '/v1/admin/support-sessions', '/v1/admin/platform-admins', '/v1/admin/audit', '/v1/admin/flags'];
+const FORWARD_RES = ['content-type', 'cache-control', 'retry-after', 'location', 'content-disposition', 'x-robots-tag'] as const;
+/** Upload de imagem do painel (spec 005, REQ-NEG-056): o corpo multipart segue cru, até 6 MB. */
+export const MULTIPART_LIMIT = 6 * 1024 * 1024;
+const DEFAULT_PREFIXES = ['/v1/auth/', '/v1/webhooks/', '/v1/consumer/', '/v1/me/', '/v1/tenant/', '/v1/public/', '/v1/invitations/', '/v1/admin/support-sessions', '/v1/admin/platform-admins', '/v1/admin/audit', '/v1/admin/flags', '/v1/onboarding/', '/v1/slugs/', '/v1/verticals', '/v1/cep/', '/v1/admin/slugs', '/v1/admin/settings/'];
 
 export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
   const doFetch = opts.fetch ?? fetch;
+  if (!app.hasContentTypeParser('multipart/form-data')) app.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: MULTIPART_LIMIT }, (_req, body, done) => done(null, body));
   const handler = async (req: FastifyRequest, reply: FastifyReply) => {
     if (opts.authorize) await opts.authorize(req);
+    if (opts.termsGate) await opts.termsGate(req);
     const headers: Record<string, string> = { [CLIENT_IP_HEADER]: String(req.headers['cf-connecting-ip'] ?? req.ip), 'x-request-id': req.id };
     const ctx = currentContext();
     if (ctx?.correlation_id) headers[CORRELATION_HEADER] = ctx.correlation_id;
@@ -42,18 +48,25 @@ export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
     if (opts.gatewayToken) headers[GATEWAY_TOKEN_HEADER] = opts.gatewayToken;
     if (req.actor) headers[ACTOR_HEADER] = encodeActor(req.actor);
     if (req.authzRoles?.length) headers[ROLES_HEADER] = req.authzRoles.join(',');
+    if (req.authzBranchScope) headers[BRANCH_SCOPE_HEADER] = req.authzBranchScope.join(',');
     // Tenant decidido na borda (tenant-resolution.ts); nunca o do cliente.
     if (req.tenantId) headers[TENANT_HEADER] = req.tenantId;
     const hasBody = req.method !== 'GET' && req.method !== 'HEAD' && req.body !== undefined;
-    if (hasBody) headers['content-type'] = 'application/json';
-    const res = await doFetch(new URL(req.url, opts.coreUrl), { method: req.method, headers, ...(hasBody ? { body: JSON.stringify(req.body) } : {}) });
+    const raw = Buffer.isBuffer(req.body);
+    if (hasBody && !raw) headers['content-type'] = 'application/json';
+    const body = hasBody ? (raw ? (req.body as Buffer) : JSON.stringify(req.body)) : undefined;
+    // Sem seguir redirecionamento: o 301 do slug antigo e da filial encerrada vai ao cliente (spec 005).
+    const res = await doFetch(new URL(req.url, opts.coreUrl), { method: req.method, headers, redirect: 'manual', ...(body !== undefined ? { body } : {}) });
     for (const h of FORWARD_RES) {
       const v = res.headers.get(h);
       if (v) void reply.header(h, v);
     }
     void reply.status(res.status);
     if (res.status === 204) return reply.send();
-    // Texto (não Buffer): o cookies-csrf.ts troca os tokens do corpo por cookies na resposta da web.
+    // Binário (PDF do QR) segue como Buffer; o resto como texto: o cookies-csrf.ts troca os tokens do
+    // corpo por cookies na resposta da web.
+    const type = res.headers.get('content-type') ?? '';
+    if (/^(application\/pdf|image\/|application\/octet-stream)/.test(type)) return reply.send(Buffer.from(await res.arrayBuffer()));
     return reply.send(await res.text());
   };
   for (const prefix of opts.prefixes ?? DEFAULT_PREFIXES) {

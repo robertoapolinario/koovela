@@ -121,7 +121,7 @@
       },
       "justification_required": {
         "title": "Justificativa obrigatória",
-        "detail": "Informe uma justificativa de 10 a 500 caracteres."
+        "detail": "Escreva a justificativa com pelo menos 10 caracteres."
       },
       "justification_pii": {
         "title": "Justificativa com dado pessoal",
@@ -150,6 +150,122 @@
       "restore_not_ready": {
         "title": "Restauração fora de revisão",
         "detail": "A restauração está em {{status}} e não pode ser aprovada nem descartada."
+      },
+      "slug_taken": {
+        "title": "Endereço indisponível",
+        "detail": "Esse endereço já está em uso. Sugestões: {{suggestions}}"
+      },
+      "slug_invalid": {
+        "title": "Endereço inválido",
+        "detail": "Use de 3 a 50 letras minúsculas, números ou hífen."
+      },
+      "slug_locked": {
+        "title": "Endereço publicado",
+        "detail": "Depois de publicado, o endereço só muda pelo suporte."
+      },
+      "publication_not_ready": {
+        "title": "Ainda falta configurar",
+        "detail": "Complete os itens pendentes para publicar."
+      },
+      "vertical_unavailable": {
+        "title": "Categoria indisponível",
+        "detail": "Escolha uma categoria disponível."
+      },
+      "vertical_locked": {
+        "title": "Categoria definida",
+        "detail": "A categoria só muda enquanto o negócio está em rascunho."
+      },
+      "invalid_transition": {
+        "title": "Mudança não permitida",
+        "detail": "Essa mudança de estado não é permitida."
+      },
+      "branch_has_future_appointments": {
+        "title": "Há agendamentos futuros",
+        "detail": "Remarque ou cancele os agendamentos futuros antes de encerrar a filial."
+      },
+      "branch_slug_taken": {
+        "title": "Endereço da filial em uso",
+        "detail": "Outra filial do negócio já usa esse endereço."
+      },
+      "branch_business_locked": {
+        "title": "Filial de outro negócio",
+        "detail": "A filial não muda de negócio."
+      },
+      "hours_invalid": {
+        "title": "Horário inválido",
+        "detail": "Confira os horários: o início vem antes do fim."
+      },
+      "hours_overlap": {
+        "title": "Intervalos sobrepostos",
+        "detail": "Os intervalos do mesmo dia não podem se sobrepor."
+      },
+      "timezone_invalid": {
+        "title": "Fuso inválido",
+        "detail": "Escolha um fuso válido."
+      },
+      "cep_invalid": {
+        "title": "CEP inválido",
+        "detail": "Informe os 8 dígitos do CEP."
+      },
+      "cep_not_found": {
+        "title": "CEP não encontrado",
+        "detail": "Preencha o endereço manualmente."
+      },
+      "geocode_manual_required": {
+        "title": "Marque o ponto no mapa",
+        "detail": "Não encontramos o endereço no mapa. Marque o ponto manualmente."
+      },
+      "phone_invalid": {
+        "title": "Telefone inválido",
+        "detail": "Informe o telefone com DDD."
+      },
+      "accessibility_invalid": {
+        "title": "Acessibilidade inválida",
+        "detail": "Escolha itens da lista."
+      },
+      "cpf_invalid": {
+        "title": "CPF inválido",
+        "detail": "Confira os dígitos do CPF."
+      },
+      "cnpj_invalid": {
+        "title": "CNPJ inválido",
+        "detail": "Confira os dígitos do CNPJ."
+      },
+      "cnpj_not_found": {
+        "title": "CNPJ não encontrado",
+        "detail": "Preencha a razão social manualmente."
+      },
+      "terms_unknown": {
+        "title": "Termos não encontrados",
+        "detail": "Recarregue a página para ver a versão em vigor."
+      },
+      "terms_hash_mismatch": {
+        "title": "Versão dos termos mudou",
+        "detail": "Recarregue a página para ver a versão em vigor."
+      },
+      "terms_acceptance_required": {
+        "title": "Aceite os termos",
+        "detail": "Há uma versão nova dos termos de uso. Aceite para continuar."
+      },
+      "deposit_range_invalid": {
+        "title": "Faixa inválida",
+        "detail": "O mínimo precisa ser menor ou igual ao máximo."
+      },
+      "deposit_range_missing": {
+        "title": "Sinal indisponível",
+        "detail": "A Koovela ainda não definiu a faixa do sinal."
+      },
+      "deposit_out_of_range": {
+        "title": "Sinal fora da faixa",
+        "detail": "Escolha um valor dentro da faixa definida pela Koovela."
+      },
+      "deposit_not_applicable": {
+        "title": "Sinal só em saúde",
+        "detail": "O sinal do agendamento vale só nas verticais de saúde."
+      },
+      "setting_missing": {
+        "title": "Não configurado",
+        "detail": "A faixa ainda não foi definida."
       }
     },
     "identity": {
@@ -314,6 +430,16 @@
       "read_only": {
         "title": "Sessão só de leitura",
         "detail": "O estabelecimento está suspenso: durante a sessão de suporte só é possível consultar."
+      }
+    },
+    "media": {
+      "too_large": {
+        "title": "Imagem grande demais",
+        "detail": "Envie uma imagem de até 5 MB."
+      },
+      "unsupported_type": {
+        "title": "Formato não aceito",
+        "detail": "Envie JPG, PNG ou WebP."
       }
     }
   },
@@ -844,6 +970,26 @@
       "rollout_short": "{{pct}}% · {{count}} tenants",
       "version": "v{{version}}",
       "version_env": "v{{version}} · {{env}}"
+    },
+    "business": {
+      "title": "Tenants",
+      "error": "Não foi possível concluir agora.",
+      "slug_title": "Trocar endereço publicado",
+      "slug_hint": "Depois de publicado, só o Suporte troca o endereço. O antigo redireciona para o novo para sempre e nunca é reutilizado.",
+      "old_slug": "Endereço atual",
+      "new_slug": "Novo endereço",
+      "justification": "Justificativa (chamado, quem pediu)",
+      "block_old": "Retirar e bloquear o atual (marca de terceiro ou ofensa): não redireciona e nunca volta",
+      "change_slug": "Trocar endereço",
+      "slug_changed": "koovela.com/{{old}} agora redireciona para koovela.com/{{next}}.",
+      "slug_blocked": "koovela.com/{{old}} foi retirado e bloqueado; o negócio passou a usar koovela.com/{{next}}.",
+      "range_title": "Faixa do sinal em saúde",
+      "range_current": "Faixa em vigor: R$ {{min}} a R$ {{max}} (versão {{version}}).",
+      "range_missing": "Ainda sem faixa: nas verticais de saúde, o sinal não se aplica.",
+      "range_min": "Mínimo (R$)",
+      "range_max": "Máximo (R$)",
+      "save_range": "Salvar nova faixa",
+      "range_saved": "Nova faixa salva."
     }
   },
   "profile": {
@@ -874,5 +1020,228 @@
   },
   "flags": {
     "example_banner": "Funcionalidade de exemplo liberada para você por feature flag (spec 004)."
+  },
+  "business": {
+    "loading": "Carregando…",
+    "error": "Não foi possível concluir agora. Tente de novo.",
+    "state": {
+      "draft": "Rascunho: ainda não publicado",
+      "published": "Publicado",
+      "unpublished": "Despublicado: a página mostra que não está recebendo agendamentos"
+    },
+    "branch_state": {
+      "draft": "Rascunho",
+      "active": "Ativa",
+      "paused": "Pausada",
+      "closed": "Encerrada"
+    },
+    "address": {
+      "cep": "CEP",
+      "street": "Rua",
+      "number": "Número",
+      "neighborhood": "Bairro"
+    },
+    "onboarding": {
+      "title": "Configure seu negócio",
+      "side_title": "Configure seu negócio",
+      "side_hint": "Seu link e seu QR code ficam prontos ao fim destes passos.",
+      "steps_label": "Passos do cadastro",
+      "step_of": "Etapa {{n}} de {{total}}",
+      "step_o01": "Conta e negócio",
+      "step_o02": "Unidades",
+      "step_o03": "Serviços e preços",
+      "step_o04": "Horários e equipe",
+      "step_o04_solo": "Horários",
+      "step_o05": "Recebimento e nota fiscal",
+      "o01_title": "Conte sobre o seu negócio",
+      "o01_subtitle": "O cadastro é por negócio.",
+      "business_name": "Nome do negócio",
+      "area": "Qual é a sua área?",
+      "cluster_A": "Beleza e estética",
+      "cluster_B": "Saúde",
+      "category": "Categoria",
+      "choose": "Escolha a categoria",
+      "health_note": "Em saúde, o preço não aparece para o público e as avaliações são privadas.",
+      "how": "Como você trabalha?",
+      "path_solo": "Trabalho sozinho(a)",
+      "path_network": "Tenho equipe ou mais de uma unidade",
+      "slug": "Endereço da sua página (koovela.com/…)",
+      "slug_hint": "Letras minúsculas, números e hífen. Depois de publicar, só o suporte troca.",
+      "slug_ok": "koovela.com/{{slug}} está livre.",
+      "slug_taken": "Esse endereço não está disponível. Sugestões: {{suggestions}}",
+      "where": "Onde você atende?",
+      "only_neighborhood": "Mostrar só o bairro na página (o endereço completo vai para o cliente depois da confirmação)",
+      "continue": "Continuar",
+      "preparing": "Preparando sua conta",
+      "preparing_hint": "Leva menos de 2 minutos. Pode deixar esta tela aberta.",
+      "background": "Está demorando mais que o normal: seguimos em segundo plano e mandamos um e-mail quando estiver pronto.",
+      "failed": "Não conseguimos preparar sua conta agora. Nosso time já foi avisado; tente de novo em alguns minutos.",
+      "o02_title": "Suas unidades",
+      "o03_title": "Serviços e preços",
+      "o03_hint": "Cadastre o primeiro serviço para publicar sua página. Você pode completar depois pelo painel.",
+      "o04_title": "Horários e equipe",
+      "o04_title_solo": "Seus horários",
+      "o05_title": "Recebimento e nota fiscal",
+      "o05_hint": "Sem isso, sua página aceita só pagamento no local. Você pode configurar depois pelo painel.",
+      "finish": "Ir para o painel"
+    },
+    "dashboard": {
+      "title": "Início",
+      "start_onboarding": "Configurar meu negócio",
+      "publish": "Publicar página",
+      "unpublish": "Despublicar",
+      "published": "Página publicada em koovela.com/{{slug}}.",
+      "unpublished": "Página despublicada.",
+      "setup": "O que falta para publicar",
+      "req_terms_accepted": "Aceitar os termos de uso",
+      "req_service_published": "Cadastrar 1 serviço",
+      "req_professional_with_hours": "1 profissional com horário",
+      "req_kyc_approved": "Recebedor aprovado (pagamento online)",
+      "req_subscription_active": "Assinatura Koovela",
+      "req_state_done": "Feito",
+      "req_state_pending": "Pendente",
+      "req_state_optional": "Opcional",
+      "blocking": "Necessário para publicar",
+      "optional_hint": "Não impede a publicação",
+      "missing": "Complete os itens pendentes para publicar.",
+      "on_site_only": "Sem recebedor aprovado, os clientes pagam no local."
+    },
+    "settings": {
+      "title": "Configurações",
+      "tabs": "Seções de configurações",
+      "tab_hours": "Funcionamento",
+      "tab_branches": "Filiais",
+      "tab_link": "Link e QR",
+      "tab_profile": "Dados cadastrais"
+    },
+    "branches": {
+      "title": "Filiais",
+      "count": "{{count}} filial(is)",
+      "new": "Nova filial",
+      "name": "Nome da unidade",
+      "new_name": "Nome da nova filial",
+      "phone": "Telefone de contato",
+      "slug": "Endereço da filial (opcional)",
+      "add": "Adicionar unidade",
+      "no_address": "Sem endereço ainda",
+      "clone": "Clonar",
+      "clone_title": "Clonar filial {{name}}",
+      "clone_submit": "Criar filial",
+      "create_submit": "Criar filial",
+      "what_copies": "O que é copiado",
+      "copies_hours": "Horário de funcionamento",
+      "copies_exceptions": "Feriados e exceções futuras",
+      "copies_display": "Configurações de exibição",
+      "copies_catalog": "Serviços disponíveis",
+      "not_copied": "Endereço, telefone e equipe não são copiados. A nova filial nasce em rascunho.",
+      "cloned": "Filial {{name}} criada em rascunho.",
+      "created": "Filial {{name}} criada em rascunho.",
+      "activate": "Ativar",
+      "pause": "Pausar",
+      "close": "Encerrar",
+      "activated": "{{name}} ativada.",
+      "paused": "{{name}} pausada.",
+      "closed": "{{name}} encerrada; o link dela leva à página do negócio."
+    },
+    "hours": {
+      "title": "Horário de funcionamento",
+      "branch": "Filial",
+      "weekly": "Horário semanal",
+      "day_1": "Segunda",
+      "day_2": "Terça",
+      "day_3": "Quarta",
+      "day_4": "Quinta",
+      "day_5": "Sexta",
+      "day_6": "Sábado",
+      "day_7": "Domingo",
+      "start": "Início do intervalo {{n}} de {{day}}",
+      "end": "Fim do intervalo {{n}} de {{day}}",
+      "add_interval": "+ Intervalo",
+      "remove_interval": "Remover",
+      "closed": "Fechado",
+      "timezone": "Fuso: {{tz}}. Os horários valem nesse fuso.",
+      "exceptions": "Feriados e exceções",
+      "holiday": "Feriado",
+      "manual": "Data especial",
+      "confirm_holiday": "Confirmar",
+      "ignore": "Remover",
+      "new_date": "Nova data",
+      "add_exception": "Adicionar data fechada",
+      "save": "Salvar horário",
+      "saved": "Horário salvo. {{count}} agendamento(s) ficam fora do novo horário; nada foi cancelado.",
+      "saved_unknown": "Horário salvo. Nenhum agendamento é cancelado por mudança de horário."
+    },
+    "link": {
+      "title": "Link e QR",
+      "subtitle": "Como seus clientes chegam até você",
+      "business_link": "Link do negócio",
+      "branch_link": "Link da filial",
+      "which": "Link de qual unidade",
+      "whole_business": "Negócio inteiro",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "hint": "Abre a página no app, se estiver instalado, ou no navegador.",
+      "visits_title": "Visitas nos últimos 30 dias",
+      "source_link": "Pelo link",
+      "source_qr": "Pelo QR",
+      "source_direct": "Direto",
+      "public_profile": "Perfil público",
+      "slug": "Endereço público (slug)",
+      "slug_draft": "Você pode trocar até publicar.",
+      "slug_locked": "Depois de publicado, o endereço só muda pelo suporte.",
+      "description": "Descrição",
+      "deposit": "Sinal do agendamento (R$)",
+      "deposit_hint": "O cliente paga ao agendar; o valor é abatido no atendimento e devolvido no cancelamento dentro do prazo. Precisa estar dentro da faixa definida pela Koovela.",
+      "deposit_hint_value": "Sinal de {{value}}, abatido no atendimento.",
+      "save": "Salvar perfil",
+      "saved": "Perfil salvo.",
+      "qr_title": "Agende seu horário no {{name}}",
+      "qr_alt": "QR code da página do negócio",
+      "qr_hint": "Aponte a câmera do celular",
+      "download_svg": "Baixar imagem",
+      "print": "Imprimir cartaz"
+    },
+    "profile": {
+      "title": "Dados cadastrais",
+      "current": "Documento cadastrado: {{doc}}",
+      "type": "Tipo de cadastro",
+      "type_company": "Pessoa jurídica (CNPJ)",
+      "type_individual": "Pessoa física (CPF)",
+      "cnpj": "CNPJ",
+      "cpf": "CPF",
+      "legal_name": "Razão social",
+      "full_name": "Nome completo",
+      "trade_name": "Nome fantasia",
+      "cnpj_found": "Encontramos a razão social pelo CNPJ. Confira antes de salvar.",
+      "save": "Salvar dados",
+      "saved": "Dados salvos."
+    },
+    "terms": {
+      "title": "Termos de uso",
+      "subtitle": "Para continuar usando o painel, aceite a versão em vigor.",
+      "intermediary": "A Koovela intermedeia o agendamento entre você e seus clientes e não executa o serviço.",
+      "doc_terms": "Termos de uso (versão {{version}})",
+      "doc_privacy": "Política de privacidade (versão {{version}})",
+      "accepted": "aceito",
+      "pending": "aguardando aceite",
+      "agree": "Li e aceito os termos de uso e a política de privacidade",
+      "accept": "Aceitar e continuar",
+      "all_accepted": "Você já aceitou a versão em vigor."
+    }
+  },
+  "public": {
+    "unavailable_title": "Agendamento indisponível",
+    "unavailable": "Este estabelecimento não está recebendo agendamentos pela Koovela no momento.",
+    "map_label": "Mapa com a localização",
+    "logo_alt": "Logo de {{name}}",
+    "branches": "Unidades",
+    "where": "Onde fica",
+    "hours_of": "Horário de {{name}}",
+    "book_title": "Agende em poucos cliques",
+    "book_soon": "O agendamento on-line chega em breve.",
+    "health_no_price": "Os valores são informados no atendimento.",
+    "health_deposit": "Ao agendar, você paga um sinal de {{value}}, abatido do valor do atendimento e devolvido se cancelar dentro do prazo.",
+    "pay_on_site": "Pagamento no local.",
+    "pay_online": "Pague on-line ou no local."
   }
 }

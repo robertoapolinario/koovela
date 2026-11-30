@@ -1,36 +1,156 @@
+import { useEffect, useRef } from 'react';
 import { data, redirect, useLoaderData } from 'react-router';
 import { t } from '@koovela/i18n';
-import { ApiStatus, EmptyScreen } from '@koovela/ui-web';
+import { ApiStatus } from '@koovela/ui-web';
+import { apiBaseFromHost, configureSdk } from '@koovela/sdk';
+import { recordPageVisit } from '@koovela/sdk/business';
 import { isAppHost } from '../host.ts';
-import { RESERVED_SLUGS, SYNTHETIC_SLUGS, normalizeSlug } from '../slug.ts';
+import { loadPublicPage, type PublicBusiness } from '../public-api.ts';
+import { RESERVED_SLUGS, normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/public-slug';
 
-export function loader({ params, request }: Route.LoaderArgs) {
+/**
+ * W04/W07 · Chegada pelo link ou QR e página do estabelecimento (Figma 47:125, 47:362; spec 005 US3/US4,
+ * T051; REQ-NEG-044..055/057), com SSR e cache na borda (`s-maxage=60, stale-while-revalidate`):
+ *   - nome, logo, capa, descrição, categoria, filiais com endereço (ou só o bairro), mapa e horários;
+ *     serviços e o botão de agendar chegam com as specs 006 e 009;
+ *   - saúde: nenhum preço (`[D47]`) e o valor do sinal quando configurado (`[D48]`);
+ *   - despublicado, tenant suspenso: mensagem neutra, 200 e `noindex` (REQ-NEG-053);
+ *   - slug antigo e filial encerrada: 301 (REQ-NEG-042/023);
+ *   - pré-visualização para redes e mensageiros (Open Graph: nome, capa e cidade; REQ-NEG-047);
+ *   - a visita conta por origem (`?src=link|qr`, senão direto) e a origem segue em cookie até o
+ *     agendamento (spec 009; REQ-NEG-045).
+ */
+export async function loader({ params, request }: Route.LoaderArgs) {
   if (isAppHost(request)) throw data(null, { status: 404 });
   const slug = normalizeSlug(params.slug ?? '');
   const branch = params.branch ? normalizeSlug(params.branch) : undefined;
   if (slug !== params.slug || (params.branch !== undefined && branch !== params.branch)) {
     throw redirect(`/${slug}${branch ? `/${branch}` : ''}`, 301);
   }
-  const branches = RESERVED_SLUGS.has(slug) ? undefined : SYNTHETIC_SLUGS.get(slug);
-  if (!branches || (branch && !branches.includes(branch))) throw data(null, { status: 404 });
-  return { slug, branch };
+  if (RESERVED_SLUGS.has(slug)) throw data(null, { status: 404 });
+  const page = await loadPublicPage(request, slug, branch);
+  if (page.kind === 'redirect') throw redirect(page.to, 301);
+  if (page.kind === 'not_found') throw data(null, { status: 404 });
+  return data({ slug, branch: branch ?? null, page: page.kind === 'page' ? page.body : null }, { headers: { 'cache-control': 'public, s-maxage=60, stale-while-revalidate=300', ...(page.kind === 'unavailable' ? { 'x-robots-tag': 'noindex' } : {}) } });
+}
+
+export function headers({ loaderHeaders }: Route.HeadersArgs) {
+  return loaderHeaders;
 }
 
 export function meta({ data: d }: Route.MetaArgs) {
-  return [{ title: `${d?.slug ?? ''} · Koovela` }, { property: 'og:url', content: `https://koovela.com/${d?.slug ?? ''}` }];
+  const p = d?.page;
+  const url = `https://koovela.com/${d?.slug ?? ''}${d?.branch ? `/${d.branch}` : ''}`;
+  if (!p) return [{ title: t('public.unavailable_title') }, { name: 'robots', content: 'noindex' }];
+  const description = [p.vertical.category, p.og.city].filter(Boolean).join(' · ');
+  return [
+    { title: `${p.name} · Koovela` },
+    { name: 'description', content: p.description || description },
+    { property: 'og:type', content: 'website' },
+    { property: 'og:url', content: url },
+    { property: 'og:title', content: p.og.title },
+    { property: 'og:description', content: description },
+    ...(p.og.image ? [{ property: 'og:image', content: p.og.image }] : []),
+    { name: 'twitter:card', content: p.og.image ? 'summary_large_image' : 'summary' },
+    { tagName: 'link', rel: 'canonical', href: url },
+  ];
+}
+
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase()).join('');
+const brl = (amountInCents: bigint) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(amountInCents) / 100);
+
+function useVisit(slug: string, branch: string | null) {
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const src = params.get('src') === 'qr' ? 'qr' : params.get('src') === 'link' ? 'link' : 'direct';
+    configureSdk({ baseUrl: apiBaseFromHost(window.location.hostname, window.location.protocol), web: true });
+    void recordPageVisit(slug, { src, ...(branch ? { branch } : {}) }).catch(() => undefined);
+    // Origem de primeira parte até o agendamento (spec 009); só a origem, nada do visitante.
+    if (src !== 'direct') document.cookie = `kv_src=${src}; path=/; max-age=86400; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
+  }, [slug, branch]);
+}
+
+function BranchMap({ branches }: { readonly branches: PublicBusiness['branches'] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const points = branches.filter((b) => b.public_geo_point);
+    if (!ref.current || points.length === 0) return;
+    let map: { remove(): void } | undefined;
+    // MapLibre + tiles do OpenFreeMap só no navegador e abaixo da dobra: fora do caminho do LCP.
+    void Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]).then(([ml]) => {
+      if (!ref.current) return;
+      const first = points[0]!.public_geo_point!;
+      const m = new ml.Map({ container: ref.current, style: 'https://tiles.openfreemap.org/styles/liberty', center: [first.lng, first.lat], zoom: 14, attributionControl: { compact: true } });
+      const markerColor = getComputedStyle(document.documentElement).getPropertyValue('--color-brand-terracota').trim();
+      for (const b of points) new ml.Marker(markerColor ? { color: markerColor } : undefined).setLngLat([b.public_geo_point!.lng, b.public_geo_point!.lat]).addTo(m);
+      map = m;
+    });
+    return () => map?.remove();
+  }, [branches]);
+  return <div ref={ref} className="kv-map" role="img" aria-label={t('public.map_label')} />;
 }
 
 export default function PublicSlug() {
-  const { slug, branch } = useLoaderData<typeof loader>();
+  const { slug, branch, page } = useLoaderData<typeof loader>();
+  useVisit(slug, branch);
+  if (!page) {
+    return (
+      <>
+        <main id="conteudo" className="kv-main kv-public-unavailable" data-screen-code="W07-unavailable">
+          <h1>{t('public.unavailable_title')}</h1>
+          <p>{t('public.unavailable')}</p>
+        </main>
+        <footer className="kv-footer">
+          <ApiStatus />
+        </footer>
+      </>
+    );
+  }
+  const first = page.branches[0];
   return (
     <>
-    <main id="conteudo" className="kv-main">
-      <EmptyScreen code="W07" title={`${t('shell.public_page_title')}: ${slug}${branch ? ` / ${branch}` : ''}`} />
-    </main>
-    <footer className="kv-footer">
-      <ApiStatus />
-    </footer>
+      <main id="conteudo" className="kv-public" data-screen-code={branch ? 'W04' : 'W07'}>
+        <div className="kv-public-cover">{page.cover_url ? <img src={page.cover_url} alt="" width={1280} height={320} fetchPriority="high" /> : null}</div>
+        <div className="kv-public-body">
+          <section className="kv-stack">
+            <header className="kv-public-head">
+              {page.logo_url ? <img className="kv-avatar-lg" src={page.logo_url} alt={t('public.logo_alt', { name: page.name })} width={96} height={96} /> : <span className="kv-avatar-lg" aria-hidden="true">{initials(page.name)}</span>}
+              <div>
+                <h1>{page.name}</h1>
+                <p className="kv-muted">{[page.vertical.category, first?.address_display, first?.opening_hours_summary.find((h) => !h.endsWith('fechado'))].filter(Boolean).join(' · ')}</p>
+              </div>
+            </header>
+            {page.description ? <p>{page.description}</p> : null}
+            <h2>{page.branches.length > 1 ? t('public.branches') : t('public.where')}</h2>
+            <ul className="kv-plain kv-stack">
+              {page.branches.map((b) => (
+                <li key={b.branch_id} className="kv-panel kv-stack" data-testid="public-branch">
+                  <strong>{b.name}</strong>
+                  {b.address_display ? <span>{b.address_display}</span> : null}
+                  <ul className="kv-plain kv-hours-summary" aria-label={t('public.hours_of', { name: b.name })}>
+                    {b.opening_hours_summary.map((h) => (
+                      <li key={h}>{h}</li>
+                    ))}
+                  </ul>
+                  {b.contact_phone ? <a href={`tel:${b.contact_phone}`}>{b.contact_phone}</a> : null}
+                </li>
+              ))}
+            </ul>
+            <BranchMap branches={page.branches} />
+          </section>
+          <aside className="kv-panel kv-stack" aria-labelledby="book-title">
+            <h2 id="book-title">{t('public.book_title')}</h2>
+            <p className="kv-muted">{t('public.book_soon')}</p>
+            {page.price_display === 'never' ? <p data-testid="no-price">{t('public.health_no_price')}</p> : null}
+            {page.health_deposit ? <p data-testid="health-deposit">{t('public.health_deposit', { value: brl(BigInt(page.health_deposit.amount_cents)) })}</p> : null}
+            <p className="kv-muted">{page.payment_mode === 'on_site_only' ? t('public.pay_on_site') : t('public.pay_online')}</p>
+          </aside>
+        </div>
+      </main>
+      <footer className="kv-footer">
+        <ApiStatus />
+      </footer>
     </>
   );
 }
