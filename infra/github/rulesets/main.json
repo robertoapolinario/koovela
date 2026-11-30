@@ -69,28 +69,28 @@
             "context": "acessibilidade (axe, AA)"
           },
           {
-            "context": "build linux/arm64 (sem publicar) + Trivy (gateway)"
+            "context": "build linux/arm64 (sem publicar) + Trivy (gateway, services/gateway/Dockerfile)"
           },
           {
-            "context": "build linux/arm64 (sem publicar) + Trivy (core)"
+            "context": "build linux/arm64 (sem publicar) + Trivy (core, runtimes/core/Dockerfile)"
           },
           {
-            "context": "build linux/arm64 (sem publicar) + Trivy (workers)"
+            "context": "build linux/arm64 (sem publicar) + Trivy (workers, runtimes/workers/Dockerfile)"
           },
           {
-            "context": "build linux/arm64 (sem publicar) + Trivy (migrate)"
+            "context": "build linux/arm64 (sem publicar) + Trivy (migrate, infra/migrations/Dockerfile)"
           },
           {
-            "context": "build linux/arm64 (sem publicar) + Trivy (restore-tools)"
+            "context": "build linux/arm64 (sem publicar) + Trivy (restore-tools, infra/host/restore/Dockerfile)"
           },
           {
-            "context": "build linux/arm64 (sem publicar) + Trivy (consumer-web)"
+            "context": "build linux/arm64 (sem publicar) + Trivy (consumer-web, apps/consumer-web/Dockerfile)"
           },
           {
-            "context": "build linux/arm64 (sem publicar) + Trivy (tenant-web)"
+            "context": "build linux/arm64 (sem publicar) + Trivy (tenant-web, apps/tenant-web/Dockerfile)"
           },
           {
-            "context": "build linux/arm64 (sem publicar) + Trivy (admin-web)"
+            "context": "build linux/arm64 (sem publicar) + Trivy (admin-web, apps/admin-web/Dockerfile)"
           },
           {
             "context": "LCP < 2,5 s em 4G (páginas públicas)"

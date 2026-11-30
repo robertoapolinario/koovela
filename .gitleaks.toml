@@ -5,11 +5,12 @@ title = "koovela"
 useDefault = true
 
 [allowlist]
-description = "Valores sintéticos dos testes de PII e de configuração (não são segredos reais)"
+description = "Valores sintéticos dos testes de PII, auth e configuração (não são segredos reais)"
 paths = [
   '''packages/platform/logger/(src|__tests__)/.*\.test\.ts''',
   '''packages/platform/config/(src|__tests__)/.*\.test\.ts''',
   '''packages/platform/errors/src/.*\.test\.ts''',
+  '''services/gateway/src/plugins/authn\.test\.ts''',
   '''tools/edge-scan/__tests__/.*''',
   '''pnpm-lock\.yaml''',
 ]
