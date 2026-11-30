@@ -6,6 +6,19 @@ import { stateCacheConsumer } from './lifecycle/events.ts';
 import { tenancyJobs } from './jobs.ts';
 import { fraudActionConsumer } from './lifecycle/suspension.ts';
 import { provisioningConsumer } from './provisioning/job.ts';
+import { catalogReadinessTopology, onboardingConsumer, readinessConsumer, slugProjectionConsumer, workforceReadinessTopology } from './business-consumers.ts';
+import { geocoderFromConfig } from './business-api.ts';
+import { cryptoFor } from './crypto.ts';
+import { identityOwnerGranter } from './onboarding/owner.ts';
+import { tenantOutboxRelay } from './outbox/tenant-relay.ts';
+import { sharedRedis } from './redis.ts';
+import { sharedSpaces } from './tenant-db.ts';
+
+const onboardingDeps = async () => ({ spaces: sharedSpaces(), crypto: await cryptoFor(sharedSpaces().platform), geocoder: geocoderFromConfig(), grantOwner: identityOwnerGranter() });
+const dropSlugCache = async () => {
+  const r = await sharedRedis();
+  return async (keys: string[]) => (keys.length ? r.unlink(...keys) : 0);
+};
 
 export * from './domain.ts';
 export { tenancyPlugin } from './plugin.ts';
@@ -23,6 +36,18 @@ export const domainModule: DomainModule = {
   database: 'koovela_platform',
   plugin,
   hasOutbox: true,
-  consumers: [provisioningConsumer(), stateCacheConsumer(), opsActionConsumer(), fraudActionConsumer()],
+  consumers: [
+    provisioningConsumer(),
+    stateCacheConsumer(),
+    opsActionConsumer(),
+    fraudActionConsumer(),
+    // Spec 005: onboarding, projeção de slugs e prontidão de publicação.
+    onboardingConsumer(onboardingDeps),
+    slugProjectionConsumer(sharedSpaces, dropSlugCache),
+    readinessConsumer(catalogReadinessTopology, sharedSpaces),
+    readinessConsumer(workforceReadinessTopology, sharedSpaces),
+  ],
   jobs: tenancyJobs,
+  // Spec 005 (research R14): outbox de cada schema de tenant.
+  extraRelay: tenantOutboxRelay(),
 };

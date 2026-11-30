@@ -11,6 +11,10 @@ import { requestProvisioning } from './provisioning/provision.ts';
 import { publishProvisionalAudit } from './ops-log.ts';
 import { registerRegistryGauges } from './metrics.ts';
 import { getTenantView, registrySource } from './tenants.ts';
+import { businessRoutes } from './http/business.ts';
+import { businessApi, type ApiDeps } from './business-api.ts';
+import { cryptoFor } from './crypto.ts';
+import { sharedSpaces } from './tenant-db.ts';
 
 export interface TenancyPluginOptions {
   /** Conexão do `tenancy` em `koovela_platform` (DomainModule.database). */
@@ -23,6 +27,8 @@ export interface TenancyPluginOptions {
   readonly environment?: string;
   /** Medidas do registro (T050). Desligadas nos testes que não precisam delas. */
   readonly gauges?: false | { readonly environment: string; readonly schemaLimit: number };
+  /** Spec 005: espaços e dependências da API de negócio (os testes injetam). Padrão: da configuração. */
+  readonly business?: Partial<ApiDeps> | undefined;
 }
 
 /**
@@ -55,6 +61,12 @@ export const tenancyPlugin = fp(
         runAction: (cmd) => runOpsAction(opts.db, environment, cmd),
       },
       token: opts.serviceToken ?? cfg?.TENANCY_SERVICE_TOKEN,
+      gatewayToken: () => opts.gatewayToken ?? loadKeys(['GATEWAY_SERVICE_TOKEN']).GATEWAY_SERVICE_TOKEN,
+    });
+    // Spec 005: negócio, filiais, onboarding, página pública e ações mínimas do back-office.
+    const spaces = opts.business?.spaces ?? sharedSpaces();
+    await app.register(businessRoutes, {
+      api: businessApi({ crypto: () => cryptoFor(spaces.platform), ...opts.business, spaces }),
       gatewayToken: () => opts.gatewayToken ?? loadKeys(['GATEWAY_SERVICE_TOKEN']).GATEWAY_SERVICE_TOKEN,
     });
   },
