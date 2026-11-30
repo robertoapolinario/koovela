@@ -1,4 +1,6 @@
-import { Outlet } from 'react-router';
+import { useEffect } from 'react';
+import { Outlet, useNavigate } from 'react-router';
+import { getCurrentTerms } from '@koovela/sdk/business';
 import { t } from '@koovela/i18n';
 import { ApiStatus, SidebarLayout, navItems } from '@koovela/ui-web';
 import { SupportBanner } from '../components/SupportBanner.tsx';
@@ -17,6 +19,15 @@ function BranchSelector() {
 }
 
 export default function TenantLayout() {
+  const navigate = useNavigate();
+  // Versão nova dos termos em vigor sem aceite: o painel inteiro leva ao aceite (spec 005, T063/T065).
+  useEffect(() => {
+    void getCurrentTerms()
+      .then((r) => {
+        if (r.status === 200 && (r.data as unknown as { items: { accepted: boolean }[] }).items.some((i) => !i.accepted)) void navigate('/terms', { replace: true });
+      })
+      .catch(() => undefined);
+  }, [navigate]);
   return (
     <SidebarLayout brand={t('shell.tenant_brand')} navLabel={t('shell.nav_label')} items={items} header={<BranchSelector />} footer={<ApiStatus />}>
       <SupportBanner />

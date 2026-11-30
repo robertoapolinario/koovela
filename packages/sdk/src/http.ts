@@ -34,6 +34,17 @@ export async function koovelaFetch<T>(url: string, init: RequestInit = {}): Prom
   const token = bearer ? await bearer() : undefined;
   const headers = { accept: 'application/json', ...(csrf ? { 'x-koovela-csrf': csrf } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...init.headers };
   const res = await fetch(`${baseUrl}${url}`, { ...init, headers, ...(web ? { credentials: 'include' as const } : {}) });
-  const body = res.status === 204 ? undefined : await res.json().catch(() => undefined);
+  // JSON na maioria das rotas; SVG e texto como texto; PDF e imagens como bytes (QR da spec 005).
+  const type = res.headers.get('content-type') ?? '';
+  const body =
+    res.status === 204 || res.status === 301
+      ? undefined
+      : type.includes('json')
+        ? await res.json().catch(() => undefined)
+        : type.startsWith('text/') || type.startsWith('image/svg')
+          ? await res.text()
+          : type
+            ? await res.arrayBuffer()
+            : await res.json().catch(() => undefined);
   return { data: body, status: res.status, headers: res.headers } as T;
 }
