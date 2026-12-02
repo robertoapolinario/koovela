@@ -55,6 +55,9 @@
     "esbuild": "0.28.2"
   },
   "pnpm": {
+    "overrides": {
+      "cross-spawn": "7.1.0"
+    },
     "onlyBuiltDependencies": [
       "@koovela/design-tokens",
       "esbuild",

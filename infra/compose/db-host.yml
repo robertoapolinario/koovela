@@ -51,9 +51,12 @@ services:
     <<: *svc
     image: rabbitmq@sha256:f33dc8cef83be952791356850d88b965111d11ec736133b58acc5e5103efc9f4 # rabbitmq:4.2.3-management-alpine
     environment:
+      RABBITMQ_CONFIG_FILE: /tmp/rabbitmq
       RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: '-rabbitmq_prometheus return_per_object_metrics true'
-      RABBITMQ_DEFAULT_USER: koovela
-      RABBITMQ_DEFAULT_PASS_FILE: /run/secrets/rabbitmq_password
+    entrypoint:
+      - sh
+      - -c
+      - printf 'default_user = koovela\ndefault_pass = %s\n' "$$(cat /run/secrets/rabbitmq_password)" > /tmp/rabbitmq.conf && chmod 0644 /tmp/rabbitmq.conf && exec docker-entrypoint.sh rabbitmq-server
     secrets: [rabbitmq_password]
     ports: ['${PRIVATE_IP:?}:5672:5672']
     volumes: ['/srv/koovela/rabbitmq:/var/lib/rabbitmq']
@@ -124,7 +127,7 @@ services:
   redis-exporter:
     <<: *svc
     image: oliver006/redis_exporter@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad # redis_exporter:v1.99.0
-    environment: { REDIS_ADDR: 'redis://redis:6379', REDIS_PASSWORD_FILE: /run/secrets/redis_password }
+    command: ['--redis.addr=redis://redis:6379', '--redis.password-file=/run/secrets/redis_password']
     secrets: [redis_password]
     deploy: { resources: { limits: { memory: 64m } } }
 
