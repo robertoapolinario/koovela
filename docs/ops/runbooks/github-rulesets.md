@@ -5,8 +5,7 @@ usados aqui, por isso o JSON é aplicado pela API).
 
 - PR obrigatório, histórico linear, sem force-push nem exclusão;
 - todos os jobs de `pr.yml` obrigatórios, com o branch atualizado;
-- **nenhum bypass**, nem para administradores (`bypass_actors: []`);
-- commits assinados.
+- **nenhum bypass**, nem para administradores (`bypass_actors: []`).
 
 ## Aplicar ou atualizar
 
