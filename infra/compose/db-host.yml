@@ -127,8 +127,8 @@ services:
   redis-exporter:
     <<: *svc
     image: oliver006/redis_exporter@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad # redis_exporter:v1.99.0
-    command: ['--redis.addr=redis://redis:6379', '--redis.password-file=/run/secrets/redis_password']
-    secrets: [redis_password]
+    command: ['--redis.addr=redis://redis:6379', '--redis.password-file=/run/secrets/redis_exporter_passwords']
+    secrets: [redis_exporter_passwords]
     deploy: { resources: { limits: { memory: 64m } } }
 
 
@@ -144,6 +144,7 @@ secrets:
   mysql_root_password: { file: /etc/koovela/secrets/mysql_root_password }
   mysql_migrator_password: { file: /etc/koovela/secrets/mysql_migrator_password }
   redis_password: { file: /etc/koovela/secrets/redis_password }
+  redis_exporter_passwords: { file: /etc/koovela/secrets/redis_exporter_passwords.json }
   rabbitmq_password: { file: /etc/koovela/secrets/rabbitmq_password }
   grafana_admin_password: { file: /etc/koovela/secrets/grafana_admin_password }
   smtp_password: { file: /etc/koovela/secrets/smtp_password }
