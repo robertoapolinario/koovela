@@ -22,8 +22,11 @@ function csrfFromCookie(): string | undefined {
   return m?.[1] ? decodeURIComponent(m[1]) : undefined;
 }
 
-/** api.<ambiente>.koovela.com a partir do host atual da web (app., painel., admin. ou apex). */
+/** api.<ambiente>.koovela.com (ou api-stg.koovela.com no staging) a partir do host atual da web. */
 export function apiBaseFromHost(hostname: string, protocol = 'https:'): string {
+  if (hostname === 'staging.koovela.com' || /^[a-z]+-stg\.koovela\.com$/.test(hostname)) {
+    return `${protocol}//api-stg.koovela.com`;
+  }
   const apex = hostname.replace(/^(app|painel|admin|bi)\./, '');
   return `${protocol}//api.${apex}`;
 }

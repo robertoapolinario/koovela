@@ -13,7 +13,7 @@ import { problemDetail, useCurrentBusiness } from '../business.ts';
  */
 export const meta = () => [{ title: `${t('business.link.title')} · Koovela` }];
 
-const SITE = typeof window !== 'undefined' && window.location.hostname.endsWith('koovela.com') ? (window.location.hostname.includes('staging') ? 'https://staging.koovela.com' : 'https://koovela.com') : 'http://koovela.localhost';
+const SITE = typeof window !== 'undefined' && window.location.hostname.endsWith('koovela.com') ? (/-stg\.koovela\.com$/.test(window.location.hostname) || window.location.hostname.includes('staging') ? 'https://staging.koovela.com' : 'https://koovela.com') : 'http://koovela.localhost';
 const SOURCES = ['link', 'qr', 'direct'] as const;
 const dayIso = (d: Date) => d.toISOString().slice(0, 10);
 const brl = (amountInCents: bigint) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(amountInCents) / 100);

@@ -6,14 +6,14 @@ module "tunnel" {
   account_id = var.cloudflare_account_id
   zone_id    = var.cloudflare_zone_id
   env        = "staging"
-  suffix     = ".staging"
+  suffix     = "-stg"
 }
 
 module "access" {
   source               = "../../modules/cloudflare-access"
   account_id           = var.cloudflare_account_id
   env                  = "staging"
-  suffix               = ".staging"
+  suffix               = "-stg"
   github_org           = var.github_org
   github_client_id     = var.github_oauth_client_id
   github_client_secret = var.github_oauth_client_secret

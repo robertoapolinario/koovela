@@ -16,7 +16,7 @@ variable "api_rate_limit_per_10s" {
 locals {
   envs = {
     production = { suffix = "", apex = "koovela.com", noindex = false }
-    staging    = { suffix = ".staging", apex = "staging.koovela.com", noindex = true }
+    staging    = { suffix = "-stg", apex = "staging.koovela.com", noindex = true }
   }
   hosts = { for e, v in local.envs : e => merge(v, {
     app    = "app${v.suffix}.koovela.com"
@@ -106,7 +106,7 @@ resource "cloudflare_ruleset" "redirects" {
   rules = [for e, h in local.hosts : {
     ref         = "${e}_www_to_apex"
     description = "${e}: www → apex"
-    expression  = "(http.host eq \"www.${h.apex}\")"
+    expression  = "(http.host eq \"${h.suffix == "" ? "www.koovela.com" : "www-stg.koovela.com"}\")"
     action      = "redirect"
     action_parameters = {
       from_value = {
@@ -149,7 +149,7 @@ resource "cloudflare_ruleset" "ratelimit" {
 
 # Endereços reservados e www: respondem na borda sem aplicação (REQ-FND-030/031).
 resource "cloudflare_dns_record" "edge_only" {
-  for_each = toset(flatten([for e, h in local.hosts : ["parceiros${h.suffix}.koovela.com", "cdn${h.suffix}.koovela.com", "www.${h.apex}"]]))
+  for_each = toset(flatten([for e, h in local.hosts : ["parceiros${h.suffix}.koovela.com", "cdn${h.suffix}.koovela.com", h.suffix == "" ? "www.koovela.com" : "www-stg.koovela.com"]]))
   zone_id  = var.zone_id
   name     = each.value
   type     = "AAAA"

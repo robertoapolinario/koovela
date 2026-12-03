@@ -17,7 +17,7 @@ export function canonicalOrigins(env: KoovelaEnv): string[] {
     case 'production':
       return surfaces('koovela.com', 'https');
     case 'staging':
-      return ['https://staging.koovela.com', ...['app', 'painel', 'admin'].map((s) => `https://${s}.staging.koovela.com`)];
+      return ['https://staging.koovela.com', ...['app', 'painel', 'admin'].map((s) => `https://${s}-stg.koovela.com`)];
     default:
       return surfaces('koovela.localhost', 'http');
   }

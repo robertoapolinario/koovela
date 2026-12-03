@@ -17,7 +17,7 @@ export interface Surface {
   readonly external?: boolean;
 }
 
-const sub = (s: string) => (env: Env) => (env === 'production' ? `${s}.koovela.com` : `${s}.staging.koovela.com`);
+const sub = (s: string) => (env: Env) => (env === 'production' ? `${s}.koovela.com` : `${s}-stg.koovela.com`);
 const apex = (env: Env) => (env === 'production' ? 'koovela.com' : 'staging.koovela.com');
 
 export const SURFACES: readonly Surface[] = [
@@ -33,6 +33,6 @@ export const SURFACES: readonly Surface[] = [
   { name: 'parceiros', host: sub('parceiros'), csp: 'static', reserved: true },
   { name: 'status', host: () => 'status.koovela.com', csp: 'static', external: true },
   { name: 'security-txt', host: apex, path: '/.well-known/security.txt', csp: 'static' },
-  { name: 'www', host: (env) => (env === 'production' ? 'www.koovela.com' : 'www.staging.koovela.com'), csp: 'web' },
+  { name: 'www', host: (env) => (env === 'production' ? 'www.koovela.com' : 'www-stg.koovela.com'), csp: 'web' },
   { name: 'dev', host: () => 'dev.koovela.com', csp: 'static', reserved: true },
 ];

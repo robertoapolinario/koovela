@@ -38,7 +38,7 @@ jobs:
         run: pnpm --filter ./${{ matrix.app.dir }} test
       - name: expo prebuild (CNG)
         working-directory: ${{ matrix.app.dir }}
-        env: { EXPO_PUBLIC_API_BASE_URL: https://api.staging.koovela.com }
+        env: { EXPO_PUBLIC_API_BASE_URL: https://api-stg.koovela.com }
         run: pnpm exec expo prebuild --platform android --clean --no-install
       - name: Gradle release assinado com a chave de upload
         working-directory: ${{ matrix.app.dir }}/android
