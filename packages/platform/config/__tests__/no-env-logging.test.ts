@@ -16,7 +16,7 @@ const env = {
   KOOVELA_PROCESS: 'core',
   KOOVELA_DOMAINS: 'platform',
   MYSQL_HOST: 'db',
-  CORS_ALLOWED_ORIGINS: 'https://app.staging.koovela.com',
+  CORS_ALLOWED_ORIGINS: 'https://app-stg.koovela.com',
   ...SECRET_VALUES,
 };
 const secretKeys = Object.entries(keys).filter(([, s]) => 'secret' in s && s.secret).map(([k]) => k);

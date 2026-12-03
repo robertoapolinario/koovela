@@ -8,7 +8,7 @@ info:
 servers:
   - url: https://api.koovela.com
     description: Produção
-  - url: https://api.staging.koovela.com
+  - url: https://api-stg.koovela.com
     description: Staging
   - url: http://api.koovela.localhost
     description: Local

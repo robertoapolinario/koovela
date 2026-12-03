@@ -71,7 +71,7 @@ export const gatewayTokenFromConfig = (): string | undefined => config().GATEWAY
 export function webLinksFromConfig(): { consumer: string; staff: string; admin: string } {
   const env = String(config().KOOVELA_ENV);
   if (env === 'production') return { consumer: 'https://app.koovela.com', staff: 'https://painel.koovela.com', admin: 'https://admin.koovela.com' };
-  if (env === 'staging') return { consumer: 'https://app.staging.koovela.com', staff: 'https://painel.staging.koovela.com', admin: 'https://admin.staging.koovela.com' };
+  if (env === 'staging') return { consumer: 'https://app-stg.koovela.com', staff: 'https://painel-stg.koovela.com', admin: 'https://admin-stg.koovela.com' };
   return { consumer: 'http://app.koovela.localhost', staff: 'http://painel.koovela.localhost', admin: 'http://admin.koovela.localhost' };
 }
 
@@ -88,12 +88,12 @@ export function emailFromConfig(): EmailSender {
   return email;
 }
 
-/** Relying party do WebAuthn: o domínio canônico do ambiente; origens do painel e do back-office. */
+/** Relying party do WebAuthn: o domínio registrável do ambiente; origens do painel e do back-office. */
 export function rpFromConfig(): RelyingParty {
   const env = String(config().KOOVELA_ENV);
-  const base = env === 'production' ? 'koovela.com' : env === 'staging' ? 'staging.koovela.com' : 'koovela.localhost';
-  const scheme = env === 'production' || env === 'staging' ? 'https' : 'http';
-  return { id: base, name: 'Koovela', origins: [`${scheme}://painel.${base}`, `${scheme}://admin.${base}`] };
+  if (env === 'production') return { id: 'koovela.com', name: 'Koovela', origins: ['https://painel.koovela.com', 'https://admin.koovela.com'] };
+  if (env === 'staging') return { id: 'koovela.com', name: 'Koovela', origins: ['https://painel-stg.koovela.com', 'https://admin-stg.koovela.com'] };
+  return { id: 'koovela.localhost', name: 'Koovela', origins: ['http://painel.koovela.localhost', 'http://admin.koovela.localhost'] };
 }
 
 export const breachFromConfig = (): BreachCheck => hibpCheck({ enabled: Boolean(config().HIBP_ENABLED) });

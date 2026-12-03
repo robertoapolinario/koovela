@@ -33,7 +33,7 @@ async function gateway(access: Partial<CfAccessOptions> | undefined, env: 'test'
   const app = await buildGateway({
     env,
     version: 't',
-    corsAllowedOrigins: env === 'staging' ? ['https://admin.staging.koovela.com'] : [],
+    corsAllowedOrigins: env === 'staging' ? ['https://admin-stg.koovela.com'] : [],
     probes: [],
     rateLimit: { max: 1000, windowSeconds: 60 },
     admin: {

@@ -9,9 +9,9 @@ const base = navItems('admin-web', { homeKey: 'overview' });
 // Contas da Gestão (spec 003, T067): só o SRE vê (filtro pela matriz em menu.ts).
 const accounts: NavItem = { key: 'accounts', label: t('admin.accounts.nav'), screen: 'G-contas', path: '/contas' };
 
-/** admin.X.koovela.com → bi.X.koovela.com (mesmo ambiente). */
+/** admin.koovela.com → bi.koovela.com (e admin-stg. → bi-stg. no staging). */
 const biHost = (external: string) =>
-  typeof window === 'undefined' ? external : window.location.hostname.replace(/^admin\./, 'bi.');
+  typeof window === 'undefined' ? external : window.location.hostname.replace(/^admin(?=[.-])/, 'bi');
 
 export default function AdminLayout() {
   const [profile, setProfile] = useState<AdminProfile>();
