@@ -145,3 +145,18 @@ JSON
   [ "$status" -eq 0 ]
   ! grep -q "migrate" "$STATE_DIR/docker.calls"
 }
+
+@test "exporta PRIVATE_IP do HOST_ENV para a interpolação do Compose" {
+  printf 'PRIVATE_IP=192.168.0.79\n' > "$BATS_TEST_TMPDIR/app.env"
+  cat > "$BATS_TEST_TMPDIR/docker-stub" <<STUB
+#!/bin/sh
+echo "PRIVATE_IP=\${PRIVATE_IP:-}" >> "\$STATE_DIR/docker.env"
+exec "$DOCKER" "\$@"
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/docker-stub"
+  unset PRIVATE_IP
+  HOST_ENV="$BATS_TEST_TMPDIR/app.env" HEALTH_CMD=true DOCKER="$BATS_TEST_TMPDIR/docker-stub" \
+    run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  [ "$status" -eq 0 ]
+  grep -qx "PRIVATE_IP=192.168.0.79" "$STATE_DIR/docker.env"
+}
