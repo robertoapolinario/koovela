@@ -1,6 +1,6 @@
 import { Kysely, MysqlDialect, type Dialect, type KyselyPlugin } from 'kysely';
 import { createPool } from 'mysql2';
-import { domainDbCredentials, loadKeys } from '@koovela/platform-config';
+import { domainDbCredentials, loadKeys, mysqlSslOptions } from '@koovela/platform-config';
 import { requireTenant } from './context.ts';
 import type { Gate } from './gating.ts';
 import { schemaNameFor } from './schema-name.ts';
@@ -59,6 +59,7 @@ export function createTenancyDb<DB>(options: TenancyDbOptions): TenancyDb<DB> {
           timezone: 'Z',
           connectionLimit: options.poolSize ?? 10,
           multipleStatements: false,
+          ...mysqlSslOptions(),
         }),
       });
     })();

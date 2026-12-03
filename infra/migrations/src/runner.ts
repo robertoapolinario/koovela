@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { Kysely, MysqlDialect, sql } from 'kysely';
 import { Migrator, type Migration, type MigrationProvider, type MigrationResultSet } from 'kysely/migration';
 import { createPool } from 'mysql2';
+import { mysqlSslOptions } from '@koovela/platform-config';
 import { applyTableGrants, ensureDomainUser, isSharedSchema, roleFor } from './grants.ts';
 
 /**
@@ -39,6 +40,7 @@ export function db(access: DbAccess, database?: string, connectionLimit = 2): Ky
         timezone: 'Z',
         connectionLimit,
         multipleStatements: false,
+        ...mysqlSslOptions(),
       }),
     }),
   });
