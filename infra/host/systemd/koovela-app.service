@@ -7,6 +7,7 @@ After=docker.service koovela-secrets.service
 Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=/opt/koovela/infra/compose
+EnvironmentFile=/etc/koovela/app.env
 ExecStart=/usr/bin/docker compose -f app-host.yml --env-file /var/lib/koovela/images.env up -d
 ExecStop=/usr/bin/docker compose -f app-host.yml --env-file /var/lib/koovela/images.env stop
 

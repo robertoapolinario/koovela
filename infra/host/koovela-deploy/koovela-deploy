@@ -11,18 +11,29 @@ set -eu
 
 STATE_DIR=${STATE_DIR:-/var/lib/koovela}
 COMPOSE_FILE=${COMPOSE_FILE:-/opt/koovela/infra/compose/app-host.yml}
+HOST_ENV=${HOST_ENV:-/etc/koovela/app.env}
 COSIGN=${COSIGN:-cosign}
 DOCKER=${DOCKER:-docker}
 JQ=${JQ:-jq}
-HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:8080/v1/health}
+HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:8000/v1/health}
 HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-300}
 HEALTH_CMD=${HEALTH_CMD:-}
-PROCESSES=${PROCESSES:-"gateway core workers consumer-web tenant-web admin-web"}
+PROCESSES=${PROCESSES:-"traefik gateway core workers consumer-web tenant-web admin-web bi-placeholder node-exporter"}
 NTFY_URL=${NTFY_URL:-}
 # Migrações antes da troca de versão (spec 002, T049): 0 desliga (só para o teste do próprio deploy).
 MIGRATE=${MIGRATE:-1}
 # Staging garante este mínimo de tenants sintéticos antes de migrar (REQ-TEN-039/060).
 STAGING_SYNTHETIC_TENANTS=${STAGING_SYNTHETIC_TENANTS:-50}
+
+if [ -f "$HOST_ENV" ]; then
+  for k in PRIVATE_IP CORE_DOMAINS WORKER_DOMAINS; do
+    eval "cur=\${$k:-}"
+    if [ -z "$cur" ]; then
+      val=$(grep -E "^${k}=" "$HOST_ENV" | head -1 | cut -d= -f2- | tr -d '\r')
+      [ -n "$val" ] && export "$k=$val"
+    fi
+  done
+fi
 
 ENVIRONMENT="" MANIFEST="" KIND="deploy" APPROVED_BY="" ROLLBACK=0
 while [ $# -gt 0 ]; do
@@ -157,9 +168,11 @@ apply() { # images.env
 }
 healthy() {
   if [ -n "$HEALTH_CMD" ]; then sh -c "$HEALTH_CMD"; return; fi
+  host_hdr=${HEALTH_HOST:-api.koovela.com}
+  [ "$ENVIRONMENT" = staging ] && [ -z "${HEALTH_HOST:-}" ] && host_hdr=api-stg.koovela.com
   end=$(( $(date +%s) + HEALTH_TIMEOUT ))
   while [ "$(date +%s)" -lt "$end" ]; do
-    if curl -fsS "$HEALTH_URL" 2>/dev/null | $JQ -e '.status == "ok" or .status == "degraded"' >/dev/null; then return 0; fi
+    if curl -fsS -H "Host: $host_hdr" "$HEALTH_URL" 2>/dev/null | $JQ -e '.status == "ok" or .status == "degraded"' >/dev/null; then return 0; fi
     sleep 5
   done
   return 1
