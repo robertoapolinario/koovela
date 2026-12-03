@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, domainDbCredentials, isSecretKey, loadConfig, renderEnvExample, toSafeObject } from './index.ts';
+import { ConfigError, domainDbCredentials, isSecretKey, loadConfig, mysqlSslOptions, renderEnvExample, toSafeObject } from './index.ts';
 
 const base = {
   KOOVELA_ENV: 'test',
@@ -71,5 +71,15 @@ describe('domainDbCredentials', () => {
     expect(
       domainDbCredentials('platform', { MYSQL_USER_PLATFORM: 'u', MYSQL_PASSWORD_PLATFORM: 'p' }, noSecrets),
     ).toEqual({ user: 'u', password: 'p' });
+  });
+});
+
+describe('mysqlSslOptions', () => {
+  it('ativa TLS em staging e production, mantém desligado em local/test', () => {
+    expect(mysqlSslOptions({})).toEqual({});
+    expect(mysqlSslOptions({ KOOVELA_ENV: 'local' })).toEqual({});
+    expect(mysqlSslOptions({ KOOVELA_ENV: 'test' })).toEqual({});
+    expect(mysqlSslOptions({ KOOVELA_ENV: 'staging' })).toEqual({ ssl: { rejectUnauthorized: false } });
+    expect(mysqlSslOptions({ KOOVELA_ENV: 'production' })).toEqual({ ssl: { rejectUnauthorized: false } });
   });
 });

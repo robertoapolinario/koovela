@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { Kysely, MysqlDialect, sql, type KyselyPlugin } from 'kysely';
 import { createPool } from 'mysql2';
-import { domainDbCredentials } from '@koovela/platform-config';
+import { domainDbCredentials, mysqlSslOptions } from '@koovela/platform-config';
 import type { Envelope, Publisher, Topology } from '@koovela/platform-outbox';
 
 /**
@@ -67,7 +67,7 @@ export function domainDb(domain: string, host: string, port: number, database = 
   const { user, password } = domainDbCredentials(domain);
   return new Kysely({
     dialect: new MysqlDialect({
-      pool: createPool({ host, port, user, password, database, timezone: 'Z', connectionLimit: 5 }),
+      pool: createPool({ host, port, user, password, database, timezone: 'Z', connectionLimit: 5, ...mysqlSslOptions() }),
     }),
     plugins: [...plugins],
   });
