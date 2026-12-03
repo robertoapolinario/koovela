@@ -9,7 +9,7 @@ RemainAfterExit=yes
 WorkingDirectory=/opt/koovela/infra/compose
 EnvironmentFile=/etc/koovela/data.env
 # Prometheus e Alertmanager não expandem ${VAR}: renderiza com o data.env (KOOVELA_ENV, APP_HOST_IP).
-ExecStartPre=/bin/sh -c 'mkdir -p /etc/koovela/observability && for f in prometheus.yml alertmanager.yml; do envsubst "\$$KOOVELA_ENV \$$APP_HOST_IP" < /opt/koovela/infra/observability/$$f > /etc/koovela/observability/$$f; done'
+ExecStartPre=/bin/sh -c 'mkdir -p /etc/koovela/observability && for f in prometheus.yml alertmanager.yml; do envsubst "\$$KOOVELA_ENV \$$APP_HOST_IP" < /opt/koovela/infra/observability/$$f > /etc/koovela/observability/$$f; done && install -m 0644 /dev/null /etc/koovela/secrets/redis_exporter_passwords.json && python3 -c "import json, pathlib; p = pathlib.Path(\"/etc/koovela/secrets/redis_password\").read_text().strip(); pathlib.Path(\"/etc/koovela/secrets/redis_exporter_passwords.json\").write_text(json.dumps({\"redis://redis:6379\": p}))"'
 ExecStart=/usr/bin/docker compose -f db-host.yml up -d
 ExecStop=/usr/bin/docker compose -f db-host.yml stop
 
