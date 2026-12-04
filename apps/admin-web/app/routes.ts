@@ -22,6 +22,8 @@ export default [
     route('audit', 'routes/audit.tsx', { id: 'G10' }),
     // Contas da Gestão (spec 003, T067).
     route('contas', 'routes/contas.tsx', { id: 'G-contas' }),
+    // Sugestões de catálogo por vertical (spec 006, T018).
+    route('catalog-suggestions', 'routes/catalog-suggestions.tsx', { id: 'G-catalog-suggestions' }),
   ]),
   // Entrada e ativação da conta da Gestão (spec 003, T067): fora do menu.
   route('entrar', 'routes/entrar.tsx', { id: 'admin-login' }),

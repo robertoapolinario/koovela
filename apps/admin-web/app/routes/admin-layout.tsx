@@ -8,6 +8,7 @@ import { menuFor, type AdminProfile } from '../menu.ts';
 const base = navItems('admin-web', { homeKey: 'overview' });
 // Contas da Gestão (spec 003, T067): só o SRE vê (filtro pela matriz em menu.ts).
 const accounts: NavItem = { key: 'accounts', label: t('admin.accounts.nav'), screen: 'G-contas', path: '/contas' };
+const catalogSuggestions: NavItem = { key: 'catalog_suggestions', label: t('catalog.admin_suggestions_title'), screen: 'G-catalog-suggestions', path: '/catalog-suggestions' };
 
 /** admin.koovela.com → bi.koovela.com (e admin-stg. → bi-stg. no staging). */
 const biHost = (external: string) =>
@@ -20,7 +21,7 @@ export default function AdminLayout() {
       .then((r) => (r.status === 200 ? setProfile(r.data.profile) : undefined))
       .catch(() => undefined);
   }, []);
-  const items = menuFor([...base, accounts], profile);
+  const items = menuFor([...base, accounts, catalogSuggestions], profile);
   return (
     <SidebarLayout brand={t('shell.admin_brand')} navLabel={t('shell.nav_label')} items={items} theme="dark" hostFor={biHost} footer={<ApiStatus />}>
       <Outlet />
