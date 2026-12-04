@@ -5,6 +5,8 @@
 let baseUrl = '';
 let web = false;
 let bearer: (() => Promise<string | undefined>) | undefined;
+let onUnauthorized: (() => void) | undefined;
+let refreshInFlight: Promise<boolean> | undefined;
 
 /**
  * `web: true` (navegador): manda os cookies da sessão (`credentials: 'include'`) e devolve o `kv_csrf`
@@ -14,6 +16,11 @@ export function configureSdk(opts: { baseUrl: string; web?: boolean; accessToken
   baseUrl = opts.baseUrl.replace(/\/$/, '');
   web = opts.web ?? false;
   bearer = opts.accessToken;
+}
+
+/** Handler chamado quando a sessão web expirou/foi revogada e o refresh também falhou (401). */
+export function setOnUnauthorized(fn: (() => void) | undefined): void {
+  onUnauthorized = fn;
 }
 
 function csrfFromCookie(): string | undefined {
@@ -31,12 +38,38 @@ export function apiBaseFromHost(hostname: string, protocol = 'https:'): string {
   return `${protocol}//api.${apex}`;
 }
 
-export async function koovelaFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
+async function refreshWebSession(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const csrf = csrfFromCookie();
+      if (!csrf) return false;
+      const res = await fetch(`${baseUrl}/v1/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { accept: 'application/json', 'content-type': 'application/json', 'x-koovela-csrf': csrf },
+        body: '{}',
+      });
+      return res.status === 200;
+    } catch {
+      return false;
+    } finally {
+      refreshInFlight = undefined;
+    }
+  })();
+  return refreshInFlight;
+}
+
+export async function koovelaFetch<T>(url: string, init: RequestInit = {}, retried = false): Promise<T> {
   const csrf = web ? csrfFromCookie() : undefined;
   // Apps: Bearer do access token em memória (renovado pelo refresh do secure-store).
   const token = bearer ? await bearer() : undefined;
   const headers = { accept: 'application/json', ...(csrf ? { 'x-koovela-csrf': csrf } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...init.headers };
   const res = await fetch(`${baseUrl}${url}`, { ...init, headers, ...(web ? { credentials: 'include' as const } : {}) });
+  if (web && res.status === 401 && !retried && !url.startsWith('/v1/auth/')) {
+    if (await refreshWebSession()) return koovelaFetch<T>(url, init, true);
+    onUnauthorized?.();
+  }
   // JSON na maioria das rotas; SVG e texto como texto; PDF e imagens como bytes (QR da spec 005).
   const type = res.headers.get('content-type') ?? '';
   const body =
