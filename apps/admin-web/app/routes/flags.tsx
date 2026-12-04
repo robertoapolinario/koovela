@@ -69,25 +69,37 @@ export default function Flags() {
   async function submit(dryRun: boolean) {
     if (!editing) return;
     setError(undefined);
-    const r = await changeFlag(editing.flag_key, body(dryRun), { headers: { 'if-match': `"${editing.version}"` } });
-    if (r.status !== 200) {
-      const p = r.data as Problem | undefined;
-      return setError(p?.code === 'flags.version_conflict' ? t('admin.flags.conflict') : p?.code === 'identity.step_up_required' ? t('admin.flags.step_up') : (p?.detail ?? t('admin.flags.error')));
+    try {
+      const r = await changeFlag(editing.flag_key, body(dryRun), { headers: { 'if-match': `"${editing.version}"` } });
+      if (r.status !== 200) {
+        const p = r.data as Problem | undefined;
+        return setError(p?.code === 'flags.version_conflict' ? t('admin.flags.conflict') : p?.code === 'identity.step_up_required' ? t('admin.flags.step_up') : (p?.detail ?? t('admin.flags.error')));
+      }
+      if (dryRun) return setPreview(r.data.affected_tenants);
+      setNotice(t('admin.flags.saved', { count: r.data.affected_tenants }));
+      setEditing(null);
+      await load();
+    } catch {
+      setError(t('admin.flags.error'));
     }
-    if (dryRun) return setPreview(r.data.affected_tenants);
-    setNotice(t('admin.flags.saved', { count: r.data.affected_tenants }));
-    setEditing(null);
-    await load();
   }
 
   async function revert(to: number) {
     if (!editing) return;
     if (form.justification.trim().length < 10) return setError(t('admin.flags.justification_needed'));
-    const r = await revertFlag(editing.flag_key, { to_version: to, justification: form.justification.trim() }, { headers: { 'if-match': `"${editing.version}"` } });
-    if (r.status !== 200) return setError((r.data as Problem | undefined)?.detail ?? t('admin.flags.error'));
-    setNotice(t('admin.flags.reverted', { version: to }));
-    setEditing(null);
-    await load();
+    setError(undefined);
+    try {
+      const r = await revertFlag(editing.flag_key, { to_version: to, justification: form.justification.trim() }, { headers: { 'if-match': `"${editing.version}"` } });
+      if (r.status !== 200) {
+        const p = r.data as Problem | undefined;
+        return setError(p?.code === 'identity.step_up_required' ? t('admin.flags.step_up') : (p?.detail ?? t('admin.flags.error')));
+      }
+      setNotice(t('admin.flags.reverted', { version: to }));
+      setEditing(null);
+      await load();
+    } catch {
+      setError(t('admin.flags.error'));
+    }
   }
 
   return (
@@ -104,7 +116,7 @@ export default function Flags() {
         ))}
       </div>
       {notice ? <p role="status">{notice}</p> : null}
-      {error ? <p role="alert">{error}</p> : null}
+      {error && !editing ? <p role="alert">{error}</p> : null}
       <table className="kv-table">
         <thead>
           <tr>
@@ -190,6 +202,7 @@ export default function Flags() {
             <span>{t('admin.flags.justification')}</span>
             <textarea className="kv-textarea" rows={2} value={form.justification} onChange={(e) => setForm({ ...form, justification: e.target.value })} minLength={10} maxLength={500} />
           </label>
+          {error ? <p role="alert">{error}</p> : null}
           {preview !== null ? (
             <p role="status" data-testid="flag-preview">
               {t('admin.flags.preview', { count: preview })}
