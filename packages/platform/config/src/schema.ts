@@ -296,6 +296,12 @@ export const keys = {
     description: 'Credencial de serviço da API interna /v1/internal/tenancy (perfil SRE nesta spec; spec 002, R12). Sem ela, a API recusa tudo',
     secret: true,
   },
+  CATALOG_SERVICE_TOKEN: {
+    schema: z.string().min(32).optional(),
+    group: 'process',
+    description: 'Credencial de serviço da API interna /v1/internal/catalog (specs 008, 009 e 012; spec 006). Sem ela, a API recusa tudo',
+    secret: true,
+  },
   // --- backoffice: trilha de auditoria e flags (spec 004) ---
   AUDIT_SEAL_ENDPOINT: {
     schema: z.url().optional(),

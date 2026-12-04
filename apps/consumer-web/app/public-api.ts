@@ -1,5 +1,6 @@
 import { apiBaseFromHost, configureSdk } from '@koovela/sdk';
 import { getPublicBusiness } from '@koovela/sdk/business';
+import { getPublicCatalog, getPublicCatalogItem, type PublicCatalog, type PublicCatalogItemDetail } from '@koovela/sdk/catalog';
 
 /**
  * Página pública no servidor (spec 005, T051; research R5): o SSR busca `GET /v1/public/{slug}` no
@@ -54,4 +55,24 @@ export async function loadPublicPage(request: Request, slug: string, branch?: st
   if (r.status !== 200) return { kind: 'unavailable' };
   const body = r.data as unknown as PublicBusiness | { status: 'unavailable' };
   return body.status === 'published' ? { kind: 'page', body } : { kind: 'unavailable' };
+}
+
+export async function loadPublicCatalog(request: Request, slug: string, branchId?: string): Promise<PublicCatalog | null> {
+  const url = new URL(request.url);
+  configureSdk({ baseUrl: process.env.KOOVELA_API_INTERNAL_URL ?? apiBaseFromHost(url.hostname, url.protocol) });
+  const r = await getPublicCatalog(slug, branchId ? { branch_id: branchId } : undefined).catch(() => undefined);
+  return r?.status === 200 ? r.data : null;
+}
+
+export async function loadPublicCatalogItem(
+  request: Request,
+  slug: string,
+  itemKind: 'service' | 'combo' | 'package',
+  itemId: string,
+  branchId?: string,
+): Promise<PublicCatalogItemDetail | null> {
+  const url = new URL(request.url);
+  configureSdk({ baseUrl: process.env.KOOVELA_API_INTERNAL_URL ?? apiBaseFromHost(url.hostname, url.protocol) });
+  const r = await getPublicCatalogItem(slug, itemKind, itemId, branchId ? { branch_id: branchId } : undefined).catch(() => undefined);
+  return r?.status === 200 ? r.data : null;
 }

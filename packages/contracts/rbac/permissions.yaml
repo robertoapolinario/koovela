@@ -238,3 +238,80 @@ actions:
   internal.backoffice.audit_verify: { spec: '004', scope: internal, description: 'Verificação e selo de um dia sob demanda (CLI)', cells: {} }
   internal.backoffice.flags_hygiene: { spec: '004', scope: internal, description: 'Higiene das flags sob demanda (CLI)', cells: {} }
   internal.backoffice.audit_record: { spec: '004', scope: internal, description: 'Registro de auditoria decidido no gateway (negadas e sessão de suporte)', cells: {} }
+
+  # ---------------------------------------------------------------- 006 · catálogo de serviços, combos e pacotes
+  catalog.read:
+    spec: '006'
+    scope: branch
+    description: Leitura completa do catálogo (inclui itens internos) no painel e /pro
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow, support: allow_in_support_session }
+  catalog.group.manage:
+    spec: '006'
+    scope: network
+    description: Criar, editar e remover grupos de serviços (onboarding e painel)
+    cells: { owner: allow }
+  catalog.service.create:
+    spec: '006'
+    scope: branch
+    audit_category: tenant_admin
+    description: Cadastrar serviço (Gerente cria apenas na própria filial; Proprietário no negócio)
+    cells: { manager: allow_scoped, owner: allow }
+  catalog.service.update:
+    spec: '006'
+    scope: branch
+    audit_category: tenant_admin
+    sensitive: true
+    description: Alterar preço, duração, estado ou arquivar serviço (Gerente apenas serviço exclusivo da própria filial)
+    cells: { manager: allow_scoped, owner: allow }
+  catalog.service.delete:
+    spec: '006'
+    scope: branch
+    audit_category: tenant_admin
+    sensitive: true
+    description: Apagar serviço nunca utilizado (Gerente apenas serviço exclusivo da própria filial)
+    cells: { manager: allow_scoped, owner: allow }
+  catalog.service.photo.manage:
+    spec: '006'
+    scope: branch
+    description: Enviar e remover fotos do serviço (até 5, sem EXIF; DF v0.11 D44)
+    cells: { manager: allow_scoped, owner: allow }
+  catalog.branch_price.update:
+    spec: '006'
+    scope: branch
+    audit_category: tenant_admin
+    sensitive: true
+    description: Definir disponibilidade e preço próprio do serviço por filial
+    cells: { manager: allow_scoped, owner: allow }
+  catalog.combo.manage:
+    spec: '006'
+    scope: network
+    audit_category: tenant_admin
+    sensitive: true
+    description: Criar e atualizar combos (exclusivo do Proprietário)
+    cells: { owner: allow }
+  catalog.package.manage:
+    spec: '006'
+    scope: network
+    audit_category: tenant_admin
+    sensitive: true
+    description: Criar e atualizar pacotes de sessões (exclusivo do Proprietário)
+    cells: { owner: allow }
+  catalog.import:
+    spec: '006'
+    scope: network
+    audit_category: tenant_admin
+    description: Importar catálogo de outro negócio do mesmo Cliente
+    cells: { owner: allow }
+  admin.catalog.suggestions.read:
+    spec: '006'
+    scope: platform
+    description: Listar sugestões de serviços por vertical no back-office
+    cells: { growth: allow, sre: allow }
+  admin.catalog.suggestions.manage:
+    spec: '006'
+    scope: platform
+    audit_category: management
+    description: Manter sugestões de serviços por vertical no back-office
+    cells: { growth: allow, sre: allow }
+  public.catalog.read: { spec: '006', scope: public, description: 'Catálogo público da página do estabelecimento (sem preço em saúde)', cells: {} }
+  internal.catalog.version.read: { spec: '006', scope: internal, description: 'Resolução de versões e planos para specs 008, 009 e 012', cells: {} }

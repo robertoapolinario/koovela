@@ -2,7 +2,7 @@ import { index, layout, prefix, route, type RouteConfig } from '@react-router/de
 
 /** painel.koovela.com: menu lateral P01…P26 com seletor de filial; /pro (KD1/KD3/KD4/KD5); onboarding O01–O05 fora do menu. */
 const tenant: [string, string][] = [
-  ['agenda', 'P03'], ['clients', 'P11'], ['catalog', 'P12'], ['loyalty', 'P20'],
+  ['agenda', 'P03'], ['clients', 'P11'], ['loyalty', 'P20'],
   ['idle-slots', 'P08'], ['reviews', 'P24'], ['finance', 'P21'], ['invoices', 'P23'],
 ];
 const pro: [string, string][] = [['commissions', 'KD3'], ['time-off', 'KD4'], ['profile', 'KD5']];
@@ -12,6 +12,10 @@ export default [
     // P01 · Dashboard, parte da configuração (spec 005, T028; Figma 10:126).
     index('routes/dashboard.tsx', { id: 'P01' }),
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
+    // Spec 006: P12 (serviços e grupos), P13 (combos), P14 (pacotes).
+    route('catalog', 'routes/catalog.tsx', { id: 'P12' }),
+    route('catalog/combos', 'routes/catalog-combos.tsx', { id: 'P13' }),
+    route('catalog/packages', 'routes/catalog-packages.tsx', { id: 'P14' }),
     // Spec 005: P26 (link, QR e perfil público), P25 (filiais), P18 (horário) e dados cadastrais.
     route('settings', 'routes/settings-link-qr.tsx', { id: 'P26' }),
     route('settings/branches', 'routes/branches.tsx', { id: 'P25' }),

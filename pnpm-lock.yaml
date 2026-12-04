@@ -942,6 +942,9 @@ importers:
       '@koovela/svc-backoffice':
         specifier: workspace:*
         version: link:../../services/backoffice
+      '@koovela/svc-catalog':
+        specifier: workspace:*
+        version: link:../../services/catalog
       '@koovela/svc-identity':
         specifier: workspace:*
         version: link:../../services/identity
@@ -984,6 +987,9 @@ importers:
       '@koovela/svc-backoffice':
         specifier: workspace:*
         version: link:../../services/backoffice
+      '@koovela/svc-catalog':
+        specifier: workspace:*
+        version: link:../../services/catalog
       '@koovela/svc-identity':
         specifier: workspace:*
         version: link:../../services/identity
@@ -1084,6 +1090,100 @@ importers:
       testcontainers:
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
+
+  services/catalog:
+    dependencies:
+      '@fastify/multipart':
+        specifier: 10.1.9
+        version: 10.1.9
+      '@koovela/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@koovela/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@koovela/platform-audit':
+        specifier: workspace:*
+        version: link:../../packages/platform/audit
+      '@koovela/platform-authz':
+        specifier: workspace:*
+        version: link:../../packages/platform/authz
+      '@koovela/platform-config':
+        specifier: workspace:*
+        version: link:../../packages/platform/config
+      '@koovela/platform-errors':
+        specifier: workspace:*
+        version: link:../../packages/platform/errors
+      '@koovela/platform-flags':
+        specifier: workspace:*
+        version: link:../../packages/platform/flags
+      '@koovela/platform-media':
+        specifier: workspace:*
+        version: link:../../packages/platform/media
+      '@koovela/platform-money':
+        specifier: workspace:*
+        version: link:../../packages/platform/money
+      '@koovela/platform-otel':
+        specifier: workspace:*
+        version: link:../../packages/platform/otel
+      '@koovela/platform-outbox':
+        specifier: workspace:*
+        version: link:../../packages/platform/outbox
+      '@koovela/platform-runtime':
+        specifier: workspace:*
+        version: link:../../packages/platform/runtime
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenancy
+      '@koovela/platform-tenant-context':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenant-context
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      fastify:
+        specifier: 5.12.8
+        version: 5.12.8
+      fastify-plugin:
+        specifier: 6.0.1
+        version: 6.0.1
+      ioredis:
+        specifier: 6.1.0
+        version: 6.1.0
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@koovela/migrations':
+        specifier: workspace:*
+        version: link:../../infra/migrations
+      '@koovela/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@koovela/testing-isolation':
+        specifier: workspace:*
+        version: link:../../packages/testing/isolation
+      '@koovela/testing-tenants':
+        specifier: workspace:*
+        version: link:../../packages/testing/tenants
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: 3.0.1
+        version: 3.0.1(ajv@8.20.0)
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+      testcontainers:
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   services/gateway:
     dependencies:

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { Button, Field } from '@koovela/ui-web';
 import { checkSlug, createBranch, getOnboardingProgress, listVerticals, lookupCep, startOnboarding } from '@koovela/sdk/business';
+import { createService, listServices, listSuggestions, type ServiceView, type SuggestionView } from '@koovela/sdk/catalog';
 import { switchTenant } from '@koovela/sdk/identity';
 import { HoursEditor } from '../components/HoursEditor.tsx';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
@@ -250,16 +251,7 @@ export default function Onboarding() {
   const body = useMemo(() => {
     if (step === 'o01') return progress ? <Preparing progress={progress} onReady={(p) => void ready(p)} /> : <AccountAndBusiness onStarted={setProgress} />;
     if (step === 'o02') return <Branches onDone={() => go('o03')} />;
-    if (step === 'o03')
-      return (
-        <section className="kv-stack" data-screen-code="O03">
-          <h1>{t('business.onboarding.o03_title')}</h1>
-          <p className="kv-muted">{t('business.onboarding.o03_hint')}</p>
-          <Button type="button" onClick={() => go('o04')}>
-            {t('business.onboarding.continue')}
-          </Button>
-        </section>
-      );
+    if (step === 'o03') return <ServicesStep onDone={() => go('o04')} />;
     if (step === 'o04') return <HoursStep path={shownPath} onDone={() => go('o05')} />;
     return (
       <section className="kv-stack" data-screen-code="O05">
@@ -281,6 +273,98 @@ export default function Onboarding() {
       </aside>
       <div className="kv-onboarding-main">{body}</div>
     </div>
+  );
+}
+
+function ServicesStep({ onDone }: { readonly onDone: () => void }) {
+  const { business } = useCurrentBusiness();
+  const [suggestions, setSuggestions] = useState<SuggestionView[]>([]);
+  const [services, setServices] = useState<ServiceView[]>([]);
+  const [name, setName] = useState('');
+  const [duration, setDuration] = useState('45');
+  const [price, setPrice] = useState('50,00');
+  const [error, setError] = useState<string>();
+
+  const load = useCallback(async (businessId: string) => {
+    const [sg, sv] = await Promise.all([
+      listSuggestions({ business_id: businessId }).catch(() => undefined),
+      listServices({ business_id: businessId }).catch(() => undefined),
+    ]);
+    if (sg?.status === 200 && Array.isArray(sg.data?.items)) setSuggestions(sg.data.items);
+    if (sv?.status === 200 && Array.isArray(sv.data?.items)) setServices(sv.data.items);
+  }, []);
+
+  useEffect(() => {
+    if (business) void load(business.business_id);
+  }, [business, load]);
+
+  async function addService(e: React.FormEvent) {
+    e.preventDefault();
+    if (!business || !name.trim()) return;
+    setError(undefined);
+    const cents = BigInt(Math.round(Number(price.replace(',', '.')) * 100));
+    const r = await createService({
+      business_id: business.business_id,
+      name: name.trim(),
+      duration_min: Number(duration),
+      price_kind: 'fixed',
+      price: { amount_cents: Number(cents), currency: 'BRL' },
+    } as never);
+    if (r.status !== 201) return setError(problemDetail(r.data, t('business.error')));
+    setName('');
+    await load(business.business_id);
+  }
+
+  return (
+    <section className="kv-stack" data-screen-code="O03">
+      <h1>{t('catalog.onboarding_title')}</h1>
+      <p className="kv-muted">{t('catalog.onboarding_subtitle')}</p>
+      {business?.price_display === 'never' ? <p className="kv-info">{t('catalog.health_internal_notice')}</p> : null}
+      {suggestions.length > 0 ? (
+        <div className="kv-stack">
+          <h2>{t('catalog.suggestions_title')}</h2>
+          <div className="kv-chips">
+            {suggestions.map((sg) => (
+              <button
+                key={sg.suggestion_id}
+                type="button"
+                className="kv-chip"
+                onClick={() => {
+                  setName(sg.name);
+                  setDuration(String(sg.typical_duration_min));
+                }}
+              >
+                {sg.name} ({t('public.duration_min', { min: sg.typical_duration_min })})
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {services.length > 0 ? (
+        <ul className="kv-plain kv-stack">
+          {services.map((s) => (
+            <li key={s.service_id} className="kv-device">
+              <strong>{s.name}</strong>
+              <span className="kv-muted">{t('public.duration_min', { min: s.current_version.duration_min })}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <form className="kv-stack" onSubmit={addService}>
+        <Field label={t('catalog.name')} name="service_name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+        <div className="kv-row">
+          <Field label={t('catalog.duration')} name="service_duration" type="number" step={5} min={5} max={720} value={duration} onChange={(e) => setDuration(e.target.value)} />
+          <Field label={t('catalog.price')} name="service_price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+        </div>
+        {error ? <p role="alert">{error}</p> : null}
+        <Button type="submit" variant="secondary" disabled={!name.trim() || !business}>
+          {t('catalog.new_service')}
+        </Button>
+      </form>
+      <Button type="button" onClick={onDone}>
+        {t('business.onboarding.continue')}
+      </Button>
+    </section>
   );
 }
 

@@ -15,6 +15,7 @@ export const SCREEN_ACTION: Readonly<Record<string, string>> = {
   G09: 'feature_flag.read',
   G10: 'audit.search',
   'G-contas': 'platform_admin.list',
+  'G-catalog-suggestions': 'admin.catalog.suggestions.manage',
 };
 
 export type AdminProfile = 'support' | 'finance_ops' | 'growth' | 'sre';

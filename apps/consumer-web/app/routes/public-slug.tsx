@@ -1,25 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { data, redirect, useLoaderData } from 'react-router';
+import { Link, data, redirect, useLoaderData } from 'react-router';
 import { t } from '@koovela/i18n';
 import { ApiStatus } from '@koovela/ui-web';
 import { apiBaseFromHost, configureSdk } from '@koovela/sdk';
 import { recordPageVisit } from '@koovela/sdk/business';
 import { isAppHost } from '../host.ts';
-import { loadPublicPage, type PublicBusiness } from '../public-api.ts';
+import { loadPublicCatalog, loadPublicPage, type PublicBusiness } from '../public-api.ts';
 import { RESERVED_SLUGS, normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/public-slug';
 
 /**
  * W04/W07 · Chegada pelo link ou QR e página do estabelecimento (Figma 47:125, 47:362; spec 005 US3/US4,
- * T051; REQ-NEG-044..055/057), com SSR e cache na borda (`s-maxage=60, stale-while-revalidate`):
- *   - nome, logo, capa, descrição, categoria, filiais com endereço (ou só o bairro), mapa e horários;
- *     serviços e o botão de agendar chegam com as specs 006 e 009;
- *   - saúde: nenhum preço (`[D47]`) e o valor do sinal quando configurado (`[D48]`);
- *   - despublicado, tenant suspenso: mensagem neutra, 200 e `noindex` (REQ-NEG-053);
- *   - slug antigo e filial encerrada: 301 (REQ-NEG-042/023);
- *   - pré-visualização para redes e mensageiros (Open Graph: nome, capa e cidade; REQ-NEG-047);
- *   - a visita conta por origem (`?src=link|qr`, senão direto) e a origem segue em cookie até o
- *     agendamento (spec 009; REQ-NEG-045).
+ * spec 006 T048; REQ-NEG-044..055/057, REQ-CAT-050): SSR com catálogo agrupado por filial e acesso a W08.
  */
 export async function loader({ params, request }: Route.LoaderArgs) {
   if (isAppHost(request)) throw data(null, { status: 404 });
@@ -32,7 +24,14 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const page = await loadPublicPage(request, slug, branch);
   if (page.kind === 'redirect') throw redirect(page.to, 301);
   if (page.kind === 'not_found') throw data(null, { status: 404 });
-  return data({ slug, branch: branch ?? null, page: page.kind === 'page' ? page.body : null }, { headers: { 'cache-control': 'public, s-maxage=60, stale-while-revalidate=300', ...(page.kind === 'unavailable' ? { 'x-robots-tag': 'noindex' } : {}) } });
+  const selectedBranchId = page.kind === 'page'
+    ? (branch ? page.body.branches.find((b) => b.slug === branch)?.branch_id : page.body.branches[0]?.branch_id)
+    : undefined;
+  const catalog = page.kind === 'page' ? await loadPublicCatalog(request, slug, selectedBranchId) : null;
+  return data(
+    { slug, branch: branch ?? null, page: page.kind === 'page' ? page.body : null, catalog },
+    { headers: { 'cache-control': 'public, s-maxage=60, stale-while-revalidate=300', ...(page.kind === 'unavailable' ? { 'x-robots-tag': 'noindex' } : {}) } },
+  );
 }
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
@@ -92,7 +91,7 @@ function BranchMap({ branches }: { readonly branches: PublicBusiness['branches']
 }
 
 export default function PublicSlug() {
-  const { slug, branch, page } = useLoaderData<typeof loader>();
+  const { slug, branch, page, catalog } = useLoaderData<typeof loader>();
   useVisit(slug, branch);
   if (!page) {
     return (
@@ -108,6 +107,7 @@ export default function PublicSlug() {
     );
   }
   const first = page.branches[0];
+  const hidePrice = page.price_display === 'never' || catalog?.price_display === 'never';
   return (
     <>
       <main id="conteudo" className="kv-public" data-screen-code={branch ? 'W04' : 'W07'}>
@@ -122,6 +122,45 @@ export default function PublicSlug() {
               </div>
             </header>
             {page.description ? <p>{page.description}</p> : null}
+
+            <h2>{t('public.catalog_title')}</h2>
+            {catalog && catalog.groups.length > 0 ? (
+              <div className="kv-stack" data-testid="public-catalog">
+                {catalog.groups.map((grp) => (
+                  <section key={grp.name} className="kv-stack">
+                    <h3>{grp.name}</h3>
+                    <ul className="kv-plain kv-stack">
+                      {grp.items.map((it) => (
+                        <li key={`${it.kind}-${it.id}`} className="kv-panel kv-device" data-testid="public-catalog-item">
+                          <Link to={`/${slug}/servico/${it.id}?kind=${it.kind}`} className="kv-cell-text">
+                            <strong>{it.name}</strong>
+                            <small>
+                              {t('public.duration_min', { min: it.duration_min })}
+                              {it.sessions ? ` · ${t('public.sessions_count', { count: it.sessions })}` : ''}
+                            </small>
+                          </Link>
+                          {!hidePrice && it.price ? (
+                            <div className="kv-cell-text">
+                              <strong>
+                                {it.price_kind === 'from'
+                                  ? t('public.price_from', { value: brl(BigInt(it.price.amount_cents)) })
+                                  : Number(it.price.amount_cents) === 0
+                                    ? t('public.price_free')
+                                    : brl(BigInt(it.price.amount_cents))}
+                              </strong>
+                              {it.savings ? <small>{t('public.savings', { value: brl(BigInt(it.savings.amount_cents)) })}</small> : null}
+                            </div>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <p className="kv-muted">{t('public.catalog_empty')}</p>
+            )}
+
             <h2>{page.branches.length > 1 ? t('public.branches') : t('public.where')}</h2>
             <ul className="kv-plain kv-stack">
               {page.branches.map((b) => (
@@ -142,7 +181,7 @@ export default function PublicSlug() {
           <aside className="kv-panel kv-stack" aria-labelledby="book-title">
             <h2 id="book-title">{t('public.book_title')}</h2>
             <p className="kv-muted">{t('public.book_soon')}</p>
-            {page.price_display === 'never' ? <p data-testid="no-price">{t('public.health_no_price')}</p> : null}
+            {hidePrice ? <p data-testid="no-price">{t('public.health_no_price')}</p> : null}
             {page.health_deposit ? <p data-testid="health-deposit">{t('public.health_deposit', { value: brl(BigInt(page.health_deposit.amount_cents)) })}</p> : null}
             <p className="kv-muted">{page.payment_mode === 'on_site_only' ? t('public.pay_on_site') : t('public.pay_online')}</p>
           </aside>

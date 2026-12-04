@@ -1,0 +1,99 @@
+asyncapi: 3.0.0
+info:
+  title: Koovela Catalog — eventos (spec 006)
+  version: 1.0.0
+  description: Outbox do catalog → catalog.events. Envelope completo da CONST IX (spec 001). Consome tenancy.branch.cloned.v1 (005).
+defaultContentType: application/json
+channels:
+  catalogEvents:
+    address: catalog.events
+    messages:
+      servicePublished: { $ref: '#/components/messages/CatalogItemChanged' }
+      serviceChanged: { $ref: '#/components/messages/CatalogItemChanged' }
+      serviceDeactivated: { $ref: '#/components/messages/CatalogItemChanged' }
+      serviceVersionPublished: { $ref: '#/components/messages/CatalogItemChanged' }
+      comboChanged: { $ref: '#/components/messages/CatalogItemChanged' }
+      comboDeactivated: { $ref: '#/components/messages/CatalogItemChanged' }
+      packageChanged: { $ref: '#/components/messages/CatalogItemChanged' }
+      packageDeactivated: { $ref: '#/components/messages/CatalogItemChanged' }
+      branchAvailabilityChanged: { $ref: '#/components/messages/BranchAvailabilityChanged' }
+  tenancyEvents:
+    address: tenancy.events
+    description: Consumido — tenancy.branch.cloned.v1 (copia disponibilidade e preços próprios)
+operations:
+  publishCatalogEvents:
+    action: send
+    channel: { $ref: '#/channels/catalogEvents' }
+  consumeBranchCloned:
+    action: receive
+    channel: { $ref: '#/channels/tenancyEvents' }
+components:
+  schemas:
+    EventEnvelope:
+      type: object
+      required: [event_id, event_type, version, tenant_id, occurred_at, actor, correlation_id, data]
+      properties:
+        event_id: { type: string, format: uuid }
+        event_type: { type: string }
+        version: { type: integer, const: 1 }
+        tenant_id: { type: string, format: uuid }
+        occurred_at: { type: string, format: date-time }
+        actor:
+          type: object
+          required: [type, id]
+          properties:
+            type: { type: string, enum: [user, system, sre, service] }
+            id: { type: string }
+        correlation_id: { type: string, format: uuid }
+        data: { type: object }
+  messages:
+    CatalogItemChanged:
+      name: catalog.item.changed
+      summary: >
+        event_type ∈ catalog.service.{published,changed,deactivated,version_published}.v1,
+        catalog.combo.{changed,deactivated}.v1, catalog.package.{changed,deactivated}.v1
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/EventEnvelope' }
+          - type: object
+            properties:
+              event_type:
+                type: string
+                enum:
+                  - catalog.service.published.v1
+                  - catalog.service.changed.v1
+                  - catalog.service.deactivated.v1
+                  - catalog.service.version_published.v1
+                  - catalog.combo.changed.v1
+                  - catalog.combo.deactivated.v1
+                  - catalog.package.changed.v1
+                  - catalog.package.deactivated.v1
+              data:
+                type: object
+                required: [item_kind, item_id, business_id]
+                properties:
+                  item_kind: { type: string, enum: [service, combo, package] }
+                  item_id: { type: string, format: uuid }
+                  business_id: { type: string, format: uuid }
+                  version_id: { type: string, format: uuid }
+                  valid_from: { type: string, format: date-time }
+                  state: { type: string }
+                  reason: { type: [string, 'null'], description: 'ex.: step_unavailable, item_deactivated' }
+    BranchAvailabilityChanged:
+      name: catalog.branch_availability.changed.v1
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/EventEnvelope' }
+          - type: object
+            properties:
+              event_type: { const: catalog.branch_availability.changed.v1 }
+              data:
+                type: object
+                required: [service_id, branch_id, business_id, available]
+                properties:
+                  service_id: { type: string, format: uuid }
+                  branch_id: { type: string, format: uuid }
+                  business_id: { type: string, format: uuid }
+                  available: { type: boolean }
+                  branch_price_version_id: { type: [string, 'null'], format: uuid }
+                  valid_from: { type: string, format: date-time }

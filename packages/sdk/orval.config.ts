@@ -16,6 +16,8 @@ const identity = { target: '../contracts/openapi/identity.openapi.yaml', parserO
 const backoffice = { target: '../contracts/openapi/backoffice-audit-flags.openapi.yaml', parserOptions };
 // Spec 005: negócio, filiais, onboarding, página pública e as ações mínimas do back-office (tag `client`).
 const business = { target: '../contracts/openapi/business.openapi.yaml', parserOptions };
+// Spec 006: catálogo de serviços, combos e pacotes (tag `client`; rotas internas fora do navegador).
+const catalog = { target: '../contracts/openapi/catalog.openapi.yaml', parserOptions };
 
 export default defineConfig({
   client: {
@@ -88,5 +90,19 @@ export default defineConfig({
   businessZod: {
     input: business,
     output: { target: 'src/generated/business/zod.ts', client: 'zod', mode: 'single' },
+  },
+  catalogClient: {
+    input: { ...catalog, filters: { tags: ['client'] } },
+    output: {
+      target: 'src/generated/catalog/client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  catalogZod: {
+    input: catalog,
+    output: { target: 'src/generated/catalog/zod.ts', client: 'zod', mode: 'single' },
   },
 });

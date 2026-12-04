@@ -1,9 +1,18 @@
 // Gerado por `pnpm flags:generate` de packages/contracts/flags/flags.yaml. Não edite.
 import type { FlagDefinition } from '../types.ts';
 
-export const FLAG_KEYS = ["discovery.home_tab","payments.checkout_kill","platform.example_banner","tenancy.business_onboarding"] as const;
+export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","payments.checkout_kill","platform.example_banner","tenancy.business_onboarding"] as const;
 export type FlagKey = (typeof FLAG_KEYS)[number];
 export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
+  "catalog.enabled": {
+    "client": true,
+    "description": "Catálogo de serviços, combos e pacotes de sessões (spec 006); desligada até a liberação gradual",
+    "owner": "sre",
+    "type": "release",
+    "safe_value": false,
+    "remove_by": "2027-09-30",
+    "spec": "006"
+  },
   "discovery.home_tab": {
     "client": true,
     "description": "Aba Início (C00) do app do consumidor, da vitrine da fase 2 (spec 024); desligada até a vitrine existir",

@@ -1,15 +1,15 @@
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { getPublicBusiness, recordPageVisit } from '@koovela/sdk/business';
+import { getPublicCatalog, type PublicCatalog } from '@koovela/sdk/catalog';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 /**
- * C04 · Página do estabelecimento no app, aberta pelo link universal `koovela.com/{slug}[/{filial}]`
- * (Figma C04; spec 005 US3/US4, T052; REQ-NEG-046/050/052/053/057): nome, categoria, filiais com endereço
- * (ou só o bairro) e horários; saúde sem preço e com o sinal; indisponível com mensagem neutra. A visita
- * conta pela origem do link (`?src`). Serviços e o botão de agendar chegam com as specs 006 e 009.
+ * C04 · Página do estabelecimento no app (Figma C04; specs 005/006, T052/T049):
+ * dados públicos, catálogo agrupado com toque para C05, saúde sem preço nem pacotes on_site_only.
  */
 const c = tokens.color;
 type Branch = { branch_id: string; name: string; address_display: string | null; opening_hours_summary: string[] };
@@ -17,9 +17,15 @@ type Page = { status: 'published'; name: string; description: string; vertical: 
 const brl = (amountInCents: bigint) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(amountInCents) / 100);
 
 export function BusinessPage({ slug, branch, src }: { readonly slug: string; readonly branch?: string | undefined; readonly src?: string | undefined }) {
+  const router = useRouter();
   const [page, setPage] = useState<Page | null>();
+  const [catalog, setCatalog] = useState<PublicCatalog | null>(null);
+
   useEffect(() => {
     void getPublicBusiness(slug, branch ? { branch } : undefined).then((r) => setPage(r.status === 200 ? (r.data as unknown as Page) : null));
+    void getPublicCatalog(slug)
+      .then((r) => (r.status === 200 ? setCatalog(r.data) : undefined))
+      .catch(() => undefined);
     const source = src === 'qr' || src === 'link' ? src : 'direct';
     void recordPageVisit(slug, { src: source, ...(branch ? { branch } : {}) }).catch(() => undefined);
   }, [slug, branch, src]);
@@ -37,6 +43,7 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
       </SafeAreaView>
     );
   }
+  const hidePrice = page.price_display === 'never' || catalog?.price_display === 'never';
   return (
     <SafeAreaView style={s.page} testID="screen-C04">
       <ScrollView contentContainerStyle={s.content}>
@@ -45,7 +52,7 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
         </Text>
         <Text style={s.small}>{page.vertical.category}</Text>
         {page.description ? <Text style={s.rowText}>{page.description}</Text> : null}
-        {page.price_display === 'never' ? (
+        {hidePrice ? (
           <Text style={s.small} testID="no-price">
             {t('public.health_no_price')}
           </Text>
@@ -55,6 +62,30 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
             {t('public.health_deposit', { value: brl(BigInt(page.health_deposit.amount_cents)) })}
           </Text>
         ) : null}
+
+        {catalog?.groups?.map((grp) => (
+          <View key={grp.name} style={s.contentNoPad}>
+            <Text style={s.groupTitle}>{grp.name}</Text>
+            {grp.items.map((it) => (
+              <Pressable
+                key={`${it.kind}-${it.id}`}
+                style={s.card}
+                testID="public-catalog-item"
+                accessibilityRole="button"
+                onPress={() => router.push(`/${slug}/service/${it.id}?kind=${it.kind}` as never)}
+              >
+                <Text style={s.rowText}>{it.name}</Text>
+                <Text style={s.small}>
+                  {t('public.duration_min', { min: it.duration_min })}
+                  {!hidePrice && it.price
+                    ? ` · ${it.price_kind === 'from' ? t('public.price_from', { value: brl(BigInt(it.price.amount_cents)) }) : brl(BigInt(it.price.amount_cents))}`
+                    : ''}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ))}
+
         {page.branches.map((b) => (
           <View key={b.branch_id} style={s.card} testID="public-branch">
             <Text style={s.rowText}>{b.name}</Text>
@@ -75,7 +106,9 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 20, gap: 12 },
+  contentNoPad: { gap: 8 },
   title: { fontSize: 24, fontWeight: '700', color: c.text.primary },
+  groupTitle: { fontSize: 18, fontWeight: '600', color: c.text.primary },
   rowText: { fontSize: 16, color: c.text.primary },
   small: { fontSize: 14, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 18, padding: 16, gap: 4 },

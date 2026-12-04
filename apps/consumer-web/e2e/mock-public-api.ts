@@ -45,10 +45,151 @@ const PAGES: Record<string, unknown> = {
   },
 };
 
+const CATALOGS: Record<string, unknown> = {
+  'salao-agata': {
+    price_display: 'public',
+    groups: [
+      {
+        name: 'Cabelos',
+        items: [
+          {
+            kind: 'service',
+            id: '0190f0a1-0000-7000-8000-0000000000e1',
+            name: 'Corte feminino',
+            duration_min: 45,
+            price: { amount_cents: 8000, currency: 'BRL' },
+            price_kind: 'fixed',
+            photos: [],
+          },
+          {
+            kind: 'service',
+            id: '0190f0a1-0000-7000-8000-0000000000e2',
+            name: 'Escova modelada',
+            duration_min: 40,
+            price: { amount_cents: 6000, currency: 'BRL' },
+            price_kind: 'from',
+            photos: [],
+          },
+        ],
+      },
+      {
+        name: 'Combos',
+        items: [
+          {
+            kind: 'combo',
+            id: '0190f0a1-0000-7000-8000-0000000000a1',
+            name: 'Corte + Escova',
+            duration_min: 90,
+            price: { amount_cents: 12000, currency: 'BRL' },
+            price_kind: 'fixed',
+            savings: { amount_cents: 2000, currency: 'BRL' },
+            photos: [],
+          },
+        ],
+      },
+      {
+        name: 'Pacotes de sessões',
+        items: [
+          {
+            kind: 'package',
+            id: '0190f0a1-0000-7000-8000-0000000000a3',
+            name: '5 Escovas',
+            duration_min: 40,
+            price: { amount_cents: 25000, currency: 'BRL' },
+            price_kind: 'fixed',
+            price_per_session: { amount_cents: 5000, currency: 'BRL' },
+            savings: { amount_cents: 5000, currency: 'BRL' },
+            sessions: 5,
+            validity_days: 90,
+            sell_channel: 'online_and_on_site',
+            photos: [],
+          },
+        ],
+      },
+    ],
+  },
+  'clinica-sorriso': {
+    price_display: 'never',
+    groups: [
+      {
+        name: 'Consultas',
+        items: [
+          {
+            kind: 'service',
+            id: '0190f0a1-0000-7000-8000-0000000000e9',
+            name: 'Avaliação odontológica',
+            duration_min: 45,
+            photos: [],
+          },
+        ],
+      },
+    ],
+  },
+};
+
+const ITEMS: Record<string, unknown> = {
+  'salao-agata/service/0190f0a1-0000-7000-8000-0000000000e1': {
+    kind: 'service',
+    id: '0190f0a1-0000-7000-8000-0000000000e1',
+    name: 'Corte feminino',
+    duration_min: 45,
+    price: { amount_cents: 8000, currency: 'BRL' },
+    price_kind: 'fixed',
+    photos: [],
+    price_display: 'public',
+    description: 'Corte personalizado com lavagem.',
+    branches: [{ branch_id: '0190f0a1-0000-7000-8000-0000000000c1', name: 'Centro', slug: 'centro' }],
+  },
+  'salao-agata/package/0190f0a1-0000-7000-8000-0000000000a3': {
+    kind: 'package',
+    id: '0190f0a1-0000-7000-8000-0000000000a3',
+    name: '5 Escovas',
+    duration_min: 40,
+    price: { amount_cents: 25000, currency: 'BRL' },
+    price_kind: 'fixed',
+    price_per_session: { amount_cents: 5000, currency: 'BRL' },
+    savings: { amount_cents: 5000, currency: 'BRL' },
+    sessions: 5,
+    validity_days: 90,
+    sell_channel: 'online_and_on_site',
+    photos: [],
+    price_display: 'public',
+    description: 'Pacote com 5 escovas válidas em todas as unidades.',
+    branches: [{ branch_id: '0190f0a1-0000-7000-8000-0000000000c1', name: 'Centro', slug: 'centro' }],
+    refund_rule: 'proportional_unused',
+    refund_fee: null,
+  },
+  'clinica-sorriso/service/0190f0a1-0000-7000-8000-0000000000e9': {
+    kind: 'service',
+    id: '0190f0a1-0000-7000-8000-0000000000e9',
+    name: 'Avaliação odontológica',
+    duration_min: 45,
+    photos: [],
+    price_display: 'never',
+    description: 'Avaliação clínica completa.',
+    branches: [{ branch_id: '0190f0a1-0000-7000-8000-0000000000c1', name: 'Consultório', slug: null }],
+  },
+};
+
 createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
-  const m = /^\/v1\/public\/([a-z0-9-]+)$/.exec(url.pathname);
   if (url.pathname === '/v1/health') return res.writeHead(200, { 'content-type': 'application/json' }).end('{"status":"ok","version":"mock","checked_at":"2026-11-30T00:00:00Z","checks":[]}');
+
+  const itemMatch = /^\/v1\/public\/([a-z0-9-]+)\/catalog\/items\/(service|combo|package)\/([0-9a-f-]+)$/.exec(url.pathname);
+  if (itemMatch) {
+    const item = ITEMS[`${itemMatch[1]}/${itemMatch[2]}/${itemMatch[3]}`];
+    if (!item) return res.writeHead(404, { 'content-type': 'application/problem+json' }).end('{"status":404}');
+    return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(item));
+  }
+
+  const catMatch = /^\/v1\/public\/([a-z0-9-]+)\/catalog$/.exec(url.pathname);
+  if (catMatch) {
+    const cat = CATALOGS[catMatch[1] as string];
+    if (!cat) return res.writeHead(404, { 'content-type': 'application/problem+json' }).end('{"status":404}');
+    return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(cat));
+  }
+
+  const m = /^\/v1\/public\/([a-z0-9-]+)$/.exec(url.pathname);
   if (!m) return res.writeHead(404).end();
   const slug = m[1] as string;
   const b = url.searchParams.get('branch');

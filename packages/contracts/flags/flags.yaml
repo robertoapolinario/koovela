@@ -33,3 +33,11 @@ flags:
     client: true
     remove_by: '2027-06-30'
     spec: '005'
+  catalog.enabled:
+    description: Catálogo de serviços, combos e pacotes de sessões (spec 006); desligada até a liberação gradual
+    owner: sre
+    type: release
+    safe_value: false
+    client: true
+    remove_by: '2027-09-30'
+    spec: '006'
