@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { hash, verify } from '@node-rs/argon2';
 import { AppError } from '@koovela/platform-errors';
+// SHA-1 (maiúsculo) das senhas com 12+ caracteres da lista NCSC das 100 mil mais usadas (SecLists),
+// em minúsculas. Fallback quando a API de range do HIBP falha (research R4). Senhas menores já são recusadas.
+import commonPasswords from './common-passwords.sha1.json' with { type: 'json' };
 
 /**
  * Senha da equipe (spec 003, T051; research R4; REQ-IDN-020):
@@ -25,11 +27,7 @@ export const verifySecret = async (stored: string, plain: string): Promise<boole
 
 let local: Set<string> | undefined;
 function localList(): Set<string> {
-  local ??= new Set(
-    readFileSync(new URL('./common-passwords.sha1.txt', import.meta.url), 'utf8')
-      .split('\n')
-      .filter((l) => l && !l.startsWith('#')),
-  );
+  local ??= new Set(commonPasswords);
   return local;
 }
 
