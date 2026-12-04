@@ -52,6 +52,7 @@ export function sessionCookies(tokens: { readonly access_token: string; readonly
     cookie(ACCESS_COOKIE, tokens.access_token, { maxAge: tokens.expires_in, httpOnly: true }),
     cookie(REFRESH_COOKIE, tokens.refresh_token, { path: REFRESH_PATH, maxAge: refreshMaxAge, httpOnly: true }),
     cookie(CSRF_COOKIE, randomBytes(24).toString('base64url'), { maxAge: refreshMaxAge, httpOnly: false, domain: csrfDomain }),
+    ...(csrfDomain ? [cookie(CSRF_COOKIE, '', { maxAge: 0, httpOnly: false })] : []),
   ];
 }
 

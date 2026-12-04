@@ -53,12 +53,15 @@ describe('repasse ao core', () => {
     expect((await app2.inject({ method: 'POST', url: '/v1/auth/otp/verify', payload: { challenge_id: 'c', code: '123456', surface: 'consumer_app' } })).json()).toHaveProperty('refresh_token', 'RT');
   });
 
-  it('webhook: 204 e repassa o segredo', async () => {
+  it('webhook: 204 e repassa o segredo e cabeçalhos condicionais (if-match / etag)', async () => {
     const { calls, f } = core();
     const app = await gw(f);
-    const r = await app.inject({ method: 'POST', url: '/v1/webhooks/sms/delivery', payload: { ref: 'x', status: 'delivered' }, headers: { 'x-koovela-webhook-secret': 'segredo' } });
+    const r = await app.inject({ method: 'POST', url: '/v1/webhooks/sms/delivery', payload: { ref: 'x', status: 'delivered' }, headers: { 'x-koovela-webhook-secret': 'segredo', 'if-match': '"2"', 'if-none-match': '"1"' } });
     expect(r.statusCode).toBe(204);
-    expect((calls[0]?.init.headers as Record<string, string>)['x-koovela-webhook-secret']).toBe('segredo');
+    const sent = calls[0]?.init.headers as Record<string, string>;
+    expect(sent['x-koovela-webhook-secret']).toBe('segredo');
+    expect(sent['if-match']).toBe('"2"');
+    expect(sent['if-none-match']).toBe('"1"');
   });
 });
 
