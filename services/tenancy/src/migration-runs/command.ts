@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { BASELINES, db as migratorDb, ensureDomainUser, loadAllMigrations, migrateGlobals, tenantMigrationsOf, type DbAccess, type GlobalSpaceResult } from '@koovela/migrations';
-import { domainDbCredentials, loadKeys } from '@koovela/platform-config';
+import { domainDbCredentials, loadKeys, optionalDomainDbCredentials } from '@koovela/platform-config';
 import { newId } from '@koovela/platform-outbox';
 import { createTenancyDb } from '@koovela/platform-tenancy';
 import type { TenancyDb } from '../db.ts';
@@ -66,13 +66,18 @@ export async function openMigrationRunner(overrides: Partial<MigrationDeps> = {}
   const all = await loadAllMigrations(SERVICES_DIR);
   const migrations = tenantMigrationsOf(all);
   const domains = readdirSync(SERVICES_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  /** Globais primeiro (T066), com a credencial do `tenancy` garantida para o registro. */
+  /** Globais primeiro (T066), com a credencial do `tenancy` e dos demais domínios configurados garantidas. */
   const globals = async () => {
     const results = await migrateGlobals(migrator, all, { domains });
     const admin = migratorDb(migrator);
     try {
       const cred = domainDbCredentials('tenancy');
       await ensureDomainUser(admin, 'tenancy', cred.user, cred.password);
+      for (const domain of new Set(['gateway', ...domains])) {
+        if (domain === 'tenancy') continue;
+        const extra = optionalDomainDbCredentials(domain);
+        if (extra) await ensureDomainUser(admin, domain, extra.user, extra.password);
+      }
     } finally {
       await admin.destroy();
     }
