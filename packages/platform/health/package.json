@@ -12,6 +12,6 @@
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
   },
   "dependencies": {
-    "mysql2": "3.24.6"
+    "mysql2": "3.26.0"
   }
 }

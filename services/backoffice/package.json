@@ -14,8 +14,8 @@
     "test:isolation": "vitest run --config ../../vitest.isolation.config.ts services/backoffice"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1179.0",
-    "@aws-sdk/s3-request-presigner": "3.1179.0",
+    "@aws-sdk/client-s3": "3.1183.0",
+    "@aws-sdk/s3-request-presigner": "3.1183.0",
     "@koovela/contracts": "workspace:*",
     "@koovela/i18n": "workspace:*",
     "@koovela/migrations": "workspace:*",
