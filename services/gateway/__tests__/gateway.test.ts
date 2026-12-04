@@ -66,6 +66,24 @@ describe('CORS', () => {
     expect(bad.headers['access-control-allow-origin']).toBeUndefined();
     expect(validateProblem(bad.json())).toBe(true);
   });
+
+  it('preflight OPTIONS libera PUT, PATCH e DELETE para a origem canônica', async () => {
+    const app = await build();
+    const pre = await app.inject({
+      method: 'OPTIONS',
+      url: '/v1/admin/flags/catalog.enabled',
+      headers: {
+        origin: ORIGIN,
+        'access-control-request-method': 'PUT',
+        'access-control-request-headers': 'content-type,if-match,x-koovela-csrf',
+      },
+    });
+    expect(pre.statusCode).toBe(204);
+    expect(pre.headers['access-control-allow-origin']).toBe(ORIGIN);
+    expect(pre.headers['access-control-allow-methods']).toContain('PUT');
+    expect(pre.headers['access-control-allow-methods']).toContain('PATCH');
+    expect(pre.headers['access-control-allow-methods']).toContain('DELETE');
+  });
 });
 
 describe('rate limit', () => {

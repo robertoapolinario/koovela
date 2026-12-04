@@ -94,6 +94,7 @@ export async function buildGateway(opts: GatewayOptions): Promise<FastifyInstanc
 
   await app.register(cors, {
     origin: (origin, cb) => cb(null, !origin || allowed.has(origin)),
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
     exposedHeaders: ['X-Request-Id', 'X-Correlation-Id', 'Retry-After'],
   });
