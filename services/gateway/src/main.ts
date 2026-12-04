@@ -30,7 +30,12 @@ const app = await buildGateway({
   corsAllowedOrigins: cfg.CORS_ALLOWED_ORIGINS,
   rateLimit: { max: cfg.RATE_LIMIT_MAX, windowSeconds: cfg.RATE_LIMIT_WINDOW_SECONDS, redis },
   probes: [
-    mysqlProbe({ host: cfg.MYSQL_HOST, port: cfg.MYSQL_PORT, ...db }),
+    mysqlProbe({
+      host: cfg.MYSQL_HOST,
+      port: cfg.MYSQL_PORT,
+      ...db,
+      ssl: cfg.KOOVELA_ENV === 'staging' || cfg.KOOVELA_ENV === 'production',
+    }),
     redisProbe(redis),
     rabbitProbe(cfg.RABBITMQ_URL),
     coreProbe(cfg.CORE_URL),

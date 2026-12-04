@@ -5,6 +5,8 @@ export {
   isSecretKey,
   loadConfig,
   loadKeys,
+  mysqlSslOptions,
+  optionalDomainDbCredentials,
   renderEnvExample,
   toSafeObject,
   type LoadOptions,
