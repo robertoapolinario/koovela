@@ -19,6 +19,7 @@
     "@koovela/platform-tenancy": "workspace:*",
     "@koovela/platform-tenant-context": "workspace:*",
     "@koovela/svc-backoffice": "workspace:*",
+    "@koovela/svc-catalog": "workspace:*",
     "@koovela/svc-identity": "workspace:*",
     "@koovela/svc-platform": "workspace:*",
     "@koovela/svc-tenancy": "workspace:*",

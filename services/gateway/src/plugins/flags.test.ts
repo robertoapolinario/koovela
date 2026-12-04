@@ -32,7 +32,7 @@ async function app(actor: Partial<ActorContext> | null = null) {
 describe('GET /v1/flags', () => {
   it('sem tenant: regra global', async () => {
     const r = await (await app()).inject({ url: '/v1/flags' });
-    expect(r.json()).toEqual({ version: 'v7', flags: { 'discovery.home_tab': false, 'payments.checkout_kill': true, 'platform.example_banner': false, 'tenancy.business_onboarding': false } });
+    expect(r.json()).toEqual({ version: 'v7', flags: { 'catalog.enabled': false, 'discovery.home_tab': false, 'payments.checkout_kill': true, 'platform.example_banner': false, 'tenancy.business_onboarding': false } });
   });
 
   it('página de estabelecimento: tenant do slug; slug bloqueado ou desconhecido → regra global', async () => {
