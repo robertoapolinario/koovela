@@ -258,6 +258,156 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/tenant/catalog/groups",
+    "action": "catalog.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/catalog/groups",
+    "action": "catalog.group.manage"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/tenant/catalog/groups/{group_id}",
+    "action": "catalog.group.manage"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/tenant/catalog/groups/{group_id}",
+    "action": "catalog.group.manage"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/catalog/services",
+    "action": "catalog.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/catalog/services",
+    "action": "catalog.service.create"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/tenant/catalog/services/{service_id}",
+    "action": "catalog.service.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/tenant/catalog/services/{service_id}",
+    "action": "catalog.service.delete"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/catalog/services/{service_id}/photos",
+    "action": "catalog.service.photo.manage"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/tenant/catalog/services/{service_id}/photos/{media_id}",
+    "action": "catalog.service.photo.manage"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/catalog/services/{service_id}/branches/{branch_id}",
+    "action": "catalog.branch_price.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/catalog/services/{service_id}/versions",
+    "action": "catalog.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/catalog/combos",
+    "action": "catalog.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/catalog/combos",
+    "action": "catalog.combo.manage"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/tenant/catalog/combos/{combo_id}",
+    "action": "catalog.combo.manage"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/catalog/packages",
+    "action": "catalog.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/catalog/packages",
+    "action": "catalog.package.manage"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/tenant/catalog/packages/{package_id}",
+    "action": "catalog.package.manage"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/catalog/suggestions",
+    "action": "catalog.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/catalog/import",
+    "action": "catalog.import"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/catalog/suggestions",
+    "action": "admin.catalog.suggestions.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/catalog/suggestions",
+    "action": "admin.catalog.suggestions.manage"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/admin/catalog/suggestions/{suggestion_id}",
+    "action": "admin.catalog.suggestions.manage"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/admin/catalog/suggestions/{suggestion_id}",
+    "action": "admin.catalog.suggestions.manage"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/public/{slug}/catalog",
+    "action": "public.catalog.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/public/{slug}/catalog/items/{item_kind}/{item_id}",
+    "action": "public.catalog.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/catalog/services/{service_id}/version",
+    "action": "internal.catalog.version.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/catalog/packages/{package_id}/version",
+    "action": "internal.catalog.version.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/catalog/versions/{version_id}",
+    "action": "internal.catalog.version.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/catalog/combos/{combo_id}/plan",
+    "action": "internal.catalog.version.read"
+  },
+  {
+    "method": "GET",
     "path": "/v1/health",
     "action": "public.health.read"
   },

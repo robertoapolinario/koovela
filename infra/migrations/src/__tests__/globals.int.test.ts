@@ -70,12 +70,12 @@ describe('espaços globais', () => {
     const out = await migrateGlobals(access, repo, { domains: DOMAINS });
     const platform = out.find((r) => r.name === 'koovela_platform');
     expect(platform?.adopted).toEqual(['platform/0001_pings_and_outbox', 'platform/0002_incidents']);
-    expect(platform?.applied.map((a) => `${a.domain}/${a.name}`)).toEqual(['backoffice/0001_audit_flags', 'tenancy/0001_platform_registry', 'backoffice/0002_tenant_projection', 'tenancy/0002_migration_result_from_version', 'tenancy/0003_ops_action_idempotency', 'tenancy/0005_business_globals']);
+    expect(platform?.applied.map((a) => `${a.domain}/${a.name}`)).toEqual(['backoffice/0001_audit_flags', 'tenancy/0001_platform_registry', 'backoffice/0002_tenant_projection', 'tenancy/0002_migration_result_from_version', 'catalog/0002_suggestions', 'tenancy/0003_ops_action_idempotency', 'tenancy/0005_business_globals']);
     const schemas = (await sql<{ s: string }>`SELECT SCHEMA_NAME AS s FROM information_schema.SCHEMATA WHERE SCHEMA_NAME LIKE 'koovela\\_%' ORDER BY s`.execute(root)).rows.map((r) => r.s);
     expect(schemas).toEqual(expect.arrayContaining(['koovela_identity', 'koovela_platform', 'koovela_projections']));
     expect(await registry()).toEqual([
       { name: 'koovela_identity', owner_domain: 'identity', version: 2 },
-      { name: 'koovela_platform', owner_domain: 'shared', version: 8 },
+      { name: 'koovela_platform', owner_domain: 'shared', version: 9 },
       // tenancy/0004_business_slug_projection (spec 003): a projeção de slug lida pelo gateway.
       { name: 'koovela_projections', owner_domain: 'shared', version: 1 },
     ]);
@@ -88,7 +88,7 @@ describe('espaços globais', () => {
   it('repetir não aplica nada nem muda a versão', async () => {
     const out = await migrateGlobals(access, repo, { domains: DOMAINS });
     expect(out.flatMap((r) => [...r.applied, ...r.adopted])).toEqual([]);
-    expect((await registry()).map((r) => r.version)).toEqual([2, 8, 1]);
+    expect((await registry()).map((r) => r.version)).toEqual([2, 9, 1]);
   });
 
   it('migração global: dono por prefixo, grant por tabela e versão no registro', async () => {

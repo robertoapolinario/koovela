@@ -126,7 +126,7 @@ services:
     restart: 'no'
     environment:
       <<: *node-env
-      KOOVELA_DOMAINS: platform,gateway,tenancy,identity,backoffice
+      KOOVELA_DOMAINS: platform,gateway,tenancy,identity,backoffice,catalog
     command: ['node', 'infra/migrations/src/cli.ts']
     depends_on: { mysql: { condition: service_healthy } }
 

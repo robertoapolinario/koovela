@@ -441,6 +441,60 @@
         "title": "Formato não aceito",
         "detail": "Envie JPG, PNG ou WebP."
       }
+    },
+    "catalog": {
+      "invalid_money": {
+        "title": "Valor inválido",
+        "detail": "Informe o valor em centavos inteiros não negativos."
+      },
+      "invalid_currency": {
+        "title": "Moeda não aceita",
+        "detail": "Os preços do catálogo devem usar a moeda BRL."
+      },
+      "invalid_duration": {
+        "title": "Duração inválida",
+        "detail": "A duração deve ser múltipla de 5 minutos, entre 5 e 720 minutos."
+      },
+      "invalid_buffer": {
+        "title": "Tempo de preparo ou limpeza inválido",
+        "detail": "Os tempos de preparo e limpeza devem ser múltiplos de 5 minutos, entre 0 e 120 minutos."
+      },
+      "service_in_use": {
+        "title": "Serviço já utilizado",
+        "detail": "Este serviço já foi agendado, vendido em pacote ou usado em combo; você pode arquivá-lo em vez de apagar."
+      },
+      "group_in_use": {
+        "title": "Grupo com serviços",
+        "detail": "Mova ou remova os serviços antes de excluir este grupo."
+      },
+      "photo_limit_exceeded": {
+        "title": "Limite de fotos atingido",
+        "detail": "Cada serviço aceita no máximo 5 fotos."
+      },
+      "image_usage_required": {
+        "title": "Declaração obrigatória",
+        "detail": "Confirme que o estabelecimento possui autorização de uso de imagem antes de enviar a foto."
+      },
+      "combo_price_above_sum": {
+        "title": "Preço do combo inválido",
+        "detail": "O preço do combo deve ser menor ou igual à soma dos preços padrão das etapas."
+      },
+      "combo_steps_out_of_range": {
+        "title": "Quantidade de etapas inválida",
+        "detail": "O combo deve ter entre 2 e 5 serviços ativos do mesmo negócio."
+      },
+      "combo_requires_fixed_price": {
+        "title": "Etapa incompatível com combo",
+        "detail": "Na versão atual, todas as etapas do combo devem ter preço fixo."
+      },
+      "combo_gap_out_of_range": {
+        "title": "Intervalo inválido",
+        "detail": "O intervalo entre etapas do combo deve ficar entre 0 e 15 minutos."
+      },
+      "package_invalid": {
+        "title": "Configuração de pacote inválida",
+        "detail": "Confira sessões (2 a 50), validade (30 a 730 dias) e regra de devolução."
+      }
     }
   },
   "nav": {
@@ -1242,6 +1296,92 @@
     "health_no_price": "Os valores são informados no atendimento.",
     "health_deposit": "Ao agendar, você paga um sinal de {{value}}, abatido do valor do atendimento e devolvido se cancelar dentro do prazo.",
     "pay_on_site": "Pagamento no local.",
-    "pay_online": "Pague on-line ou no local."
+    "pay_online": "Pague on-line ou no local.",
+    "catalog_title": "Serviços e pacotes",
+    "catalog_empty": "Nenhum serviço disponível nesta unidade no momento.",
+    "duration_min": "{{min}} min",
+    "price_free": "Gratuito",
+    "price_from": "A partir de {{value}}",
+    "savings": "Economia de {{value}}",
+    "sessions_count": "{{count}} sessões",
+    "validity_days": "Validade de {{days}} dias",
+    "price_per_session": "{{value}} por sessão",
+    "offered_at": "Disponível em",
+    "combo_steps": "Etapas do combo",
+    "refund_policy": "Regra de devolução",
+    "refund_cdc": "Cancelamento em até 7 dias sem uso: reembolso integral.",
+    "refund_none": "Sem devolução após 7 dias.",
+    "refund_proportional": "Devolução proporcional às sessões não usadas.",
+    "refund_proportional_fee": "Devolução proporcional às sessões não usadas com taxa de {{fee}}.",
+    "back_to_business": "Voltar para o estabelecimento"
+  },
+  "catalog": {
+    "services_title": "Serviços e preços",
+    "combos_title": "Combos",
+    "packages_title": "Pacotes de sessões",
+    "onboarding_title": "Monte seus serviços e preços",
+    "onboarding_subtitle": "Escolha sugestões prontas para a sua área ou cadastre os serviços do zero.",
+    "suggestions_title": "Sugestões para começar rápido",
+    "health_internal_notice": "Verticais de saúde: os preços ficam visíveis apenas aqui no painel (nunca aparecem ao paciente).",
+    "groups_title": "Grupos",
+    "new_group": "Novo grupo",
+    "new_service": "Novo serviço",
+    "new_combo": "Novo combo",
+    "new_package": "Novo pacote",
+    "name": "Nome",
+    "description": "Descrição",
+    "group": "Grupo",
+    "duration": "Duração (min)",
+    "prep": "Preparo antes (min)",
+    "cleanup": "Limpeza depois (min)",
+    "price_kind": "Tipo de preço",
+    "price_fixed": "Preço fixo",
+    "price_from": "A partir de",
+    "price": "Preço (R$)",
+    "valid_from": "Vigência (opcional, para agendar alteração)",
+    "visibility": "Visibilidade",
+    "visibility_public": "Público",
+    "visibility_internal": "Só agendamento interno",
+    "save": "Salvar",
+    "archive": "Arquivar",
+    "delete": "Excluir",
+    "photos": "Fotos (até 5)",
+    "photo_consent": "Declaro que possuo autorização de uso de imagem para as fotos enviadas.",
+    "version_history": "Histórico de versões",
+    "branch_pricing": "Disponibilidade e preço por filial",
+    "branch_custom_price": "Preço próprio (R$)",
+    "branch_use_default": "Usar preço padrão",
+    "duplicate_name_warning": "Já existe outro serviço com este nome no negócio.",
+    "combo_above_branch_warning": "O preço do combo ficou maior ou igual à soma dos avulsos nesta filial.",
+    "admin_suggestions_title": "Sugestões por vertical",
+    "version_row": "v{{number}} · {{price}} · {{duration}}",
+    "service_summary": "{{duration}} · {{price}} · v{{version}}",
+    "package_summary": "{{sessions}} · {{price}} ({{per_session}}) · {{validity}}",
+    "edit": "Editar",
+    "import_catalog": "Importar catálogo",
+    "deactivate": "Inativar",
+    "disable": "Desativar",
+    "enable": "Ativar",
+    "combo_steps_legend": "Etapas (2 a 5 serviços fixos)",
+    "combo_single_sum": "Soma avulsa: {{value}}",
+    "combo_gap": "Intervalo entre etapas (min, 0 a 15)",
+    "channel_on_site_only": "Venda presencial",
+    "channel_online_and_on_site": "Online e presencial",
+    "package_item_kind": "Tipo do item incluído",
+    "item_kind_service": "Serviço",
+    "item_kind_combo": "Combo",
+    "package_item": "Item incluído",
+    "package_sessions": "Sessões (2 a 50)",
+    "package_validity_days": "Validade (dias, 30 a 730)",
+    "package_scope": "Onde o cliente pode usar",
+    "package_scope_all": "Todas as unidades",
+    "package_scope_branch": "Apenas na unidade da compra",
+    "refund_proportional_minus_fee": "Proporcional com taxa",
+    "refund_fee_label": "Taxa administrativa (R$)",
+    "admin_filter_vertical": "Filtrar vertical",
+    "admin_new_suggestion": "Nova sugestão",
+    "admin_vertical_code": "Código da vertical",
+    "admin_position": "Ordem",
+    "admin_suggestion_meta": "{{vertical}} · {{duration}} · pos {{position}}"
   }
 }
