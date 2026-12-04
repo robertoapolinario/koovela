@@ -92,6 +92,19 @@ export function domainDbCredentials(
   return { user: user as string, password: password as string };
 }
 
+/** Como `domainDbCredentials`, mas devolve `undefined` se o domínio não estiver configurado. */
+export function optionalDomainDbCredentials(
+  domain: string,
+  env: Env = process.env,
+  options: LoadOptions = {},
+): { user: string; password: string } | undefined {
+  const suffix = domain.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+  const secretsDir = options.secretsDir ?? '/run/secrets';
+  const user = readRaw(env, `MYSQL_USER_${suffix}`, secretsDir);
+  const password = readRaw(env, `MYSQL_PASSWORD_${suffix}`, secretsDir);
+  return user && password ? { user, password } : undefined;
+}
+
 /** Conteúdo do `.env.example`: todas as chaves, valores secretos vazios. */
 export function renderEnvExample(domains: readonly string[] = ['platform', 'gateway', 'tenancy', 'identity', 'backoffice']): string {
   const lines = ['# Gerado por `pnpm env:generate` a partir de packages/platform/config. Não edite à mão.', ''];
