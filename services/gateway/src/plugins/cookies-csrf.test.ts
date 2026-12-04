@@ -36,6 +36,11 @@ describe('cookies e CSRF', () => {
     const cookies = res.headers['set-cookie'] as string[];
     expect(cookies[2]).toMatch(/; Domain=koovela\.com$/);
     expect(cookies.slice(0, 2).join()).not.toMatch(/Domain=/i);
+
+    const stg = await (await app()).inject({ method: 'POST', url: '/v1/auth/otp/verify', headers: { origin: WEB, host: 'api-stg.koovela.com' } });
+    const stgCookies = stg.headers['set-cookie'] as string[];
+    expect(stgCookies[2]).toMatch(/; Domain=koovela\.com$/);
+    expect(stgCookies.slice(0, 2).join()).not.toMatch(/Domain=/i);
   });
 
   it('app (sem origem web): tokens no corpo, sem cookie', async () => {

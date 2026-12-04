@@ -38,11 +38,12 @@ const cookie = (name: string, value: string, attrs: { path?: string; maxAge: num
   `${name}=${encodeURIComponent(value)}; Path=${attrs.path ?? '/'}; Max-Age=${attrs.maxAge}; Secure; SameSite=Lax${attrs.domain ? `; Domain=${attrs.domain}` : ''}${attrs.httpOnly ? '; HttpOnly' : ''}`;
 
 /**
- * Domínio do `kv_csrf`: o apex da API (api.koovela.com → koovela.com), para o JS da web (outro
- * subdomínio) ler o valor e devolvê-lo no cabeçalho. Os tokens continuam sem `Domain`.
+ * Domínio do `kv_csrf`: o apex da API (`api.koovela.com` ou `api-stg.koovela.com` → `koovela.com`),
+ * para o JS da web (outro subdomínio) ler o valor e devolvê-lo no cabeçalho. Os tokens continuam sem `Domain`.
  */
 export function csrfDomainOf(host: string | undefined): string | undefined {
   const h = (host ?? '').split(':')[0] ?? '';
+  if (h.startsWith('api-stg.') && h.split('.').length >= 3) return h.slice(8);
   return h.startsWith('api.') && h.split('.').length >= 3 ? h.slice(4) : undefined;
 }
 
