@@ -19,6 +19,7 @@ export default [
     // W20 (spec 003, T082): perfil, aparelhos e excluir conta.
     route('profile', 'routes/profile.tsx', { id: 'W20' }),
   ]),
+  route(':slug/servico/:id', 'routes/public-service.tsx', { id: 'W08' }),
   route(':slug', 'routes/public-slug.tsx', { id: 'W07' }),
   route(':slug/:branch', 'routes/public-slug.tsx', { id: 'W07-branch' }),
   route('*', 'routes/not-found.tsx'),
