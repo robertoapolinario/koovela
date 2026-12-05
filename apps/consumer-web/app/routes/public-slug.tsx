@@ -5,13 +5,13 @@ import { ApiStatus } from '@koovela/ui-web';
 import { apiBaseFromHost, configureSdk } from '@koovela/sdk';
 import { recordPageVisit } from '@koovela/sdk/business';
 import { isAppHost } from '../host.ts';
-import { loadPublicCatalog, loadPublicPage, type PublicBusiness } from '../public-api.ts';
+import { loadPublicCatalog, loadPublicPage, loadPublicProfessionals, type PublicBusiness } from '../public-api.ts';
 import { RESERVED_SLUGS, normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/public-slug';
 
 /**
- * W04/W07 · Chegada pelo link ou QR e página do estabelecimento (Figma 47:125, 47:362; spec 005 US3/US4,
- * spec 006 T048; REQ-NEG-044..055/057, REQ-CAT-050): SSR com catálogo agrupado por filial e acesso a W08.
+ * W04/W07/W09 · Chegada pelo link ou QR, catálogo agrupado por filial e equipe pública (Figma 47:125,
+ * 47:362; specs 005/006/007): SSR sem PII nem comissões na vitrine.
  */
 export async function loader({ params, request }: Route.LoaderArgs) {
   if (isAppHost(request)) throw data(null, { status: 404 });
@@ -27,9 +27,14 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const selectedBranchId = page.kind === 'page'
     ? (branch ? page.body.branches.find((b) => b.slug === branch)?.branch_id : page.body.branches[0]?.branch_id)
     : undefined;
-  const catalog = page.kind === 'page' ? await loadPublicCatalog(request, slug, selectedBranchId) : null;
+  const [catalog, professionals] = page.kind === 'page'
+    ? await Promise.all([
+        loadPublicCatalog(request, slug, selectedBranchId),
+        loadPublicProfessionals(request, slug, selectedBranchId),
+      ])
+    : [null, []];
   return data(
-    { slug, branch: branch ?? null, page: page.kind === 'page' ? page.body : null, catalog },
+    { slug, branch: branch ?? null, page: page.kind === 'page' ? page.body : null, catalog, professionals },
     { headers: { 'cache-control': 'public, s-maxage=60, stale-while-revalidate=300', ...(page.kind === 'unavailable' ? { 'x-robots-tag': 'noindex' } : {}) } },
   );
 }
@@ -87,11 +92,11 @@ function BranchMap({ branches }: { readonly branches: PublicBusiness['branches']
     });
     return () => map?.remove();
   }, [branches]);
-  return <div ref={ref} className="kv-map" role="img" aria-label={t('public.map_label')} />;
+  return <div ref={ref} className="kv-map" role="region" aria-label={t('public.map_label')} />;
 }
 
 export default function PublicSlug() {
-  const { slug, branch, page, catalog } = useLoaderData<typeof loader>();
+  const { slug, branch, page, catalog, professionals } = useLoaderData<typeof loader>();
   useVisit(slug, branch);
   if (!page) {
     return (
@@ -160,6 +165,26 @@ export default function PublicSlug() {
             ) : (
               <p className="kv-muted">{t('public.catalog_empty')}</p>
             )}
+
+            <section className="kv-stack" data-screen-code="W09" aria-labelledby="team-title">
+              <h2 id="team-title">{t('workforce.public_team_title')}</h2>
+              {professionals.length > 0 ? (
+                <ul className="kv-plain kv-stack" data-testid="public-professionals">
+                  {professionals.map((pro) => (
+                    <li key={pro.professional_id} className="kv-panel kv-stack" data-testid="public-professional-card">
+                      <strong>{pro.display_name}</strong>
+                      {pro.council && pro.registration_number ? (
+                        <small>{`${pro.council} ${pro.registration_number}${pro.registration_uf ? `-${pro.registration_uf}` : ''}`}</small>
+                      ) : null}
+                      {pro.specialties.length > 0 ? <small className="kv-muted">{pro.specialties.join(' · ')}</small> : null}
+                      {pro.bio ? <p className="kv-muted">{pro.bio}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="kv-muted">{t('workforce.public_no_professionals')}</p>
+              )}
+            </section>
 
             <h2>{page.branches.length > 1 ? t('public.branches') : t('public.where')}</h2>
             <ul className="kv-plain kv-stack">
