@@ -166,7 +166,7 @@ export default function PublicSlug() {
               <p className="kv-muted">{t('public.catalog_empty')}</p>
             )}
 
-            <section className="kv-stack" data-screen-code="W09" aria-labelledby="team-title">
+            <section className="kv-stack" data-testid="screen-W09" aria-labelledby="team-title">
               <h2 id="team-title">{t('workforce.public_team_title')}</h2>
               {professionals.length > 0 ? (
                 <ul className="kv-plain kv-stack" data-testid="public-professionals">
