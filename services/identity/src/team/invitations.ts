@@ -38,7 +38,7 @@ const invalid = () => new AppError('identity.invitation_expired', 410);
 
 export async function createInvitation(
   deps: InvitationDeps,
-  input: { readonly tenantId: string; readonly email: string; readonly role: TenantRole; readonly branchIds?: readonly string[] | undefined; readonly invitedBy: string; readonly audit?: IdentityAudit | undefined; readonly auditAction?: 'team.invite' | 'internal.identity.owner_invite' },
+  input: { readonly tenantId: string; readonly email: string; readonly role: TenantRole; readonly branchIds?: readonly string[] | undefined; readonly invitedBy: string; readonly audit?: IdentityAudit | undefined; readonly auditAction?: 'team.invite' | 'internal.identity.owner_invite' | 'internal.identity.staff_invite' },
 ): Promise<{ invitation_id: string; expires_at: string }> {
   const now = deps.now?.() ?? new Date();
   const email = normalizeEmail(input.email);

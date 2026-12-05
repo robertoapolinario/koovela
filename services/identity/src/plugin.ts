@@ -26,7 +26,7 @@ import type { RelyingParty } from './staff/webauthn.ts';
 import { acceptInvitation, createInvitation, revokeInvitation, SYSTEM_INVITER } from './team/invitations.ts';
 import { grantTenantOwner } from './team/tenant-owner.ts';
 import { confirmStaffSignup, requestStaffSignup } from './staff/signup.ts';
-import { listTeam, removeMember, revokeMemberSessions, updateMember, type TeamDeps } from './team/memberships.ts';
+import { listTeam, removeMember, resolvePeople, revokeMemberSessions, revokeRoleByPerson, updateMember, type TeamDeps } from './team/memberships.ts';
 import { authzContextOf } from './authz/context.ts';
 import { publishProvisionalAudit, recordPrivileged } from './authz/privileged.ts';
 import { confirmEmail, getProfile, updateProfile } from './consumer/stage2.ts';
@@ -203,6 +203,9 @@ export const identityPlugin = fp(
         exportProvisionalAudit: () => publishProvisionalAudit(opts.db),
         grantTenantOwner: async (i, audit) => grantTenantOwner({ db: opts.db, dropCache: (await teamDeps()).dropCache }, i, audit),
         inviteOwner: async (i, audit) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: 'owner', invitedBy: SYSTEM_INVITER, audit, auditAction: 'internal.identity.owner_invite' }),
+        resolvePeople: async (ids) => resolvePeople({ db: opts.db, crypto: await crypto() }, ids),
+        inviteStaff: async (i, audit) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: i.role, branchIds: i.branchIds, invitedBy: i.invitedBy, audit, auditAction: 'team.invite' }),
+        revokeStaffRole: async (i, audit) => revokeRoleByPerson(await teamDeps(), { ...i, audit }),
       },
     });
 

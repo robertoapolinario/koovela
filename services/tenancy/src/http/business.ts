@@ -2,7 +2,7 @@ import multipart from '@fastify/multipart';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '@koovela/platform-errors';
-import { trustedRoles, trustedTenant } from '@koovela/platform-tenancy';
+import { TENANT_HEADER, trustedRoles, trustedTenant } from '@koovela/platform-tenancy';
 import type { Caller } from '../business/context.ts';
 import type { BranchInput } from '../branches/branches.ts';
 import type { OpeningHours } from '../hours/hours.ts';
@@ -57,6 +57,8 @@ export interface BusinessApi {
   supportChangeSlug(actor: SupportActor, input: { oldSlug: string; newSlug: string; justification: string; blockOld?: boolean }): Promise<Any>;
   publishTerms(input: { documentType: DocType; version: string; url: string; sha256: string; effectiveAt?: Date | undefined }): Promise<void>;
   fakeEvent(input: { tenantId: string; eventType: string; data: Record<string, unknown> }): Promise<{ event_id: string }>;
+  internalBranchHours(tenantId: string, branchId: string): Promise<Any>;
+  internalBusinessesSummary(tenantId: string): Promise<Any>;
 }
 
 const uuid = z.uuid();
@@ -306,6 +308,17 @@ export async function businessRoutes(
     if (!opts.allowFakeEvents) throw new AppError('platform.not_found', 404);
     const i = parse(z.strictObject({ tenant_id: uuid, event_type: z.enum(['catalog.service.published.v1', 'workforce.professional.availability_set.v1']), data: z.record(z.string(), z.unknown()) }), req.body, '/body');
     return reply.status(202).send(await opts.api.fakeEvent({ tenantId: i.tenant_id, eventType: i.event_type, data: i.data }));
+  });
+  app.get<{ Params: { branch_id: string } }>('/v1/internal/tenancy/branches/:branch_id/hours', async (req) => {
+    requireBearer(req, opts.serviceToken?.());
+    const t = parse(uuid, req.headers[TENANT_HEADER], `/headers/${TENANT_HEADER}`);
+    const branchId = parse(uuid, req.params.branch_id, '/path/branch_id');
+    return opts.api.internalBranchHours(t, branchId);
+  });
+  app.get('/v1/internal/tenancy/businesses/summary', async (req) => {
+    requireBearer(req, opts.serviceToken?.());
+    const t = parse(uuid, req.headers[TENANT_HEADER], `/headers/${TENANT_HEADER}`);
+    return opts.api.internalBusinessesSummary(t);
   });
 
   // Back-office mínimo: faixa do sinal de saúde (SRE) e troca de slug (Suporte e SRE).
