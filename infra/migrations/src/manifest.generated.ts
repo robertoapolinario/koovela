@@ -13,6 +13,7 @@ import * as m_tenancy_0003_ops_action_idempotency from '../../../services/tenanc
 import * as m_tenancy_0004_business_slug_projection from '../../../services/tenancy/migrations/0004_business_slug_projection.ts';
 import * as m_tenancy_0005_business_globals from '../../../services/tenancy/migrations/0005_business_globals.ts';
 import * as m_tenancy_0006_business_tenant from '../../../services/tenancy/migrations/0006_business_tenant.ts';
+import * as m_workforce_0001_workforce from '../../../services/workforce/migrations/0001_workforce.ts';
 import { migrationsFromManifest, type ManifestEntry } from './manifest.ts';
 
 export const MANIFEST: readonly ManifestEntry[] = [
@@ -30,6 +31,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'tenancy', fileName: '0004_business_slug_projection.ts', path: 'services/tenancy/migrations/0004_business_slug_projection.ts', checksum: '85e507e9ede4bb178d6c4886ecffd638f2fa8d03be56a63431733608dd84415a', mod: m_tenancy_0004_business_slug_projection },
   { domain: 'tenancy', fileName: '0005_business_globals.ts', path: 'services/tenancy/migrations/0005_business_globals.ts', checksum: 'eec250b4d54e80946d0aec3b7d30ab7f5e667387fa0e52a9fce0d73ba46b6e8b', mod: m_tenancy_0005_business_globals },
   { domain: 'tenancy', fileName: '0006_business_tenant.ts', path: 'services/tenancy/migrations/0006_business_tenant.ts', checksum: '71c401057efdadc8894698dd711cb6bb82bf05c462296b68945314b579627df4', mod: m_tenancy_0006_business_tenant },
+  { domain: 'workforce', fileName: '0001_workforce.ts', path: 'services/workforce/migrations/0001_workforce.ts', checksum: 'c1cf13b1824102098fbf12ee7c08364e53d2c5ee98c2ab4fd7a5440938960a75', mod: m_workforce_0001_workforce },
 ];
 
 /** Todas as migrações do repositório, embutidas no bundle. */

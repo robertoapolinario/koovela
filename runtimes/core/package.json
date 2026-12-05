@@ -23,6 +23,7 @@
     "@koovela/svc-identity": "workspace:*",
     "@koovela/svc-platform": "workspace:*",
     "@koovela/svc-tenancy": "workspace:*",
+    "@koovela/svc-workforce": "workspace:*",
     "fastify": "5.12.8",
     "kysely": "0.29.9"
   }

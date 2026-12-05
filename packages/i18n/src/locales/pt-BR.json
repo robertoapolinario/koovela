@@ -495,6 +495,72 @@
         "title": "Configuração de pacote inválida",
         "detail": "Confira sessões (2 a 50), validade (30 a 730 dias) e regra de devolução."
       }
+    },
+    "workforce": {
+      "registration_incomplete": {
+        "title": "Registro profissional incompleto",
+        "detail": "Informe conselho, número de registro e UF em conjunto."
+      },
+      "business_missing": {
+        "title": "Negócio não encontrado",
+        "detail": "Crie ou sincronize o negócio antes de cadastrar colaboradores."
+      },
+      "engagement_ended": {
+        "title": "Vínculo encerrado",
+        "detail": "Colaborador com vínculo encerrado mantém apenas o histórico de leitura."
+      },
+      "combo_missing_steps": {
+        "title": "Combo exige todas as etapas",
+        "detail": "Habilite todos os serviços componentes do combo para este colaborador."
+      },
+      "schedule_invalid": {
+        "title": "Escala inválida",
+        "detail": "Confira datas de vigência, dia da semana e intervalos de horário (início anterior ao fim)."
+      },
+      "schedule_overlap": {
+        "title": "Conflito de horário",
+        "detail": "O colaborador já possui escala neste mesmo horário em outra filial."
+      },
+      "time_off_invalid": {
+        "title": "Período inválido",
+        "detail": "A data/hora de término deve ser posterior ao início."
+      },
+      "invalid_state": {
+        "title": "Estado incompatível",
+        "detail": "Esta ação não é permitida para o estado atual do registro."
+      },
+      "swap_invalid": {
+        "title": "Troca de turno inválida",
+        "detail": "Selecione outro colega ativo para propor a troca."
+      },
+      "swap_different_branch": {
+        "title": "Filiais diferentes",
+        "detail": "A troca de turno só pode acontecer entre colaboradores da mesma filial."
+      },
+      "swap_unresolved_appointments": {
+        "title": "Agendamentos pendentes na troca",
+        "detail": "Resolva os agendamentos dos dois dias antes de aprovar a troca de turno."
+      },
+      "rule_invalid": {
+        "title": "Regra de comissão inválida",
+        "detail": "Confira nível, identificador do profissional/serviço e percentuais em pontos-base."
+      },
+      "commission_floor_gt_cap": {
+        "title": "Piso maior que teto",
+        "detail": "O valor mínimo de comissão não pode ser superior ao teto configurado."
+      },
+      "commission_rule_missing": {
+        "title": "Sem regra de comissão vigente",
+        "detail": "Cadastre ao menos uma regra padrão no negócio ou para o serviço/colaborador."
+      },
+      "unresolved_future_appointments": {
+        "title": "Agendamentos futuros pendentes",
+        "detail": "Transfira ou resolva os atendimentos futuros antes de encerrar o vínculo."
+      },
+      "image_consent_required": {
+        "title": "Autorização de uso de imagem obrigatória",
+        "detail": "Confirme a autorização de uso de imagem antes de enviar sua foto de perfil."
+      }
     }
   },
   "nav": {
@@ -1383,5 +1449,110 @@
     "admin_vertical_code": "Código da vertical",
     "admin_position": "Ordem",
     "admin_suggestion_meta": "{{vertical}} · {{duration}} · pos {{position}}"
+  },
+  "workforce": {
+    "team_title": "Profissionais e vínculos",
+    "schedules_title": "Escalas, folgas e trocas",
+    "commission_title": "Comissões e regras",
+    "tab_team": "Equipe e vínculos",
+    "tab_schedules": "Escalas e folgas",
+    "tab_commission": "Comissões",
+    "add_pro": "Cadastrar colaborador",
+    "display_name": "Nome de exibição",
+    "email_optional": "E-mail para acesso ao app (opcional)",
+    "engagement_kind": "Vínculo de trabalho",
+    "engagement_clt": "CLT",
+    "engagement_pj": "PJ (autônomo com CNPJ)",
+    "engagement_commissioned": "Comissionado",
+    "engagement_station_lessee": "Arrendatário de estação",
+    "start_date": "Data de início",
+    "specialties": "Especialidades (separadas por vírgula)",
+    "council": "Conselho (ex.: CRM, CRP)",
+    "registration_number": "Número do registro",
+    "registration_uf": "UF",
+    "save_pro": "Salvar colaborador",
+    "saving": "Salvando...",
+    "pro_created": "Colaborador cadastrado.",
+    "end_engagement": "Encerrar vínculo",
+    "engagement_ended": "Vínculo encerrado.",
+    "state_active": "Ativo",
+    "state_ended": "Encerrado",
+    "has_app": "Com acesso ao app",
+    "no_app": "Sem acesso ao app (agendável)",
+    "recipient_pending": "Recebedor pendente",
+    "recipient_active": "Recebedor ativo",
+    "recipient_split_risk": "Risco trabalhista no split (CLT)",
+    "services_legend": "Serviços e sobrescritas de duração/preço",
+    "save_services": "Salvar serviços habilitados",
+    "services_saved": "Serviços do colaborador atualizados.",
+    "schedule_title": "Definir escala semanal",
+    "weekday": "Dia da semana",
+    "start_time": "Início",
+    "end_time": "Fim",
+    "valid_from": "Vigência a partir de",
+    "save_schedule": "Salvar escala",
+    "schedule_saved": "Escala salva.",
+    "outside_hours_warning": "Aviso: parte da escala ultrapassa o horário de funcionamento da filial.",
+    "time_off_title": "Folgas e bloqueios",
+    "time_off_kind": "Tipo",
+    "time_off_vacation": "Férias",
+    "time_off_day_off": "Folga",
+    "time_off_absence": "Ausência",
+    "time_off_block": "Bloqueio pontual",
+    "time_off_other": "Outro",
+    "time_off_reason": "Motivo (privado)",
+    "request_time_off": "Registrar pedido / bloqueio",
+    "time_off_created": "Solicitação registrada.",
+    "approve": "Aprovar",
+    "reject": "Rejeitar",
+    "cancel": "Cancelar",
+    "swaps_title": "Trocas de turno",
+    "propose_swap": "Propor troca de turno",
+    "swap_peer": "Colega da filial",
+    "swap_date_a": "Seu dia",
+    "swap_date_b": "Dia do colega",
+    "accept_swap": "Aceitar troca",
+    "settings_title": "Configuração da base de cálculo (exclusivo do Proprietário)",
+    "base_label": "Base da comissão",
+    "base_discounted": "Valor líquido (com desconto)",
+    "base_full": "Valor cheio (sem desconto)",
+    "deduct_fees": "Deduzir taxas de pagamento antes do cálculo",
+    "save_settings": "Salvar configuração de base",
+    "settings_saved": "Nova versão de configuração publicada.",
+    "rules_title": "Regras versionadas de comissão",
+    "rule_level": "Nível de aplicação",
+    "level_business": "Padrão do negócio",
+    "level_professional": "Por profissional",
+    "level_service": "Por serviço",
+    "level_professional_service": "Profissional + serviço",
+    "rate_percent": "Percentual do colaborador (%)",
+    "floor_brl": "Piso mínimo em R$ (opcional)",
+    "cap_brl": "Teto máximo em R$ (opcional)",
+    "save_rule": "Publicar regra",
+    "rule_saved": "Regra de comissão publicada.",
+    "simulate_title": "Simulador de comissão",
+    "sim_full_price": "Valor cheio (R$)",
+    "sim_discount": "Desconto (R$)",
+    "sim_fees": "Taxas (R$)",
+    "simulate_btn": "Simular cálculo",
+    "sim_result": "Comissão: {{commission}} · Estabelecimento: {{owner_share}} · Base: {{base}} ({{level}})",
+    "pro_commissions_title": "Minhas comissões",
+    "period_week": "Semana atual",
+    "period_month": "Mês atual",
+    "total_estimated": "Total previsto",
+    "total_confirmed": "Total confirmado",
+    "no_entries": "Nenhum lançamento neste período.",
+    "pro_profile_title": "Meu perfil profissional",
+    "pro_bio": "Apresentação (bio)",
+    "pro_photo_url": "Foto de perfil",
+    "pro_photo_consent": "Declaro que autorizo o uso da minha imagem na vitrine pública do estabelecimento.",
+    "upload_photo": "Enviar foto",
+    "save_profile": "Salvar perfil",
+    "profile_saved": "Perfil atualizado.",
+    "public_team_title": "Nossa equipe",
+    "public_no_professionals": "Nenhum profissional disponível nesta unidade.",
+    "onboarding_solo_hint": "No modo solo, seu perfil profissional é criado automaticamente ao concluir esta etapa.",
+    "onboarding_network_hint": "Se preferir, cadastre seus primeiros colaboradores logo após finalizar o onboarding em Equipe.",
+    "onboarding_no_overlaps": "Escalas futuras verificam conflito entre unidades no mesmo horário."
   }
 }

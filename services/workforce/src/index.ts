@@ -1,0 +1,38 @@
+import type { DomainModule } from '@koovela/platform-runtime';
+import { tenancySyncConsumer } from './branch-hours-view.ts';
+import { DOMAIN } from './domain.ts';
+import { listTenantIdsFromSchemata, workforceTenantOutboxRelay } from './events.ts';
+import { defaultPorts } from './ports.ts';
+import { workforcePlugin as plugin } from './plugin.ts';
+import { sharedSpaces } from './tenant-db.ts';
+import { expirePendingTimeOff } from './time-off/time-off.ts';
+
+export { workforcePlugin } from './plugin.ts';
+export { DOMAIN, WORKFORCE_EXCHANGE } from './domain.ts';
+export type { WorkforceGlobalDb, WorkforceTenantDb } from './db.ts';
+
+export const domainModule: DomainModule = {
+  name: DOMAIN,
+  database: 'koovela_platform',
+  plugin,
+  hasOutbox: true,
+  consumers: [tenancySyncConsumer(sharedSpaces, () => defaultPorts({}))],
+  jobs: [
+    {
+      name: 'expire-time-off',
+      everyMs: 300_000,
+      run: async () => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+        let expired = 0;
+        for (const tid of tenantIds) {
+          expired += await expirePendingTimeOff(sharedSpaces().tenant(tid), tid).catch((e: { code?: string }) => {
+            if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') return 0;
+            throw e;
+          });
+        }
+        return expired;
+      },
+    },
+  ],
+  extraRelay: workforceTenantOutboxRelay(),
+};
