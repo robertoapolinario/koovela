@@ -3,6 +3,7 @@ packages:
   - services/*
   - runtimes/*
   - packages/*
+  - packages/domain/*
   - packages/platform/*
   - packages/testing/*
   - tools/*
