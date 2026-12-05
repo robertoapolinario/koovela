@@ -1,7 +1,7 @@
 // Gerado por `pnpm flags:generate` de packages/contracts/flags/flags.yaml. Não edite.
 import type { FlagDefinition } from '../types.ts';
 
-export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","payments.checkout_kill","platform.example_banner","tenancy.business_onboarding"] as const;
+export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","payments.checkout_kill","platform.example_banner","tenancy.business_onboarding","workforce.enabled"] as const;
 export type FlagKey = (typeof FLAG_KEYS)[number];
 export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
   "catalog.enabled": {
@@ -47,5 +47,14 @@ export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
     "safe_value": false,
     "remove_by": "2027-06-30",
     "spec": "005"
+  },
+  "workforce.enabled": {
+    "client": true,
+    "description": "Equipe, escalas, folgas, trocas e comissão (spec 007); desligada até a liberação gradual",
+    "owner": "sre",
+    "type": "release",
+    "safe_value": false,
+    "remove_by": "2027-09-30",
+    "spec": "007"
   }
 };

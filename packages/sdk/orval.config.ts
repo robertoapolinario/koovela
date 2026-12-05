@@ -105,4 +105,18 @@ export default defineConfig({
     input: catalog,
     output: { target: 'src/generated/catalog/zod.ts', client: 'zod', mode: 'single' },
   },
+  workforceClient: {
+    input: { target: '../contracts/openapi/workforce.openapi.yaml', parserOptions, filters: { tags: ['client'] } },
+    output: {
+      target: 'src/generated/workforce/client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  workforceZod: {
+    input: { target: '../contracts/openapi/workforce.openapi.yaml', parserOptions },
+    output: { target: 'src/generated/workforce/zod.ts', client: 'zod', mode: 'single' },
+  },
 });

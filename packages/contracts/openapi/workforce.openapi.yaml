@@ -1,0 +1,893 @@
+openapi: 3.1.0
+info:
+  title: Koovela Workforce — equipe, escalas, folgas, trocas e comissão
+  version: 1.0.0
+  description: >
+    Spec 007. x-koovela-action em toda operação. Dinheiro sempre {amount_cents, currency};
+    percentuais em pontos-base (0..10000). Listagens extensas usam paginação por cursor (CONST 4.3).
+servers:
+  - url: https://api.koovela.com
+  - url: http://core.internal:8080
+    description: Rotas /v1/internal (consumidas por 008, 009, 012 e 018)
+paths:
+  /v1/tenant/professionals:
+    get:
+      operationId: listProfessionals
+      tags: [client]
+      x-koovela-action: workforce.read
+      parameters:
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: include_inactive, in: query, schema: { type: boolean, default: false } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Colaboradores, vínculos, filiais e estado do recebedor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ProfessionalSummary' } }
+                  next_cursor: { type: [string, 'null'] }
+    post:
+      operationId: createProfessional
+      tags: [client]
+      x-koovela-action: workforce.professional.create
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProfessionalInput' }
+      responses:
+        '201':
+          description: Colaborador e vínculo criados; agendável mesmo sem app
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfessionalDetail' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/professionals/{professional_id}:
+    get:
+      operationId: getProfessional
+      tags: [client]
+      x-koovela-action: workforce.read
+      parameters: [ { $ref: '#/components/parameters/ProfessionalId' } ]
+      responses:
+        '200':
+          description: Detalhe completo do colaborador (visão painel; nunca vaza motivo de folga de outro)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfessionalDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: updateProfessional
+      tags: [client]
+      x-koovela-action: workforce.professional.update
+      parameters: [ { $ref: '#/components/parameters/ProfessionalId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfessionalInput' }
+      responses:
+        '200':
+          description: Perfil profissional, filiais ou vínculo atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfessionalDetail' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/professionals/{professional_id}/services:
+    put:
+      operationId: setProfessionalServices
+      tags: [client]
+      x-koovela-action: workforce.professional.services.update
+      parameters: [ { $ref: '#/components/parameters/ProfessionalId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items: { $ref: '#/components/schemas/ProfessionalServiceInput' }
+      responses:
+        '200':
+          description: Lista atualizada; combo exige todas as etapas habilitadas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ProfessionalServiceItem' } }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/professionals/{professional_id}/schedules:
+    get:
+      operationId: listSchedules
+      tags: [client]
+      x-koovela-action: workforce.schedule.read
+      parameters:
+        - { $ref: '#/components/parameters/ProfessionalId' }
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Escalas do colaborador por filial
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ScheduleItem' } }
+    post:
+      operationId: createSchedule
+      tags: [client]
+      x-koovela-action: workforce.schedule.update
+      parameters: [ { $ref: '#/components/parameters/ProfessionalId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateScheduleInput' }
+      responses:
+        '201':
+          description: Escala salva (ou simulação dry_run), com aviso se passar do horário da filial
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScheduleResult' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/professionals/{professional_id}/schedules/{schedule_id}:
+    delete:
+      operationId: deleteSchedule
+      tags: [client]
+      x-koovela-action: workforce.schedule.update
+      parameters:
+        - { $ref: '#/components/parameters/ProfessionalId' }
+        - { name: schedule_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Escala encerrada/removida }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/time-off:
+    get:
+      operationId: listTimeOff
+      tags: [client]
+      x-koovela-action: workforce.time_off.read
+      parameters:
+        - { name: professional_id, in: query, schema: { type: string, format: uuid } }
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: state, in: query, schema: { type: string, enum: [requested, approved, rejected, expired, direct, canceled] } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Folgas, bloqueios e férias (com motivo visível apenas ao próprio colaborador, Gerente ou Proprietário)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/TimeOffItem' } }
+                  next_cursor: { type: [string, 'null'] }
+    post:
+      operationId: createTimeOff
+      tags: [client]
+      x-koovela-action: workforce.time_off.create
+      summary: Pedido do Colaborador (requested) ou lançamento direto do Gerente/Proprietário (direct)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTimeOffInput' }
+      responses:
+        '201':
+          description: Folga/bloqueio criado com contagem de agendamentos afetados
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimeOffItem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/time-off/{time_off_id}/decision:
+    post:
+      operationId: decideTimeOff
+      tags: [client]
+      x-koovela-action: workforce.time_off.decide
+      parameters: [ { name: time_off_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approve, reject] }
+                reason: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Decidida; nada é cancelado automaticamente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimeOffItem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/time-off/{time_off_id}:
+    delete:
+      operationId: cancelTimeOff
+      tags: [client]
+      x-koovela-action: workforce.time_off.cancel
+      parameters: [ { name: time_off_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200':
+          description: Folga ou bloqueio cancelado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimeOffItem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/shift-swaps:
+    get:
+      operationId: listSwaps
+      tags: [client]
+      x-koovela-action: workforce.swap.read
+      parameters:
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: state, in: query, schema: { type: string, enum: [proposed, peer_accepted, approved, rejected, canceled] } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Propostas de troca de turno
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ShiftSwapItem' } }
+                  next_cursor: { type: [string, 'null'] }
+    post:
+      operationId: proposeSwap
+      tags: [client]
+      x-koovela-action: workforce.swap.propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [peer_id, date_a, date_b]
+              properties:
+                branch_id: { type: string, format: uuid }
+                peer_id: { type: string, format: uuid }
+                date_a: { type: string, format: date }
+                date_b: { type: string, format: date }
+      responses:
+        '201':
+          description: Proposta enviada ao colega da mesma filial
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShiftSwapItem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/shift-swaps/{swap_id}/{step}:
+    post:
+      operationId: progressSwap
+      tags: [client]
+      x-koovela-action: workforce.swap.progress
+      parameters:
+        - { name: swap_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: step, in: path, required: true, schema: { type: string, enum: [accept, approve, reject, cancel] } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Avança; aprovar exige agendamentos dos dois dias resolvidos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShiftSwapItem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/commission/settings:
+    get:
+      operationId: getCommissionSettings
+      tags: [client]
+      x-koovela-action: workforce.commission.read
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Configuração vigente e histórico de versões da base de comissão
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [current, history]
+                properties:
+                  current: { $ref: '#/components/schemas/CommissionSettingsVersion' }
+                  history: { type: array, items: { $ref: '#/components/schemas/CommissionSettingsVersion' } }
+    put:
+      operationId: setCommissionSettings
+      tags: [client]
+      x-koovela-action: workforce.commission.settings.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [business_id, base]
+              properties:
+                business_id: { type: string, format: uuid }
+                base: { type: string, enum: [full, discounted] }
+                deduct_payment_fees: { type: boolean, default: false }
+                valid_from: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Nova versão (auditada, nunca altera períodos passados)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommissionSettingsVersion' }
+  /v1/tenant/commission/rules:
+    get:
+      operationId: listCommissionRules
+      tags: [client]
+      x-koovela-action: workforce.commission.read
+      parameters:
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+        - { name: professional_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Regras de comissão vigentes e agendadas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CommissionRuleVersion' } }
+    post:
+      operationId: upsertCommissionRule
+      tags: [client]
+      x-koovela-action: workforce.commission.rule.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpsertCommissionRuleInput' }
+      responses:
+        '200':
+          description: Nova versão da regra (auditada)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommissionRuleVersion' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/commission/rules/{rule_id}:
+    delete:
+      operationId: archiveCommissionRule
+      tags: [client]
+      x-koovela-action: workforce.commission.rule.update
+      parameters: [ { name: rule_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '204': { description: Regra encerrada para datas futuras (histórico preservado) }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/commission/simulate:
+    post:
+      operationId: simulateCommission
+      tags: [client]
+      x-koovela-action: workforce.commission.simulate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommissionQuoteInput' }
+      responses:
+        '200':
+          description: Mesmo cálculo puro do contrato interno
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommissionQuote' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/professionals/{professional_id}/commissions:
+    get:
+      operationId: getProfessionalCommissions
+      tags: [client]
+      x-koovela-action: workforce.commission.read
+      parameters:
+        - { $ref: '#/components/parameters/ProfessionalId' }
+        - { name: period, in: query, schema: { type: string, enum: [week, month], default: week } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Previsão e lançamentos do colaborador (recorte por filial para Gerente)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommissionLedgerResponse' }
+  /v1/tenant/professionals/{professional_id}/end:
+    post:
+      operationId: endEngagement
+      tags: [client]
+      x-koovela-action: workforce.engagement.end
+      parameters: [ { $ref: '#/components/parameters/ProfessionalId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [end_date]
+              properties:
+                end_date: { type: string, format: date }
+                end_immediately: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Encerrado na data (papel professional removido, sai da página pública, histórico preservado)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfessionalDetail' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/pro/commissions:
+    get:
+      operationId: getMyCommissions
+      tags: [client]
+      x-koovela-action: workforce.commission.self.read
+      parameters:
+        - { name: period, in: query, schema: { type: string, enum: [week, month], default: week } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Total previsto e lançamentos próprios (nunca vê os de colegas)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommissionLedgerResponse' }
+  /v1/pro/profile:
+    get:
+      operationId: getMyProProfile
+      tags: [client]
+      x-koovela-action: workforce.profile.self.read
+      responses:
+        '200':
+          description: Próprio perfil profissional (sem valores financeiros de terceiros)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SelfProProfile' }
+    patch:
+      operationId: updateMyProProfile
+      tags: [client]
+      x-koovela-action: workforce.profile.self.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                display_name: { type: string, minLength: 1, maxLength: 80 }
+                bio: { type: [string, 'null'], maxLength: 600 }
+                specialties: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 64 } }
+      responses:
+        '200':
+          description: Perfil próprio atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SelfProProfile' }
+  /v1/pro/profile/photo:
+    post:
+      operationId: uploadMyProPhoto
+      tags: [client]
+      x-koovela-action: workforce.profile.self.update
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, consent]
+              properties:
+                file: { type: string, format: binary }
+                consent: { type: boolean, description: 'Declaração obrigatória (true) de autorização de uso de imagem (D44)' }
+      responses:
+        '200':
+          description: Foto de perfil salva com metadados EXIF removidos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SelfProProfile' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/public/{slug}/professionals:
+    get:
+      operationId: listPublicProfessionals
+      tags: [client]
+      x-koovela-action: public.professionals.read
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: service_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Vitrine pública (nome, foto, bio, especialidades e registro quando saúde; nunca vínculo, comissão ou PII)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PublicProfessional' } }
+  /v1/internal/workforce/professionals/{professional_id}:
+    get:
+      operationId: getInternalProfessional
+      tags: [internal]
+      x-koovela-action: internal.workforce.read
+      parameters: [ { $ref: '#/components/parameters/ProfessionalId' } ]
+      responses:
+        '200':
+          description: Resumo interno para specs 008 e 009
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfessionalDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/internal/workforce/professionals/{professional_id}/work-intervals:
+    get:
+      operationId: getWorkIntervals
+      tags: [internal]
+      x-koovela-action: internal.workforce.read
+      parameters:
+        - { $ref: '#/components/parameters/ProfessionalId' }
+        - { name: branch_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: Intervalos de trabalho em UTC (escala ∩ horário da filial − folgas − bloqueios)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, intervals]
+                properties:
+                  version: { type: string }
+                  intervals:
+                    type: array
+                    items:
+                      type: object
+                      required: [start, end]
+                      properties:
+                        start: { type: string, format: date-time }
+                        end: { type: string, format: date-time }
+  /v1/internal/workforce/commission/quote:
+    post:
+      operationId: quoteCommission
+      tags: [internal]
+      x-koovela-action: internal.workforce.commission.quote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommissionQuoteInput' }
+      responses:
+        '200':
+          description: Cálculo puro e determinístico em centavos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommissionQuote' }
+        '404': { $ref: '#/components/responses/Problem' }
+components:
+  parameters:
+    ProfessionalId: { name: professional_id, in: path, required: true, schema: { type: string, format: uuid } }
+    Cursor: { name: cursor, in: query, schema: { type: string } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+  responses:
+    Problem:
+      description: Erro no formato Problem Details (spec 001)
+      content:
+        application/problem+json:
+          schema: { $ref: '../schemas/problem-details.schema.json' }
+  schemas:
+    Money:
+      type: object
+      additionalProperties: false
+      required: [amount_cents, currency]
+      properties:
+        amount_cents: { type: integer, minimum: 0 }
+        currency: { type: string, const: BRL }
+    EngagementKind:
+      type: string
+      enum: [clt, pj, commissioned, station_lessee]
+    RecipientState:
+      type: string
+      enum: [pending, active, split_risk]
+    CreateProfessionalInput:
+      type: object
+      additionalProperties: false
+      required: [display_name, engagement_kind, start_date]
+      properties:
+        business_id: { type: string, format: uuid }
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+        email: { type: string, format: email }
+        phone_optional: { type: string, maxLength: 20 }
+        branch_ids: { type: array, items: { type: string, format: uuid } }
+        engagement_kind: { $ref: '#/components/schemas/EngagementKind' }
+        start_date: { type: string, format: date }
+        specialties: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 64 } }
+        bio: { type: string, maxLength: 600 }
+        council: { type: string, maxLength: 24 }
+        registration_number: { type: string, maxLength: 32 }
+        registration_uf: { type: string, minLength: 2, maxLength: 2 }
+    UpdateProfessionalInput:
+      type: object
+      additionalProperties: false
+      properties:
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+        branch_ids: { type: array, items: { type: string, format: uuid } }
+        engagement_kind: { $ref: '#/components/schemas/EngagementKind' }
+        engagement_effective_from: { type: string, format: date }
+        specialties: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 64 } }
+        bio: { type: [string, 'null'], maxLength: 600 }
+        council: { type: [string, 'null'], maxLength: 24 }
+        registration_number: { type: [string, 'null'], maxLength: 32 }
+        registration_uf: { type: [string, 'null'], minLength: 2, maxLength: 2 }
+        photo_url: { type: [string, 'null'] }
+    ProfessionalSummary:
+      type: object
+      required: [professional_id, business_id, display_name, engagement_kind, state, recipient_state, branch_ids, has_app_access]
+      properties:
+        professional_id: { type: string, format: uuid }
+        business_id: { type: string, format: uuid }
+        person_id: { type: [string, 'null'], format: uuid }
+        display_name: { type: string }
+        photo_url: { type: [string, 'null'] }
+        engagement_kind: { $ref: '#/components/schemas/EngagementKind' }
+        state: { type: string, enum: [active, ended] }
+        recipient_state: { $ref: '#/components/schemas/RecipientState' }
+        branch_ids: { type: array, items: { type: string, format: uuid } }
+        specialties: { type: array, items: { type: string } }
+        has_app_access: { type: boolean }
+        start_date: { type: string, format: date }
+        end_date: { type: [string, 'null'], format: date }
+    ProfessionalDetail:
+      allOf:
+        - $ref: '#/components/schemas/ProfessionalSummary'
+        - type: object
+          required: [bio, services]
+          properties:
+            bio: { type: [string, 'null'] }
+            council: { type: [string, 'null'] }
+            registration_number: { type: [string, 'null'] }
+            registration_uf: { type: [string, 'null'] }
+            services: { type: array, items: { $ref: '#/components/schemas/ProfessionalServiceItem' } }
+    ProfessionalServiceInput:
+      type: object
+      additionalProperties: false
+      required: [item_kind, item_id]
+      properties:
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        duration_min: { type: [integer, 'null'], minimum: 5, maximum: 600 }
+        price: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        valid_from: { type: string, format: date-time }
+    ProfessionalServiceItem:
+      type: object
+      required: [item_kind, item_id, enabled]
+      properties:
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        enabled: { type: boolean }
+        duration_min: { type: [integer, 'null'] }
+        price: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        valid_from: { type: string, format: date-time }
+    ScheduleInterval:
+      type: object
+      additionalProperties: false
+      required: [weekday, start, end]
+      properties:
+        weekday: { type: integer, minimum: 1, maximum: 7 }
+        start: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        end: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+    CreateScheduleInput:
+      type: object
+      additionalProperties: false
+      required: [branch_id, valid_from, intervals]
+      properties:
+        branch_id: { type: string, format: uuid }
+        valid_from: { type: string, format: date }
+        valid_to: { type: [string, 'null'], format: date }
+        intervals: { type: array, items: { $ref: '#/components/schemas/ScheduleInterval' } }
+        dry_run: { type: boolean, default: false }
+    ScheduleItem:
+      type: object
+      required: [schedule_id, professional_id, branch_id, valid_from, intervals]
+      properties:
+        schedule_id: { type: string, format: uuid }
+        professional_id: { type: string, format: uuid }
+        branch_id: { type: string, format: uuid }
+        valid_from: { type: string, format: date }
+        valid_to: { type: [string, 'null'], format: date }
+        intervals: { type: array, items: { $ref: '#/components/schemas/ScheduleInterval' } }
+    ScheduleResult:
+      type: object
+      required: [outside_opening_hours, branch_hours_empty, affected_appointments]
+      properties:
+        schedule: { $ref: '#/components/schemas/ScheduleItem' }
+        outside_opening_hours: { type: boolean }
+        branch_hours_empty: { type: boolean }
+        affected_appointments: { type: [integer, 'null'] }
+    CreateTimeOffInput:
+      type: object
+      additionalProperties: false
+      required: [starts_at, ends_at, kind]
+      properties:
+        professional_id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        all_day: { type: boolean, default: false }
+        kind: { type: string, enum: [vacation, day_off, absence, block, other] }
+        reason: { type: string, maxLength: 200 }
+    TimeOffItem:
+      type: object
+      required: [time_off_id, professional_id, starts_at, ends_at, all_day, kind, state, affected_appointments]
+      properties:
+        time_off_id: { type: string, format: uuid }
+        professional_id: { type: string, format: uuid }
+        display_name: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        all_day: { type: boolean }
+        kind: { type: string, enum: [vacation, day_off, absence, block, other] }
+        reason: { type: [string, 'null'] }
+        decision_reason: { type: [string, 'null'] }
+        state: { type: string, enum: [requested, approved, rejected, expired, direct, canceled] }
+        affected_appointments: { type: [integer, 'null'] }
+    ShiftSwapItem:
+      type: object
+      required: [swap_id, branch_id, proposer_id, peer_id, date_a, date_b, state]
+      properties:
+        swap_id: { type: string, format: uuid }
+        branch_id: { type: string, format: uuid }
+        proposer_id: { type: string, format: uuid }
+        proposer_name: { type: string }
+        peer_id: { type: string, format: uuid }
+        peer_name: { type: string }
+        date_a: { type: string, format: date }
+        date_b: { type: string, format: date }
+        state: { type: string, enum: [proposed, peer_accepted, approved, rejected, canceled] }
+    CommissionSettingsVersion:
+      type: object
+      required: [settings_id, version_id, business_id, base, deduct_payment_fees, valid_from]
+      properties:
+        settings_id: { type: string, format: uuid }
+        version_id: { type: string, format: uuid }
+        business_id: { type: string, format: uuid }
+        base: { type: string, enum: [full, discounted] }
+        deduct_payment_fees: { type: boolean }
+        valid_from: { type: string, format: date-time }
+    UpsertCommissionRuleInput:
+      type: object
+      additionalProperties: false
+      required: [business_id, level, rate_bps]
+      properties:
+        business_id: { type: string, format: uuid }
+        level: { type: string, enum: [business, professional, service, professional_service] }
+        professional_id: { type: string, format: uuid }
+        service_id: { type: string, format: uuid }
+        rate_bps: { type: integer, minimum: 0, maximum: 10000 }
+        owner_share_bps: { type: integer, minimum: 0, maximum: 10000 }
+        floor: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        cap: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        valid_from: { type: string, format: date-time }
+    CommissionRuleVersion:
+      type: object
+      required: [rule_id, version_id, business_id, level, rate_bps, valid_from]
+      properties:
+        rule_id: { type: string, format: uuid }
+        version_id: { type: string, format: uuid }
+        business_id: { type: string, format: uuid }
+        level: { type: string, enum: [business, professional, service, professional_service] }
+        professional_id: { type: [string, 'null'], format: uuid }
+        service_id: { type: [string, 'null'], format: uuid }
+        rate_bps: { type: integer }
+        owner_share_bps: { type: [integer, 'null'] }
+        floor: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        cap: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        valid_from: { type: string, format: date-time }
+        valid_to: { type: [string, 'null'], format: date-time }
+    CommissionQuoteInput:
+      type: object
+      additionalProperties: false
+      required: [professional_id, service_id, full_price, discount]
+      properties:
+        professional_id: { type: string, format: uuid }
+        service_id: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+        rule_version_id: { type: string, format: uuid }
+        settings_version_id: { type: string, format: uuid }
+        full_price: { $ref: '#/components/schemas/Money' }
+        discount: { $ref: '#/components/schemas/Money' }
+        payment_fees: { $ref: '#/components/schemas/Money' }
+        package_session:
+          type: object
+          additionalProperties: false
+          required: [total, sessions, index]
+          properties:
+            total: { $ref: '#/components/schemas/Money' }
+            sessions: { type: integer, minimum: 1 }
+            index: { type: integer, minimum: 1 }
+    CommissionQuote:
+      type: object
+      required: [base, commission, owner_share, rule_version_id, settings_version_id, applied_level, floor_applied, cap_applied]
+      properties:
+        base: { $ref: '#/components/schemas/Money' }
+        commission: { $ref: '#/components/schemas/Money' }
+        owner_share: { $ref: '#/components/schemas/Money' }
+        rule_version_id: { type: string, format: uuid }
+        settings_version_id: { type: string, format: uuid }
+        applied_level: { type: string, enum: [business, professional, service, professional_service] }
+        floor_applied: { type: boolean }
+        cap_applied: { type: boolean }
+    CommissionEntryItem:
+      type: object
+      required: [entry_id, kind, status, amount, created_at]
+      properties:
+        entry_id: { type: string, format: uuid }
+        appointment_id: { type: [string, 'null'], format: uuid }
+        kind: { type: string, enum: [earning, adjustment, reversal] }
+        status: { type: string, enum: [estimated, confirmed, reversed] }
+        amount: { $ref: '#/components/schemas/Money' }
+        base_amount: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        rate_bps: { type: integer }
+        reason: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+    CommissionLedgerResponse:
+      type: object
+      required: [period, from, to, total_estimated, total_confirmed, entries]
+      properties:
+        period: { type: string, enum: [week, month] }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        total_estimated: { $ref: '#/components/schemas/Money' }
+        total_confirmed: { $ref: '#/components/schemas/Money' }
+        entries: { type: array, items: { $ref: '#/components/schemas/CommissionEntryItem' } }
+    SelfProProfile:
+      type: object
+      required: [professional_id, display_name, specialties, branch_ids]
+      properties:
+        professional_id: { type: string, format: uuid }
+        display_name: { type: string }
+        photo_url: { type: [string, 'null'] }
+        bio: { type: [string, 'null'] }
+        specialties: { type: array, items: { type: string } }
+        branch_ids: { type: array, items: { type: string, format: uuid } }
+        image_consent_at: { type: [string, 'null'], format: date-time }
+    PublicProfessional:
+      type: object
+      required: [professional_id, display_name, specialties, branch_ids]
+      properties:
+        professional_id: { type: string, format: uuid }
+        display_name: { type: string }
+        photo_url: { type: [string, 'null'] }
+        bio: { type: [string, 'null'] }
+        specialties: { type: array, items: { type: string } }
+        branch_ids: { type: array, items: { type: string, format: uuid } }
+        council: { type: [string, 'null'] }
+        registration_number: { type: [string, 'null'] }
+        registration_uf: { type: [string, 'null'] }
