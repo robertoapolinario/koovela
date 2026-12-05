@@ -112,6 +112,8 @@ const api: BusinessApi = {
   depositRange: async () => null,
   setDepositRange: async (_a, i) => ({ min_cents: i.minCents, max_cents: i.maxCents, currency: 'BRL', version: 1 }),
   supportChangeSlug: async (_a, i) => ({ old_slug: i.oldSlug, new_slug: i.newSlug, old_state: i.blockOld ? 'blocked' : 'redirect' }),
+  internalBranchHours: async () => ({ ...hours, version: 1 }),
+  internalBusinessesSummary: async () => ({ items: [] }),
 };
 
 async function build() {

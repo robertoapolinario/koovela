@@ -167,3 +167,81 @@ export async function listTeam(deps: Pick<TeamDeps, 'db' | 'crypto'>, tenantId: 
     })),
   };
 }
+
+/** Resolve apenas nomes públicos (`display_name`) para outro domínio (spec 007), nunca PII de contato. */
+export async function resolvePeople(
+  deps: Pick<TeamDeps, 'db' | 'crypto'>,
+  personIds: readonly string[],
+): Promise<{ items: { person_id: string; display_name: string }[] }> {
+  const unique = [...new Set(personIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  if (unique.length === 0) return { items: [] };
+  const rows = await deps.db
+    .selectFrom('identity_person')
+    .select(['person_id', 'display_name'])
+    .where('person_id', 'in', unique.map(uuidToBin))
+    .execute();
+  return {
+    items: rows.map((r) => ({
+      person_id: binToUuid(r.person_id),
+      display_name: deps.crypto.open('identity_person.display_name', r.display_name),
+    })),
+  };
+}
+
+/** Remove papel no tenant por person_id ao encerrar vínculo no workforce (idempotente; revoga sessões se sem papéis). */
+export async function revokeRoleByPerson(
+  deps: TeamDeps,
+  input: { readonly tenantId: string; readonly personId: string; readonly role: TenantRole; readonly actorAccountId?: string | undefined; readonly audit?: IdentityAudit | undefined },
+): Promise<{ revoked: boolean }> {
+  const now = deps.now?.() ?? new Date();
+  const tenant = uuidToBin(input.tenantId);
+  const person = uuidToBin(input.personId);
+  const out = await deps.db.transaction().execute(async (trx) => {
+    const m = await trx
+      .selectFrom('identity_tenant_membership')
+      .selectAll()
+      .where('tenant_id', '=', tenant)
+      .where('person_id', '=', person)
+      .where('role', '=', input.role)
+      .where('state', '=', 'active')
+      .forUpdate()
+      .executeTakeFirst();
+    if (!m) return { found: false as const, revoked: [] as Buffer[] };
+    const membershipId = binToUuid(m.membership_id);
+    await recordIdentityAudit(trx, input.audit, {
+      action: 'team.remove',
+      tenantId: input.tenantId,
+      target: { type: 'membership', id: membershipId },
+      details: { role: input.role },
+    });
+    await trx
+      .updateTable('identity_tenant_membership')
+      .set({ state: 'removed', version: Number(m.version) + 1, updated_at: now })
+      .where('membership_id', '=', m.membership_id)
+      .execute();
+    await publish(
+      trx,
+      'identity.staff.removed.v1',
+      { membership_id: membershipId, person_id: input.personId, role: input.role },
+      {
+        correlationId: input.audit?.correlationId ?? newId(),
+        tenantId: input.tenantId,
+        ...(input.actorAccountId ? { actor: { type: 'user' as const, id: input.actorAccountId } } : {}),
+      },
+    );
+    const other = await trx
+      .selectFrom('identity_tenant_membership')
+      .select('membership_id')
+      .where('tenant_id', '=', tenant)
+      .where('person_id', '=', person)
+      .where('state', '=', 'active')
+      .executeTakeFirst();
+    const revoked = other ? [] : await revokeSessionsIn(trx, await sessionsInTenant(trx, person, tenant), 'role_removed', { correlationId: newId(), tenantId: input.tenantId, now });
+    return { found: true as const, revoked };
+  });
+  if (!out.found) return { revoked: false };
+  await markRevoked(deps.revoked, out.revoked);
+  await dropAuthzCache(deps, person, input.tenantId);
+  return { revoked: true };
+}
+

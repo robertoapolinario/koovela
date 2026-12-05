@@ -20,11 +20,20 @@ export interface InternalService {
   exportProvisionalAudit?(): Promise<{ exported: number }>;
   /** Correção de 2026-11-29 (T100; REQ-IDN-084): Proprietário direto pelo onboarding da 005. */
   grantTenantOwner?(input: { tenantId: string; accountId: string; roles: ('owner' | 'professional')[] }, audit?: IdentityAudit): Promise<{ person_id: string; roles: string[] }>;
+  /** Spec 007: resolve display_name por person_id sem PII. */
+  resolvePeople?(personIds: readonly string[]): Promise<{ items: { person_id: string; display_name: string }[] }>;
+  /** Spec 007: dispara convite de colaborador pelo workforce. */
+  inviteStaff?(input: { tenantId: string; email: string; role: 'professional'; branchIds?: readonly string[] | undefined; invitedBy: string }, audit?: IdentityAudit): Promise<{ invitation_id: string; expires_at: string }>;
+  /** Spec 007: remove papel professional ao encerrar vínculo. */
+  revokeStaffRole?(input: { tenantId: string; personId: string; role: 'professional'; actorAccountId?: string | undefined }, audit?: IdentityAudit): Promise<{ revoked: boolean }>;
 }
 
 const sreBody = z.strictObject({ email: z.string().max(254), display_name: z.string().max(120).optional() });
 const ownerBody = z.strictObject({ tenant_id: z.uuid(), email: z.string().max(254) });
 const tenantOwnerBody = z.strictObject({ tenant_id: z.uuid(), account_id: z.uuid(), roles: z.array(z.enum(['owner', 'professional'])).min(1).max(2) });
+const peopleResolveBody = z.strictObject({ person_ids: z.array(z.uuid()).min(1).max(200) });
+const staffInviteBody = z.strictObject({ tenant_id: z.uuid(), email: z.string().max(254), role: z.literal('professional'), branch_ids: z.array(z.uuid()).optional(), invited_by: z.uuid() });
+const staffRevokeBody = z.strictObject({ tenant_id: z.uuid(), person_id: z.uuid(), role: z.literal('professional'), actor_account_id: z.uuid().optional() });
 const body = z.strictObject({ name: z.string().trim().min(1).max(80), phone: z.string().min(8).max(20), tenant_id: z.uuid() });
 
 export async function internalRoutes(app: FastifyInstance, opts: { readonly service: InternalService; readonly token: () => string | undefined }): Promise<void> {
@@ -56,5 +65,28 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly serv
   app.post('/v1/internal/identity/owners', async (req, reply) => {
     const b = parseWith(ownerBody, req.body, '/body');
     return reply.status(201).send(await opts.service.inviteOwner({ tenantId: b.tenant_id, email: b.email }, { ...auditOf(req, null, 'system'), tenantId: b.tenant_id }));
+  });
+  app.post('/v1/internal/identity/people/resolve', async (req) => {
+    if (!opts.service.resolvePeople) throw new AppError('platform.not_found', 404);
+    const b = parseWith(peopleResolveBody, req.body, '/body');
+    return opts.service.resolvePeople(b.person_ids);
+  });
+  app.post('/v1/internal/identity/staff/invite', async (req, reply) => {
+    if (!opts.service.inviteStaff) throw new AppError('platform.not_found', 404);
+    const b = parseWith(staffInviteBody, req.body, '/body');
+    return reply.status(201).send(
+      await opts.service.inviteStaff(
+        { tenantId: b.tenant_id, email: b.email, role: b.role, branchIds: b.branch_ids, invitedBy: b.invited_by },
+        { ...auditOf(req, null, 'system'), tenantId: b.tenant_id },
+      ),
+    );
+  });
+  app.post('/v1/internal/identity/staff/revoke-role', async (req) => {
+    if (!opts.service.revokeStaffRole) throw new AppError('platform.not_found', 404);
+    const b = parseWith(staffRevokeBody, req.body, '/body');
+    return opts.service.revokeStaffRole(
+      { tenantId: b.tenant_id, personId: b.person_id, role: b.role, actorAccountId: b.actor_account_id },
+      { ...auditOf(req, null, 'system'), tenantId: b.tenant_id },
+    );
   });
 }

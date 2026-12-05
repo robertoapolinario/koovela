@@ -5,7 +5,6 @@ const tenant: [string, string][] = [
   ['agenda', 'P03'], ['clients', 'P11'], ['loyalty', 'P20'],
   ['idle-slots', 'P08'], ['reviews', 'P24'], ['finance', 'P21'], ['invoices', 'P23'],
 ];
-const pro: [string, string][] = [['commissions', 'KD3'], ['time-off', 'KD4'], ['profile', 'KD5']];
 
 export default [
   layout('routes/tenant-layout.tsx', [
@@ -21,8 +20,10 @@ export default [
     route('settings/branches', 'routes/branches.tsx', { id: 'P25' }),
     route('settings/hours', 'routes/hours.tsx', { id: 'P18' }),
     route('settings/client-profile', 'routes/settings-client-profile.tsx', { id: 'P26-client-profile' }),
-    // P15 (spec 003): equipe e convites.
+    // P15/P16/P17 (specs 003 + 007): equipe, escalas, folgas, trocas e comissões.
     route('team', 'routes/team.tsx', { id: 'P15' }),
+    route('team/schedules', 'routes/schedules.tsx', { id: 'P17' }),
+    route('team/commission', 'routes/commission.tsx', { id: 'P16' }),
     // P26 › Sessões de suporte (spec 003, T076).
     route('settings/support-sessions', 'routes/support-sessions.tsx', { id: 'P26-support' }),
     // P26 › Trilha de auditoria do próprio tenant (spec 004, T049; sem frame no protótipo).
@@ -37,7 +38,12 @@ export default [
   route('criar-conta', 'routes/criar-conta.tsx', { id: 'staff-signup' }),
   route('confirmar-conta', 'routes/confirmar-conta.tsx', { id: 'staff-signup-confirm' }),
   ...prefix('pro', [
-    layout('routes/pro-layout.tsx', [index('routes/screen.tsx', { id: 'KD1' }), ...pro.map(([path, id]) => route(path, 'routes/screen.tsx', { id }))]),
+    layout('routes/pro-layout.tsx', [
+      index('routes/screen.tsx', { id: 'KD1' }),
+      route('commissions', 'routes/pro/commissions.tsx', { id: 'KD3' }),
+      route('time-off', 'routes/pro/time-off.tsx', { id: 'KD4' }),
+      route('profile', 'routes/pro/profile.tsx', { id: 'KD5' }),
+    ]),
   ]),
   ...prefix('onboarding', [
     // O01–O05 (spec 005, T028): um fluxo só, passo pela URL.

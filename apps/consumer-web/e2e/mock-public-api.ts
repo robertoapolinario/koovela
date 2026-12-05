@@ -182,6 +182,50 @@ createServer((req, res) => {
     return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(item));
   }
 
+  const prosMatch = /^\/v1\/public\/([a-z0-9-]+)\/professionals$/.exec(url.pathname);
+  if (prosMatch) {
+    const s = prosMatch[1] as string;
+    if (s === 'clinica-sorriso') {
+      return res.writeHead(200, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          items: [
+            {
+              professional_id: '01950000-0000-7000-8000-000000000091',
+              display_name: 'Dra. Helena Costa',
+              photo_url: null,
+              bio: 'Ortodontia clínica',
+              specialties: ['Ortodontia'],
+              branch_ids: ['0190f0a1-0000-7000-8000-0000000000c1'],
+              council: 'CRO',
+              registration_number: '12345',
+              registration_uf: 'SP',
+            },
+          ],
+        }),
+      );
+    }
+    if (s === 'salao-agata') {
+      return res.writeHead(200, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          items: [
+            {
+              professional_id: '01950000-0000-7000-8000-000000000092',
+              display_name: 'Camila Manicure',
+              photo_url: null,
+              bio: 'Esmaltação em gel',
+              specialties: ['Gel'],
+              branch_ids: ['0190f0a1-0000-7000-8000-0000000000b1'],
+              council: null,
+              registration_number: null,
+              registration_uf: null,
+            },
+          ],
+        }),
+      );
+    }
+    return res.writeHead(200, { 'content-type': 'application/json' }).end('{"items":[]}');
+  }
+
   const catMatch = /^\/v1\/public\/([a-z0-9-]+)\/catalog$/.exec(url.pathname);
   if (catMatch) {
     const cat = CATALOGS[catMatch[1] as string];

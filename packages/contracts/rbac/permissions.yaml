@@ -315,3 +315,131 @@ actions:
     cells: { growth: allow, sre: allow }
   public.catalog.read: { spec: '006', scope: public, description: 'Catálogo público da página do estabelecimento (sem preço em saúde)', cells: {} }
   internal.catalog.version.read: { spec: '006', scope: internal, description: 'Resolução de versões e planos para specs 008, 009 e 012', cells: {} }
+
+  # ---------------------------------------------------------------- 007 · equipe, escalas, folgas, trocas e comissão
+  workforce.read:
+    spec: '007'
+    scope: branch
+    description: Leitura de colaboradores, vínculos e estado do recebedor (recorte por filial)
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow, support: allow_in_support_session }
+  workforce.professional.create:
+    spec: '007'
+    scope: branch
+    audit_category: tenant_admin
+    sensitive: true
+    description: Cadastrar colaborador e vínculo de trabalho (Gerente apenas na própria filial)
+    cells: { manager: allow_scoped, owner: allow }
+  workforce.professional.update:
+    spec: '007'
+    scope: branch
+    audit_category: tenant_admin
+    sensitive: true
+    description: Atualizar dados profissionais, registro ou filiais do colaborador
+    cells: { manager: allow_scoped, owner: allow }
+  workforce.professional.services.update:
+    spec: '007'
+    scope: branch
+    description: Habilitar serviços/combos e sobrescrever duração/preço do colaborador
+    cells: { manager: allow_scoped, owner: allow }
+  workforce.schedule.read:
+    spec: '007'
+    scope: branch
+    description: Consultar escalas de trabalho do colaborador
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow, support: allow_in_support_session }
+  workforce.schedule.update:
+    spec: '007'
+    scope: branch
+    audit_category: tenant_admin
+    description: Definir ou remover escala semanal por filial (com detecção de sobreposição)
+    cells: { manager: allow_scoped, owner: allow }
+  workforce.time_off.read:
+    spec: '007'
+    scope: branch
+    description: Listar pedidos de folga e bloqueios (o motivo não sai em evento nem para consumidor)
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow, support: allow_in_support_session }
+  workforce.time_off.create:
+    spec: '007'
+    scope: branch
+    description: Pedido de folga pelo colaborador ou lançamento direto pelo Gerente/Proprietário
+    cells: { professional: allow_scoped, manager: allow_scoped, owner: allow }
+  workforce.time_off.decide:
+    spec: '007'
+    scope: branch
+    audit_category: tenant_admin
+    description: Aprovar ou rejeitar pedido de folga
+    cells: { manager: allow_scoped, owner: allow }
+  workforce.time_off.cancel:
+    spec: '007'
+    scope: branch
+    description: Cancelar pedido de folga ou bloqueio futuro
+    cells: { professional: allow_scoped, manager: allow_scoped, owner: allow }
+  workforce.swap.read:
+    spec: '007'
+    scope: branch
+    description: Listar propostas de troca de turno
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow }
+  workforce.swap.propose:
+    spec: '007'
+    scope: self
+    description: Propor troca de turno com colega da mesma filial
+    cells: { professional: allow_scoped, manager: allow_scoped, owner: allow }
+  workforce.swap.progress:
+    spec: '007'
+    scope: branch
+    audit_category: tenant_admin
+    description: Aceitar/rejeitar/cancelar (colegas) ou aprovar (Gerente/Proprietário) troca de turno
+    cells: { professional: allow_scoped, manager: allow_scoped, owner: allow }
+  workforce.commission.read:
+    spec: '007'
+    scope: branch
+    description: Ler configuração, regras versionadas e lançamentos de comissão (recorte por filial)
+    cells: { manager: allow_scoped, owner: allow, finance_ops: allow }
+  workforce.commission.settings.update:
+    spec: '007'
+    scope: network
+    audit_category: tenant_admin
+    sensitive: true
+    description: Alterar base de cálculo e dedução de taxas do negócio (exclusivo do Proprietário; DF D17)
+    cells: { owner: allow }
+  workforce.commission.rule.update:
+    spec: '007'
+    scope: branch
+    audit_category: tenant_admin
+    sensitive: true
+    description: Criar ou atualizar regra de comissão versionada com piso/teto
+    cells: { manager: allow_scoped, owner: allow }
+  workforce.commission.simulate:
+    spec: '007'
+    scope: branch
+    description: Simular comissão com as regras vigentes
+    cells: { manager: allow_scoped, owner: allow }
+  workforce.commission.self.read:
+    spec: '007'
+    scope: self
+    description: Ver exclusivamente as próprias comissões previstas e ajustes no /pro e app
+    cells: { professional: allow_scoped, manager: allow_scoped, owner: allow_scoped }
+  workforce.profile.self.read:
+    spec: '007'
+    scope: self
+    description: Ver próprio perfil profissional no /pro e app
+    cells: { professional: allow_scoped, manager: allow_scoped, owner: allow_scoped }
+  workforce.profile.self.update:
+    spec: '007'
+    scope: self
+    description: Editar própria foto, bio e especialidades no /pro e app (D44/C7)
+    cells: { professional: allow_scoped, manager: allow_scoped, owner: allow_scoped }
+  workforce.engagement.end:
+    spec: '007'
+    scope: network
+    audit_category: tenant_admin
+    sensitive: true
+    description: Encerrar vínculo de trabalho, revogar papel professional e preservar histórico
+    cells: { owner: allow }
+  public.professionals.read: { spec: '007', scope: public, description: 'Vitrine pública de colaboradores sem PII/vínculo/comissão', cells: {} }
+  internal.workforce.read: { spec: '007', scope: internal, description: 'Intervalos de trabalho e perfil interno para specs 008 e 009', cells: {} }
+  internal.workforce.commission.quote: { spec: '007', scope: internal, description: 'Cotação pura de comissão para specs 009, 012 e 018', cells: {} }
+  internal.identity.people_resolve: { spec: '007', scope: internal, description: 'Resolução de nome público por person_id sem PII de contato', cells: {} }
+  internal.identity.staff_invite: { spec: '007', scope: internal, description: 'Convite de acesso do colaborador via cadastro no workforce', cells: {} }
+  internal.identity.staff_revoke_role: { spec: '007', scope: internal, description: 'Revogação do papel professional ao encerrar vínculo no workforce', cells: {} }
+  internal.tenancy.branch_hours_read: { spec: '007', scope: internal, description: 'Leitura interna de horário de funcionamento da filial para escala', cells: {} }
+  internal.tenancy.businesses_summary_read: { spec: '007', scope: internal, description: 'Leitura interna de negócios e filiais para vínculo e vertical', cells: {} }

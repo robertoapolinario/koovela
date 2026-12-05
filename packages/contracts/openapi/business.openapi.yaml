@@ -478,6 +478,61 @@ paths:
       summary: 'Só local e teste (T027): simula catalog.service.published.v1 e workforce.professional.availability_set.v1 até as specs 006 e 007'
       responses:
         '202': { description: 'Evento enfileirado' }
+  /v1/internal/tenancy/branches/{branch_id}/hours:
+    get:
+      operationId: getBranchHoursInternal
+      tags: [internal]
+      x-koovela-action: internal.tenancy.branch_hours_read
+      summary: 'Horário semanal, exceções e fuso da filial para interseção de escalas (spec 007); credencial de serviço + X-Tenant-Id'
+      parameters:
+        - $ref: '#/components/parameters/BranchId'
+      responses:
+        '200':
+          description: Horário e fuso da filial
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/OpeningHours' }
+                  - type: object
+                    properties:
+                      version: { type: integer }
+  /v1/internal/tenancy/businesses/summary:
+    get:
+      operationId: getBusinessesSummaryInternal
+      tags: [internal]
+      x-koovela-action: internal.tenancy.businesses_summary_read
+      summary: 'Resumo dos negócios e filiais do tenant (vertical, exibição de preço, fuso) para workforce (spec 007); credencial de serviço + X-Tenant-Id'
+      responses:
+        '200':
+          description: Negócios e filiais do tenant
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [business_id, vertical_code, category, price_display, branches]
+                      properties:
+                        business_id: { type: string, format: uuid }
+                        vertical_code: { type: string }
+                        cluster: { type: string }
+                        category: { type: string }
+                        health_restrictions: { type: boolean }
+                        price_display: { type: string, enum: [public, never] }
+                        branches:
+                          type: array
+                          items:
+                            type: object
+                            required: [branch_id, name, timezone]
+                            properties:
+                              branch_id: { type: string, format: uuid }
+                              name: { type: string }
+                              timezone: { type: string }
   /v1/admin/settings/health-deposit-range:
     get:
       operationId: getHealthDepositRange

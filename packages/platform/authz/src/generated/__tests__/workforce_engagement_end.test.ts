@@ -1,0 +1,36 @@
+// Gerado por `pnpm rbac:generate` de packages/contracts/rbac/permissions.yaml. Não edite.
+import { describe, expect, it } from 'vitest';
+import { decide } from '../../__tests__/cell-harness.ts';
+
+describe("workforce.engagement.end (network)", () => {
+  it("consumer (absent) — negado", () => {
+    expect(decide("workforce.engagement.end", {"role":"consumer","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("professional (absent) — negado", () => {
+    expect(decide("workforce.engagement.end", {"role":"professional","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("receptionist (absent) — negado", () => {
+    expect(decide("workforce.engagement.end", {"role":"receptionist","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("manager (absent) — negado", () => {
+    expect(decide("workforce.engagement.end", {"role":"manager","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("owner (allow) — permitido", () => {
+    expect(decide("workforce.engagement.end", {"role":"owner","granted":false,"support":false,"inScope":true})).toBe('allow');
+  });
+  it("support (absent) — negado", () => {
+    expect(decide("workforce.engagement.end", {"role":"support","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("finance_ops (absent) — negado", () => {
+    expect(decide("workforce.engagement.end", {"role":"finance_ops","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("growth (absent) — negado", () => {
+    expect(decide("workforce.engagement.end", {"role":"growth","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("sre (absent) — negado", () => {
+    expect(decide("workforce.engagement.end", {"role":"sre","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+  it("staff_no_tenant (absent) — negado", () => {
+    expect(decide("workforce.engagement.end", {"role":"staff_no_tenant","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  });
+});

@@ -243,6 +243,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/internal/tenancy/branches/{branch_id}/hours",
+    "action": "internal.tenancy.branch_hours_read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/tenancy/businesses/summary",
+    "action": "internal.tenancy.businesses_summary_read"
+  },
+  {
+    "method": "GET",
     "path": "/v1/admin/settings/health-deposit-range",
     "action": "tenancy_setting.health_deposit_range.read"
   },
@@ -460,6 +470,21 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/internal/identity/tenant-owners",
     "action": "internal.identity.tenant_owner_grant"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/identity/people/resolve",
+    "action": "internal.identity.people_resolve"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/identity/staff/invite",
+    "action": "internal.identity.staff_invite"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/identity/staff/revoke-role",
+    "action": "internal.identity.staff_revoke_role"
   },
   {
     "method": "POST",
@@ -705,5 +730,160 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "GET",
     "path": "/v1/admin/tenancy/migration-runs/{run_id}/failures",
     "action": "ops.tenancy.migration_runs"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/professionals",
+    "action": "workforce.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/professionals",
+    "action": "workforce.professional.create"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/professionals/{professional_id}",
+    "action": "workforce.read"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/tenant/professionals/{professional_id}",
+    "action": "workforce.professional.update"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/professionals/{professional_id}/services",
+    "action": "workforce.professional.services.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/professionals/{professional_id}/schedules",
+    "action": "workforce.schedule.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/professionals/{professional_id}/schedules",
+    "action": "workforce.schedule.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/tenant/professionals/{professional_id}/schedules/{schedule_id}",
+    "action": "workforce.schedule.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/time-off",
+    "action": "workforce.time_off.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/time-off",
+    "action": "workforce.time_off.create"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/time-off/{time_off_id}/decision",
+    "action": "workforce.time_off.decide"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/tenant/time-off/{time_off_id}",
+    "action": "workforce.time_off.cancel"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/shift-swaps",
+    "action": "workforce.swap.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/shift-swaps",
+    "action": "workforce.swap.propose"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/shift-swaps/{swap_id}/{step}",
+    "action": "workforce.swap.progress"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/commission/settings",
+    "action": "workforce.commission.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/commission/settings",
+    "action": "workforce.commission.settings.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/commission/rules",
+    "action": "workforce.commission.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/commission/rules",
+    "action": "workforce.commission.rule.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/tenant/commission/rules/{rule_id}",
+    "action": "workforce.commission.rule.update"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/commission/simulate",
+    "action": "workforce.commission.simulate"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/professionals/{professional_id}/commissions",
+    "action": "workforce.commission.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/professionals/{professional_id}/end",
+    "action": "workforce.engagement.end"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/pro/commissions",
+    "action": "workforce.commission.self.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/pro/profile",
+    "action": "workforce.profile.self.read"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/pro/profile",
+    "action": "workforce.profile.self.update"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/pro/profile/photo",
+    "action": "workforce.profile.self.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/public/{slug}/professionals",
+    "action": "public.professionals.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/workforce/professionals/{professional_id}",
+    "action": "internal.workforce.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/workforce/professionals/{professional_id}/work-intervals",
+    "action": "internal.workforce.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/workforce/commission/quote",
+    "action": "internal.workforce.commission.quote"
   }
 ];

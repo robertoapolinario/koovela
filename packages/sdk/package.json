@@ -16,7 +16,9 @@
     "./business": "./src/generated/business/client.ts",
     "./zod/business": "./src/generated/business/zod.ts",
     "./catalog": "./src/generated/catalog/client.ts",
-    "./zod/catalog": "./src/generated/catalog/zod.ts"
+    "./zod/catalog": "./src/generated/catalog/zod.ts",
+    "./workforce": "./src/generated/workforce/client.ts",
+    "./zod/workforce": "./src/generated/workforce/zod.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

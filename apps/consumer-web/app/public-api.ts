@@ -1,6 +1,7 @@
 import { apiBaseFromHost, configureSdk } from '@koovela/sdk';
 import { getPublicBusiness } from '@koovela/sdk/business';
 import { getPublicCatalog, getPublicCatalogItem, type PublicCatalog, type PublicCatalogItemDetail } from '@koovela/sdk/catalog';
+import { listPublicProfessionals, type PublicProfessional } from '@koovela/sdk/workforce';
 
 /**
  * Página pública no servidor (spec 005, T051; research R5): o SSR busca `GET /v1/public/{slug}` no
@@ -75,4 +76,19 @@ export async function loadPublicCatalogItem(
   configureSdk({ baseUrl: process.env.KOOVELA_API_INTERNAL_URL ?? apiBaseFromHost(url.hostname, url.protocol) });
   const r = await getPublicCatalogItem(slug, itemKind, itemId, branchId ? { branch_id: branchId } : undefined).catch(() => undefined);
   return r?.status === 200 ? r.data : null;
+}
+
+export async function loadPublicProfessionals(
+  request: Request,
+  slug: string,
+  branchId?: string,
+  serviceId?: string,
+): Promise<PublicProfessional[]> {
+  const url = new URL(request.url);
+  configureSdk({ baseUrl: process.env.KOOVELA_API_INTERNAL_URL ?? apiBaseFromHost(url.hostname, url.protocol) });
+  const r = await listPublicProfessionals(slug, {
+    ...(branchId ? { branch_id: branchId } : {}),
+    ...(serviceId ? { service_id: serviceId } : {}),
+  }).catch(() => undefined);
+  return r?.status === 200 ? r.data.items : [];
 }

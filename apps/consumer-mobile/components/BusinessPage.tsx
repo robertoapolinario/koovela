@@ -2,6 +2,7 @@ import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { getPublicBusiness, recordPageVisit } from '@koovela/sdk/business';
 import { getPublicCatalog, type PublicCatalog } from '@koovela/sdk/catalog';
+import { listPublicProfessionals, type PublicProfessional } from '@koovela/sdk/workforce';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -20,11 +21,15 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
   const router = useRouter();
   const [page, setPage] = useState<Page | null>();
   const [catalog, setCatalog] = useState<PublicCatalog | null>(null);
+  const [professionals, setProfessionals] = useState<PublicProfessional[]>([]);
 
   useEffect(() => {
     void getPublicBusiness(slug, branch ? { branch } : undefined).then((r) => setPage(r.status === 200 ? (r.data as unknown as Page) : null));
     void getPublicCatalog(slug)
       .then((r) => (r.status === 200 ? setCatalog(r.data) : undefined))
+      .catch(() => undefined);
+    void listPublicProfessionals(slug)
+      .then((r) => (r.status === 200 && Array.isArray(r.data?.items) ? setProfessionals(r.data.items) : undefined))
       .catch(() => undefined);
     const source = src === 'qr' || src === 'link' ? src : 'direct';
     void recordPageVisit(slug, { src: source, ...(branch ? { branch } : {}) }).catch(() => undefined);
@@ -98,6 +103,19 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
           </View>
         ))}
         <Text style={s.small}>{t('public.book_soon')}</Text>
+        {professionals.length > 0 ? (
+          <View style={s.card}>
+            <Text style={s.groupTitle}>{t('workforce.public_team_title')}</Text>
+            {professionals.slice(0, 3).map((pro) => (
+              <Text key={pro.professional_id} style={s.rowText}>
+                {pro.display_name}
+              </Text>
+            ))}
+            <Pressable accessibilityRole="button" onPress={() => router.push(`/${slug}/professionals` as never)}>
+              <Text style={s.small}>{t('workforce.public_team_title')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

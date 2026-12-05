@@ -16,7 +16,7 @@ import { lookupCnpj } from './client-profile/cnpj.ts';
 import { getProfile, upsertProfile } from './client-profile/profile.ts';
 import { acceptTerms, currentTerms, publishTermsDocument, termsPending } from './client-profile/terms.ts';
 import { createEnvelope, enqueue, newId } from '@koovela/platform-outbox';
-import { getHolidaySuggestions, getOpeningHours, setOpeningHours, type OutsideCounter } from './hours/hours.ts';
+import { getHolidaySuggestions, getOpeningHours, readHours, setOpeningHours, type OutsideCounter } from './hours/hours.ts';
 import { progressFor, startOnboarding } from './onboarding/orchestrator.ts';
 import { identityOwnerGranter, type OwnerGranter } from './onboarding/owner.ts';
 import { publicBusiness } from './public/business.ts';
@@ -166,6 +166,36 @@ export function businessApi(d: ApiDeps): BusinessApi {
       const env = createEnvelope({ event_type: i.eventType, data: i.data, correlation_id: newId(), actor: { type: 'system', id: 'koovela-cli' }, tenant_id: i.tenantId });
       await enqueue(tenantOf(i.tenantId) as never, 'tenancy', i.eventType.startsWith('catalog.') ? 'catalog.events' : 'workforce.events', env);
       return { event_id: env.event_id };
+    },
+    async internalBranchHours(tenantId, branchId) {
+      const t = tenantOf(tenantId);
+      const b = await t.selectFrom('tenancy_branch').select(['branch_id', 'timezone', 'hours_version']).where('branch_id', '=', uuidToBin(branchId)).executeTakeFirst();
+      if (!b) throw new AppError('platform.not_found', 404);
+      return { ...(await readHours(t, branchId, b.timezone, Number(b.hours_version))) };
+    },
+    async internalBusinessesSummary(tenantId) {
+      const t = tenantOf(tenantId);
+      const businesses = await t.selectFrom('tenancy_business').select(['business_id', 'vertical_code', 'price_display']).orderBy('created_at').execute();
+      const branches = await t.selectFrom('tenancy_branch').select(['branch_id', 'business_id', 'name', 'timezone']).orderBy('created_at').execute();
+      const verticals = await d.spaces.platform.selectFrom('tenancy_vertical').select(['vertical_code', 'cluster', 'category', 'health_restrictions']).execute();
+      const vertByCode = new Map(verticals.map((v) => [v.vertical_code, v]));
+      return {
+        items: businesses.map((biz) => {
+          const id = binToUuid(biz.business_id);
+          const v = vertByCode.get(biz.vertical_code);
+          return {
+            business_id: id,
+            vertical_code: biz.vertical_code,
+            cluster: v?.cluster ?? 'beauty',
+            category: v?.category ?? biz.vertical_code,
+            health_restrictions: Boolean(Number(v?.health_restrictions ?? 0)),
+            price_display: biz.price_display,
+            branches: branches
+              .filter((br) => binToUuid(br.business_id) === id)
+              .map((br) => ({ branch_id: binToUuid(br.branch_id), name: br.name, timezone: br.timezone })),
+          };
+        }),
+      };
     },
     supportChangeSlug: async (actor, i) => ({ ...(await supportChangeSlug({ spaces: d.spaces, purge }, actor, i)) }),
   };

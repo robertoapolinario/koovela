@@ -374,6 +374,11 @@ function HoursStep({ path, onDone }: { readonly path: Path | undefined; readonly
   return (
     <section className="kv-stack" data-screen-code="O04">
       <h1>{t(path === 'solo' ? 'business.onboarding.o04_title_solo' : 'business.onboarding.o04_title')}</h1>
+      {path === 'network' ? (
+        <p className="kv-info">
+          {t('workforce.onboarding_network_hint')} {t('workforce.onboarding_no_overlaps')}
+        </p>
+      ) : null}
       {first ? <HoursEditor branchId={first.branch_id} /> : <p className="kv-muted">{t('business.loading')}</p>}
       <Button type="button" variant="secondary" onClick={onDone}>
         {t('business.onboarding.continue')}

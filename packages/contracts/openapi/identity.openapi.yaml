@@ -216,6 +216,109 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/people/resolve:
+    post:
+      operationId: resolvePeopleInternal
+      tags: [internal]
+      x-koovela-action: internal.identity.people_resolve
+      summary: 'Resolve nomes públicos (`display_name`) por `person_id` para outro domínio (spec 007), nunca retornando e-mail, celular ou documento'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [person_ids]
+              properties:
+                person_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Lista de pessoas encontradas (id + nome de exibição apenas)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [person_id, display_name]
+                      properties:
+                        person_id: { type: string, format: uuid }
+                        display_name: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/staff/invite:
+    post:
+      operationId: inviteStaffInternal
+      tags: [internal]
+      x-koovela-action: internal.identity.staff_invite
+      summary: 'Dispara convite de colaborador pelo cadastro no workforce (spec 007); credencial de serviço'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant_id, email, role, invited_by]
+              properties:
+                tenant_id: { type: string, format: uuid }
+                email: { type: string, format: email }
+                role: { type: string, enum: [professional] }
+                branch_ids:
+                  type: array
+                  items: { type: string, format: uuid }
+                invited_by: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Convite criado e enfileirado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitation_id, expires_at]
+                properties:
+                  invitation_id: { type: string, format: uuid }
+                  expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/staff/revoke-role:
+    post:
+      operationId: revokeStaffRoleInternal
+      tags: [internal]
+      x-koovela-action: internal.identity.staff_revoke_role
+      summary: 'Remove papel `professional` e revoga sessões no tenant ao encerrar vínculo no workforce (spec 007)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant_id, person_id, role]
+              properties:
+                tenant_id: { type: string, format: uuid }
+                person_id: { type: string, format: uuid }
+                role: { type: string, enum: [professional] }
+                actor_account_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Papel removido (idempotente se ausente)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/auth/otp/request:
     post:
       operationId: requestOtp
