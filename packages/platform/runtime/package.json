@@ -16,6 +16,6 @@
     "@koovela/platform-outbox": "workspace:*",
     "fastify": "5.12.8",
     "kysely": "0.29.9",
-    "mysql2": "3.24.6"
+    "mysql2": "3.26.0"
   }
 }
