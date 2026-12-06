@@ -439,6 +439,12 @@ importers:
         specifier: 4.11.0
         version: 4.11.0
 
+  packages/domain/time-grid:
+    devDependencies:
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+
   packages/eslint-config:
     dependencies:
       '@eslint/js':
@@ -957,6 +963,9 @@ importers:
       '@koovela/svc-platform':
         specifier: workspace:*
         version: link:../../services/platform
+      '@koovela/svc-scheduling':
+        specifier: workspace:*
+        version: link:../../services/scheduling
       '@koovela/svc-tenancy':
         specifier: workspace:*
         version: link:../../services/tenancy
@@ -1005,6 +1014,9 @@ importers:
       '@koovela/svc-platform':
         specifier: workspace:*
         version: link:../../services/platform
+      '@koovela/svc-scheduling':
+        specifier: workspace:*
+        version: link:../../services/scheduling
       '@koovela/svc-tenancy':
         specifier: workspace:*
         version: link:../../services/tenancy
@@ -1424,6 +1436,85 @@ importers:
       mysql2:
         specifier: 3.24.6
         version: 3.24.6(@types/node@24.19.4)
+
+  services/scheduling:
+    dependencies:
+      '@koovela/domain-time-grid':
+        specifier: workspace:*
+        version: link:../../packages/domain/time-grid
+      '@koovela/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@koovela/migrations':
+        specifier: workspace:*
+        version: link:../../infra/migrations
+      '@koovela/platform-audit':
+        specifier: workspace:*
+        version: link:../../packages/platform/audit
+      '@koovela/platform-authz':
+        specifier: workspace:*
+        version: link:../../packages/platform/authz
+      '@koovela/platform-config':
+        specifier: workspace:*
+        version: link:../../packages/platform/config
+      '@koovela/platform-errors':
+        specifier: workspace:*
+        version: link:../../packages/platform/errors
+      '@koovela/platform-flags':
+        specifier: workspace:*
+        version: link:../../packages/platform/flags
+      '@koovela/platform-otel':
+        specifier: workspace:*
+        version: link:../../packages/platform/otel
+      '@koovela/platform-outbox':
+        specifier: workspace:*
+        version: link:../../packages/platform/outbox
+      '@koovela/platform-runtime':
+        specifier: workspace:*
+        version: link:../../packages/platform/runtime
+      '@koovela/platform-tenancy':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenancy
+      '@koovela/platform-tenant-context':
+        specifier: workspace:*
+        version: link:../../packages/platform/tenant-context
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      fastify:
+        specifier: 5.12.8
+        version: 5.12.8
+      fastify-plugin:
+        specifier: 6.0.1
+        version: 6.0.1
+      ioredis:
+        specifier: 6.1.0
+        version: 6.1.0
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@koovela/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@koovela/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@koovela/testing-isolation':
+        specifier: workspace:*
+        version: link:../../packages/testing/isolation
+      '@koovela/testing-tenants':
+        specifier: workspace:*
+        version: link:../../packages/testing/tenants
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+      testcontainers:
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)
 
   services/tenancy:
     dependencies:

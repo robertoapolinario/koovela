@@ -1,0 +1,88 @@
+{
+  "uid": "koovela-scheduling-engine",
+  "title": "Motor de agenda e disponibilidade",
+  "tags": ["koovela", "scheduling", "spec-008"],
+  "timezone": "America/Sao_Paulo",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-7d", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Latência da consulta de disponibilidade (p95)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le, mode) (rate(scheduling_availability_duration_ms_bucket[5m])))",
+          "legendFormat": "p95 {{mode}} (meta <= 500 ms)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Latência da escrita de ocupação (p95)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le, kind) (rate(scheduling_occupancy_write_duration_ms_bucket[5m])))",
+          "legendFormat": "p95 {{kind}} (meta <= 100 ms)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Conflitos (slot_taken) vs holds criados e expirados",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(scheduling_slot_taken_after_display_total[5m]))",
+          "legendFormat": "slot_taken"
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(scheduling_hold_expired_total[5m]))",
+          "legendFormat": "holds_expirados"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Acertos do cache de tempo livre e atraso de invalidação (p95)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(scheduling_invalidation_lag_ms_bucket[5m])))",
+          "legendFormat": "lag invalidação p95 (meta <= 5000 ms)"
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(scheduling_cache_hits_total[5m])) / clamp_min(sum(rate(scheduling_cache_hits_total[5m])) + sum(rate(scheduling_cache_misses_total[5m])), 1) * 100",
+          "legendFormat": "cache hit %"
+        }
+      ]
+    }
+  ]
+}

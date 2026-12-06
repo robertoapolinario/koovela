@@ -22,6 +22,7 @@
     "@koovela/svc-catalog": "workspace:*",
     "@koovela/svc-identity": "workspace:*",
     "@koovela/svc-platform": "workspace:*",
+    "@koovela/svc-scheduling": "workspace:*",
     "@koovela/svc-tenancy": "workspace:*",
     "@koovela/svc-workforce": "workspace:*",
     "fastify": "5.12.8",

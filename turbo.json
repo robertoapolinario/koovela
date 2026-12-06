@@ -40,6 +40,9 @@
     "test:integration": {
       "cache": false
     },
+    "test:concurrency": {
+      "cache": false
+    },
     "generate": {
       "inputs": [
         "../contracts/**"
