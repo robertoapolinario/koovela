@@ -16,7 +16,7 @@
     "@koovela/platform-errors": "workspace:*",
     "@koovela/platform-tenant-context": "workspace:*",
     "kysely": "0.29.9",
-    "mysql2": "3.24.6"
+    "mysql2": "3.26.0"
   },
   "devDependencies": {
     "@koovela/platform-logger": "workspace:*",
