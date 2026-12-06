@@ -1,0 +1,81 @@
+import type { DomainModule } from '@koovela/platform-runtime';
+import { redisFreeTimeCache } from './cache/free-time-cache.ts';
+import { schedulingInvalidationConsumers } from './cache/invalidate.ts';
+import { DOMAIN } from './domain.ts';
+import { listTenantIdsFromSchemata, schedulingTenantOutboxRelay } from './events.ts';
+import { checkDoubleBookingInvariants } from './invariants/double-booking-check.ts';
+import { checkAndRepairOrphanCells } from './maintenance/partitions.ts';
+import { expireOverdueHolds } from './occupancy/expire-holds.ts';
+import { schedulingPlugin as plugin } from './plugin.ts';
+import { sharedRedis } from './redis.ts';
+import { sharedSpaces } from './tenant-db.ts';
+
+export { schedulingPlugin } from './plugin.ts';
+export { DOMAIN, SCHEDULING_EXCHANGE } from './domain.ts';
+export type { SchedulingGlobalDb, SchedulingProjectionsDb, SchedulingTenantDb } from './db.ts';
+
+const getCache = () => redisFreeTimeCache(() => sharedRedis().catch(() => null));
+
+export const domainModule: DomainModule = {
+  name: DOMAIN,
+  database: 'koovela_platform',
+  plugin,
+  hasOutbox: true,
+  consumers: schedulingInvalidationConsumers(sharedSpaces, getCache),
+  jobs: [
+    {
+      name: 'expire-holds',
+      everyMs: 30_000,
+      run: async () => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+        const spaces = sharedSpaces();
+        const cache = getCache();
+        let total = 0;
+        for (const tid of tenantIds) {
+          total += await expireOverdueHolds({ tenant: spaces.tenant(tid), projections: spaces.projections, cache }, tid).catch((e: { code?: string }) => {
+            if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') return 0;
+            throw e;
+          });
+        }
+        return total;
+      },
+    },
+    {
+      name: 'orphan-cells-check',
+      everyMs: 86_400_000,
+      run: async () => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+        const spaces = sharedSpaces();
+        let repaired = 0;
+        for (const tid of tenantIds) {
+          const res = await checkAndRepairOrphanCells(spaces.tenant(tid)).catch((e: { code?: string }) => {
+            if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') {
+              return { orphanProfCellsRemoved: 0, orphanResourceCellsRemoved: 0 };
+            }
+            throw e;
+          });
+          repaired += res.orphanProfCellsRemoved + res.orphanResourceCellsRemoved;
+        }
+        return repaired;
+      },
+    },
+    {
+      name: 'double-booking-invariant-check',
+      everyMs: 300_000,
+      run: async () => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+        const spaces = sharedSpaces();
+        let count = 0;
+        for (const tid of tenantIds) {
+          const violations = await checkDoubleBookingInvariants(spaces.tenant(tid), tid).catch((e: { code?: string }) => {
+            if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') return [];
+            throw e;
+          });
+          count += violations.length;
+        }
+        return count;
+      },
+    },
+  ],
+  extraRelay: schedulingTenantOutboxRelay(),
+};
