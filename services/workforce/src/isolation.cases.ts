@@ -86,4 +86,19 @@ export function registerWorkforceIsolationCases(d: WorkforceIsolationDeps): void
       return { kind: 'endpoint', status: res.statusCode };
     },
   });
+
+  registerIsolationCase<WorkforceIsolationSeed>({
+    domain: 'workforce',
+    name: 'spec 007: API interna time-off/check de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedWorkforce(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'GET',
+        url: `/v1/internal/workforce/professionals/${s.professionalId}/time-off/check?from=2026-07-06T00:00:00Z&to=2026-07-07T00:00:00Z`,
+        headers: { authorization: `Bearer ${d.serviceToken}`, [TENANT_HEADER]: currentTenant() as string },
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
 }
