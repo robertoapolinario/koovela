@@ -3,6 +3,61 @@
 export const ROUTES: readonly { readonly method: string; readonly path: string; readonly action: string }[] = [
   {
     "method": "GET",
+    "path": "/v1/public/{slug}/availability",
+    "action": "public.availability.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/availability",
+    "action": "scheduling.availability.staff_read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/scheduling/settings",
+    "action": "scheduling.settings.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/scheduling/settings",
+    "action": "scheduling.settings.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/scheduling/settings",
+    "action": "internal.scheduling.settings.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/scheduling/occupancies/holds",
+    "action": "internal.scheduling.occupancy.write"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/scheduling/occupancies/{occupancy_id}/extend",
+    "action": "internal.scheduling.occupancy.write"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/scheduling/occupancies/{occupancy_id}/confirm",
+    "action": "internal.scheduling.occupancy.write"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/scheduling/occupancies",
+    "action": "internal.scheduling.occupancy.write"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/scheduling/occupancies",
+    "action": "internal.scheduling.occupancy.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/scheduling/occupancies/{occupancy_id}/release",
+    "action": "internal.scheduling.occupancy.write"
+  },
+  {
+    "method": "GET",
     "path": "/v1/admin/audit/records",
     "action": "audit.search"
   },
@@ -879,6 +934,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   {
     "method": "GET",
     "path": "/v1/internal/workforce/professionals/{professional_id}/work-intervals",
+    "action": "internal.workforce.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/workforce/eligible-professionals",
+    "action": "internal.workforce.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/workforce/professionals/{professional_id}/time-off/check",
     "action": "internal.workforce.read"
   },
   {

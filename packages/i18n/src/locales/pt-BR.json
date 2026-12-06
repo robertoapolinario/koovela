@@ -561,6 +561,56 @@
         "title": "Autorização de uso de imagem obrigatória",
         "detail": "Confirme a autorização de uso de imagem antes de enviar sua foto de perfil."
       }
+    },
+    "scheduling": {
+      "slot_taken": {
+        "title": "Horário indisponível",
+        "detail": "Este horário acabou de ser ocupado. Escolha uma das alternativas disponíveis."
+      },
+      "hold_limit_reached": {
+        "title": "Limite de reservas temporárias atingido",
+        "detail": "Você já possui 2 reservas temporárias aguardando confirmação neste estabelecimento."
+      },
+      "hold_extension_not_allowed": {
+        "title": "Extensão não permitida",
+        "detail": "Esta reserva temporária já foi estendida ou não está mais ativa."
+      },
+      "hold_expired": {
+        "title": "Reserva temporária expirada",
+        "detail": "O tempo para concluir o agendamento terminou. Selecione um novo horário."
+      },
+      "outside_work_hours": {
+        "title": "Horário fora do expediente",
+        "detail": "O horário escolhido fica fora da escala do profissional ou do funcionamento da filial."
+      },
+      "time_off_conflict": {
+        "title": "Conflito com folga ou bloqueio",
+        "detail": "Existe uma folga ou bloqueio aprovado neste horário. Remova a folga antes de agendar."
+      },
+      "occupancy_not_found": {
+        "title": "Ocupação não encontrada",
+        "detail": "Não existe ocupação com este identificador neste tenant."
+      },
+      "override_reason_required": {
+        "title": "Justificativa obrigatória",
+        "detail": "Informe um motivo claro para encaixar o atendimento fora do horário."
+      },
+      "tenant_inactive": {
+        "title": "Estabelecimento indisponível",
+        "detail": "Este estabelecimento não está aceitando novas ocupações no momento."
+      },
+      "branch_not_bookable": {
+        "title": "Unidade indisponível",
+        "detail": "Esta unidade não está disponível para agendamentos."
+      },
+      "professional_ineligible": {
+        "title": "Profissional inelegível",
+        "detail": "O profissional não atende este serviço nesta unidade."
+      },
+      "lock_timeout": {
+        "title": "Horário em disputa",
+        "detail": "Muitas solicitações para este mesmo horário. Tente novamente em instantes."
+      }
     }
   },
   "nav": {

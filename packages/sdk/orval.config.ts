@@ -119,4 +119,18 @@ export default defineConfig({
     input: { target: '../contracts/openapi/workforce.openapi.yaml', parserOptions },
     output: { target: 'src/generated/workforce/zod.ts', client: 'zod', mode: 'single' },
   },
+  schedulingClient: {
+    input: { target: '../contracts/openapi/availability.openapi.yaml', parserOptions, filters: { tags: ['client'] } },
+    output: {
+      target: 'src/generated/scheduling/client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  schedulingZod: {
+    input: { target: '../contracts/openapi/availability.openapi.yaml', parserOptions },
+    output: { target: 'src/generated/scheduling/zod.ts', client: 'zod', mode: 'single' },
+  },
 });
