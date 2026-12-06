@@ -1,0 +1,244 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Redis } from 'ioredis';
+import { z } from 'zod';
+import { AppError } from '@koovela/platform-errors';
+import { redisKey, runWithTenant, TENANT_HEADER, trustedTenant } from '@koovela/platform-tenancy';
+import { currentContext } from '@koovela/platform-tenant-context';
+import type { FreeTimeCache } from '../cache/free-time-cache.ts';
+import type { SchedulingPorts } from '../clients/index.ts';
+import type { Caller } from '../context.ts';
+import { confirmOccupancy, extendHold, listOccupancies } from '../occupancy/hold.ts';
+import { releaseOccupancy } from '../occupancy/release.ts';
+import { createOccupancy } from '../occupancy/write.ts';
+import type { SchedulingSpaces } from '../tenant-db.ts';
+import { parseWith, requireBearer } from './problem.ts';
+
+const uuid = z.uuid();
+const ORIGIN_VALUES = [
+  'consumer_app',
+  'consumer_web',
+  'staff_panel',
+  'pro_app',
+  'series',
+  'waitlist',
+  'idle_offer',
+  'class',
+  'combo_swap',
+  'lesson',
+  'event_hold',
+  'discovery',
+  'campaign',
+  'favorite',
+] as const;
+
+const holdBody = z.strictObject({
+  branch_id: uuid,
+  item_kind: z.enum(['service', 'combo']),
+  item_id: uuid,
+  service_version_id: uuid.optional(),
+  professional_id: uuid.nullable().optional(),
+  resource_id: uuid.nullable().optional(),
+  start: z.iso.datetime(),
+  origin: z.enum(ORIGIN_VALUES),
+  consumer_id: uuid.nullable().optional(),
+  subject_id: uuid.nullable().optional(),
+});
+
+const definitiveBody = holdBody.extend({
+  appointment_id: uuid,
+  override: z.strictObject({ reason: z.string().min(5).max(500) }).optional(),
+});
+
+const confirmBody = z.strictObject({ appointment_id: uuid });
+const releaseBody = z.strictObject({ reason: z.enum(['cancelled', 'rescheduled', 'hold_abandoned', 'no_show_released']) });
+const idemHeader = z.string().min(1).max(128);
+
+export interface InternalRoutesOptions {
+  readonly spaces: SchedulingSpaces;
+  readonly ports: SchedulingPorts;
+  readonly getRedis: () => Promise<Redis | null>;
+  readonly cache?: FreeTimeCache | undefined;
+  readonly gatewayToken: () => string | undefined;
+  readonly serviceToken: () => string | undefined;
+  readonly now?: (() => Date) | undefined;
+  readonly failAfterStepIndex?: number | undefined;
+}
+
+export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoutesOptions): void {
+  const localIdem = new Map<string, { status: number; body: unknown }>();
+
+  const requireServiceTenant = (req: FastifyRequest): string => {
+    requireBearer(req, opts.serviceToken());
+    const tid = parseWith(uuid, req.headers[TENANT_HEADER] ?? trustedTenant(req.headers, opts.gatewayToken()), `/headers/${TENANT_HEADER}`);
+    if (!tid) throw new AppError('platform.unauthorized', 401);
+    return tid;
+  };
+
+  async function withIdempotency<T>(
+    tenantId: string,
+    op: string,
+    idemKey: string,
+    status: number,
+    fn: () => Promise<T>,
+  ): Promise<{ status: number; body: T }> {
+    const cacheKey = `${tenantId}:${op}:${idemKey}`;
+    const memHit = localIdem.get(cacheKey);
+    if (memHit) return { status: memHit.status, body: memHit.body as T };
+
+    const redis = await opts.getRedis().catch(() => null);
+    const encodedOp = encodeURIComponent(op);
+    const encodedIdem = encodeURIComponent(idemKey);
+    if (redis) {
+      const cached = await runWithTenant(tenantId, () => redis.get(redisKey('idem', 'sched', encodedOp, encodedIdem))).catch(() => null);
+      if (cached) {
+        return JSON.parse(cached) as { status: number; body: T };
+      }
+    }
+
+    const body = await fn();
+    const res = { status, body };
+    localIdem.set(cacheKey, res);
+    if (localIdem.size > 5000) localIdem.clear();
+    if (redis) {
+      await runWithTenant(tenantId, () => redis.set(redisKey('idem', 'sched', encodedOp, encodedIdem), JSON.stringify(res), 'EX', 86_400)).catch(() => undefined);
+    }
+    return res;
+  }
+
+  const callerFromHeaders = (req: FastifyRequest, tenantId: string): Caller | undefined => {
+    const actorHeader = req.headers['x-koovela-operator'];
+    const actorId = typeof actorHeader === 'string' && uuid.safeParse(actorHeader).success ? actorHeader : undefined;
+    if (!actorId) return undefined;
+    return {
+      accountId: actorId,
+      tenantId,
+      roles: ['receptionist'],
+      branchScope: null,
+      ip: String(req.headers['x-koovela-client-ip'] ?? req.ip),
+      requestId: req.id,
+      correlationId: currentContext()?.correlation_id ?? req.id,
+    };
+  };
+
+  app.post('/v1/internal/scheduling/occupancies/holds', async (req, reply) => {
+    const tenantId = requireServiceTenant(req);
+    const idem = parseWith(idemHeader, req.headers['idempotency-key'], '/headers/idempotency-key');
+    const body = parseWith(holdBody, req.body, '/body');
+    const out = await withIdempotency(tenantId, 'createHold', idem, 201, () =>
+      createOccupancy(
+        {
+          tenant: opts.spaces.tenant(tenantId),
+          projections: opts.spaces.projections,
+          ports: opts.ports,
+          getRedis: opts.getRedis,
+          cache: opts.cache,
+          now: opts.now,
+          failAfterStepIndex: opts.failAfterStepIndex,
+        },
+        {
+          ...body,
+          tenantId,
+          kind: 'hold',
+          correlationId: currentContext()?.correlation_id ?? req.id,
+        },
+      ),
+    );
+    return reply.status(out.status).send(out.body);
+  });
+
+  app.post<{ Params: { occupancy_id: string } }>('/v1/internal/scheduling/occupancies/:occupancy_id/extend', async (req) => {
+    const tenantId = requireServiceTenant(req);
+    return extendHold(
+      { tenant: opts.spaces.tenant(tenantId), now: opts.now },
+      { tenantId, occupancyId: req.params.occupancy_id, correlationId: currentContext()?.correlation_id ?? req.id },
+    );
+  });
+
+  app.post<{ Params: { occupancy_id: string } }>('/v1/internal/scheduling/occupancies/:occupancy_id/confirm', async (req, reply) => {
+    const tenantId = requireServiceTenant(req);
+    const idem = parseWith(idemHeader, req.headers['idempotency-key'], '/headers/idempotency-key');
+    const body = parseWith(confirmBody, req.body, '/body');
+    const out = await withIdempotency(tenantId, `confirm_${req.params.occupancy_id}`, idem, 200, () =>
+      confirmOccupancy(
+        {
+          tenant: opts.spaces.tenant(tenantId),
+          projections: opts.spaces.projections,
+          ports: opts.ports,
+          cache: opts.cache,
+          now: opts.now,
+        },
+        {
+          tenantId,
+          occupancyId: req.params.occupancy_id,
+          appointmentId: body.appointment_id,
+          correlationId: currentContext()?.correlation_id ?? req.id,
+        },
+      ),
+    );
+    return reply.status(out.status).send(out.body);
+  });
+
+  app.post('/v1/internal/scheduling/occupancies', async (req, reply) => {
+    const tenantId = requireServiceTenant(req);
+    const idem = parseWith(idemHeader, req.headers['idempotency-key'], '/headers/idempotency-key');
+    const body = parseWith(definitiveBody, req.body, '/body');
+    const caller = callerFromHeaders(req, tenantId) ?? {
+      accountId: '00000000-0000-7000-8000-000000000000',
+      tenantId,
+      roles: ['owner'],
+      branchScope: null,
+      ip: req.ip,
+      requestId: req.id,
+      correlationId: currentContext()?.correlation_id ?? req.id,
+    };
+    const out = await withIdempotency(tenantId, 'createDefinitive', idem, 201, () =>
+      createOccupancy(
+        {
+          tenant: opts.spaces.tenant(tenantId),
+          projections: opts.spaces.projections,
+          ports: opts.ports,
+          getRedis: opts.getRedis,
+          cache: opts.cache,
+          now: opts.now,
+          failAfterStepIndex: opts.failAfterStepIndex,
+        },
+        {
+          ...body,
+          tenantId,
+          kind: 'definitive',
+          caller,
+          correlationId: currentContext()?.correlation_id ?? req.id,
+        },
+      ),
+    );
+    return reply.status(out.status).send(out.body);
+  });
+
+  app.get('/v1/internal/scheduling/occupancies', async (req) => {
+    const tenantId = requireServiceTenant(req);
+    const q = parseWith(z.object({ professional_id: uuid, from: z.iso.datetime(), to: z.iso.datetime() }), req.query, '/query');
+    const from = new Date(q.from);
+    const to = new Date(q.to);
+    if (to.getTime() <= from.getTime()) throw new AppError('platform.validation_failed', 422);
+    const items = await listOccupancies(opts.spaces.tenant(tenantId), { professionalId: q.professional_id, from, to });
+    return { items };
+  });
+
+  app.post<{ Params: { occupancy_id: string } }>('/v1/internal/scheduling/occupancies/:occupancy_id/release', async (req, reply) => {
+    const tenantId = requireServiceTenant(req);
+    const idem = parseWith(idemHeader, req.headers['idempotency-key'], '/headers/idempotency-key');
+    const body = parseWith(releaseBody, req.body, '/body');
+    const out = await withIdempotency(tenantId, `release_${req.params.occupancy_id}`, idem, 200, () =>
+      releaseOccupancy(
+        { tenant: opts.spaces.tenant(tenantId), projections: opts.spaces.projections, cache: opts.cache, now: opts.now },
+        {
+          tenantId,
+          occupancyId: req.params.occupancy_id,
+          reason: body.reason,
+          correlationId: currentContext()?.correlation_id ?? req.id,
+        },
+      ),
+    );
+    return reply.status(out.status).send(out.body);
+  });
+}

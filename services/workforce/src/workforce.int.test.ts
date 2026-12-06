@@ -160,6 +160,15 @@ describe('workforce — integração US1..US8 (contratos HTTP, MySQL real e even
     expect(wi.statusCode).toBe(200);
     expect(wi.json().intervals).toEqual([{ start: '2026-07-06T12:00:00.000Z', end: '2026-07-06T21:00:00.000Z' }]);
 
+    // API interna eligible-professionals lista ativos na filial habilitados no item com duração customizada
+    const eligible = await app.inject({
+      method: 'GET',
+      url: `/v1/internal/workforce/eligible-professionals?branch_id=${b1}&item_kind=service&item_id=${s1}`,
+      headers: { authorization: `Bearer ${SVC_TOKEN}`, 'x-tenant-id': tenantId },
+    });
+    expect(eligible.statusCode).toBe(200);
+    expect(eligible.json().items.map((x: { professional_id: string }) => x.professional_id)).toContain(pro.professional_id);
+
     // Vitrine pública (/v1/public/:slug/professionals) nunca vaza vínculo nem comissão
     const pub = await app.inject({
       method: 'GET',
@@ -257,6 +266,15 @@ describe('workforce — integração US1..US8 (contratos HTTP, MySQL real e even
     expect(dec.json().state).toBe('approved');
     const outRows = await env.spaces.tenant(tenantId).selectFrom('workforce_outbox').selectAll().execute();
     expect(JSON.stringify(outRows)).not.toContain('Consulta médica confidencial');
+
+    const toCheckHit = await app.inject({
+      method: 'GET',
+      url: `/v1/internal/workforce/professionals/${p1.professional_id}/time-off/check?from=2026-07-10T14:00:00Z&to=2026-07-10T15:00:00Z`,
+      headers: { authorization: `Bearer ${SVC_TOKEN}`, 'x-tenant-id': tenantId },
+    });
+    expect(toCheckHit.statusCode).toBe(200);
+    expect(toCheckHit.json().has_conflict).toBe(true);
+    expect(toCheckHit.json().items[0]).toMatchObject({ time_off_id: toId, state: 'approved' });
 
     // Job vence pedidos vencidos automaticamente
     await env.spaces.tenant(tenantId).insertInto('workforce_time_off').values({

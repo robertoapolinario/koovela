@@ -515,3 +515,40 @@ export async function endEngagement(
 
   return { ...pro, state: 'ended', end_date: input.end_date };
 }
+
+export interface EligibleProfessionalView {
+  readonly professional_id: string;
+  readonly person_id: string | null;
+  readonly display_name: string;
+  readonly duration_min: number | null;
+  readonly valid_from: string;
+}
+
+/** Lista profissionais ativos habilitados para o serviço/combo na filial (endpoint interno 008). */
+export async function listEligibleProfessionals(
+  tenant: Kysely<WorkforceTenantDb>,
+  branchId: string,
+  itemKind: 'service' | 'combo',
+  itemId: string,
+): Promise<EligibleProfessionalView[]> {
+  if (!/^[0-9a-f-]{36}$/i.test(branchId) || !/^[0-9a-f-]{36}$/i.test(itemId)) return [];
+  const rows = await tenant
+    .selectFrom('workforce_professional as p')
+    .innerJoin('workforce_professional_branch as pb', 'pb.professional_id', 'p.professional_id')
+    .innerJoin('workforce_professional_service as ps', 'ps.professional_id', 'p.professional_id')
+    .select(['p.professional_id', 'p.person_id', 'p.display_name', 'ps.duration_min', 'ps.valid_from'])
+    .where('p.state', '=', 'active')
+    .where('pb.branch_id', '=', uuidToBin(branchId))
+    .where('ps.item_kind', '=', itemKind)
+    .where('ps.item_id', '=', uuidToBin(itemId))
+    .orderBy('p.professional_id')
+    .execute();
+
+  return rows.map((r) => ({
+    professional_id: binToUuid(r.professional_id),
+    person_id: r.person_id ? binToUuid(r.person_id) : null,
+    display_name: r.display_name,
+    duration_min: r.duration_min,
+    valid_from: new Date(r.valid_from).toISOString(),
+  }));
+}

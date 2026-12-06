@@ -519,6 +519,7 @@ paths:
                       required: [business_id, vertical_code, category, price_display, branches]
                       properties:
                         business_id: { type: string, format: uuid }
+                        state: { type: string, enum: [draft, published, unpublished] }
                         vertical_code: { type: string }
                         cluster: { type: string }
                         category: { type: string }
@@ -533,6 +534,7 @@ paths:
                               branch_id: { type: string, format: uuid }
                               name: { type: string }
                               timezone: { type: string }
+                              state: { type: string, enum: [draft, active, paused, closed] }
   /v1/admin/settings/health-deposit-range:
     get:
       operationId: getHealthDepositRange

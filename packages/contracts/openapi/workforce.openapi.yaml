@@ -575,6 +575,43 @@ paths:
                       properties:
                         start: { type: string, format: date-time }
                         end: { type: string, format: date-time }
+  /v1/internal/workforce/eligible-professionals:
+    get:
+      operationId: listEligibleProfessionals
+      tags: [internal]
+      x-koovela-action: internal.workforce.read
+      parameters:
+        - { name: branch_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: item_kind, in: query, required: true, schema: { type: string, enum: [service, combo] } }
+        - { name: item_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Profissionais ativos elegíveis para o serviço ou combo na filial com duração customizada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/EligibleProfessionalItem' }
+  /v1/internal/workforce/professionals/{professional_id}/time-off/check:
+    get:
+      operationId: checkInternalTimeOff
+      tags: [internal]
+      x-koovela-action: internal.workforce.read
+      parameters:
+        - { $ref: '#/components/parameters/ProfessionalId' }
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: Folgas aprovadas ou bloqueios diretos que interceptam a janela
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimeOffConflictCheck' }
+        '404': { $ref: '#/components/responses/Problem' }
   /v1/internal/workforce/commission/quote:
     post:
       operationId: quoteCommission
@@ -891,3 +928,30 @@ components:
         council: { type: [string, 'null'] }
         registration_number: { type: [string, 'null'] }
         registration_uf: { type: [string, 'null'] }
+    EligibleProfessionalItem:
+      type: object
+      additionalProperties: false
+      required: [professional_id, person_id, display_name, duration_min, valid_from]
+      properties:
+        professional_id: { type: string, format: uuid }
+        person_id: { type: [string, 'null'], format: uuid }
+        display_name: { type: string }
+        duration_min: { type: [integer, 'null'] }
+        valid_from: { type: string, format: date-time }
+    TimeOffConflictCheck:
+      type: object
+      additionalProperties: false
+      required: [has_conflict, items]
+      properties:
+        has_conflict: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [time_off_id, starts_at, ends_at, kind, state]
+            properties:
+              time_off_id: { type: string, format: uuid }
+              starts_at: { type: string, format: date-time }
+              ends_at: { type: string, format: date-time }
+              kind: { type: string, enum: [vacation, day_off, absence, block, other] }
+              state: { type: string, enum: [approved, direct] }

@@ -6,8 +6,8 @@ import { TENANT_HEADER, trustedTenant } from '@koovela/platform-tenancy';
 import type { WorkforceSpaces } from '../tenant-db.ts';
 import type { WorkforcePorts } from '../ports.ts';
 import type { ObjectStore } from '@koovela/platform-media';
-import { createProfessional, endEngagement, listProfessionals, loadProfessional, setProfessionalServices, updateProfessional } from '../professionals/professionals.ts';
-import { createSchedule, deleteSchedule, getWorkIntervals, listSchedules } from '../schedules/schedules.ts';
+import { createProfessional, endEngagement, listEligibleProfessionals, listProfessionals, loadProfessional, setProfessionalServices, updateProfessional } from '../professionals/professionals.ts';
+import { checkTimeOffConflict, createSchedule, deleteSchedule, getWorkIntervals, listSchedules } from '../schedules/schedules.ts';
 import { cancelTimeOff, createTimeOff, decideTimeOff, listTimeOff } from '../time-off/time-off.ts';
 import { listSwaps, progressSwap, proposeSwap } from '../swaps/swaps.ts';
 import { archiveCommissionRule, getCommissionSettings, getMyCommissions, getProfessionalCommissions, listCommissionRules, quoteCommission, setCommissionSettings, upsertCommissionRule } from '../commission/commission.ts';
@@ -421,6 +421,21 @@ export async function workforceRoutes(app: FastifyInstance, opts: WorkforceRoute
     const tenantId = parseWith(uuid, req.headers[TENANT_HEADER] ?? trustedTenant(req.headers, gw()), `/headers/${TENANT_HEADER}`);
     const q = parseWith(z.object({ branch_id: uuid, from: z.iso.datetime(), to: z.iso.datetime() }), req.query, '/query');
     return getWorkIntervals({ tenant: opts.spaces.tenant(tenantId), ports: opts.ports, now: opts.now }, tenantId, req.params.professional_id, q.branch_id, q.from, q.to);
+  });
+
+  app.get('/v1/internal/workforce/eligible-professionals', async (req) => {
+    requireBearer(req, svc());
+    const tenantId = parseWith(uuid, req.headers[TENANT_HEADER] ?? trustedTenant(req.headers, gw()), `/headers/${TENANT_HEADER}`);
+    const q = parseWith(z.object({ branch_id: uuid, item_kind: z.enum(['service', 'combo']), item_id: uuid }), req.query, '/query');
+    const items = await listEligibleProfessionals(opts.spaces.tenant(tenantId), q.branch_id, q.item_kind, q.item_id);
+    return { items };
+  });
+
+  app.get<{ Params: { professional_id: string } }>('/v1/internal/workforce/professionals/:professional_id/time-off/check', async (req) => {
+    requireBearer(req, svc());
+    const tenantId = parseWith(uuid, req.headers[TENANT_HEADER] ?? trustedTenant(req.headers, gw()), `/headers/${TENANT_HEADER}`);
+    const q = parseWith(z.object({ from: z.iso.datetime(), to: z.iso.datetime() }), req.query, '/query');
+    return checkTimeOffConflict(opts.spaces.tenant(tenantId), req.params.professional_id, q.from, q.to);
   });
 
   app.post('/v1/internal/workforce/commission/quote', async (req) => {

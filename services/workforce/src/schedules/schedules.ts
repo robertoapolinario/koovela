@@ -391,3 +391,43 @@ export async function getWorkIntervals(
     intervals: clamped.map((i) => ({ start: i.start.toISOString(), end: i.end.toISOString() })),
   };
 }
+
+/** Verifica folgas aprovadas ou bloqueios diretos que interceptam `[from, to)` (uso interno no encaixe da spec 008). */
+export async function checkTimeOffConflict(
+  tenant: Kysely<WorkforceTenantDb>,
+  professionalId: string,
+  fromIso: string,
+  toIso: string,
+): Promise<{
+  readonly has_conflict: boolean;
+  readonly items: { readonly time_off_id: string; readonly starts_at: string; readonly ends_at: string; readonly kind: string; readonly state: 'approved' | 'direct' }[];
+}> {
+  if (!/^[0-9a-f-]{36}$/i.test(professionalId)) throw notFound();
+  const from = new Date(fromIso);
+  const to = new Date(toIso);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to.getTime() <= from.getTime()) {
+    throw new AppError('platform.validation', 422);
+  }
+  const proBin = uuidToBin(professionalId);
+  const pro = await tenant.selectFrom('workforce_professional').select('professional_id').where('professional_id', '=', proBin).executeTakeFirst();
+  if (!pro) throw notFound();
+
+  const rows = await tenant
+    .selectFrom('workforce_time_off')
+    .select(['time_off_id', 'starts_at', 'ends_at', 'kind', 'state'])
+    .where('professional_id', '=', proBin)
+    .where('state', 'in', ['approved', 'direct'])
+    .where('ends_at', '>', from)
+    .where('starts_at', '<', to)
+    .orderBy('starts_at')
+    .execute();
+
+  const items = rows.map((r) => ({
+    time_off_id: binToUuid(r.time_off_id),
+    starts_at: new Date(r.starts_at).toISOString(),
+    ends_at: new Date(r.ends_at).toISOString(),
+    kind: r.kind,
+    state: r.state as 'approved' | 'direct',
+  }));
+  return { has_conflict: items.length > 0, items };
+}

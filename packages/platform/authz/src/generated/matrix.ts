@@ -1387,6 +1387,73 @@ export const matrix: Matrix = {
       "scope": "internal",
       "description": "Leitura interna de negócios e filiais para vínculo e vertical",
       "cells": {}
+    },
+    "public.availability.read": {
+      "spec": "008",
+      "scope": "public",
+      "description": "Consultar horários livres públicos (sem PII; com antecedência e horizonte)",
+      "cells": {}
+    },
+    "scheduling.availability.staff_read": {
+      "spec": "008",
+      "scope": "branch",
+      "description": "Consultar horários livres na visão da equipe (sem antecedência, com serviços internos)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "scheduling.settings.read": {
+      "spec": "008",
+      "scope": "network",
+      "description": "Ler configurações de agenda do negócio",
+      "cells": {
+        "manager": "allow",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "scheduling.settings.update": {
+      "spec": "008",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Alterar grade, antecedência, horizonte e regra de escolha de profissional (exclusivo do Proprietário)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "scheduling.override": {
+      "spec": "008",
+      "scope": "branch",
+      "audit_category": "tenant_admin",
+      "description": "Ocupar horário fora da escala ou do horário da filial mediante motivo (nunca sobre folga ou ocupação)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "internal.scheduling.settings.read": {
+      "spec": "008",
+      "scope": "internal",
+      "description": "Leitura interna das configurações de agenda",
+      "cells": {}
+    },
+    "internal.scheduling.occupancy.read": {
+      "spec": "008",
+      "scope": "internal",
+      "description": "Listagem interna de ocupações por profissional e período",
+      "cells": {}
+    },
+    "internal.scheduling.occupancy.write": {
+      "spec": "008",
+      "scope": "internal",
+      "description": "Comandos internos de hold, extensão, confirmação, definitiva e liberação",
+      "cells": {}
     }
   }
 };
@@ -1546,4 +1613,12 @@ export type ActionId =
   | 'internal.identity.staff_invite'
   | 'internal.identity.staff_revoke_role'
   | 'internal.tenancy.branch_hours_read'
-  | 'internal.tenancy.businesses_summary_read';
+  | 'internal.tenancy.businesses_summary_read'
+  | 'public.availability.read'
+  | 'scheduling.availability.staff_read'
+  | 'scheduling.settings.read'
+  | 'scheduling.settings.update'
+  | 'scheduling.override'
+  | 'internal.scheduling.settings.read'
+  | 'internal.scheduling.occupancy.read'
+  | 'internal.scheduling.occupancy.write';

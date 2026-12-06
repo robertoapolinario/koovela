@@ -1,0 +1,23 @@
+# Alertas do motor de agenda (spec 008, T047/T058; REQ-AGD-022 / SC-005).
+groups:
+  - name: scheduling
+    rules:
+      - alert: SchedulingSlotTakenRateHigh
+        expr: |
+          (
+            sum(increase(scheduling_slot_taken_after_display_total[15m]))
+            / clamp_min(sum(increase(scheduling_hold_created_total[15m])) + sum(increase(scheduling_slot_taken_after_display_total[15m])), 1)
+          ) > 0.02
+          and (sum(increase(scheduling_hold_created_total[15m])) + sum(increase(scheduling_slot_taken_after_display_total[15m]))) >= 25
+        for: 10m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'taxa de recusa após horário exibido acima de 2% (SC-005)'
+          runbook: docs/ops/runbooks/alertas/scheduling-slot-taken-rate.md
+      - alert: SchedulingDoubleBookingDetected
+        expr: |
+          sum(increase(scheduling_double_booking_detected_total[15m])) > 0
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'violação detectada na invariante de zero reserva dupla (CONST I / T058)'
+          runbook: docs/ops/runbooks/alertas/scheduling-double-booking.md

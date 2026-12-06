@@ -1,0 +1,28 @@
+# Alertas do motor de agenda (spec 008, T047/T058).
+rule_files: [../scheduling.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      - series: 'scheduling_slot_taken_after_display_total'
+        values: '0+0.5x40'
+      - series: 'scheduling_hold_created_total'
+        values: '0+10x40'
+      - series: 'scheduling_double_booking_detected_total'
+        values: '0 0 0 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SchedulingDoubleBookingDetected
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: 'violação detectada na invariante de zero reserva dupla (CONST I / T058)'
+              runbook: docs/ops/runbooks/alertas/scheduling-double-booking.md
+      - eval_time: 30m
+        alertname: SchedulingSlotTakenRateHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: 'taxa de recusa após horário exibido acima de 2% (SC-005)'
+              runbook: docs/ops/runbooks/alertas/scheduling-slot-taken-rate.md

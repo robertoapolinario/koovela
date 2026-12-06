@@ -49,3 +49,11 @@ flags:
     client: true
     remove_by: '2027-09-30'
     spec: '007'
+  scheduling.engine:
+    description: Motor de agenda e disponibilidade (spec 008); desligada até a liberação gradual
+    owner: sre
+    type: release
+    safe_value: false
+    client: true
+    remove_by: '2027-09-30'
+    spec: '008'

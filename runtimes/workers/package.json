@@ -21,6 +21,7 @@
     "@koovela/svc-catalog": "workspace:*",
     "@koovela/svc-identity": "workspace:*",
     "@koovela/svc-platform": "workspace:*",
+    "@koovela/svc-scheduling": "workspace:*",
     "@koovela/svc-tenancy": "workspace:*",
     "@koovela/svc-workforce": "workspace:*",
     "amqplib": "2.4.2"
