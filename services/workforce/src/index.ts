@@ -13,16 +13,16 @@ export type { WorkforceGlobalDb, WorkforceTenantDb } from './db.ts';
 
 export const domainModule: DomainModule = {
   name: DOMAIN,
-  database: 'koovela_platform',
+  database: null,
   plugin,
-  hasOutbox: true,
+  hasOutbox: false,
   consumers: [tenancySyncConsumer(sharedSpaces, () => defaultPorts({}))],
   jobs: [
     {
       name: 'expire-time-off',
       everyMs: 300_000,
-      run: async () => {
-        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+      run: async (db) => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
         let expired = 0;
         for (const tid of tenantIds) {
           expired += await expirePendingTimeOff(sharedSpaces().tenant(tid), tid).catch((e: { code?: string }) => {

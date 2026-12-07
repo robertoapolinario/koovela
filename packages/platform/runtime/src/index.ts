@@ -17,7 +17,7 @@ export interface DomainModule {
    * Banco padrão da conexão do domínio. Padrão `koovela_<domínio>` (001). O `tenancy` usa o espaço
    * compartilhado `koovela_platform`, onde ficam as tabelas `tenancy_*` (spec 002, research R1).
    */
-  readonly database?: string;
+  readonly database?: string | null;
   readonly consumers?: readonly {
     readonly topology: Topology;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -63,11 +63,11 @@ export async function runJobOnce(db: Kysely<any>, domain: string, job: DomainJob
 
 /** Conexão do domínio com a credencial própria e o schema `koovela_<domínio>` (REQ-FND-028). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function domainDb(domain: string, host: string, port: number, database = `koovela_${domain}`, plugins: readonly KyselyPlugin[] = []): Kysely<any> {
+export function domainDb(domain: string, host: string, port: number, database: string | null = `koovela_${domain}`, plugins: readonly KyselyPlugin[] = []): Kysely<any> {
   const { user, password } = domainDbCredentials(domain);
   return new Kysely({
     dialect: new MysqlDialect({
-      pool: createPool({ host, port, user, password, database, timezone: 'Z', connectionLimit: 5, ...mysqlSslOptions() }),
+      pool: createPool({ host, port, user, password, ...(database ? { database } : {}), timezone: 'Z', connectionLimit: 5, ...mysqlSslOptions() }),
     }),
     plugins: [...plugins],
   });

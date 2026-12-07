@@ -5,6 +5,7 @@ http:
     public: { rule: 'Host(`koovela.com`) || Host(`staging.koovela.com`)', service: consumer-web }
     app: { rule: 'HostRegexp(`^app(-stg)?\.koovela\.com$`)', service: consumer-web }
     painel: { rule: 'HostRegexp(`^painel(-stg)?\.koovela\.com$`)', service: tenant-web }
+    admin-api: { rule: 'HostRegexp(`^admin(-stg)?\.koovela\.com$`) && PathPrefix(`/v1`)', service: gateway }
     admin: { rule: 'HostRegexp(`^admin(-stg)?\.koovela\.com$`)', service: admin-web }
     api: { rule: 'HostRegexp(`^api(-stg)?\.koovela\.com$`)', service: gateway }
     bi: { rule: 'HostRegexp(`^bi(-stg)?\.koovela\.com$`)', service: bi-placeholder }

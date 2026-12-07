@@ -104,16 +104,30 @@ export async function verifyTenants(deps: VerifyDeps): Promise<Drift[]> {
         if (diff.length > 0) add({ tenantId, kind: 'structure', detail: `${d} v${v}: ${diff.join(', ')}`, fixed: false });
       }
 
-      // 3. permissões
-      const privs = await sql<{ grantee: string; table: string; priv: string }>`
-        SELECT GRANTEE AS grantee, TABLE_NAME AS \`table\`, PRIVILEGE_TYPE AS priv FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = ${schema}`.execute(admin);
+      // 3. permissões (`koovela_migrator` com SELECT em `mysql.tables_priv` enxerga todos os roles; fallback para TABLE_PRIVILEGES)
+      let privRows: { grantee: string; table: string; priv: string }[];
+      try {
+        const mtp = await sql<{ user: string; host: string; table: string; privs: string }>`
+          SELECT User AS user, Host AS host, Table_name AS \`table\`, Table_priv AS privs FROM mysql.tables_priv WHERE Db = ${schema}`.execute(admin);
+        privRows = mtp.rows.flatMap((r) =>
+          String(r.privs)
+            .split(',')
+            .map((p) => p.trim().toUpperCase())
+            .filter(Boolean)
+            .map((priv) => ({ grantee: `'${r.user}'@'${r.host}'`, table: r.table, priv })),
+        );
+      } catch {
+        const privs = await sql<{ grantee: string; table: string; priv: string }>`
+          SELECT GRANTEE AS grantee, TABLE_NAME AS \`table\`, PRIVILEGE_TYPE AS priv FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = ${schema}`.execute(admin);
+        privRows = privs.rows;
+      }
       let missing = false;
       for (const table of Object.keys(live)) {
         const owner = ownerOf(table, domains);
         if (!owner) continue;
         const role = `'${roleFor(owner)}'@'%'`;
         const want = appendOnly.has(table) ? PRIVS_APPEND : PRIVS_FULL;
-        const rows = privs.rows.filter((p) => p.table === table);
+        const rows = privRows.filter((p) => p.table === table);
         const have = rows.filter((p) => p.grantee === role).map((p) => p.priv).sort();
         const extra = rows.filter((p) => p.grantee !== role || !want.includes(p.priv));
         for (const e of extra) {

@@ -24,9 +24,9 @@ const getCache = () => redisFreeTimeCache(() => sharedRedis().catch(() => null))
 
 export const domainModule: DomainModule = {
   name: DOMAIN,
-  database: 'koovela_platform',
+  database: null,
   plugin,
-  hasOutbox: true,
+  hasOutbox: false,
   consumers: [
     ...schedulingInvalidationConsumers(sharedSpaces, getCache),
     consumerIndexAppointmentsConsumer(sharedSpaces),
@@ -40,8 +40,8 @@ export const domainModule: DomainModule = {
     {
       name: 'expire-holds',
       everyMs: 30_000,
-      run: async () => {
-        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+      run: async (db) => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
         const spaces = sharedSpaces();
         const cache = getCache();
         let total = 0;
@@ -57,8 +57,8 @@ export const domainModule: DomainModule = {
     {
       name: 'expire-appointment-drafts',
       everyMs: 30_000,
-      run: async () => {
-        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+      run: async (db) => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
         const spaces = sharedSpaces();
         const cache = getCache();
         let total = 0;
@@ -77,8 +77,8 @@ export const domainModule: DomainModule = {
     {
       name: 'pending-records-sweep',
       everyMs: 900_000,
-      run: async () => {
-        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+      run: async (db) => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
         const spaces = sharedSpaces();
         let total = 0;
         for (const tid of tenantIds) {
@@ -93,8 +93,8 @@ export const domainModule: DomainModule = {
     {
       name: 'orphan-cells-check',
       everyMs: 86_400_000,
-      run: async () => {
-        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+      run: async (db) => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
         const spaces = sharedSpaces();
         let repaired = 0;
         for (const tid of tenantIds) {
@@ -112,8 +112,8 @@ export const domainModule: DomainModule = {
     {
       name: 'double-booking-invariant-check',
       everyMs: 300_000,
-      run: async () => {
-        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+      run: async (db) => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
         const spaces = sharedSpaces();
         let count = 0;
         for (const tid of tenantIds) {
