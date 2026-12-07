@@ -76,8 +76,8 @@ describe('espaços globais', () => {
     expect(await registry()).toEqual([
       { name: 'koovela_identity', owner_domain: 'identity', version: 2 },
       { name: 'koovela_platform', owner_domain: 'shared', version: 9 },
-      // tenancy/0004_business_slug_projection (spec 003) + scheduling/0002_person_occupancy_index (spec 008).
-      { name: 'koovela_projections', owner_domain: 'shared', version: 2 },
+      // tenancy/0004_business_slug_projection (spec 003) + scheduling/0002_person_occupancy_index (spec 008) + scheduling/0004_consumer_appointments_index (spec 009).
+      { name: 'koovela_projections', owner_domain: 'shared', version: 3 },
     ]);
     // O gateway só lê a projeção de slug; o dono (tenancy) escreve.
     const slugPriv = await sql<{ g: string; p: string }>`SELECT GRANTEE AS g, PRIVILEGE_TYPE AS p FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = 'koovela_projections' AND TABLE_NAME = 'tenancy_business_slug' ORDER BY g, p`.execute(root);
@@ -88,16 +88,16 @@ describe('espaços globais', () => {
   it('repetir não aplica nada nem muda a versão', async () => {
     const out = await migrateGlobals(access, repo, { domains: DOMAINS });
     expect(out.flatMap((r) => [...r.applied, ...r.adopted])).toEqual([]);
-    expect((await registry()).map((r) => r.version)).toEqual([2, 9, 2]);
+    expect((await registry()).map((r) => r.version)).toEqual([2, 9, 3]);
   });
 
   it('migração global: dono por prefixo, grant por tabela e versão no registro', async () => {
-    const proj = mem({ domain: 'scheduling', space: 'koovela_projections', version: 3, name: 'appointments_index', up: 'CREATE TABLE scheduling_appointments_index (id BINARY(16) PRIMARY KEY)', down: 'DROP TABLE scheduling_appointments_index' });
+    const proj = mem({ domain: 'scheduling', space: 'koovela_projections', version: 6, name: 'extra_index', up: 'CREATE TABLE scheduling_extra_index (id BINARY(16) PRIMARY KEY)', down: 'DROP TABLE scheduling_extra_index' });
     const ident = mem({ domain: 'identity', space: 'koovela_identity', version: 3, name: 'accounts', up: 'CREATE TABLE identity_account (id BINARY(16) PRIMARY KEY)', down: 'DROP TABLE identity_account' });
     const out = await migrateGlobals(access, [...repo, proj, ident], { domains: DOMAINS });
-    expect(out.map((r) => `${r.name}:${r.applied.map((a) => a.name).join(',')}`)).toEqual(['koovela_platform:', 'koovela_identity:0003_accounts', 'koovela_projections:0003_appointments_index']);
-    expect((await registry()).map((r) => r.version)).toEqual([3, 9, 3]);
-    const tablePriv = await sql<{ g: string }>`SELECT GRANTEE AS g FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = 'koovela_projections' AND TABLE_NAME = 'scheduling_appointments_index' AND PRIVILEGE_TYPE = 'UPDATE'`.execute(root);
+    expect(out.map((r) => `${r.name}:${r.applied.map((a) => a.name).join(',')}`)).toEqual(['koovela_platform:', 'koovela_identity:0003_accounts', 'koovela_projections:0006_extra_index']);
+    expect((await registry()).map((r) => r.version)).toEqual([3, 9, 4]);
+    const tablePriv = await sql<{ g: string }>`SELECT GRANTEE AS g FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = 'koovela_projections' AND TABLE_NAME = 'scheduling_extra_index' AND PRIVILEGE_TYPE = 'UPDATE'`.execute(root);
     expect(tablePriv.rows.map((r) => r.g)).toEqual(["'r_scheduling'@'%'"]);
     // koovela_identity: dono único, mas grant por tabela (para respeitar as append-only)
     const identityPriv = await sql<{ g: string }>`SELECT GRANTEE AS g FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = 'koovela_identity' AND TABLE_NAME = 'identity_account' AND PRIVILEGE_TYPE = 'DELETE'`.execute(root);
@@ -106,9 +106,9 @@ describe('espaços globais', () => {
     expect(schemaPriv.rows).toEqual([]);
 
     // mesma reversão dos tenants: down em ordem, e a versão volta
-    expect((await rollbackLast(access, 'koovela_projections', 'scheduling', [...repo, proj]))?.name).toBe('0003_appointments_index');
+    expect((await rollbackLast(access, 'koovela_projections', 'scheduling', [...repo, proj]))?.name).toBe('0006_extra_index');
     await migrateGlobals(access, [...repo, ident], { domains: DOMAINS });
-    expect((await registry()).map((r) => r.version)).toEqual([3, 9, 2]);
+    expect((await registry()).map((r) => r.version)).toEqual([3, 9, 3]);
   });
 
   it('mesmas regras de forma: DDL sem algoritmo online, espaço de dono único e down de contract são recusados', async () => {
