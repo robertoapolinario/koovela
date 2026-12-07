@@ -19,6 +19,7 @@ const OWNER: Readonly<Record<string, string>> = {
   'catalog.openapi.yaml': 'catalog',
   'workforce.openapi.yaml': 'workforce',
   'availability.openapi.yaml': 'scheduling',
+  'appointments.openapi.yaml': 'scheduling',
 };
 
 export function auditedActionsByDomain(matrixYaml: string, contracts: ReadonlyMap<string, string>): Map<string, string[]> {

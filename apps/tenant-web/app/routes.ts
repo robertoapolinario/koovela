@@ -2,7 +2,7 @@ import { index, layout, prefix, route, type RouteConfig } from '@react-router/de
 
 /** painel.koovela.com: menu lateral P01…P26 com seletor de filial; /pro (KD1/KD3/KD4/KD5); onboarding O01–O05 fora do menu. */
 const tenant: [string, string][] = [
-  ['agenda', 'P03'], ['clients', 'P11'], ['loyalty', 'P20'],
+  ['clients', 'P11'], ['loyalty', 'P20'],
   ['idle-slots', 'P08'], ['reviews', 'P24'], ['finance', 'P21'], ['invoices', 'P23'],
 ];
 
@@ -10,6 +10,10 @@ export default [
   layout('routes/tenant-layout.tsx', [
     // P01 · Dashboard, parte da configuração (spec 005, T028; Figma 10:126).
     index('routes/dashboard.tsx', { id: 'P01' }),
+    route('agenda', 'routes/agenda.tsx', { id: 'P03' }),
+    route('agenda/new', 'routes/manual-booking.tsx', { id: 'P05' }),
+    route('agenda/affected', 'routes/agenda-affected.tsx', { id: 'P03-affected' }),
+    route('agenda/pending', 'routes/agenda-pending.tsx', { id: 'P03-pending' }),
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
     // Spec 006: P12 (serviços e grupos), P13 (combos), P14 (pacotes).
     route('catalog', 'routes/catalog.tsx', { id: 'P12' }),
@@ -39,7 +43,7 @@ export default [
   route('confirmar-conta', 'routes/confirmar-conta.tsx', { id: 'staff-signup-confirm' }),
   ...prefix('pro', [
     layout('routes/pro-layout.tsx', [
-      index('routes/screen.tsx', { id: 'KD1' }),
+      index('routes/pro/agenda.tsx', { id: 'KD1' }),
       route('commissions', 'routes/pro/commissions.tsx', { id: 'KD3' }),
       route('time-off', 'routes/pro/time-off.tsx', { id: 'KD4' }),
       route('profile', 'routes/pro/profile.tsx', { id: 'KD5' }),

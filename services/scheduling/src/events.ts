@@ -1,4 +1,5 @@
 import type { Kysely, Transaction } from 'kysely';
+import type { AppointmentEventType } from '@koovela/domain-appointment-state';
 import { record, type AuditCategory, type AuditEntry, type AuditProfile } from '@koovela/platform-audit';
 import { createEnvelope, enqueue, relayOnce, type Publisher } from '@koovela/platform-outbox';
 import type { SchedulingGlobalDb, SchedulingTenantDb } from './db.ts';
@@ -20,7 +21,8 @@ export type SchedulingEventType =
   | 'scheduling.service_never_fits.v1'
   | 'scheduling.double_booking.detected.v1'
   | 'scheduling.availability_summary.changed.v1'
-  | 'scheduling.settings.updated.v1';
+  | 'scheduling.settings.updated.v1'
+  | AppointmentEventType;
 
 export interface SchedulingEventContext {
   readonly tenantId: string;

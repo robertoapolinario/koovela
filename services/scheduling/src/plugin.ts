@@ -5,10 +5,15 @@ import type { Kysely } from 'kysely';
 import { loadKeys } from '@koovela/platform-config';
 import { redisFreeTimeCache, type FreeTimeCache } from './cache/free-time-cache.ts';
 import { defaultPorts, type SchedulingPorts } from './clients/index.ts';
+import { noteCryptoFromConfig, type NoteCrypto } from './crypto.ts';
 import type { SchedulingGlobalDb } from './db.ts';
+import { consumerAppointmentRoutes } from './http/consumer.ts';
+import { problemHandler } from './http/problem.ts';
+import { proAppointmentRoutes } from './http/pro.ts';
 import { schedulingRoutes } from './http/routes.ts';
+import { staffAppointmentRoutes } from './http/staff-appointments.ts';
 import { sharedRedis } from './redis.ts';
-import { releaseFromSnapshot } from './release-flag.ts';
+import { releaseAppointmentsFromSnapshot, releaseFromSnapshot } from './release-flag.ts';
 import { sharedSpaces, type SchedulingSpaces } from './tenant-db.ts';
 
 export interface SchedulingPluginOptions {
@@ -17,9 +22,11 @@ export interface SchedulingPluginOptions {
   readonly ports?: Partial<SchedulingPorts> | undefined;
   readonly redis?: (() => Promise<Redis | null>) | undefined;
   readonly cache?: FreeTimeCache | undefined;
+  readonly crypto?: NoteCrypto | undefined;
   readonly gatewayToken?: string | undefined;
   readonly serviceToken?: string | undefined;
   readonly releaseOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
+  readonly releaseAppointmentsOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   readonly now?: (() => Date) | undefined;
   readonly failAfterStepIndex?: number | undefined;
 }
@@ -33,6 +40,7 @@ const config = (): Cfg =>
     'TENANCY_SERVICE_TOKEN',
     'CATALOG_SERVICE_TOKEN',
     'WORKFORCE_SERVICE_TOKEN',
+    'IDENTITY_SERVICE_TOKEN',
     'SCHEDULING_SERVICE_TOKEN',
   ]) as Cfg);
 
@@ -46,24 +54,67 @@ export const schedulingPlugin = fp(
       tenancyToken: () => config().TENANCY_SERVICE_TOKEN as string | undefined,
       catalogToken: () => config().CATALOG_SERVICE_TOKEN as string | undefined,
       workforceToken: () => config().WORKFORCE_SERVICE_TOKEN as string | undefined,
+      identityToken: () => config().IDENTITY_SERVICE_TOKEN as string | undefined,
     });
     const ports: SchedulingPorts = {
       tenancy: opts.ports?.tenancy ?? basePorts.tenancy,
       catalog: opts.ports?.catalog ?? basePorts.catalog,
       workforce: opts.ports?.workforce ?? basePorts.workforce,
       subjectDuration: opts.ports?.subjectDuration ?? basePorts.subjectDuration,
+      identity: opts.ports?.identity ?? basePorts.identity,
+      policy: opts.ports?.policy,
+      loyalty: opts.ports?.loyalty,
+      campaign: opts.ports?.campaign,
+      giftCard: opts.ports?.giftCard,
     };
+
+    let cachedCrypto = opts.crypto;
+    const getNoteCrypto = (): NoteCrypto => (cachedCrypto ??= noteCryptoFromConfig());
+    const gatewayToken = () => opts.gatewayToken ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined);
+    const releaseAppointmentsOn = opts.releaseAppointmentsOn ?? releaseAppointmentsFromSnapshot();
 
     await app.register(schedulingRoutes, {
       spaces,
       ports,
       getRedis,
       cache,
-      gatewayToken: () => opts.gatewayToken ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined),
+      gatewayToken,
       serviceToken: () => opts.serviceToken ?? (config().SCHEDULING_SERVICE_TOKEN as string | undefined),
       releaseOn: opts.releaseOn ?? releaseFromSnapshot(),
       now: opts.now,
       failAfterStepIndex: opts.failAfterStepIndex,
+    });
+
+    await app.register(async (sub) => {
+      problemHandler(sub);
+      consumerAppointmentRoutes(sub, {
+        spaces,
+        ports,
+        getRedis,
+        getNoteCrypto,
+        cache,
+        gatewayToken,
+        releaseAppointmentsOn,
+        now: opts.now,
+      });
+      staffAppointmentRoutes(sub, {
+        spaces,
+        ports,
+        getRedis,
+        getNoteCrypto,
+        cache,
+        gatewayToken,
+        releaseAppointmentsOn,
+        now: opts.now,
+      });
+      proAppointmentRoutes(sub, {
+        spaces,
+        ports,
+        getNoteCrypto,
+        gatewayToken,
+        releaseAppointmentsOn,
+        now: opts.now,
+      });
     });
   },
   { name: 'koovela-scheduling', fastify: '5.x' },

@@ -1,0 +1,814 @@
+openapi: 3.1.0
+info:
+  title: Koovela Scheduling — agendamentos e ciclo de vida
+  version: 1.0.0
+  description: >
+    Spec 009. x-koovela-action em toda operação; Idempotency-Key em todo comando.
+    Consumidor: tenant vem do slug (criação) ou da projeção global do próprio consumidor (ações).
+    Pré-cadastro sem OTP e lookup por telefone HMAC ficam no contrato `identity.openapi.yaml`.
+servers:
+  - url: https://api.koovela.com
+  - url: http://core.internal:8080
+    description: /v1/internal/scheduling/appointments
+paths:
+  /v1/consumer/businesses/{slug}/appointments:
+    post:
+      operationId: createDraftAppointment
+      tags: [client]
+      x-koovela-action: appointment.create
+      summary: Escolha do horário → RASCUNHO + reserva temporária (10 min)
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAppointment' }
+      responses:
+        '201':
+          description: Rascunho com hold e expires_at
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/appointments:
+    get:
+      operationId: listMyAppointments
+      tags: [client]
+      x-koovela-action: schedule.own.view
+      parameters:
+        - { name: scope, in: query, schema: { type: string, enum: [upcoming, past], default: upcoming } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Projeção global sem PII (todos os estabelecimentos)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyAppointmentsPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/appointments/{appointment_id}:
+    get:
+      operationId: getMyAppointment
+      tags: [client]
+      x-koovela-action: schedule.own.view
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' } ]
+      responses:
+        '200':
+          description: Detalhe com consequências da política (010)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/appointments/{appointment_id}/confirm:
+    post:
+      operationId: confirmMyAppointment
+      tags: [client]
+      x-koovela-action: appointment.create
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note: { type: [string, 'null'], maxLength: 300 }
+                policy_version_ack: { type: [string, 'null'], format: uuid, description: Versão da política exibida no resumo }
+      responses:
+        '200':
+          description: CONFIRMADO, ou PENDENTE_PAGAMENTO com instruções de pagamento (012)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/appointments/{appointment_id}/reschedule:
+    post:
+      operationId: rescheduleMyAppointment
+      tags: [client]
+      x-koovela-action: appointment.cancel
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [start]
+              properties:
+                start: { type: string, format: date-time }
+                professional_id: { type: [string, 'null'], format: uuid }
+      responses:
+        '200':
+          description: Original REAGENDADO + novo CONFIRMADO (atômico), mesmas versões e pagamento
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/appointments/{appointment_id}/cancel:
+    post:
+      operationId: cancelMyAppointment
+      tags: [client]
+      x-koovela-action: appointment.cancel
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: { type: [string, 'null'], maxLength: 200 }
+                consequence_ack: { type: boolean }
+      responses:
+        '200':
+          description: CANCELADO_USUARIO; consequência aplicada pela 010/012
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/appointments/{appointment_id}/ics:
+    get:
+      operationId: getIcs
+      tags: [client]
+      x-koovela-action: schedule.own.view
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' } ]
+      responses:
+        '200':
+          description: text/calendar para adicionar ao calendário
+          content:
+            text/calendar:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/agenda:
+    get:
+      operationId: getAgenda
+      tags: [client]
+      x-koovela-action: schedule.others.view
+      parameters:
+        - { name: branch_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: view, in: query, schema: { type: string, enum: [day, week], default: day } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: professional_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Agendamentos, ocupações, livres, folgas e bloqueios (escopo do papel)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantAgendaResponse' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/agenda/stream:
+    get:
+      operationId: streamAgenda
+      tags: [client]
+      x-koovela-action: schedule.others.view
+      parameters:
+        - { name: branch_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: Last-Event-ID, in: header, schema: { type: string } }
+      responses:
+        '200':
+          description: text/event-stream com mudanças em ≤ 5 s
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/clients/search:
+    get:
+      operationId: searchTenantClients
+      tags: [client]
+      x-koovela-action: appointment.create
+      summary: Busca clientes do tenant por nome (`scheduling_client_link`) ou telefone HMAC (`identity`)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 80 } }
+      responses:
+        '200':
+          description: Clientes do próprio tenant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantClientSearchResponse' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments:
+    post:
+      operationId: createManualAppointment
+      tags: [client]
+      x-koovela-action: appointment.create
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateManualAppointment' }
+      responses:
+        '201':
+          description: CONFIRMADO direto (ou PENDENTE_PAGAMENTO se a política exigir)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments/{appointment_id}:
+    get:
+      operationId: getTenantAppointment
+      tags: [client]
+      x-koovela-action: schedule.others.view
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' } ]
+      responses:
+        '200':
+          description: Detalhe do agendamento (observação cifrada visível só para equipe da filial)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAppointmentDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments/{appointment_id}/history:
+    get:
+      operationId: getAppointmentHistory
+      tags: [client]
+      x-koovela-action: schedule.others.view
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' } ]
+      responses:
+        '200':
+          description: Histórico append-only de transições do agendamento
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentHistoryResponse' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments/{appointment_id}/check-in:
+    post:
+      operationId: checkInAppointment
+      tags: [client]
+      x-koovela-action: scheduling.appointment.attend
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OfflineTimestampInput' }
+      responses:
+        '200':
+          description: Transição para EM_ATENDIMENTO
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments/{appointment_id}/check-out:
+    post:
+      operationId: checkOutAppointment
+      tags: [client]
+      x-koovela-action: scheduling.appointment.attend
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckOutInput' }
+      responses:
+        '200':
+          description: Transição para CONCLUIDO
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments/{appointment_id}/no-show:
+    post:
+      operationId: markAppointmentNoShow
+      tags: [client]
+      x-koovela-action: scheduling.appointment.attend
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Transição para NO_SHOW após tolerância
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments/{appointment_id}/correct-no-show:
+    post:
+      operationId: correctAppointmentNoShow
+      tags: [client]
+      x-koovela-action: scheduling.appointment.attend
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorrectNoShowInput' }
+      responses:
+        '200':
+          description: Correção de NO_SHOW em até 48h com registro
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments/{appointment_id}/reschedule:
+    post:
+      operationId: staffRescheduleAppointment
+      tags: [client]
+      x-koovela-action: appointment.cancel
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffRescheduleInput' }
+      responses:
+        '200':
+          description: Remarcação atômica pela equipe
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments/{appointment_id}/cancel:
+    post:
+      operationId: staffCancelAppointment
+      tags: [client]
+      x-koovela-action: appointment.cancel
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequiredReasonInput' }
+      responses:
+        '200':
+          description: CANCELADO_ESTABELECIMENTO (motivo obrigatório)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments/{appointment_id}/change-professional:
+    post:
+      operationId: changeAppointmentProfessional
+      tags: [client]
+      x-koovela-action: scheduling.appointment.reassign
+      parameters: [ { $ref: '#/components/parameters/AppointmentId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeProfessionalInput' }
+      responses:
+        '200':
+          description: Troca de profissional com aviso ao consumidor
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/appointments/affected:
+    get:
+      operationId: listAffected
+      tags: [client]
+      x-koovela-action: schedule.others.view
+      parameters:
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Afetados por mudança de escala, folga, bloqueio, troca ou horário
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AffectedAppointmentsResponse' }
+  /v1/tenant/appointments/affected/resolve:
+    post:
+      operationId: resolveAffectedAppointments
+      tags: [client]
+      x-koovela-action: scheduling.appointment.reassign
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveAffectedInput' }
+      responses:
+        '200':
+          description: Resolução individual ou em lote de agendamentos afetados
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResolveAffectedResponse' }
+  /v1/tenant/appointments/pending-records:
+    get:
+      operationId: listPendingRecords
+      tags: [client]
+      x-koovela-action: schedule.others.view
+      parameters:
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: CONFIRMADO sem check-in ao fim do dia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PendingRecordsResponse' }
+  /v1/pro/agenda:
+    get:
+      operationId: getMyAgenda
+      tags: [client]
+      x-koovela-action: schedule.own.view
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 7, default: 7 } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Próprios agendamentos (cache offline de 7 dias), com synced_at
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProAgendaResponse' }
+  /v1/internal/scheduling/appointments/in-window:
+    get:
+      operationId: appointmentsInWindow
+      tags: [internal]
+      x-koovela-action: internal.scheduling.appointment.read
+      parameters:
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: professional_id, in: query, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: Contagem e lista de agendamentos futuros na janela (usado por 005 e 007)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentsInWindowResponse' }
+components:
+  parameters:
+    AppointmentId: { name: appointment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 1, maxLength: 128 } }
+  responses:
+    Problem:
+      description: Erro no formato Problem Details (spec 001)
+      content:
+        application/problem+json:
+          schema: { $ref: '../schemas/problem-details.schema.json' }
+  schemas:
+    Money:
+      type: object
+      additionalProperties: false
+      required: [amount_cents, currency]
+      properties:
+        amount_cents: { type: integer, minimum: 0 }
+        currency: { type: string, const: BRL }
+    AppointmentState:
+      type: string
+      enum: [RASCUNHO, PENDENTE_PAGAMENTO, CONFIRMADO, EM_ATENDIMENTO, CONCLUIDO, CANCELADO_USUARIO, CANCELADO_ESTABELECIMENTO, NO_SHOW, REAGENDADO, EXPIRADO]
+    CreateAppointment:
+      type: object
+      additionalProperties: false
+      required: [branch_id, item_kind, item_id, start]
+      properties:
+        branch_id: { type: string, format: uuid }
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        professional_id: { type: [string, 'null'], format: uuid }
+        subject_id: { type: [string, 'null'], format: uuid }
+        start: { type: string, format: date-time }
+        src: { type: string, enum: [link, qr, direct], default: direct }
+        channel: { type: string, enum: [consumer_app, consumer_web], default: consumer_web }
+        campaign_token: { type: [string, 'null'] }
+        origin_ref: { type: [string, 'null'], maxLength: 120 }
+    CreateManualAppointment:
+      type: object
+      additionalProperties: false
+      required: [branch_id, item_kind, item_id, start]
+      properties:
+        branch_id: { type: string, format: uuid }
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        professional_id: { type: [string, 'null'], format: uuid }
+        subject_id: { type: [string, 'null'], format: uuid }
+        start: { type: string, format: date-time }
+        consumer_id: { type: [string, 'null'], format: uuid }
+        new_consumer:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [name, phone]
+          properties:
+            name: { type: string, minLength: 1, maxLength: 80 }
+            phone: { type: string, minLength: 8, maxLength: 24 }
+        note: { type: [string, 'null'], maxLength: 300 }
+        override:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [reason]
+          properties: { reason: { type: string, minLength: 5, maxLength: 500 } }
+        exceed_future_limit: { type: boolean, default: false }
+    OfflineTimestampInput:
+      type: object
+      additionalProperties: false
+      properties:
+        recorded_at: { type: [string, 'null'], format: date-time }
+        recorded_offline: { type: boolean, default: false }
+    CheckOutInput:
+      type: object
+      additionalProperties: false
+      properties:
+        final_amount:
+          oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ]
+        recorded_at: { type: [string, 'null'], format: date-time }
+        recorded_offline: { type: boolean, default: false }
+    ReasonInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: [string, 'null'], maxLength: 300 }
+    RequiredReasonInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 300 }
+    CorrectNoShowInput:
+      type: object
+      additionalProperties: false
+      required: [target_state, reason]
+      properties:
+        target_state: { type: string, enum: [CONFIRMADO, CONCLUIDO] }
+        reason: { type: string, minLength: 3, maxLength: 300 }
+    StaffRescheduleInput:
+      type: object
+      additionalProperties: false
+      required: [start]
+      properties:
+        start: { type: string, format: date-time }
+        professional_id: { type: [string, 'null'], format: uuid }
+        reason: { type: [string, 'null'], maxLength: 300 }
+    ChangeProfessionalInput:
+      type: object
+      additionalProperties: false
+      required: [professional_id]
+      properties:
+        professional_id: { type: string, format: uuid }
+        reason: { type: [string, 'null'], maxLength: 300 }
+    ResolveAffectedInput:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [appointment_id, action]
+            properties:
+              appointment_id: { type: string, format: uuid }
+              action: { type: string, enum: [reschedule, change_professional, cancel, keep] }
+              start: { type: string, format: date-time }
+              professional_id: { type: string, format: uuid }
+              reason: { type: string, maxLength: 300 }
+    ResolveAffectedResponse:
+      type: object
+      required: [resolved, failed]
+      properties:
+        resolved: { type: array, items: { type: string, format: uuid } }
+        failed:
+          type: array
+          items:
+            type: object
+            required: [appointment_id, code]
+            properties:
+              appointment_id: { type: string, format: uuid }
+              code: { type: string }
+    Appointment:
+      type: object
+      required: [appointment_id, branch_id, item_kind, item_id, state, start_at, end_at, timezone, service_name, professional, allowed_actions]
+      properties:
+        appointment_id: { type: string, format: uuid }
+        business_id: { type: string, format: uuid }
+        branch_id: { type: string, format: uuid }
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        state: { $ref: '#/components/schemas/AppointmentState' }
+        business:
+          type: object
+          required: [name, slug]
+          properties:
+            name: { type: string }
+            slug: { type: string }
+        branch:
+          type: object
+          required: [name]
+          properties:
+            name: { type: string }
+            address_full: { type: [string, 'null'], description: Só após confirmação }
+            neighborhood: { type: [string, 'null'] }
+            geo_point:
+              type: [object, 'null']
+              properties:
+                lat: { type: number }
+                lng: { type: number }
+        service_name: { type: string }
+        professional:
+          type: object
+          required: [professional_id, display_name]
+          properties:
+            professional_id: { type: string, format: uuid }
+            display_name: { type: string }
+        start_at: { type: string, format: date-time }
+        end_at: { type: string, format: date-time }
+        timezone: { type: string }
+        hold_expires_at: { type: [string, 'null'], format: date-time }
+        rescheduled_from_id: { type: [string, 'null'], format: uuid }
+        price:
+          oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ]
+          description: Ausente em saúde
+        loyalty_discount: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        gift_card_applied: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        campaign_discount: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        final_amount: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        frozen:
+          type: object
+          properties:
+            service_version_id: { type: [string, 'null'], format: uuid }
+            branch_price_version_id: { type: [string, 'null'], format: uuid }
+            professional_override_version_id: { type: [string, 'null'] }
+            commission_rule_version_id: { type: [string, 'null'], format: uuid }
+            commission_settings_version_id: { type: [string, 'null'], format: uuid }
+            policy_version_id: { type: [string, 'null'], format: uuid }
+            loyalty_rule_version_id: { type: [string, 'null'], format: uuid }
+        establishment_unavailable: { type: boolean }
+        recorded_offline: { type: boolean }
+        offline_conflict: { type: boolean }
+        allowed_actions: { type: array, items: { type: string, enum: [reschedule, cancel, book_again, add_to_calendar] } }
+        policy_consequences:
+          type: object
+          required: [can_reschedule, can_cancel, text]
+          properties:
+            can_reschedule: { type: boolean }
+            can_cancel: { type: boolean }
+            text: { type: string }
+    StaffAppointmentDetail:
+      allOf:
+        - $ref: '#/components/schemas/Appointment'
+        - type: object
+          required: [consumer_id, origin, channel, consumer_chose_professional]
+          properties:
+            consumer_id: { type: string, format: uuid }
+            consumer_display_name: { type: [string, 'null'] }
+            origin: { type: string }
+            channel: { type: string }
+            consumer_chose_professional: { type: boolean }
+            note: { type: [string, 'null'], description: Visível apenas para equipe da filial do agendamento }
+    MyAppointmentItem:
+      type: object
+      required: [appointment_id, tenant_id, item_kind, item_id, business_name, business_slug, branch_name, service_name, professional_id, professional_display_name, start_at, timezone, state, establishment_unavailable, allowed_actions]
+      properties:
+        appointment_id: { type: string, format: uuid }
+        tenant_id: { type: string, format: uuid }
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        business_name: { type: string }
+        business_slug: { type: string }
+        branch_id: { type: string, format: uuid }
+        branch_name: { type: string }
+        service_name: { type: string }
+        professional_id: { type: string, format: uuid }
+        professional_display_name: { type: string }
+        start_at: { type: string, format: date-time }
+        timezone: { type: string }
+        state: { $ref: '#/components/schemas/AppointmentState' }
+        establishment_unavailable: { type: boolean }
+        allowed_actions: { type: array, items: { type: string, enum: [reschedule, cancel, book_again, add_to_calendar] } }
+    MyAppointmentsPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MyAppointmentItem' } }
+        next_cursor: { type: [string, 'null'] }
+    TenantAgendaResponse:
+      type: object
+      required: [branch_id, view, date, timezone, professionals, appointments, free_starts, time_offs]
+      properties:
+        branch_id: { type: string, format: uuid }
+        view: { type: string, enum: [day, week] }
+        date: { type: string, format: date }
+        timezone: { type: string }
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [professional_id, display_name]
+            properties:
+              professional_id: { type: string, format: uuid }
+              display_name: { type: string }
+        appointments: { type: array, items: { $ref: '#/components/schemas/StaffAppointmentDetail' } }
+        free_starts:
+          type: array
+          items:
+            type: object
+            required: [professional_id, start]
+            properties:
+              professional_id: { type: string, format: uuid }
+              start: { type: string, format: date-time }
+        time_offs:
+          type: array
+          items:
+            type: object
+            required: [time_off_id, professional_id, starts_at, ends_at, kind, state]
+            properties:
+              time_off_id: { type: string, format: uuid }
+              professional_id: { type: string, format: uuid }
+              starts_at: { type: string, format: date-time }
+              ends_at: { type: string, format: date-time }
+              kind: { type: string }
+              state: { type: string }
+    ProAgendaResponse:
+      type: object
+      required: [professional_id, synced_at, items]
+      properties:
+        professional_id: { type: string, format: uuid }
+        synced_at: { type: string, format: date-time }
+        items: { type: array, items: { $ref: '#/components/schemas/StaffAppointmentDetail' } }
+    TenantClientSearchResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [consumer_id, display_name, pre_registered]
+            properties:
+              consumer_id: { type: string, format: uuid }
+              display_name: { type: string }
+              pre_registered: { type: boolean }
+    AppointmentHistoryResponse:
+      type: object
+      required: [appointment_id, transitions]
+      properties:
+        appointment_id: { type: string, format: uuid }
+        transitions:
+          type: array
+          items:
+            type: object
+            required: [transition_id, from_state, to_state, actor_type, actor_id, origin, reason, occurred_at]
+            properties:
+              transition_id: { type: string, format: uuid }
+              from_state: { type: [string, 'null'] }
+              to_state: { type: string }
+              actor_type: { type: string }
+              actor_id: { type: string }
+              origin: { type: string }
+              reason: { type: [string, 'null'] }
+              occurred_at: { type: string, format: date-time }
+    AffectedAppointmentsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [appointment_id, cause, detected_at, resolution, start_at, professional_id]
+            properties:
+              appointment_id: { type: string, format: uuid }
+              cause: { type: string }
+              detected_at: { type: string, format: date-time }
+              resolution: { type: [string, 'null'] }
+              start_at: { type: string, format: date-time }
+              professional_id: { type: string, format: uuid }
+    PendingRecordsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [appointment_id, local_date, resolution, start_at, professional_id, service_name]
+            properties:
+              appointment_id: { type: string, format: uuid }
+              local_date: { type: string, format: date }
+              resolution: { type: [string, 'null'] }
+              start_at: { type: string, format: date-time }
+              professional_id: { type: string, format: uuid }
+              service_name: { type: string }
+    AppointmentsInWindowResponse:
+      type: object
+      required: [count, items]
+      properties:
+        count: { type: integer, minimum: 0 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [appointment_id, branch_id, professional_id, start_at, end_at, state]
+            properties:
+              appointment_id: { type: string, format: uuid }
+              branch_id: { type: string, format: uuid }
+              professional_id: { type: string, format: uuid }
+              start_at: { type: string, format: date-time }
+              end_at: { type: string, format: date-time }
+              state: { $ref: '#/components/schemas/AppointmentState' }

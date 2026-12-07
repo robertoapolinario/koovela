@@ -49,3 +49,20 @@ export const invalidationLagMs = meter.createHistogram('scheduling_invalidation_
 export const doubleBookingDetectedTotal = meter.createCounter('scheduling_double_booking_detected_total', {
   description: 'Total de violações detectadas pelo verificador diário/periódico de invariantes (meta: 0)',
 });
+
+export const appointmentCreatedTotal = meter.createCounter('scheduling_appointment_created_total', {
+  description: 'Total de agendamentos criados por origem e canal',
+});
+
+export const appointmentTransitionTotal = meter.createCounter('scheduling_appointment_transition_total', {
+  description: 'Total de transições do ciclo de vida do agendamento por estado de destino',
+});
+
+export const appointmentConfirmDurationMs = meter.createHistogram('scheduling_appointment_confirm_duration_ms', {
+  description: 'Latência do comando de confirmação em ms',
+  unit: 'ms',
+});
+
+export const appointmentOfflineSyncTotal = meter.createCounter('scheduling_appointment_offline_sync_total', {
+  description: 'Total de registros de comparecimento sincronizados offline',
+});

@@ -21,3 +21,11 @@ groups:
         annotations:
           summary: 'violação detectada na invariante de zero reserva dupla (CONST I / T058)'
           runbook: docs/ops/runbooks/alertas/scheduling-double-booking.md
+      - alert: SchedulingConfirmLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(scheduling_appointment_confirm_duration_ms_bucket[5m]))) > 300
+        for: 10m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'latência p95 da confirmação de agendamento acima de 300 ms'
+          runbook: docs/ops/runbooks/alertas/scheduling-confirm-latency.md

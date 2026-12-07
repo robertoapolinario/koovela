@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CORRELATION_HEADER } from '@koovela/platform-otel';
 import { ACTOR_HEADER, BRANCH_SCOPE_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER } from '@koovela/platform-tenancy';
@@ -26,7 +27,7 @@ export interface CoreProxyOptions {
 }
 
 export const CLIENT_IP_HEADER = 'x-koovela-client-ip';
-const FORWARD_REQ = ['content-type', 'accept', 'idempotency-key', 'if-match', 'if-none-match', 'x-koovela-webhook-secret', 'cf-ipcountry'] as const;
+const FORWARD_REQ = ['content-type', 'accept', 'idempotency-key', 'if-match', 'if-none-match', 'last-event-id', 'x-koovela-webhook-secret', 'cf-ipcountry'] as const;
 const FORWARD_RES = ['content-type', 'cache-control', 'etag', 'retry-after', 'location', 'content-disposition', 'x-robots-tag'] as const;
 /** Upload de imagem do painel (spec 005, REQ-NEG-056): o corpo multipart segue cru, até 6 MB. */
 export const MULTIPART_LIMIT = 6 * 1024 * 1024;
@@ -63,10 +64,13 @@ export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
     }
     void reply.status(res.status);
     if (res.status === 204) return reply.send();
-    // Binário (PDF do QR) segue como Buffer; o resto como texto: o cookies-csrf.ts troca os tokens do
-    // corpo por cookies na resposta da web.
     const type = res.headers.get('content-type') ?? '';
-    if (/^(application\/pdf|image\/|application\/octet-stream)/.test(type)) return reply.send(Buffer.from(await res.arrayBuffer()));
+    if (type.startsWith('text/event-stream') && res.body) {
+      return reply.send(Readable.fromWeb(res.body as never));
+    }
+    // Binário (PDF do QR, .ics) segue como Buffer; o resto como texto: o cookies-csrf.ts troca os tokens do
+    // corpo por cookies na resposta da web.
+    if (/^(application\/pdf|image\/|application\/octet-stream|text\/calendar)/.test(type)) return reply.send(Buffer.from(await res.arrayBuffer()));
     return reply.send(await res.text());
   };
   for (const prefix of opts.prefixes ?? DEFAULT_PREFIXES) {

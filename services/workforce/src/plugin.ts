@@ -31,6 +31,7 @@ const config = (): Cfg =>
     'TENANCY_SERVICE_TOKEN',
     'CATALOG_SERVICE_TOKEN',
     'WORKFORCE_SERVICE_TOKEN',
+    'SCHEDULING_SERVICE_TOKEN',
     'CDN_BASE_URL',
     'MEDIA_MAX_BYTES',
     'MEDIA_S3_ENDPOINT',
@@ -46,6 +47,7 @@ export const workforcePlugin = fp(
       identityToken: () => config().IDENTITY_SERVICE_TOKEN as string | undefined,
       tenancyToken: () => config().TENANCY_SERVICE_TOKEN as string | undefined,
       catalogToken: () => config().CATALOG_SERVICE_TOKEN as string | undefined,
+      schedulingToken: () => config().SCHEDULING_SERVICE_TOKEN as string | undefined,
       gatewayToken: () => opts.gatewayToken ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined),
     });
     const ports: WorkforcePorts = {

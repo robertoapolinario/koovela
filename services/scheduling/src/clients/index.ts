@@ -1,18 +1,69 @@
 import { httpCatalogClient, type CatalogPort } from './catalog.ts';
+import { httpIdentityClient, type IdentityPort } from './identity.ts';
 import { httpTenancyClient, type TenancyPort } from './tenancy.ts';
 import { httpWorkforceClient, type WorkforcePort } from './workforce.ts';
 import { defaultSubjectDurationPort, type SubjectDurationPort } from '../availability/subject-duration.ts';
 
 export type { CatalogPort, ComboPlanStep, ResolvedComboPlan, ResolvedServiceVersion } from './catalog.ts';
+export type { IdentityPort } from './identity.ts';
 export type { BranchSummaryView, BusinessSummaryView, OpeningHoursView, TenancyPort, TenantStatusView } from './tenancy.ts';
-export type { EligibleProfessionalDto, TimeOffConflictDto, WorkIntervalDto, WorkIntervalsResponse, WorkforcePort } from './workforce.ts';
+export type { CommissionQuoteSnapshotDto, EligibleProfessionalDto, TimeOffConflictDto, WorkIntervalDto, WorkIntervalsResponse, WorkforcePort } from './workforce.ts';
 export type { SubjectDurationPort, SubjectDurationResolution } from '../availability/subject-duration.ts';
+
+export interface PolicyPort {
+  getActivePolicyVersion?(input: {
+    readonly tenantId: string;
+    readonly businessId: string;
+    readonly branchId: string;
+    readonly itemKind: 'service' | 'combo';
+    readonly itemId: string;
+    readonly at: Date;
+  }): Promise<{
+    readonly policy_version_id: string;
+    readonly requires_payment: boolean;
+    readonly deposit_cents?: bigint | null | undefined;
+    readonly summary_text?: string | undefined;
+    readonly free_cancel_until_hours?: number | null | undefined;
+    readonly no_show_tolerance_min?: number | undefined;
+  } | null>;
+}
+
+export interface LoyaltyPort {
+  getActiveRuleVersion?(input: {
+    readonly tenantId: string;
+    readonly businessId: string;
+    readonly at: Date;
+  }): Promise<{ readonly loyalty_rule_version_id: string } | null>;
+}
+
+export interface CampaignOfferPort {
+  redeemOffer?(input: {
+    readonly tenantId: string;
+    readonly appointmentId: string;
+    readonly offerId: string;
+    readonly consumerId: string;
+  }): Promise<{ readonly applied: boolean; readonly discount_cents: bigint }>;
+}
+
+export interface GiftCardPort {
+  applyBalance?(input: {
+    readonly tenantId: string;
+    readonly appointmentId: string;
+    readonly code: string;
+    readonly amountCents: bigint;
+  }): Promise<{ readonly applied_cents: bigint }>;
+}
 
 export interface SchedulingPorts {
   readonly tenancy: TenancyPort;
   readonly catalog: CatalogPort;
   readonly workforce: WorkforcePort;
   readonly subjectDuration: SubjectDurationPort;
+  readonly identity?: IdentityPort | undefined;
+  readonly policy?: PolicyPort | undefined;
+  readonly loyalty?: LoyaltyPort | undefined;
+  readonly campaign?: CampaignOfferPort | undefined;
+  readonly giftCard?: GiftCardPort | undefined;
 }
 
 export function defaultPorts(opts: {
@@ -20,6 +71,7 @@ export function defaultPorts(opts: {
   readonly tenancyToken?: () => string | undefined;
   readonly catalogToken?: () => string | undefined;
   readonly workforceToken?: () => string | undefined;
+  readonly identityToken?: () => string | undefined;
 }): SchedulingPorts {
   const baseUrl = opts.coreBaseUrl ?? 'http://127.0.0.1:8080';
   return {
@@ -27,5 +79,6 @@ export function defaultPorts(opts: {
     catalog: httpCatalogClient({ baseUrl, token: opts.catalogToken ?? (() => undefined) }),
     workforce: httpWorkforceClient({ baseUrl, token: opts.workforceToken ?? (() => undefined) }),
     subjectDuration: defaultSubjectDurationPort(),
+    identity: httpIdentityClient({ baseUrl, token: opts.identityToken ?? (() => undefined) }),
   };
 }

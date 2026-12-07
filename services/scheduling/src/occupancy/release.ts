@@ -1,6 +1,6 @@
 import { datesBetweenUtc } from '@koovela/domain-time-grid';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import { notFound } from '../context.ts';
 import { deletePersonOccupancyIndex } from '../cross-tenant/index.ts';
@@ -20,6 +20,7 @@ export interface ReleaseResult {
 export async function releaseOccupancy(
   deps: {
     readonly tenant: Kysely<SchedulingTenantDb>;
+    readonly trx?: Transaction<SchedulingTenantDb> | undefined;
     readonly projections?: Kysely<SchedulingProjectionsDb> | undefined;
     readonly cache?: FreeTimeCache | undefined;
     readonly now?: (() => Date) | undefined;
@@ -36,7 +37,7 @@ export async function releaseOccupancy(
   const now = deps.now?.() ?? new Date();
   const rootBin = uuidToBin(input.occupancyId);
 
-  const txResult = await deps.tenant.transaction().execute(async (trx) => {
+  const run = async (trx: Transaction<SchedulingTenantDb>) => {
     const root = await trx
       .selectFrom('scheduling_occupancy')
       .selectAll()
@@ -126,7 +127,8 @@ export async function releaseOccupancy(
       releasedIds: allIds,
       rows: allRows,
     };
-  });
+  };
+  const txResult = deps.trx ? await run(deps.trx) : await deps.tenant.transaction().execute(run);
 
   if (!txResult.alreadyReleased) {
     if (deps.projections) {

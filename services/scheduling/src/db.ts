@@ -1,4 +1,5 @@
 import type { Generated } from 'kysely';
+import type { AppointmentState, TransitionActor } from '@koovela/domain-appointment-state';
 
 export type OccupancyKind = 'hold' | 'definitive' | 'external_block';
 export type OccupancyItemKind = 'service' | 'combo';
@@ -20,6 +21,23 @@ export type OccupancyOrigin =
 export type OccupancyGranularity = 'cells' | 'day_period';
 export type AnyProfessionalRule = 'least_busy_day';
 
+export type AppointmentOrigin =
+  | 'link'
+  | 'qr'
+  | 'direct'
+  | 'manual'
+  | 'series'
+  | 'waitlist'
+  | 'idle_offer'
+  | 'discovery'
+  | 'campaign'
+  | 'favorite'
+  | 'lesson';
+export type AppointmentChannel = 'consumer_app' | 'consumer_web' | 'staff_panel' | 'pro_app';
+export type AffectedCause = 'schedule' | 'time_off' | 'block' | 'swap' | 'branch_hours';
+export type AffectedResolution = 'rescheduled' | 'professional_changed' | 'cancelled' | 'kept';
+export type PendingResolution = 'checked_in_late' | 'no_show' | 'cancelled';
+
 export interface SchedulingGlobalDb {
   scheduling_outbox: {
     event_id: Buffer;
@@ -40,6 +58,27 @@ export interface SchedulingProjectionsDb {
     protected_start: Date;
     protected_end: Date;
     created_at: Generated<Date>;
+  };
+  scheduling_consumer_appointments_index: {
+    consumer_id: Buffer;
+    tenant_id: Buffer;
+    appointment_id: Buffer;
+    item_kind: OccupancyItemKind;
+    item_id: Buffer;
+    business_name: string;
+    business_slug: string;
+    branch_id: Buffer;
+    branch_name: string;
+    service_name: string;
+    professional_id: Buffer;
+    professional_display_name: string;
+    start_at: Date;
+    end_at: Date;
+    timezone: string;
+    state: AppointmentState;
+    establishment_unavailable: Generated<boolean | number>;
+    allowed_actions: unknown;
+    updated_at: Generated<Date>;
   };
 }
 
@@ -104,6 +143,97 @@ export interface SchedulingTenantDb {
     consumer_id: Buffer;
     active_holds: number;
     updated_at: Generated<Date>;
+  };
+  scheduling_appointment: {
+    appointment_id: Buffer;
+    business_id: Buffer;
+    branch_id: Buffer;
+    consumer_id: Buffer;
+    subject_id: Buffer | null;
+    professional_id: Buffer;
+    item_kind: OccupancyItemKind;
+    item_id: Buffer;
+    start_at: Date;
+    end_at: Date;
+    timezone: string;
+    state: AppointmentState;
+    origin_ref: string | null;
+    origin: AppointmentOrigin;
+    channel: AppointmentChannel;
+    consumer_chose_professional: boolean | number;
+    note: string | null;
+    occupancy_id: Buffer | null;
+    rescheduled_from_id: Buffer | null;
+    price_snapshot_cents: bigint | string;
+    currency: string;
+    gift_card_applied_cents: Generated<bigint | string>;
+    gift_card_id: Buffer | null;
+    campaign_discount_cents: Generated<bigint | string>;
+    campaign_id: Buffer | null;
+    loyalty_discount_cents: Generated<bigint | string>;
+    loyalty_redemption_id: Buffer | null;
+    final_amount_cents: bigint | string | null;
+    frozen: unknown;
+    checked_in_at: Date | null;
+    checked_out_at: Date | null;
+    recorded_offline: Generated<boolean | number>;
+    created_by: Buffer;
+    created_at: Generated<Date>;
+    updated_at: Generated<Date>;
+  };
+  scheduling_appointment_step: {
+    appointment_id: Buffer;
+    step_index: number;
+    service_id: Buffer;
+    service_version_id: Buffer;
+    start_at: Date;
+    end_at: Date;
+    occupancy_id: Buffer;
+    checked_in_at: Date | null;
+    checked_out_at: Date | null;
+  };
+  scheduling_appointment_transition: {
+    transition_id: Buffer;
+    appointment_id: Buffer;
+    from_state: AppointmentState | null;
+    to_state: AppointmentState;
+    actor_type: TransitionActor;
+    actor_id: Buffer;
+    origin: string;
+    reason: string | null;
+    occurred_at: Date;
+    correlation_id: Buffer;
+  };
+  scheduling_consumer_future_counter: {
+    business_id: Buffer;
+    consumer_id: Buffer;
+    future_count: number;
+    updated_at: Generated<Date>;
+  };
+  scheduling_client_link: {
+    consumer_id: Buffer;
+    first_appointment_at: Date;
+    display_name_cache: string;
+    pre_registered: boolean | number;
+    updated_at: Generated<Date>;
+  };
+  scheduling_pending_record: {
+    appointment_id: Buffer;
+    local_date: string | Date;
+    resolution: PendingResolution | null;
+    resolved_by: Buffer | null;
+    resolved_at: Date | null;
+  };
+  scheduling_affected_appointment: {
+    appointment_id: Buffer;
+    cause: AffectedCause;
+    detected_at: Date;
+    resolution: AffectedResolution | null;
+    resolved_at: Date | null;
+  };
+  scheduling_appointment_concluded_lock: {
+    appointment_id: Buffer;
+    concluded_at: Date;
   };
   scheduling_outbox: {
     event_id: string;

@@ -1,9 +1,9 @@
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { getPublicCatalogItem, type PublicCatalogItemDetail } from '@koovela/sdk/catalog';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 /**
@@ -87,6 +87,20 @@ export default function ServiceDetailScreen() {
             </Text>
           ))}
         </View>
+
+        {item.kind === 'service' || item.kind === 'combo' ? (
+          <Pressable
+            style={s.bookBtn}
+            onPress={() =>
+              router.push(
+                `/${slug}/book?branch_id=${encodeURIComponent(item.branches[0]?.branch_id ?? '')}&item_kind=${item.kind}&item_id=${item.id}`,
+              )
+            }
+            testID="c05-book-btn"
+          >
+            <Text style={s.bookBtnText}>{t('appointments.choose_slot')}</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -99,4 +113,6 @@ const s = StyleSheet.create({
   rowText: { fontSize: 16, color: c.text.primary },
   small: { fontSize: 14, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 18, padding: 16, gap: 6 },
+  bookBtn: { backgroundColor: c.brand.terracota.DEFAULT, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
+  bookBtnText: { color: c.surface.card, fontSize: 16, fontWeight: '600' },
 });

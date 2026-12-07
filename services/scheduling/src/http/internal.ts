@@ -241,4 +241,46 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
     );
     return reply.status(out.status).send(out.body);
   });
+
+  app.get('/v1/internal/scheduling/appointments/in-window', async (req) => {
+    const tenantId = requireServiceTenant(req);
+    const q = parseWith(
+      z.object({
+        branch_id: uuid.optional(),
+        professional_id: uuid.optional(),
+        from: z.iso.datetime({ offset: true }),
+        to: z.iso.datetime({ offset: true }),
+      }),
+      req.query,
+      '/query',
+    );
+    const from = new Date(q.from);
+    const to = new Date(q.to);
+    if (to.getTime() <= from.getTime()) throw new AppError('platform.validation_failed', 422);
+
+    const { binToUuid, uuidToBin } = await import('@koovela/platform-tenancy');
+    let query = opts.spaces
+      .tenant(tenantId)
+      .selectFrom('scheduling_appointment')
+      .select(['appointment_id', 'branch_id', 'professional_id', 'start_at', 'end_at', 'state'])
+      .where('state', 'in', ['CONFIRMADO', 'EM_ATENDIMENTO'])
+      .where('start_at', '<', to)
+      .where('end_at', '>', from);
+
+    if (q.branch_id) query = query.where('branch_id', '=', uuidToBin(q.branch_id));
+    if (q.professional_id) query = query.where('professional_id', '=', uuidToBin(q.professional_id));
+
+    const rows = await query.orderBy('start_at', 'asc').execute();
+    return {
+      count: rows.length,
+      items: rows.map((r) => ({
+        appointment_id: binToUuid(r.appointment_id),
+        branch_id: binToUuid(r.branch_id),
+        professional_id: binToUuid(r.professional_id),
+        start_at: new Date(r.start_at).toISOString(),
+        end_at: new Date(r.end_at).toISOString(),
+        state: r.state,
+      })),
+    };
+  });
 }

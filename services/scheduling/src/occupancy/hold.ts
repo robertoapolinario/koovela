@@ -1,5 +1,5 @@
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
-import type { Kysely, Selectable } from 'kysely';
+import type { Kysely, Selectable, Transaction } from 'kysely';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import { syncAndDetectCrossTenantConflict } from '../cross-tenant/detect.ts';
@@ -52,14 +52,14 @@ function rowToView(r: OccupancyRow, steps?: readonly OccupancyRow[]): OccupancyV
  * Estende uma reserva temporária uma única vez até o teto de 30 minutos a partir da criação (T031; REQ-AGD-031).
  */
 export async function extendHold(
-  deps: { readonly tenant: Kysely<SchedulingTenantDb>; readonly now?: (() => Date) | undefined },
+  deps: { readonly tenant: Kysely<SchedulingTenantDb>; readonly trx?: Transaction<SchedulingTenantDb> | undefined; readonly now?: (() => Date) | undefined },
   input: { readonly tenantId: string; readonly occupancyId: string; readonly correlationId: string },
 ): Promise<OccupancyView> {
   if (!/^[0-9a-f-]{36}$/i.test(input.occupancyId)) throw notFound();
   const now = deps.now?.() ?? new Date();
   const occBin = uuidToBin(input.occupancyId);
 
-  return deps.tenant.transaction().execute(async (trx) => {
+  const run = async (trx: Transaction<SchedulingTenantDb>) => {
     const row = await trx
       .selectFrom('scheduling_occupancy')
       .selectAll()
@@ -114,7 +114,8 @@ export async function extendHold(
       .orderBy('step_index')
       .execute();
     return rowToView(updated, children);
-  });
+  };
+  return deps.trx ? run(deps.trx) : deps.tenant.transaction().execute(run);
 }
 
 /**
@@ -125,6 +126,7 @@ export async function extendHold(
 export async function confirmOccupancy(
   deps: {
     readonly tenant: Kysely<SchedulingTenantDb>;
+    readonly trx?: Transaction<SchedulingTenantDb> | undefined;
     readonly projections?: Kysely<SchedulingProjectionsDb> | undefined;
     readonly ports: SchedulingPorts;
     readonly cache?: FreeTimeCache | undefined;
@@ -140,8 +142,9 @@ export async function confirmOccupancy(
   if (!/^[0-9a-f-]{36}$/i.test(input.occupancyId)) throw notFound();
   const now = deps.now?.() ?? new Date();
   const occBin = uuidToBin(input.occupancyId);
+  const db = deps.trx ?? deps.tenant;
 
-  const initial = await deps.tenant
+  const initial = await db
     .selectFrom('scheduling_occupancy')
     .selectAll()
     .where('occupancy_id', '=', occBin)
@@ -155,7 +158,7 @@ export async function confirmOccupancy(
     initial.appointment_id &&
     binToUuid(initial.appointment_id) === input.appointmentId
   ) {
-    const children = await deps.tenant
+    const children = await db
       .selectFrom('scheduling_occupancy')
       .selectAll()
       .where('parent_occupancy_id', '=', occBin)
@@ -172,13 +175,13 @@ export async function confirmOccupancy(
     // Se ainda não foi liberada pelo job reaper, libera agora antes de decidir 409 vs 410
     if (initial.released_at === null && initial.kind === 'hold') {
       await releaseOccupancy(
-        { tenant: deps.tenant, projections: deps.projections, cache: deps.cache, now: deps.now },
+        { tenant: deps.tenant, trx: deps.trx, projections: deps.projections, cache: deps.cache, now: deps.now },
         { tenantId: input.tenantId, occupancyId: input.occupancyId, reason: 'expired', eventType: 'scheduling.hold.expired.v1', correlationId: input.correlationId },
       );
     }
 
     // Verifica se outra ocupação já tomou as células enquanto isso (edge case T030)
-    const colliding = await deps.tenant
+    const colliding = await db
       .selectFrom('scheduling_occupancy')
       .select('occupancy_id')
       .where('professional_id', '=', initial.professional_id)
@@ -206,7 +209,7 @@ export async function confirmOccupancy(
     throw new SlotTakenError('scheduling.hold_expired', 410, []);
   }
 
-  const confirmed = await deps.tenant.transaction().execute(async (trx) => {
+  const doConfirm = async (trx: Transaction<SchedulingTenantDb>) => {
     const row = await trx
       .selectFrom('scheduling_occupancy')
       .selectAll()
@@ -267,7 +270,9 @@ export async function confirmOccupancy(
     );
 
     return { updated, children };
-  });
+  };
+
+  const confirmed = deps.trx ? await doConfirm(deps.trx) : await deps.tenant.transaction().execute(doConfirm);
 
   if (!confirmed) {
     throw new SlotTakenError('scheduling.hold_expired', 410, []);

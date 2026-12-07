@@ -20,7 +20,9 @@
     "./workforce": "./src/generated/workforce/client.ts",
     "./zod/workforce": "./src/generated/workforce/zod.ts",
     "./scheduling": "./src/generated/scheduling/client.ts",
-    "./zod/scheduling": "./src/generated/scheduling/zod.ts"
+    "./zod/scheduling": "./src/generated/scheduling/zod.ts",
+    "./appointments": "./src/generated/appointments/client.ts",
+    "./zod/appointments": "./src/generated/appointments/zod.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

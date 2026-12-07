@@ -1,5 +1,160 @@
-import { TabScreen } from '@koovela/ui-native';
+import { tokens } from '@koovela/design-tokens';
+import { t } from '@koovela/i18n';
+import {
+  checkInAppointment,
+  checkOutAppointment,
+  getMyAgenda,
+  markAppointmentNoShow,
+  type StaffAppointmentDetail,
+} from '@koovela/sdk/appointments';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { flushOfflineQueue, getOfflineAgendaStorage } from '../../src/offline/agenda-store.ts';
 
-export default function Screen() {
-  return <TabScreen shell="pro-mobile" code="K01" />;
+const c = tokens.color;
+const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
+
+/**
+ * K01 (Agenda 7 dias com cache local) + K02 (detalhe e ações de atendimento com fila offline idempotente) (Spec 009).
+ */
+export default function ProAgendaScreen() {
+  const [items, setItems] = useState<StaffAppointmentDetail[]>([]);
+  const [selected, setSelected] = useState<StaffAppointmentDetail | null>(null);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [syncedAt, setSyncedAt] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const storage = await getOfflineAgendaStorage();
+    const syncResult = await flushOfflineQueue(storage).catch(() => ({ synced: 0, conflicts: 0 }));
+    void syncResult;
+    try {
+      const r = await getMyAgenda({ days: 7 });
+      if (r.status === 200 && Array.isArray(r.data?.items)) {
+        setItems(r.data.items);
+        setSyncedAt(r.data.synced_at);
+        setOfflineMode(false);
+        await storage.saveCachedAgenda(r.data.professional_id, r.data.synced_at, r.data.items);
+      }
+    } catch {
+      setOfflineMode(true);
+      const cached = await storage.loadCachedAgenda('self');
+      if (cached) {
+        setItems(cached.items);
+        setSyncedAt(cached.synced_at);
+      }
+    }
+    const q = await storage.listQueuedCommands();
+    setPendingCount(q.length);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function runAttendance(apptId: string, action: 'check_in' | 'check_out' | 'no_show') {
+    const key = `pro-${action}-${apptId}-${Date.now()}`;
+    const recordedAt = new Date().toISOString();
+    const storage = await getOfflineAgendaStorage();
+    try {
+      const res =
+        action === 'check_in'
+          ? await checkInAppointment(apptId, { recorded_at: recordedAt, recorded_offline: false }, { headers: { 'Idempotency-Key': key } })
+          : action === 'check_out'
+            ? await checkOutAppointment(apptId, { recorded_at: recordedAt, recorded_offline: false }, { headers: { 'Idempotency-Key': key } })
+            : await markAppointmentNoShow(apptId, {}, { headers: { 'Idempotency-Key': key } });
+      if (res.status === 200) {
+        setSelected(res.data as unknown as StaffAppointmentDetail);
+        await load();
+        return;
+      }
+    } catch {
+      await storage.enqueueCommand({
+        idempotency_key: key,
+        appointment_id: apptId,
+        action,
+        recorded_at: recordedAt,
+        created_at: recordedAt,
+      });
+      setOfflineMode(true);
+      setPendingCount((n) => n + 1);
+    }
+  }
+
+  return (
+    <SafeAreaView style={s.page} testID={selected ? 'screen-K02' : 'screen-K01'}>
+      <ScrollView contentContainerStyle={s.content}>
+        <Text accessibilityRole="header" style={s.title}>
+          {t('appointments.my_pro_agenda')}
+        </Text>
+        {offlineMode ? (
+          <Text style={s.offline} testID="k01-offline-banner">
+            {t('appointments.offline_banner', { count: pendingCount })}
+          </Text>
+        ) : pendingCount > 0 ? (
+          <Text style={s.muted} testID="k01-pending-queue">
+            {t('appointments.pending_queue', { count: pendingCount })}
+          </Text>
+        ) : null}
+        {syncedAt ? <Text style={s.muted}>{t('appointments.synced_at', { time: fmtDate(syncedAt) })}</Text> : null}
+
+        {selected ? (
+          <View style={s.card} testID="k02-card">
+            <Text style={s.cardTitle}>{selected.service_name}</Text>
+            <Text style={s.muted}>
+              {selected.consumer_display_name ?? t('appointments.client_fallback')} · {selected.state}
+            </Text>
+            {selected.note ? <Text style={s.rowText}>{t('appointments.note_short', { note: selected.note })}</Text> : null}
+            <View style={s.actions}>
+              {selected.state === 'CONFIRMADO' ? (
+                <>
+                  <Pressable style={s.primaryBtn} onPress={() => void runAttendance(selected.appointment_id, 'check_in')} testID="k02-checkin">
+                    <Text style={s.primaryText}>{t('appointments.check_in')}</Text>
+                  </Pressable>
+                  <Pressable style={s.secBtn} onPress={() => void runAttendance(selected.appointment_id, 'no_show')} testID="k02-noshow">
+                    <Text style={s.rowText}>{t('appointments.no_show')}</Text>
+                  </Pressable>
+                </>
+              ) : null}
+              {selected.state === 'EM_ATENDIMENTO' ? (
+                <Pressable style={s.primaryBtn} onPress={() => void runAttendance(selected.appointment_id, 'check_out')} testID="k02-checkout">
+                  <Text style={s.primaryText}>{t('appointments.finish_attendance')}</Text>
+                </Pressable>
+              ) : null}
+              <Pressable style={s.secBtn} onPress={() => setSelected(null)}>
+                <Text style={s.rowText}>{t('appointments.back')}</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : items.length === 0 ? (
+          <Text style={s.muted}>{t('appointments.empty_pro_agenda_short')}</Text>
+        ) : (
+          items.map((it) => (
+            <Pressable key={it.appointment_id} style={s.card} onPress={() => setSelected(it)} testID="k01-item">
+              <Text style={s.cardTitle}>{it.service_name}</Text>
+              <Text style={s.muted}>
+                {fmtDate(it.start_at)} · {it.consumer_display_name ?? t('appointments.client_fallback')} · {it.state}
+              </Text>
+            </Pressable>
+          ))
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
 }
+
+const s = StyleSheet.create({
+  page: { flex: 1, backgroundColor: c.surface.page },
+  content: { padding: 20, gap: 12 },
+  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
+  card: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, gap: 6 },
+  cardTitle: { fontSize: 16, fontWeight: '600', color: c.text.primary },
+  rowText: { fontSize: 14, color: c.text.primary },
+  muted: { fontSize: 13, color: c.text.secondary },
+  offline: { fontSize: 13, fontWeight: '600', color: c.feedback.warning.DEFAULT, backgroundColor: c.feedback.warning.bg, padding: 8, borderRadius: 6 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  primaryBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, backgroundColor: c.brand.terracota.DEFAULT },
+  primaryText: { color: c.surface.card, fontWeight: '600' },
+  secBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: c.border.default },
+});

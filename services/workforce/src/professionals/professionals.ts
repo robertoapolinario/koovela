@@ -7,6 +7,21 @@ import { auditAction, forbidden, isManager, isOwner, notFound, publishEvent, rea
 import type { EngagementKind, RecipientState, WorkforceTenantDb } from '../db.ts';
 import { centsOf, moneyToJson, type JsonMoney } from '../money.ts';
 import type { WorkforcePorts } from '../ports.ts';
+import { uuidV5 } from '../uuid-v5.ts';
+
+export function overrideVersionId(input: {
+  readonly professionalId: string;
+  readonly itemKind: 'service' | 'combo';
+  readonly itemId: string;
+  readonly durationMin: number | null;
+  readonly priceCents: bigint | string | null;
+  readonly validFrom: Date | string;
+}): string | null {
+  if (input.durationMin === null && input.priceCents === null) return null;
+  return uuidV5(
+    `override:${input.professionalId}:${input.itemKind}:${input.itemId}:${new Date(input.validFrom).toISOString()}:${input.durationMin ?? ''}:${input.priceCents ?? ''}`,
+  );
+}
 
 /**
  * Cadastro de colaboradores, vínculos de trabalho, serviços habilitados e encerramento (US1, US8;
@@ -28,6 +43,7 @@ export interface ProfessionalServiceItemView {
   readonly duration_min: number | null;
   readonly price: JsonMoney | null;
   readonly valid_from: string;
+  readonly override_version_id: string | null;
 }
 
 export interface ProfessionalView {
@@ -102,14 +118,25 @@ export async function loadProfessional(tenant: Kysely<WorkforceTenantDb>, c: Cal
     council: row.council,
     registration_number: row.registration_number,
     registration_uf: row.registration_uf,
-    services: svcs.map((s) => ({
-      item_kind: s.item_kind,
-      item_id: binToUuid(s.item_id),
-      enabled: true,
-      duration_min: s.duration_min,
-      price: s.price_cents !== null ? moneyToJson(money(centsOf(s.price_cents), 'BRL')) : null,
-      valid_from: new Date(s.valid_from).toISOString(),
-    })),
+    services: svcs.map((s) => {
+      const itemId = binToUuid(s.item_id);
+      return {
+        item_kind: s.item_kind,
+        item_id: itemId,
+        enabled: true,
+        duration_min: s.duration_min,
+        price: s.price_cents !== null ? moneyToJson(money(centsOf(s.price_cents), 'BRL')) : null,
+        valid_from: new Date(s.valid_from).toISOString(),
+        override_version_id: overrideVersionId({
+          professionalId,
+          itemKind: s.item_kind,
+          itemId,
+          durationMin: s.duration_min,
+          priceCents: s.price_cents,
+          validFrom: s.valid_from,
+        }),
+      };
+    }),
   };
 }
 
@@ -156,14 +183,25 @@ export async function listProfessionals(
       council: r.council,
       registration_number: r.registration_number,
       registration_uf: r.registration_uf,
-      services: svcs.map((s) => ({
-        item_kind: s.item_kind,
-        item_id: binToUuid(s.item_id),
-        enabled: true,
-        duration_min: s.duration_min,
-        price: s.price_cents !== null ? moneyToJson(money(centsOf(s.price_cents), 'BRL')) : null,
-        valid_from: new Date(s.valid_from).toISOString(),
-      })),
+      services: svcs.map((s) => {
+        const itemId = binToUuid(s.item_id);
+        return {
+          item_kind: s.item_kind,
+          item_id: itemId,
+          enabled: true,
+          duration_min: s.duration_min,
+          price: s.price_cents !== null ? moneyToJson(money(centsOf(s.price_cents), 'BRL')) : null,
+          valid_from: new Date(s.valid_from).toISOString(),
+          override_version_id: overrideVersionId({
+            professionalId: pid,
+            itemKind: s.item_kind,
+            itemId,
+            durationMin: s.duration_min,
+            priceCents: s.price_cents,
+            validFrom: s.valid_from,
+          }),
+        };
+      }),
     });
   }
   return out;
@@ -521,10 +559,12 @@ export interface EligibleProfessionalView {
   readonly person_id: string | null;
   readonly display_name: string;
   readonly duration_min: number | null;
+  readonly price: JsonMoney | null;
   readonly valid_from: string;
+  readonly override_version_id: string | null;
 }
 
-/** Lista profissionais ativos habilitados para o serviço/combo na filial (endpoint interno 008). */
+/** Lista profissionais ativos habilitados para o serviço/combo na filial (endpoint interno 008/009). */
 export async function listEligibleProfessionals(
   tenant: Kysely<WorkforceTenantDb>,
   branchId: string,
@@ -536,7 +576,7 @@ export async function listEligibleProfessionals(
     .selectFrom('workforce_professional as p')
     .innerJoin('workforce_professional_branch as pb', 'pb.professional_id', 'p.professional_id')
     .innerJoin('workforce_professional_service as ps', 'ps.professional_id', 'p.professional_id')
-    .select(['p.professional_id', 'p.person_id', 'p.display_name', 'ps.duration_min', 'ps.valid_from'])
+    .select(['p.professional_id', 'p.person_id', 'p.display_name', 'ps.duration_min', 'ps.price_cents', 'ps.valid_from'])
     .where('p.state', '=', 'active')
     .where('pb.branch_id', '=', uuidToBin(branchId))
     .where('ps.item_kind', '=', itemKind)
@@ -544,11 +584,23 @@ export async function listEligibleProfessionals(
     .orderBy('p.professional_id')
     .execute();
 
-  return rows.map((r) => ({
-    professional_id: binToUuid(r.professional_id),
-    person_id: r.person_id ? binToUuid(r.person_id) : null,
-    display_name: r.display_name,
-    duration_min: r.duration_min,
-    valid_from: new Date(r.valid_from).toISOString(),
-  }));
+  return rows.map((r) => {
+    const proId = binToUuid(r.professional_id);
+    return {
+      professional_id: proId,
+      person_id: r.person_id ? binToUuid(r.person_id) : null,
+      display_name: r.display_name,
+      duration_min: r.duration_min,
+      price: r.price_cents !== null ? moneyToJson(money(centsOf(r.price_cents), 'BRL')) : null,
+      valid_from: new Date(r.valid_from).toISOString(),
+      override_version_id: overrideVersionId({
+        professionalId: proId,
+        itemKind,
+        itemId,
+        durationMin: r.duration_min,
+        priceCents: r.price_cents,
+        validFrom: r.valid_from,
+      }),
+    };
+  });
 }

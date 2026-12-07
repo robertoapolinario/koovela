@@ -13,12 +13,14 @@ export default [
   route('perfil/etapa-2', 'routes/etapa-2.tsx', { id: 'W12' }),
   route('confirmar-email', 'routes/confirmar-email.tsx', { id: 'W12-confirm' }),
   layout('routes/app-layout.tsx', [
-    route('appointments', 'routes/app-screen.tsx', { id: 'W06' }),
+    route('appointments', 'routes/appointments.tsx', { id: 'W06' }),
+    route('appointments/:appointment_id', 'routes/appointment-detail.tsx', { id: 'W11' }),
     route('series', 'routes/app-screen.tsx', { id: 'W16' }),
     route('loyalty', 'routes/app-screen.tsx', { id: 'W17' }),
     // W20 (spec 003, T082): perfil, aparelhos e excluir conta.
     route('profile', 'routes/profile.tsx', { id: 'W20' }),
   ]),
+  route(':slug/agendar', 'routes/book.tsx', { id: 'W10' }),
   route(':slug/servico/:id', 'routes/public-service.tsx', { id: 'W08' }),
   route(':slug', 'routes/public-slug.tsx', { id: 'W07' }),
   route(':slug/:branch', 'routes/public-slug.tsx', { id: 'W07-branch' }),
