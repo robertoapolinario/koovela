@@ -31,6 +31,7 @@ import { authzContextOf } from './authz/context.ts';
 import { publishProvisionalAudit, recordPrivileged } from './authz/privileged.ts';
 import { confirmEmail, getProfile, updateProfile } from './consumer/stage2.ts';
 import { preRegisterConsumer } from './consumer/pre-register.ts';
+import { lookupConsumerByPhone } from './consumer/lookup.ts';
 import { recordOtpRequest, registerSmsBudgetGauges, type SmsBudgetSource } from './metrics.ts';
 import { deliveryOf, recordDelivery } from './otp/delivery.ts';
 import type { LimitDeps } from './otp/rate-limit.ts';
@@ -199,6 +200,7 @@ export const identityPlugin = fp(
       token: () => opts.serviceToken ?? serviceTokenFromConfig(),
       service: {
         preRegister: async (input) => preRegisterConsumer({ db: opts.db, crypto: await crypto() }, input),
+        lookupByPhone: async (input) => lookupConsumerByPhone({ db: opts.db, crypto: await crypto() }, input.phone),
         bootstrapSre: async (i, audit) => createPlatformAdmin(await adminDeps(), { email: i.email, displayName: i.displayName, profile: 'sre', actorAccountId: null, audit }),
         exportProvisionalAudit: () => publishProvisionalAudit(opts.db),
         grantTenantOwner: async (i, audit) => grantTenantOwner({ db: opts.db, dropCache: (await teamDeps()).dropCache }, i, audit),

@@ -78,6 +78,7 @@ export function defaultPorts(opts: {
   readonly identityToken?: () => string | undefined;
   readonly tenancyToken?: () => string | undefined;
   readonly catalogToken?: () => string | undefined;
+  readonly schedulingToken?: () => string | undefined;
   readonly gatewayToken?: () => string | undefined;
 }): WorkforcePorts {
   const base = opts.coreBaseUrl ?? 'http://127.0.0.1:8080';
@@ -166,8 +167,51 @@ export function defaultPorts(opts: {
       },
     },
     appointments: {
-      countFutureForProfessional: async () => null,
-      countOnDate: async () => null,
+      async countFutureForProfessional(input) {
+        const tok = opts.schedulingToken?.();
+        if (!tok) return null;
+        const to = input.toUtc ?? new Date(input.fromUtc.getTime() + 365 * 86_400_000);
+        const qs = new URLSearchParams({
+          professional_id: input.professionalId,
+          from: input.fromUtc.toISOString(),
+          to: to.toISOString(),
+          ...(input.branchId ? { branch_id: input.branchId } : {}),
+        });
+        try {
+          const res = await fetch(`${base}/v1/internal/scheduling/appointments/in-window?${qs.toString()}`, {
+            headers: { authorization: `Bearer ${tok}`, 'x-tenant-id': input.tenantId },
+            signal: AbortSignal.timeout(3000),
+          });
+          if (!res.ok) return null;
+          const body = (await res.json()) as { count?: number };
+          return typeof body.count === 'number' ? body.count : null;
+        } catch {
+          return null;
+        }
+      },
+      async countOnDate(input) {
+        const tok = opts.schedulingToken?.();
+        if (!tok) return null;
+        const from = new Date(`${input.dateIso}T00:00:00.000Z`);
+        const to = new Date(`${input.dateIso}T23:59:59.999Z`);
+        const qs = new URLSearchParams({
+          branch_id: input.branchId,
+          professional_id: input.professionalId,
+          from: from.toISOString(),
+          to: to.toISOString(),
+        });
+        try {
+          const res = await fetch(`${base}/v1/internal/scheduling/appointments/in-window?${qs.toString()}`, {
+            headers: { authorization: `Bearer ${tok}`, 'x-tenant-id': input.tenantId },
+            signal: AbortSignal.timeout(3000),
+          });
+          if (!res.ok) return null;
+          const body = (await res.json()) as { count?: number };
+          return typeof body.count === 'number' ? body.count : null;
+        } catch {
+          return null;
+        }
+      },
     },
     psp: {
       recipientStateFor: async ({ engagementKind }) => (engagementKind === 'clt' ? 'split_risk' : 'pending'),

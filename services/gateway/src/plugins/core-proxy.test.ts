@@ -85,4 +85,31 @@ describe('repasse autenticado', () => {
     expect(calls[0]?.headers['x-koovela-gateway-token']).toBe('g'.repeat(40));
     expect(calls[0]?.headers['x-koovela-actor']).toBeUndefined();
   });
+
+  it('stream SSE (text/event-stream) repassa chunks e Last-Event-ID', async () => {
+    const seen: Record<string, string>[] = [];
+    const f = (async (_u: URL | string, init: RequestInit = {}) => {
+      seen.push(init.headers as Record<string, string>);
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('id: 1\nevent: scheduling.appointment.confirmed.v1\ndata: {"appointment_id":"a1"}\n\n'));
+          controller.close();
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } });
+    }) as typeof fetch;
+    const app = await buildGateway({
+      version: 't',
+      corsAllowedOrigins: [],
+      probes: [],
+      rateLimit: { max: 1000, windowSeconds: 60 },
+      authn: { jwks: async () => ({ keys: [] }), revoked: { exists: async () => 0 } },
+      core: { coreUrl: 'http://core:3000', fetch: f },
+    });
+    const res = await app.inject({ url: '/v1/tenant/agenda/stream', headers: { 'last-event-id': '1' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('text/event-stream');
+    expect(seen[0]?.['last-event-id']).toBe('1');
+    expect(res.body).toContain('scheduling.appointment.confirmed.v1');
+  });
 });

@@ -55,5 +55,13 @@ describe('pré-cadastro do consumidor', () => {
     expect(env.crypto.open('identity_consumer.name', row.name)).toBe('Caio Souza');
     // Depois de ativo, novo pré-cadastro só devolve o id.
     expect((await pre(a, { name: 'Outro', phone: '+5511931110002', tenant_id: TENANT_B })).json()).toEqual({ consumer_id });
+    // Busca por telefone HMAC devolve apenas consumer_id e 404 quando não encontrado (spec 009).
+    const unauth = await a.inject({ method: 'POST', url: '/v1/internal/identity/consumers/lookup-by-phone', payload: { phone: '+5511931110002' }, headers: { authorization: `Bearer ${'x'.repeat(40)}` } });
+    expect(unauth.statusCode).toBe(401);
+    const found = await a.inject({ method: 'POST', url: '/v1/internal/identity/consumers/lookup-by-phone', payload: { phone: '+5511931110002' }, headers: { authorization: `Bearer ${TOKEN}` } });
+    expect(found.statusCode).toBe(200);
+    expect(found.json()).toEqual({ consumer_id });
+    const missing = await a.inject({ method: 'POST', url: '/v1/internal/identity/consumers/lookup-by-phone', payload: { phone: '+5511999998888' }, headers: { authorization: `Bearer ${TOKEN}` } });
+    expect(missing.statusCode).toBe(404);
   });
 });
