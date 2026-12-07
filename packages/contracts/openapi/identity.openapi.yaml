@@ -55,6 +55,35 @@ paths:
                 properties:
                   consumer_id: { type: string, format: uuid }
         '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/consumers/lookup-by-phone:
+    post:
+      operationId: lookupConsumerByPhone
+      tags: [internal]
+      x-koovela-action: internal.identity.consumer.lookup
+      summary: Busca consumer_id pelo HMAC do celular E.164 (spec 009); zero PII retornada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone]
+              properties:
+                phone: { type: string, description: E.164 }
+      responses:
+        '200':
+          description: Identificador do consumidor correspondente ao celular informado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [consumer_id]
+                additionalProperties: false
+                properties:
+                  consumer_id: { type: string, format: uuid }
+        '404': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/internal/identity/jwks:
     get:
       operationId: getIdentityJwks

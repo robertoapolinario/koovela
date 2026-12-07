@@ -2,6 +2,131 @@
 
 export const ROUTES: readonly { readonly method: string; readonly path: string; readonly action: string }[] = [
   {
+    "method": "POST",
+    "path": "/v1/consumer/businesses/{slug}/appointments",
+    "action": "appointment.create"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/appointments",
+    "action": "schedule.own.view"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/appointments/{appointment_id}",
+    "action": "schedule.own.view"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/appointments/{appointment_id}/confirm",
+    "action": "appointment.create"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/appointments/{appointment_id}/reschedule",
+    "action": "appointment.cancel"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/appointments/{appointment_id}/cancel",
+    "action": "appointment.cancel"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/appointments/{appointment_id}/ics",
+    "action": "schedule.own.view"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/agenda",
+    "action": "schedule.others.view"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/agenda/stream",
+    "action": "schedule.others.view"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/clients/search",
+    "action": "appointment.create"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments",
+    "action": "appointment.create"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/appointments/{appointment_id}",
+    "action": "schedule.others.view"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/appointments/{appointment_id}/history",
+    "action": "schedule.others.view"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/{appointment_id}/check-in",
+    "action": "scheduling.appointment.attend"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/{appointment_id}/check-out",
+    "action": "scheduling.appointment.attend"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/{appointment_id}/no-show",
+    "action": "scheduling.appointment.attend"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/{appointment_id}/correct-no-show",
+    "action": "scheduling.appointment.attend"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/{appointment_id}/reschedule",
+    "action": "appointment.cancel"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/{appointment_id}/cancel",
+    "action": "appointment.cancel"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/{appointment_id}/change-professional",
+    "action": "scheduling.appointment.reassign"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/appointments/affected",
+    "action": "schedule.others.view"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/affected/resolve",
+    "action": "scheduling.appointment.reassign"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/appointments/pending-records",
+    "action": "schedule.others.view"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/pro/agenda",
+    "action": "schedule.own.view"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/scheduling/appointments/in-window",
+    "action": "internal.scheduling.appointment.read"
+  },
+  {
     "method": "GET",
     "path": "/v1/public/{slug}/availability",
     "action": "public.availability.read"
@@ -485,6 +610,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/internal/identity/consumers/pre-register",
     "action": "internal.identity.consumer.pre_register"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/identity/consumers/lookup-by-phone",
+    "action": "internal.identity.consumer.lookup"
   },
   {
     "method": "GET",

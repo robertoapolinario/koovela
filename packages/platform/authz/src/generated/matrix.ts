@@ -1454,6 +1454,41 @@ export const matrix: Matrix = {
       "scope": "internal",
       "description": "Comandos internos de hold, extensão, confirmação, definitiva e liberação",
       "cells": {}
+    },
+    "scheduling.appointment.attend": {
+      "spec": "009",
+      "scope": "branch",
+      "description": "Check-in, check-out, marcação de no-show e reversão (vedado ao suporte)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "scheduling.appointment.reassign": {
+      "spec": "009",
+      "scope": "branch",
+      "audit_category": "tenant_admin",
+      "description": "Troca de profissional e resolução de agendamentos afetados",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "internal.scheduling.appointment.read": {
+      "spec": "009",
+      "scope": "internal",
+      "description": "Leitura interna de agendamentos na janela para 005 e 007",
+      "cells": {}
+    },
+    "internal.identity.consumer.lookup": {
+      "spec": "009",
+      "scope": "internal",
+      "description": "Busca interna de consumer_id por HMAC do telefone sem PII",
+      "cells": {}
     }
   }
 };
@@ -1621,4 +1656,8 @@ export type ActionId =
   | 'scheduling.override'
   | 'internal.scheduling.settings.read'
   | 'internal.scheduling.occupancy.read'
-  | 'internal.scheduling.occupancy.write';
+  | 'internal.scheduling.occupancy.write'
+  | 'scheduling.appointment.attend'
+  | 'scheduling.appointment.reassign'
+  | 'internal.scheduling.appointment.read'
+  | 'internal.identity.consumer.lookup';

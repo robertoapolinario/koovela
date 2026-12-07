@@ -733,6 +733,7 @@ components:
         duration_min: { type: [integer, 'null'] }
         price: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
         valid_from: { type: string, format: date-time }
+        override_version_id: { type: [string, 'null'], format: uuid }
     ScheduleInterval:
       type: object
       additionalProperties: false
@@ -937,7 +938,9 @@ components:
         person_id: { type: [string, 'null'], format: uuid }
         display_name: { type: string }
         duration_min: { type: [integer, 'null'] }
+        price: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
         valid_from: { type: string, format: date-time }
+        override_version_id: { type: [string, 'null'], format: uuid }
     TimeOffConflictCheck:
       type: object
       additionalProperties: false
