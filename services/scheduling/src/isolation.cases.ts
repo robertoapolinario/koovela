@@ -12,11 +12,14 @@ import {
 import { registerIsolationCase } from '@koovela/testing-isolation';
 
 export interface SchedulingIsolationSeed {
+  readonly tenantId: string;
   readonly businessId: string;
   readonly branchId: string;
   readonly serviceId: string;
   readonly professionalId: string;
   readonly occupancyId: string;
+  readonly appointmentId: string;
+  readonly consumerId: string;
 }
 
 export interface SchedulingIsolationDeps {
@@ -87,6 +90,91 @@ export function registerSchedulingIsolationCases(d: SchedulingIsolationDeps): vo
         method: 'GET',
         url: `/v1/tenant/availability?branch_id=${s.branchId}&item_kind=service&item_id=${s.serviceId}&from=2026-08-10&days=1`,
         headers: { ...ownerHeaders(d.gatewayToken), [ROLES_HEADER]: 'manager', [BRANCH_SCOPE_HEADER]: s.branchId },
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
+
+  registerIsolationCase<SchedulingIsolationSeed>({
+    domain: 'scheduling',
+    name: 'spec 009: GET /v1/tenant/appointments/{id} de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedScheduling(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'GET',
+        url: `/v1/tenant/appointments/${s.appointmentId}`,
+        headers: ownerHeaders(d.gatewayToken),
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
+
+  registerIsolationCase<SchedulingIsolationSeed>({
+    domain: 'scheduling',
+    name: 'spec 009: GET /v1/tenant/appointments/{id}/history de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedScheduling(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'GET',
+        url: `/v1/tenant/appointments/${s.appointmentId}/history`,
+        headers: ownerHeaders(d.gatewayToken),
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
+
+  registerIsolationCase<SchedulingIsolationSeed>({
+    domain: 'scheduling',
+    name: 'spec 009: POST /v1/tenant/appointments/{id}/cancel de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedScheduling(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'POST',
+        url: `/v1/tenant/appointments/${s.appointmentId}/cancel`,
+        headers: { ...ownerHeaders(d.gatewayToken), 'idempotency-key': newId() },
+        payload: { reason: 'Tentativa cruzada' },
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
+
+  registerIsolationCase<SchedulingIsolationSeed>({
+    domain: 'scheduling',
+    name: 'spec 009: GET /v1/tenant/agenda para filial de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedScheduling(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'GET',
+        url: `/v1/tenant/agenda?branch_id=${s.branchId}&view=day&date=2026-08-10`,
+        headers: ownerHeaders(d.gatewayToken),
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
+
+  registerIsolationCase<SchedulingIsolationSeed>({
+    domain: 'scheduling',
+    name: 'spec 009: Consumidor de outro tenant não vê agendamento via GET /v1/consumer/appointments/{id}',
+    kind: 'endpoint',
+    seed: () => d.seedScheduling(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'GET',
+        url: `/v1/consumer/appointments/${s.appointmentId}`,
+        headers: {
+          [GATEWAY_TOKEN_HEADER]: d.gatewayToken,
+          [ACTOR_HEADER]: encodeActor({
+            kind: 'consumer',
+            subject_id: currentTenant() === s.tenantId ? s.consumerId : newId(),
+            session_id: newId(),
+            auth_time: 0,
+          }),
+          [ROLES_HEADER]: 'consumer',
+        },
       });
       return { kind: 'endpoint', status: res.statusCode };
     },

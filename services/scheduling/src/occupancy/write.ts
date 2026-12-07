@@ -3,7 +3,7 @@ import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { Redis } from 'ioredis';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 import { resolveBranchContext } from '../availability/free-slots.ts';
 import { rankProfessionalsLeastBusyOnDate } from '../availability/free-time.ts';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
@@ -79,6 +79,7 @@ export interface CreateOccupancyInput {
 
 export interface WriteOccupancyDeps {
   readonly tenant: Kysely<SchedulingTenantDb>;
+  readonly trx?: Transaction<SchedulingTenantDb> | undefined;
   readonly projections?: Kysely<SchedulingProjectionsDb> | undefined;
   readonly ports: SchedulingPorts;
   readonly getRedis: () => Promise<Redis | null>;
@@ -91,7 +92,7 @@ export interface WriteOccupancyDeps {
 export function isMysqlDuplicateError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   const e = err as { errno?: number; code?: string; cause?: unknown };
-  if (e.errno === 1062 || e.code === 'ER_DUP_ENTRY') return true;
+  if (e.errno === 1062 || e.code === 'ER_DUP_ENTRY' || e.errno === 1213 || e.code === 'ER_LOCK_DEADLOCK') return true;
   return e.cause ? isMysqlDuplicateError(e.cause) : false;
 }
 
@@ -213,7 +214,20 @@ export async function createOccupancy(deps: WriteOccupancyDeps, input: CreateOcc
         const expiresAt = input.kind === 'hold' ? new Date(now.getTime() + HOLD_DURATION_MS) : null;
         const stepIds = planned.steps.map(() => newId());
 
-        await deps.tenant.transaction().execute(async (trx) => {
+        const runTx = async (fn: (trx: Transaction<SchedulingTenantDb>) => Promise<void>) => {
+          if (!deps.trx) return deps.tenant.transaction().execute(fn);
+          const sp = `sp_${parentId.replace(/-/g, '')}`;
+          await sql.raw(`SAVEPOINT ${sp}`).execute(deps.trx);
+          try {
+            await fn(deps.trx);
+            await sql.raw(`RELEASE SAVEPOINT ${sp}`).execute(deps.trx);
+          } catch (e) {
+            await sql.raw(`ROLLBACK TO SAVEPOINT ${sp}`).execute(deps.trx).catch(() => undefined);
+            throw e;
+          }
+        };
+
+        await runTx(async (trx) => {
           // Limite de 2 holds ativos por consumidor e negócio (research R4)
           if (input.kind === 'hold' && input.consumer_id) {
             const bizBin = uuidToBin(businessId);

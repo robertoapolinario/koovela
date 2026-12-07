@@ -3,8 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newId } from '@koovela/platform-outbox';
 import { currentTenant } from '@koovela/platform-tenancy';
 import { assertIsolation, isolationCases, isolationTenants, runIsolationMatrix } from '@koovela/testing-isolation';
-import { GW_TOKEN, startSchedulingEnv, SVC_TOKEN, type SchedulingEnv } from './__tests__/scheduling-env.ts';
+import { GW_TOKEN, ownerCaller, startSchedulingEnv, SVC_TOKEN, type SchedulingEnv } from './__tests__/scheduling-env.ts';
+import { testNoteCrypto } from './crypto.ts';
 import { registerSchedulingIsolationCases } from './isolation.cases.ts';
+import { createManualAppointment } from './manual/manual.ts';
 import { createOccupancy } from './occupancy/write.ts';
 import { schedulingPlugin } from './plugin.ts';
 
@@ -23,9 +25,11 @@ beforeAll(async () => {
     spaces: env.spaces,
     ports: env.ports,
     redis: async () => null,
+    crypto: testNoteCrypto(),
     gatewayToken: GW_TOKEN,
     serviceToken: SVC_TOKEN,
     releaseOn: () => true,
+    releaseAppointmentsOn: () => true,
     now: () => new Date('2026-08-01T10:00:00.000Z'),
   });
 
@@ -40,6 +44,7 @@ beforeAll(async () => {
       const serviceId = newId();
       const professionalId = newId();
       const svId = newId();
+      const consumerId = newId();
 
       const prev = env.state.businessesByTenant.get(tid) ?? [];
       env.state.businessesByTenant.set(tid, [
@@ -90,7 +95,30 @@ beforeAll(async () => {
         },
       );
 
-      return { businessId, branchId, serviceId, professionalId, occupancyId: occ.occupancy_id };
+      const appt = await createManualAppointment(
+        {
+          tenant: env.spaces.tenant(tid),
+          projections: env.spaces.projections,
+          ports: env.ports,
+          noteCrypto: testNoteCrypto(),
+          getRedis: async () => null,
+          now: () => new Date('2026-08-01T10:00:00.000Z'),
+        },
+        {
+          tenantId: tid,
+          caller: ownerCaller(tid),
+          branchId,
+          itemKind: 'service',
+          itemId: serviceId,
+          professionalId,
+          startIso: '2026-08-10T15:00:00.000Z',
+          consumerId,
+          note: 'Nota isolada',
+          correlationId: newId(),
+        },
+      );
+
+      return { tenantId: tid, businessId, branchId, serviceId, professionalId, occupancyId: occ.occupancy_id, appointmentId: appt.appointment_id, consumerId };
     },
   });
 }, 300_000);
@@ -100,9 +128,9 @@ afterAll(async () => {
   await env?.stop();
 });
 
-describe('isolamento multi-tenant do scheduling (spec 008)', () => {
+describe('isolamento multi-tenant do scheduling (specs 008 e 009)', () => {
   it('recurso do tenant B responde 404 para o tenant A em todas as rotas registradas', async () => {
-    expect(isolationCases().filter((c) => c.domain === 'scheduling').length).toBeGreaterThanOrEqual(5);
+    expect(isolationCases().filter((c) => c.domain === 'scheduling').length).toBeGreaterThanOrEqual(10);
     const results = await runIsolationMatrix();
     assertIsolation(results);
   });

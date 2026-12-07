@@ -8,10 +8,15 @@ export interface BranchSummaryView {
   readonly name: string;
   readonly timezone: string;
   readonly state?: 'draft' | 'active' | 'paused' | 'closed' | undefined;
+  readonly address_full?: string | null | undefined;
+  readonly neighborhood?: string | null | undefined;
+  readonly geo_point?: { readonly lat: number; readonly lng: number } | null | undefined;
 }
 
 export interface BusinessSummaryView {
   readonly business_id: string;
+  readonly name?: string | undefined;
+  readonly slug?: string | undefined;
   readonly state?: 'draft' | 'published' | 'unpublished' | undefined;
   readonly vertical_code: string;
   readonly cluster: string;
@@ -32,10 +37,24 @@ export interface OpeningHoursView {
   }[];
 }
 
+export interface PublicBusinessInfo {
+  readonly business_id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly branches: readonly {
+    readonly branch_id: string;
+    readonly name: string;
+    readonly address_display?: string | null | undefined;
+    readonly neighborhood?: string | null | undefined;
+    readonly public_geo_point?: { readonly lat: number; readonly lng: number } | null | undefined;
+  }[];
+}
+
 export interface TenancyPort {
   getTenantState(input: { readonly tenantId: string }): Promise<TenantStatusView['state'] | null>;
   getBusinessesSummary(input: { readonly tenantId: string }): Promise<BusinessSummaryView[]>;
   getBranchHours(input: { readonly tenantId: string; readonly branchId: string }): Promise<OpeningHoursView | null>;
+  getPublicBusiness?(input: { readonly slug: string }): Promise<PublicBusinessInfo | null>;
 }
 
 export function httpTenancyClient(opts: { readonly baseUrl: string; readonly token: () => string | undefined }): TenancyPort {
@@ -73,6 +92,13 @@ export function httpTenancyClient(opts: { readonly baseUrl: string; readonly tok
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`tenancy getBranchHours falhou: ${res.status}`);
       return (await res.json()) as OpeningHoursView;
+    },
+    async getPublicBusiness({ slug }) {
+      const res = await fetch(`${opts.baseUrl}/v1/public/${encodeURIComponent(slug)}`, {
+        signal: AbortSignal.timeout(3000),
+      });
+      if (res.status === 404 || !res.ok) return null;
+      return (await res.json()) as PublicBusinessInfo;
     },
   };
 }

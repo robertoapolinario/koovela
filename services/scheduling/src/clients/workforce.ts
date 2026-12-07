@@ -13,7 +13,14 @@ export interface EligibleProfessionalDto {
   readonly person_id: string | null;
   readonly display_name: string;
   readonly duration_min: number | null;
+  readonly price?: { readonly amount_cents: bigint | string; readonly currency: string } | null | undefined;
   readonly valid_from: string;
+  readonly override_version_id?: string | null | undefined;
+}
+
+export interface CommissionQuoteSnapshotDto {
+  readonly rule_version_id: string;
+  readonly settings_version_id: string;
 }
 
 export interface TimeOffConflictDto {
@@ -51,6 +58,13 @@ export interface WorkforcePort {
     readonly tenantId: string;
     readonly professionalId: string;
   }): Promise<{ readonly professional_id: string; readonly person_id: string | null; readonly state: 'active' | 'ended'; readonly branch_ids: readonly string[] } | null>;
+  quoteCommission?(input: {
+    readonly tenantId: string;
+    readonly professionalId: string;
+    readonly serviceId: string;
+    readonly fullPriceCents: bigint;
+    readonly at: Date;
+  }): Promise<CommissionQuoteSnapshotDto | null>;
 }
 
 export function httpWorkforceClient(opts: { readonly baseUrl: string; readonly token: () => string | undefined }): WorkforcePort {
@@ -101,6 +115,26 @@ export function httpWorkforceClient(opts: { readonly baseUrl: string; readonly t
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`workforce getProfessional falhou: ${res.status}`);
       return (await res.json()) as { professional_id: string; person_id: string | null; state: 'active' | 'ended'; branch_ids: string[] };
+    },
+    async quoteCommission({ tenantId, professionalId, serviceId, fullPriceCents, at }) {
+      const tok = opts.token();
+      if (!tok) return null;
+      const res = await fetch(`${opts.baseUrl}/v1/internal/workforce/commission/quote`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${tok}`, 'x-tenant-id': tenantId, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          professional_id: professionalId,
+          service_id: serviceId,
+          at: at.toISOString(),
+          full_price: { amount_cents: Number(fullPriceCents), currency: 'BRL' },
+          discount: { amount_cents: 0, currency: 'BRL' },
+        }),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (res.status === 404 || res.status === 422) return null;
+      if (!res.ok) throw new Error(`workforce quoteCommission falhou: ${res.status}`);
+      const body = (await res.json()) as { rule_version_id: string; settings_version_id: string };
+      return { rule_version_id: body.rule_version_id, settings_version_id: body.settings_version_id };
     },
   };
 }

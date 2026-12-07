@@ -5,6 +5,9 @@ export interface ResolvedServiceVersion {
   readonly duration_min: number;
   readonly prep_min: number;
   readonly cleanup_min: number;
+  readonly price_kind?: 'fixed' | 'from' | undefined;
+  readonly price?: { readonly amount_cents: bigint | string; readonly currency: string } | undefined;
+  readonly name?: string | undefined;
   readonly visibility?: 'public' | 'internal' | undefined;
 }
 
@@ -21,6 +24,8 @@ export interface ResolvedComboPlan {
   readonly combo_version_id: string;
   readonly professional_rule: 'same_for_all' | 'per_step';
   readonly gap_min: number;
+  readonly price?: { readonly amount_cents: bigint | string; readonly currency: string } | undefined;
+  readonly name?: string | undefined;
   readonly visibility?: 'public' | 'internal' | undefined;
   readonly steps: readonly ComboPlanStep[];
 }

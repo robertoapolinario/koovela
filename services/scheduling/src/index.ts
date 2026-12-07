@@ -1,4 +1,9 @@
 import type { DomainModule } from '@koovela/platform-runtime';
+import { affectedTenancyConsumer, affectedWorkforceConsumer } from './agenda/affected.ts';
+import { sweepPendingRecordsForTenant } from './agenda/pending-records.ts';
+import { expireAppointmentDrafts } from './appointments/expire.ts';
+import { blockConflictConsumer } from './appointments/hooks.ts';
+import { consumerDeactivatedConsumer } from './appointments/on-consumer-deactivated.ts';
 import { redisFreeTimeCache } from './cache/free-time-cache.ts';
 import { schedulingInvalidationConsumers } from './cache/invalidate.ts';
 import { DOMAIN } from './domain.ts';
@@ -7,6 +12,7 @@ import { checkDoubleBookingInvariants } from './invariants/double-booking-check.
 import { checkAndRepairOrphanCells } from './maintenance/partitions.ts';
 import { expireOverdueHolds } from './occupancy/expire-holds.ts';
 import { schedulingPlugin as plugin } from './plugin.ts';
+import { consumerIndexAppointmentsConsumer, consumerIndexTenancyConsumer } from './projections/consumer-index.ts';
 import { sharedRedis } from './redis.ts';
 import { sharedSpaces } from './tenant-db.ts';
 
@@ -21,7 +27,15 @@ export const domainModule: DomainModule = {
   database: 'koovela_platform',
   plugin,
   hasOutbox: true,
-  consumers: schedulingInvalidationConsumers(sharedSpaces, getCache),
+  consumers: [
+    ...schedulingInvalidationConsumers(sharedSpaces, getCache),
+    consumerIndexAppointmentsConsumer(sharedSpaces),
+    consumerIndexTenancyConsumer(sharedSpaces),
+    affectedWorkforceConsumer(sharedSpaces),
+    affectedTenancyConsumer(sharedSpaces),
+    consumerDeactivatedConsumer(sharedSpaces, getCache),
+    blockConflictConsumer(sharedSpaces),
+  ],
   jobs: [
     {
       name: 'expire-holds',
@@ -33,6 +47,42 @@ export const domainModule: DomainModule = {
         let total = 0;
         for (const tid of tenantIds) {
           total += await expireOverdueHolds({ tenant: spaces.tenant(tid), projections: spaces.projections, cache }, tid).catch((e: { code?: string }) => {
+            if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') return 0;
+            throw e;
+          });
+        }
+        return total;
+      },
+    },
+    {
+      name: 'expire-appointment-drafts',
+      everyMs: 30_000,
+      run: async () => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+        const spaces = sharedSpaces();
+        const cache = getCache();
+        let total = 0;
+        for (const tid of tenantIds) {
+          total += await expireAppointmentDrafts(
+            { tenant: spaces.tenant(tid), projections: spaces.projections, cache },
+            tid,
+          ).catch((e: { code?: string }) => {
+            if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') return 0;
+            throw e;
+          });
+        }
+        return total;
+      },
+    },
+    {
+      name: 'pending-records-sweep',
+      everyMs: 900_000,
+      run: async () => {
+        const tenantIds = await listTenantIdsFromSchemata(200, 0);
+        const spaces = sharedSpaces();
+        let total = 0;
+        for (const tid of tenantIds) {
+          total += await sweepPendingRecordsForTenant({ tenant: spaces.tenant(tid) }).catch((e: { code?: string }) => {
             if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') return 0;
             throw e;
           });

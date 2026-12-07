@@ -47,6 +47,8 @@ export interface SeedState {
   eligibleByBranchItem: Map<string, EligibleProfessionalDto[]>;
   workIntervalsByProBranch: Map<string, { version: string; intervals: WorkIntervalDto[] }>;
   timeOffByPro: Map<string, { time_off_id: string; starts_at: string; ends_at: string; kind: string; state: 'approved' | 'direct' }[]>;
+  phoneToConsumerId: Map<string, string>;
+  preRegisteredConsumers: Map<string, { name: string; phone: string }>;
 }
 
 export interface SchedulingEnv {
@@ -125,6 +127,8 @@ export async function startSchedulingEnv(opts: { readonly withRedis?: boolean | 
     eligibleByBranchItem: new Map(),
     workIntervalsByProBranch: new Map(),
     timeOffByPro: new Map(),
+    phoneToConsumerId: new Map(),
+    preRegisteredConsumers: new Map(),
   };
 
   const ports: SchedulingPorts = {
@@ -174,6 +178,22 @@ export async function startSchedulingEnv(opts: { readonly withRedis?: boolean | 
     subjectDuration: {
       async resolveDuration({ baseDurationMin }) {
         return { durationMin: baseDurationMin, durationRuleVersionId: null };
+      },
+    },
+    identity: {
+      async preRegisterConsumer({ name, phone }) {
+        const clean = phone.replace(/\D+/g, '');
+        const existing = state.phoneToConsumerId.get(clean);
+        if (existing) return { consumer_id: existing };
+        const id = newId();
+        state.phoneToConsumerId.set(clean, id);
+        state.preRegisteredConsumers.set(id, { name, phone: clean });
+        return { consumer_id: id };
+      },
+      async lookupConsumerByPhone({ phone }) {
+        const clean = phone.replace(/\D+/g, '');
+        const id = state.phoneToConsumerId.get(clean);
+        return id ? { consumer_id: id } : null;
       },
     },
   };

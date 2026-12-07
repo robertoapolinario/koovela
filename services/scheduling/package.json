@@ -16,12 +16,14 @@
     "bench": "node bench/availability.load.ts"
   },
   "dependencies": {
+    "@koovela/domain-appointment-state": "workspace:*",
     "@koovela/domain-time-grid": "workspace:*",
     "@koovela/i18n": "workspace:*",
     "@koovela/migrations": "workspace:*",
     "@koovela/platform-audit": "workspace:*",
     "@koovela/platform-authz": "workspace:*",
     "@koovela/platform-config": "workspace:*",
+    "@koovela/platform-crypto": "workspace:*",
     "@koovela/platform-errors": "workspace:*",
     "@koovela/platform-flags": "workspace:*",
     "@koovela/platform-otel": "workspace:*",
@@ -32,6 +34,7 @@
     "@opentelemetry/api": "1.10.0",
     "fastify": "5.12.8",
     "fastify-plugin": "6.0.1",
+    "ics": "3.12.1",
     "ioredis": "6.1.0",
     "kysely": "0.29.9",
     "zod": "4.6.7"
