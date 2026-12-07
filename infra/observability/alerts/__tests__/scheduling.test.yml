@@ -11,6 +11,12 @@ tests:
         values: '0+10x40'
       - series: 'scheduling_double_booking_detected_total'
         values: '0 0 0 1 1 1 1 1 1 1'
+      - series: 'scheduling_appointment_confirm_duration_ms_bucket{le="300"}'
+        values: '0+1x30'
+      - series: 'scheduling_appointment_confirm_duration_ms_bucket{le="1000"}'
+        values: '0+10x30'
+      - series: 'scheduling_appointment_confirm_duration_ms_bucket{le="+Inf"}'
+        values: '0+10x30'
     alert_rule_test:
       - eval_time: 5m
         alertname: SchedulingDoubleBookingDetected
@@ -19,6 +25,13 @@ tests:
             exp_annotations:
               summary: 'violação detectada na invariante de zero reserva dupla (CONST I / T058)'
               runbook: docs/ops/runbooks/alertas/scheduling-double-booking.md
+      - eval_time: 20m
+        alertname: SchedulingConfirmLatencyHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: 'latência p95 da confirmação de agendamento acima de 300 ms'
+              runbook: docs/ops/runbooks/alertas/scheduling-confirm-latency.md
       - eval_time: 30m
         alertname: SchedulingSlotTakenRateHigh
         exp_alerts:

@@ -120,7 +120,18 @@ export default function PublicServiceDetail() {
               </ul>
             </section>
           ) : null}
-          <p className="kv-muted">{t('public.book_soon')}</p>
+          {item.kind === 'service' || item.kind === 'combo' ? (
+            <p>
+              <Link
+                to={`/${slug}/agendar?kind=${item.kind}&item_id=${item.id}${item.branches[0]?.branch_id ? `&branch_id=${item.branches[0].branch_id}` : ''}`}
+                className="kv-auth-link"
+              >
+                {t('appointments.choose_slot_and_book')}
+              </Link>
+            </p>
+          ) : (
+            <p className="kv-muted">{t('public.book_soon')}</p>
+          )}
         </div>
       </main>
       <footer className="kv-footer">
