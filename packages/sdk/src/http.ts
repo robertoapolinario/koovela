@@ -29,8 +29,11 @@ function csrfFromCookie(): string | undefined {
   return m?.[1] ? decodeURIComponent(m[1]) : undefined;
 }
 
-/** api.<ambiente>.koovela.com (ou api-stg.koovela.com no staging) a partir do host atual da web. */
+/** api.<ambiente>.koovela.com (ou mesma origem no admin atrás do Cloudflare Access). */
 export function apiBaseFromHost(hostname: string, protocol = 'https:'): string {
+  if (hostname === 'admin-stg.koovela.com' || hostname === 'admin.koovela.com') {
+    return `${protocol}//${hostname}`;
+  }
   if (hostname === 'staging.koovela.com' || /^[a-z]+-stg\.koovela\.com$/.test(hostname)) {
     return `${protocol}//api-stg.koovela.com`;
   }
