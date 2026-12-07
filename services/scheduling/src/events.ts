@@ -98,7 +98,7 @@ export function schedulingTenantOutboxRelay(
   let offset = 0;
   return async (db: Kysely<SchedulingGlobalDb>, publisher: Publisher): Promise<number> => {
     const limit = opts.batchTenants ?? 50;
-    const tenantIds = opts.listActiveTenantIds ? await opts.listActiveTenantIds(db) : await listTenantIdsFromSchemata(limit, offset);
+    const tenantIds = opts.listActiveTenantIds ? await opts.listActiveTenantIds(db) : await listTenantIdsFromSchemata(limit, offset, db);
     if (!opts.listActiveTenantIds) {
       offset = tenantIds.length < limit ? 0 : offset + limit;
     }
@@ -115,15 +115,21 @@ export function schedulingTenantOutboxRelay(
   };
 }
 
-export async function listTenantIdsFromSchemata(limit = 100, offset = 0, spaces: SchedulingSpaces = sharedSpaces()): Promise<string[]> {
+export async function listTenantIdsFromSchemata(
+  limit = 100,
+  offset = 0,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  source: SchedulingSpaces | Kysely<any> = sharedSpaces(),
+): Promise<string[]> {
   const { sql } = await import('kysely');
+  const exec = 'platform' in source ? source.platform : source;
   const rows = await sql<{ s: string }>`
     SELECT SCHEMA_NAME AS s
     FROM information_schema.SCHEMATA
     WHERE SCHEMA_NAME LIKE 't\\_%' AND CHAR_LENGTH(SCHEMA_NAME) = 34
     ORDER BY SCHEMA_NAME
     LIMIT ${limit} OFFSET ${offset}
-  `.execute(spaces.platform);
+  `.execute(exec);
   return rows.rows.map((r) => {
     const hex = r.s.slice(2);
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;

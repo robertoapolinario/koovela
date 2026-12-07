@@ -58,5 +58,27 @@ describe('verificação diária', () => {
     await sql.raw(`ALTER TABLE \`${b}\`.\`catalog_category\` ADD COLUMN gambiarra INT NULL`).execute(root);
     const drifts = await verify();
     expect(drifts).toEqual([{ tenantId: ids[1], kind: 'structure', detail: 'catalog v1: catalog_category', fixed: false }]);
+    await sql.raw(`ALTER TABLE \`${b}\`.\`catalog_category\` DROP COLUMN gambiarra`).execute(root);
+  });
+
+  it('koovela_migrator não-root com SELECT em mysql.tables_priv verifica e repara grants sem falsos desvios', async () => {
+    await sql`CREATE USER IF NOT EXISTS 'koovela_migrator_test'@'%' IDENTIFIED BY 'test-pass-123'`.execute(root);
+    await sql.raw("GRANT ALL PRIVILEGES ON `t\\_%`.* TO 'koovela_migrator_test'@'%' WITH GRANT OPTION").execute(root);
+    await sql.raw("GRANT ALL PRIVILEGES ON `r\\_%`.* TO 'koovela_migrator_test'@'%' WITH GRANT OPTION").execute(root);
+    await sql.raw("GRANT ALL PRIVILEGES ON `o\\_%`.* TO 'koovela_migrator_test'@'%' WITH GRANT OPTION").execute(root);
+    await sql.raw("GRANT ALL PRIVILEGES ON `koovela\\_%`.* TO 'koovela_migrator_test'@'%' WITH GRANT OPTION").execute(root);
+    await sql.raw("GRANT CREATE USER, CREATE ROLE, DROP ROLE ON *.* TO 'koovela_migrator_test'@'%'").execute(root);
+    await sql.raw("GRANT ROLE_ADMIN ON *.* TO 'koovela_migrator_test'@'%'").execute(root);
+    await sql.raw("GRANT SELECT ON mysql.tables_priv TO 'koovela_migrator_test'@'%'").execute(root);
+    const migratorAccess = { ...env.admin, user: 'koovela_migrator_test', password: 'test-pass-123' };
+    const run = () => verifyTenants({ db: env.db, migrator: migratorAccess, migrations: env.catalog.filter((m) => m.version <= 1) });
+    expect(await run()).toEqual([]);
+
+    const a = schemaNameFor(ids[0] as string);
+    await sql.raw(`REVOKE UPDATE ON \`${a}\`.\`catalog_service\` FROM 'r_catalog'`).execute(root);
+    expect((await run()).map((d) => [d.tenantId, d.kind, d.detail, d.fixed])).toEqual([
+      [ids[0], 'grant', "catalog_service: faltava UPDATE para 'r_catalog'@'%'", true],
+    ]);
+    expect(await run()).toEqual([]);
   });
 });

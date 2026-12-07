@@ -28,8 +28,9 @@ export interface ProvisioningJobOptions {
 
 export function migratorFromConfig(): DbAccess {
   const k = loadKeys(['MYSQL_HOST', 'MYSQL_PORT', 'MYSQL_MIGRATOR_USER', 'MYSQL_MIGRATOR_PASSWORD']);
-  if (!k.MYSQL_MIGRATOR_USER || !k.MYSQL_MIGRATOR_PASSWORD) throw new Error('provisionamento exige MYSQL_MIGRATOR_USER e MYSQL_MIGRATOR_PASSWORD no workers');
-  return { host: k.MYSQL_HOST, port: k.MYSQL_PORT, user: k.MYSQL_MIGRATOR_USER, password: k.MYSQL_MIGRATOR_PASSWORD };
+  const user = k.MYSQL_MIGRATOR_USER ?? 'koovela_migrator';
+  if (!k.MYSQL_MIGRATOR_PASSWORD) throw new Error('provisionamento exige MYSQL_MIGRATOR_USER e MYSQL_MIGRATOR_PASSWORD no workers');
+  return { host: k.MYSQL_HOST, port: k.MYSQL_PORT, user, password: k.MYSQL_MIGRATOR_PASSWORD };
 }
 
 const faultInjectionAllowed = () => ['local', 'test'].includes(String(loadKeys(['KOOVELA_ENV']).KOOVELA_ENV));

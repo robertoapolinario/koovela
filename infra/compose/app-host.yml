@@ -62,7 +62,7 @@ services:
   workers:
     <<: *app
     image: ${IMAGE_WORKERS:?}
-    environment: { KOOVELA_PROCESS: workers, KOOVELA_DOMAINS: '${WORKER_DOMAINS:-platform}' }
+    environment: { KOOVELA_PROCESS: workers, KOOVELA_DOMAINS: '${WORKER_DOMAINS:-platform}', MYSQL_MIGRATOR_USER: '${MYSQL_MIGRATOR_USER:-koovela_migrator}' }
     # tenancy (spec 002): o job de provisionamento usa a credencial do executor (koovela_migrator)
     secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_platform, mysql_password_tenancy, mysql_migrator_password]
     deploy: { resources: { limits: { memory: 1024m, cpus: '0.5' } } }
@@ -74,7 +74,7 @@ services:
     image: ${IMAGE_MIGRATE:?}
     profiles: [tasks]
     restart: 'no'
-    environment: { KOOVELA_PROCESS: migrate, KOOVELA_DOMAINS: '' }
+    environment: { KOOVELA_PROCESS: migrate, KOOVELA_DOMAINS: '', MYSQL_MIGRATOR_USER: '${MYSQL_MIGRATOR_USER:-koovela_migrator}' }
     secrets: [sentry_dsn, mysql_migrator_password, mysql_password_tenancy, mysql_password_gateway, mysql_password_platform]
     deploy: { resources: { limits: { memory: 768m, cpus: '1.0' } } }
 

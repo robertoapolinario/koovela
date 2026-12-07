@@ -26,5 +26,6 @@ GRANT ALL PRIVILEGES ON \`o\\_%\`.* TO 'koovela_migrator'@'%' WITH GRANT OPTION;
 GRANT ALL PRIVILEGES ON \`koovela\\_%\`.* TO 'koovela_migrator'@'%' WITH GRANT OPTION;
 GRANT CREATE USER, CREATE ROLE, DROP ROLE ON *.* TO 'koovela_migrator'@'%';
 GRANT ROLE_ADMIN ON *.* TO 'koovela_migrator'@'%';
+GRANT SELECT ON mysql.tables_priv TO 'koovela_migrator'@'%';
 SQL
 unset koovela_migrator_password koovela_migrator_password_sql
