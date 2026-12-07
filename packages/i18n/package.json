@@ -12,6 +12,6 @@
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
   },
   "dependencies": {
-    "i18next": "27.2.10"
+    "i18next": "27.2.11"
   }
 }

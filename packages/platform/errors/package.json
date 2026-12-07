@@ -17,7 +17,7 @@
     "ajv-formats": "3.0.1"
   },
   "dependencies": {
-    "@sentry/node": "11.19.0",
+    "@sentry/node": "11.23.0",
     "@koovela/platform-logger": "workspace:*"
   }
 }
