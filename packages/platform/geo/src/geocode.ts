@@ -42,7 +42,8 @@ const CACHE_TTL = 30 * 24 * 3600;
 
 /** Parâmetros enviados ao Nominatim: nunca o complemento; sem número quando oculto. */
 export function geocodeQuery(a: Address, visibility: Visibility): Record<string, string> {
-  const street = visibility === 'full' && a.number ? `${a.number} ${a.street ?? ''}`.trim() : (a.street ?? '');
+  const baseStreet = a.street?.trim() ?? '';
+  const street = baseStreet ? (visibility === 'full' && a.number ? `${a.number} ${baseStreet}`.trim() : baseStreet) : '';
   const q: Record<string, string> = { country: 'Brasil', postalcode: a.cep };
   if (street) q.street = street;
   if (a.city) q.city = a.city;

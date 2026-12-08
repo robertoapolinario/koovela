@@ -6,6 +6,7 @@ import { checkSlug, createBranch, getOnboardingProgress, listVerticals, lookupCe
 import { createService, listServices, listSuggestions, type ServiceView, type SuggestionView } from '@koovela/sdk/catalog';
 import { switchTenant } from '@koovela/sdk/identity';
 import { HoursEditor } from '../components/HoursEditor.tsx';
+import { BranchAddressFields, buildBranchAddressPayload, EMPTY_BRANCH_ADDRESS, isManualGeocodeError } from '../components/BranchAddressFields.tsx';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
 
 /**
@@ -182,7 +183,10 @@ function Preparing({ progress, onReady }: { readonly progress: Progress; readonl
 
 function Branches({ onDone }: { readonly onDone: () => void }) {
   const { business, branches, reload } = useCurrentBusiness();
-  const [form, setForm] = useState({ name: '', cep: '', number: '', phone: '' });
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState(EMPTY_BRANCH_ADDRESS);
+  const [manualMap, setManualMap] = useState(false);
   const [error, setError] = useState<string>();
   if (!business)
     return (
@@ -192,9 +196,22 @@ function Branches({ onDone }: { readonly onDone: () => void }) {
     );
   async function add(e: React.FormEvent) {
     e.preventDefault();
-    const r = await createBranch({ business_id: business!.business_id, name: form.name.trim(), ...(form.cep ? { address: { cep: form.cep.replace(/\D/g, ''), number: form.number } } : {}), ...(form.phone ? { contact_phone: form.phone } : {}) } as never);
-    if (r.status !== 201) return setError(problemDetail(r.data, t('business.error')));
-    setForm({ name: '', cep: '', number: '', phone: '' });
+    setError(undefined);
+    const addrPayload = buildBranchAddressPayload(address);
+    const r = await createBranch({
+      business_id: business!.business_id,
+      name: name.trim(),
+      ...(addrPayload ? { address: addrPayload } : {}),
+      ...(phone ? { contact_phone: phone } : {}),
+    } as never);
+    if (r.status !== 201) {
+      if (isManualGeocodeError(r.data)) setManualMap(true);
+      return setError(problemDetail(r.data, t('business.error')));
+    }
+    setName('');
+    setPhone('');
+    setAddress(EMPTY_BRANCH_ADDRESS);
+    setManualMap(false);
     await reload();
   }
   return (
@@ -209,12 +226,11 @@ function Branches({ onDone }: { readonly onDone: () => void }) {
         ))}
       </ul>
       <form className="kv-stack" onSubmit={add}>
-        <Field label={t('business.branches.name')} name="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <Field label={t('business.address.cep')} name="cep" value={form.cep} onChange={(e) => setForm({ ...form, cep: e.target.value })} />
-        <Field label={t('business.address.number')} name="number" value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} />
-        <Field label={t('business.branches.phone')} name="phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        <Field label={t('business.branches.name')} name="name" value={name} onChange={(e) => setName(e.target.value)} />
+        <BranchAddressFields value={address} onChange={setAddress} showManualMap={manualMap} />
+        <Field label={t('business.branches.phone')} name="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
         {error ? <p role="alert">{error}</p> : null}
-        <Button type="submit" variant="secondary" disabled={!form.name.trim()}>
+        <Button type="submit" variant="secondary" disabled={!name.trim()}>
           {t('business.branches.add')}
         </Button>
       </form>

@@ -20,7 +20,7 @@ services:
       - --gtid-mode=ON
       - --enforce-gtid-consistency=ON
       - --binlog-expire-logs-seconds=3024000 # 35 dias (REQ-FND-053)
-      - --innodb-buffer-pool-size=3G
+      - --innodb-buffer-pool-size=2G
       - --require-secure-transport=ON
       # Caches de tabela para 1.000 tenants por instância (research R11). Ponto de partida:
       # o teste de carga com 1.000 tenants sintéticos (T086) confirma ou ajusta.
@@ -36,7 +36,7 @@ services:
     ports: ['${PRIVATE_IP:?}:3306:3306']
     volumes: ['/srv/koovela/mysql:/var/lib/mysql', '/srv/koovela/binlog-ship:/binlog-ship', './mysql-init:/docker-entrypoint-initdb.d:ro']
     healthcheck: { test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '--silent'], interval: 10s, timeout: 3s, retries: 10 }
-    deploy: { resources: { limits: { memory: 4g } } }
+    deploy: { resources: { limits: { memory: 6g } } }
 
   redis:
     <<: *svc

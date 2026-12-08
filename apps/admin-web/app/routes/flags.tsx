@@ -36,7 +36,8 @@ export default function Flags() {
 
   const load = useCallback(async () => {
     const r = await listFlags();
-    if (r.status === 200) setFlags(r.data.items);
+    const items = (r.data as { items?: unknown } | undefined)?.items;
+    if (r.status === 200 && Array.isArray(items)) setFlags(items as Flag[]);
     else setError(t('admin.flags.error'));
   }, []);
   useEffect(() => {
