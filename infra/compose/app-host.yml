@@ -75,7 +75,7 @@ services:
     profiles: [tasks]
     restart: 'no'
     environment: { KOOVELA_PROCESS: migrate, KOOVELA_DOMAINS: '', MYSQL_MIGRATOR_USER: '${MYSQL_MIGRATOR_USER:-koovela_migrator}' }
-    secrets: [sentry_dsn, mysql_migrator_password, mysql_password_tenancy, mysql_password_gateway, mysql_password_platform]
+    secrets: [sentry_dsn, mysql_migrator_password, mysql_password_tenancy, mysql_password_gateway, mysql_password_platform, tenancy_service_token]
     deploy: { resources: { limits: { memory: 768m, cpus: '1.0' } } }
 
   consumer-web:
