@@ -1,3 +1,5 @@
+import { GATEWAY_TOKEN_HEADER } from '@koovela/platform-tenancy';
+
 export interface ResolvedServiceVersion {
   readonly service_id: string;
   readonly service_version_id: string;
@@ -36,7 +38,11 @@ export interface CatalogPort {
   isItemPubliclyVisible(input: { readonly tenantId: string; readonly slug: string; readonly itemKind: 'service' | 'combo'; readonly itemId: string }): Promise<boolean>;
 }
 
-export function httpCatalogClient(opts: { readonly baseUrl: string; readonly token: () => string | undefined }): CatalogPort {
+export function httpCatalogClient(opts: {
+  readonly baseUrl: string;
+  readonly token: () => string | undefined;
+  readonly gatewayToken?: (() => string | undefined) | undefined;
+}): CatalogPort {
   return {
     async getServiceVersionAt({ tenantId, serviceId, branchId, at }) {
       const tok = opts.token();
@@ -63,8 +69,11 @@ export function httpCatalogClient(opts: { readonly baseUrl: string; readonly tok
       return (await res.json()) as ResolvedComboPlan;
     },
     async isItemPubliclyVisible({ tenantId, slug, itemKind, itemId }) {
-      const res = await fetch(`${opts.baseUrl}/v1/public/${encodeURIComponent(slug)}/catalog/${itemKind}/${itemId}`, {
-        headers: { 'x-tenant-id': tenantId },
+      const gw = opts.gatewayToken?.();
+      const headers: Record<string, string> = { 'x-tenant-id': tenantId };
+      if (gw) headers[GATEWAY_TOKEN_HEADER] = gw;
+      const res = await fetch(`${opts.baseUrl}/v1/public/${encodeURIComponent(slug)}/catalog/items/${itemKind}/${itemId}`, {
+        headers,
         signal: AbortSignal.timeout(3000),
       });
       return res.ok;

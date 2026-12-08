@@ -2,8 +2,8 @@ import type { Kysely, Updateable } from 'kysely';
 import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
-import type { BusinessState, TenancyDb, TenantSchemaDb } from '../db.ts';
-import { activateSlug, replaceDraftSlug, reserveSlug } from '../slugs/registry.ts';
+import type { BusinessState, ProjectionsDb, TenancyDb, TenantSchemaDb } from '../db.ts';
+import { activateSlug, applyProjection, replaceDraftSlug, reserveSlug } from '../slugs/registry.ts';
 import { normalizeSlug } from '../slugs/normalize.ts';
 import { termsPending } from '../client-profile/terms.ts';
 import { audit, forbidden, notFound, publishEvent, type Caller } from './context.ts';
@@ -20,7 +20,9 @@ import { recordActivation } from '../metrics.ts';
  */
 export interface BusinessDeps {
   readonly platform: Kysely<TenancyDb>;
+  readonly projections?: Kysely<ProjectionsDb> | undefined;
   readonly tenant: Kysely<TenantSchemaDb>;
+  readonly dropSlugCache?: ((keys: string[]) => Promise<unknown>) | undefined;
   readonly purge?: Purger | undefined;
   readonly now?: () => Date;
 }
@@ -186,6 +188,13 @@ export async function publishBusiness(deps: BusinessDeps, c: Caller, businessId:
     await audit(trx, c, { action: 'business.publish', target: { type: 'business', id: businessId } });
     await publishEvent(trx, 'tenancy.business.published.v1', { business_id: businessId, slug: b.slug, vertical_code: b.vertical_code, price_display: b.price_display, state: 'published' }, c);
   });
+  if (deps.projections) {
+    await applyProjection(
+      { projections: deps.projections },
+      [{ slug: b.slug, tenantId: c.tenantId, businessId, state: 'active', redirectTo: null }],
+      deps.dropSlugCache,
+    );
+  }
   if (!b.published_at) {
     const profile = await deps.tenant.selectFrom('tenancy_client_profile').select('onboarding_path').executeTakeFirst();
     recordActivation(profile?.onboarding_path ?? 'network', Math.max(0, (now.getTime() - new Date(b.created_at as unknown as Date).getTime()) / 1000));

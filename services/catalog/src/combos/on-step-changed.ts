@@ -27,7 +27,7 @@ export function stepChangedConsumer(spaces: () => CatalogSpaces = sharedSpaces) 
         const dup = await trx
           .insertInto('catalog_inbox')
           .ignore()
-          .values({ consumer: stepChangedTopology.queue, event_id: uuidToBin(env.event_id) })
+          .values({ consumer: stepChangedTopology.queue, event_id: env.event_id })
           .executeTakeFirst();
         if (Number(dup.numInsertedOrUpdatedRows ?? 0n) === 0) return 'duplicate';
 

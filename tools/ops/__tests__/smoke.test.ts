@@ -75,6 +75,7 @@ describe('ops:smoke', () => {
       }
       if (key === 'POST /v1/tenant/businesses/b-1/publish') return json({ state: 'published' });
       if (key.startsWith('GET /v1/public/') && key.endsWith('/availability')) return json({ days: [{ starts: [{ start: '2026-12-09T12:00:00-03:00', professional_ids: ['pro-1'] }] }] });
+      if (key.startsWith('GET /v1/public/') && key.endsWith('/professionals')) return json({ items: [{ professional_id: 'pro-1' }] });
       if (key.startsWith('GET /v1/public/')) return json({ ok: true });
       if (key === 'POST /v1/auth/otp/request') return json({ challenge_id: 'otp-1', resend_after_seconds: 60 }, 202);
       if (key === 'POST /v1/auth/otp/verify') return json({ access_token: 'cons-jwt-1' });
@@ -121,6 +122,78 @@ describe('ops:smoke', () => {
     expect(md).not.toContain('SenhaForte');
     expect(md).not.toContain('smoke@koovela.test');
     expect(md).not.toContain('5511999990001');
+  });
+
+  it('reutiliza tenant existente via switch-tenant + POST /v1/tenant/businesses e aguarda projeção em /catalog', async () => {
+    const calls: string[] = [];
+    let catalogPolls = 0;
+    let draftAttempt = 0;
+    const json = (data: unknown, status = 200) =>
+      new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
+
+    const fetchFn = (async (input: string | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (url.origin !== 'https://api-stg.koovela.com') return new Response('ok', { status: 200 });
+      const key = `${method} ${url.pathname}`;
+      calls.push(key);
+      if (key === 'GET /v1/health') return json({ status: 'ok', checks: [{ name: 'mysql', status: 'ok' }] });
+      if (key === 'GET /v1/flags') return json({ version: 'v1', flags: { 'tenancy.business_onboarding': true, 'catalog.enabled': true, 'workforce.enabled': true, 'scheduling.engine': true, 'scheduling.appointments': true } });
+      if (key === 'POST /v1/auth/staff/login') return json({ mfa_challenge_id: 'mc-2', enrollment_required: false });
+      if (key === 'POST /v1/auth/staff/mfa') return json({ access_token: 'jwt-0', active_tenant_id: null, tenants: [{ tenant_id: 't-existing', roles: ['owner'] }] });
+      if (key === 'POST /v1/auth/switch-tenant') return json({ access_token: 'jwt-tenant' });
+      if (key === 'GET /v1/verticals') return json({ items: [{ vertical_code: 'barbershop', cluster: 'A' }] });
+      if (key === 'GET /v1/slugs/availability') return json({ available: true });
+      if (key === 'GET /v1/cep/01310100') return json({ street: 'Av Paulista', neighborhood: 'Bela Vista', city: 'São Paulo', state: 'SP' });
+      if (key === 'GET /v1/tenant/terms') return json({ items: [] });
+      if (key === 'POST /v1/tenant/businesses') return json({ business_id: 'b-2', state: 'draft' }, 201);
+      if (key === 'POST /v1/tenant/branches') return json({ branch_id: 'br-2', state: 'active' }, 201);
+      if (key === 'PUT /v1/tenant/branches/br-2/opening-hours') return json({ ok: true });
+      if (key === 'GET /v1/tenant/catalog/suggestions') return json({ items: [] });
+      if (key === 'POST /v1/tenant/catalog/services') return json({ service_id: 'srv-2' }, 201);
+      if (key === 'GET /v1/tenant/catalog/services') return json({ items: [{ service_id: 'srv-2' }] });
+      if (key === 'POST /v1/tenant/professionals') return json({ professional_id: 'pro-2' }, 201);
+      if (key === 'PUT /v1/tenant/professionals/pro-2/services') return json({ ok: true });
+      if (key === 'POST /v1/tenant/professionals/pro-2/schedules') return json({ schedule_id: 'sc-2' }, 201);
+      if (key === 'PUT /v1/tenant/commission/settings') return json({ ok: true });
+      if (key === 'POST /v1/tenant/commission/rules') return json({ rule_id: 'cr-2' });
+      if (key === 'POST /v1/tenant/commission/simulate') return json({ commission_cents: 4000 });
+      if (key === 'GET /v1/tenant/businesses/b-2/readiness') return json({ can_publish: true, requirements: [] });
+      if (key === 'POST /v1/tenant/businesses/b-2/publish') return json({ state: 'published' });
+      if (key.startsWith('GET /v1/public/') && key.endsWith('/catalog')) {
+        catalogPolls += 1;
+        return catalogPolls === 1 ? json({ code: 'platform.not_found' }, 404) : json({ groups: [] });
+      }
+      if (key.startsWith('GET /v1/public/') && key.endsWith('/professionals')) return json({ items: [{ professional_id: 'pro-2' }] });
+      if (key.startsWith('GET /v1/public/') && key.endsWith('/availability')) return json({ days: [{ starts: [{ start: '2026-12-09T12:00:00-03:00', professional_ids: ['pro-2'] }] }] });
+      if (key.startsWith('GET /v1/public/')) return json({ ok: true });
+      if (key === 'POST /v1/auth/otp/request') return json({ challenge_id: 'otp-2', resend_after_seconds: 60 }, 202);
+      if (key === 'POST /v1/auth/otp/verify') return json({ access_token: 'cons-jwt-2' });
+      if (key.startsWith('POST /v1/consumer/businesses/')) {
+        draftAttempt += 1;
+        return draftAttempt === 1 ? json({ appointment_id: 'appt-2', state: 'RASCUNHO' }, 201) : json({ code: 'scheduling.slot_taken' }, 409);
+      }
+      if (key === 'POST /v1/consumer/appointments/appt-2/confirm') return json({ appointment_id: 'appt-2', state: 'CONFIRMADO' });
+      if (key === 'GET /v1/consumer/appointments') return json({ items: [{ appointment_id: 'appt-2', state: 'CONFIRMADO' }] });
+      if (key === 'GET /v1/tenant/agenda') return json({ appointments: [{ appointment_id: 'appt-2', state: 'CONFIRMADO' }] });
+      if (key === 'POST /v1/consumer/appointments/appt-2/cancel') return json({ appointment_id: 'appt-2', state: 'CANCELADO_USUARIO' });
+      return json({ error: `unhandled ${key}` }, 500);
+    }) as typeof fetch;
+
+    const report = await runSmokeSuite({
+      targets: defaultTargets('staging'),
+      staff: { email: 'owner@koovela.test', password: 'pw', totpSecret: RFC6238_BASE32 },
+      consumerPhone: '+5511999990001',
+      fetchFn,
+      sleep: async () => undefined,
+      readOtpCode: async () => '123456',
+    });
+
+    expect(report.ok).toBe(true);
+    expect(calls).not.toContain('POST /v1/onboarding/clients');
+    expect(calls).toContain('POST /v1/tenant/businesses');
+    expect(catalogPolls).toBe(2);
+    expect(report.artifacts).toMatchObject({ tenantId: 't-existing', businessId: 'b-2', appointmentId: 'appt-2' });
   });
 
   it('falha com diagnóstico claro quando alguma flag global obrigatória está desligada', async () => {

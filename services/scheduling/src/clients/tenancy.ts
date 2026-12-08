@@ -1,3 +1,5 @@
+import { GATEWAY_TOKEN_HEADER } from '@koovela/platform-tenancy';
+
 export interface TenantStatusView {
   readonly tenant_id: string;
   readonly state: 'provisioning' | 'active' | 'migration_pending' | 'suspended' | 'archived' | 'provisioning_failed';
@@ -54,10 +56,14 @@ export interface TenancyPort {
   getTenantState(input: { readonly tenantId: string }): Promise<TenantStatusView['state'] | null>;
   getBusinessesSummary(input: { readonly tenantId: string }): Promise<BusinessSummaryView[]>;
   getBranchHours(input: { readonly tenantId: string; readonly branchId: string }): Promise<OpeningHoursView | null>;
-  getPublicBusiness?(input: { readonly slug: string }): Promise<PublicBusinessInfo | null>;
+  getPublicBusiness?(input: { readonly tenantId?: string | undefined; readonly slug: string }): Promise<PublicBusinessInfo | null>;
 }
 
-export function httpTenancyClient(opts: { readonly baseUrl: string; readonly token: () => string | undefined }): TenancyPort {
+export function httpTenancyClient(opts: {
+  readonly baseUrl: string;
+  readonly token: () => string | undefined;
+  readonly gatewayToken?: (() => string | undefined) | undefined;
+}): TenancyPort {
   return {
     async getTenantState({ tenantId }) {
       const tok = opts.token();
@@ -93,8 +99,13 @@ export function httpTenancyClient(opts: { readonly baseUrl: string; readonly tok
       if (!res.ok) throw new Error(`tenancy getBranchHours falhou: ${res.status}`);
       return (await res.json()) as OpeningHoursView;
     },
-    async getPublicBusiness({ slug }) {
+    async getPublicBusiness({ tenantId, slug }) {
+      const gw = opts.gatewayToken?.();
+      const headers: Record<string, string> = {};
+      if (tenantId) headers['x-tenant-id'] = tenantId;
+      if (gw) headers[GATEWAY_TOKEN_HEADER] = gw;
       const res = await fetch(`${opts.baseUrl}/v1/public/${encodeURIComponent(slug)}`, {
+        ...(Object.keys(headers).length ? { headers } : {}),
         signal: AbortSignal.timeout(3000),
       });
       if (res.status === 404 || !res.ok) return null;

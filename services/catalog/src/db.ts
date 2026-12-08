@@ -33,7 +33,7 @@ export interface CatalogGlobalDb {
   };
   catalog_inbox: {
     consumer: string;
-    event_id: Buffer;
+    event_id: string;
     processed_at: Generated<Date>;
   };
 }

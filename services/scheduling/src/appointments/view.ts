@@ -152,7 +152,7 @@ export async function resolveDisplayMeta(
   }
 
   if (businessSlug && deps.ports.tenancy.getPublicBusiness && (!addressFull || businessName === 'Estabelecimento')) {
-    const pub = await deps.ports.tenancy.getPublicBusiness({ slug: businessSlug }).catch(() => null);
+    const pub = await deps.ports.tenancy.getPublicBusiness({ tenantId: input.tenantId, slug: businessSlug }).catch(() => null);
     if (pub) {
       businessName = pub.name;
       const br = pub.branches.find((b) => b.branch_id === branchId);

@@ -20,9 +20,14 @@ afterAll(async () => env?.stop());
 
 const support = () => ({ accountId: newId(), profile: 'support' as const, ip: '10.1.2.3', requestId: newId(), correlationId: newId() });
 
-async function published(name: string) {
+async function published(name: string, droppedKeys?: string[]) {
   const owner = ownerOf(tenant);
-  const deps = { platform: env.spaces.platform, tenant: env.spaces.tenant(tenant) };
+  const deps = {
+    platform: env.spaces.platform,
+    projections: env.spaces.projections,
+    tenant: env.spaces.tenant(tenant),
+    ...(droppedKeys ? { dropSlugCache: async (keys: string[]) => void droppedKeys.push(...keys) } : {}),
+  };
   const b = await createBusiness(deps, owner, { name, verticalCode: 'nails' });
   await markTerms(deps.tenant, true);
   await markFromEvent(deps.tenant, 'catalog.service.published.v1', b.business_id);
@@ -33,7 +38,11 @@ async function published(name: string) {
 
 describe('troca de slug', () => {
   it('Proprietário não troca depois de publicado; Suporte troca com justificativa e trilha; antigo redireciona e não volta', async () => {
-    const { b, owner, deps } = await published('Studio Antigo');
+    const dropped: string[] = [];
+    const { b, owner, deps } = await published('Studio Antigo', dropped);
+    const immediate = await env.spaces.projections.selectFrom('tenancy_business_slug').select(['state', 'redirect_to']).where('slug', '=', 'studio-antigo').executeTakeFirstOrThrow();
+    expect(immediate).toEqual({ state: 'active', redirect_to: null });
+    expect(dropped).toEqual(['slug:studio-antigo']);
     await expect(updateBusiness(deps, owner, b.business_id, { slug: 'studio-novo' })).rejects.toMatchObject({ code: 'tenancy.slug_locked', status: 409 });
     await expect(supportChangeSlug({ spaces: env.spaces }, support(), { oldSlug: 'studio-antigo', newSlug: 'studio-novo', justification: 'curta' })).rejects.toMatchObject({ code: 'tenancy.justification_required' });
     const r = await supportChangeSlug({ spaces: env.spaces }, support(), { oldSlug: 'studio-antigo', newSlug: 'studio-novo', justification: 'Pedido do Proprietário, chamado 123' });
