@@ -27,6 +27,7 @@
     "test:pii": "vitest run packages/platform/logger",
     "ops:pii-sweep": "node tools/ops/src/pii-sweep.ts",
     "ops:restore-test": "node tools/ops/src/restore-test.ts",
+    "ops:smoke": "node tools/ops/src/smoke.ts",
     "test:a11y": "turbo run test:a11y",
     "pin:check": "node tools/pin-check/src/cli.ts",
     "test:isolation": "vitest run --config vitest.isolation.config.ts",
