@@ -101,5 +101,28 @@ describe('combos, economia por filial e eventos de etapa (MySQL real)', () => {
     const edited = await updateCombo({ tenant: tdb }, owner, combo.combo_id, { state: 'active', price: money(8000n) });
     expect(edited.state).toBe('active');
     expect(edited.price.amount_cents).toBe(8000);
+
+    const { tenancySyncConsumer } = await import('../business-ref.ts');
+    const syncConsumer = tenancySyncConsumer(() => env.spaces);
+    const biz2 = newId();
+    const draftEv = createEnvelope({
+      event_type: 'tenancy.business.updated.v1',
+      data: { business_id: biz2, slug: 'studio-sync', vertical_code: 'nails', price_display: 'public', state: 'draft' },
+      tenant_id: tId,
+      correlation_id: newId(),
+      actor: { type: 'user', id: owner.accountId },
+    });
+    const pubEv = createEnvelope({
+      event_type: 'tenancy.business.published.v1',
+      data: { business_id: biz2, slug: 'studio-sync', vertical_code: 'nails', price_display: 'public', state: 'published' },
+      tenant_id: tId,
+      correlation_id: newId(),
+      actor: { type: 'user', id: owner.accountId },
+    });
+    expect(await syncConsumer.handle(null, draftEv)).toBe('business_synced');
+    expect(await syncConsumer.handle(null, pubEv)).toBe('business_synced');
+    expect(await syncConsumer.handle(null, pubEv)).toBe('duplicate');
+    const refRow = await tdb.selectFrom('catalog_business_ref').select(['state', 'slug']).where('business_id', '=', uuidToBin(biz2)).executeTakeFirstOrThrow();
+    expect(refRow).toEqual({ state: 'published', slug: 'studio-sync' });
   });
 });

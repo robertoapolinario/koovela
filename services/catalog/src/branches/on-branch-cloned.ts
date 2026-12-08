@@ -110,7 +110,7 @@ export function branchClonedConsumer(spaces: () => CatalogSpaces = sharedSpaces)
       const inserted = await tenant
         .insertInto('catalog_inbox')
         .ignore()
-        .values({ consumer: branchClonedTopology.queue, event_id: uuidToBin(env.event_id) })
+        .values({ consumer: branchClonedTopology.queue, event_id: env.event_id })
         .executeTakeFirst();
       if (Number(inserted.numInsertedOrUpdatedRows ?? 0n) === 0) return 'duplicate';
       const n = await copyCatalogForClonedBranch(tenant, {
