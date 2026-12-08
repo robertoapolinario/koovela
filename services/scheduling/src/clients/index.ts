@@ -68,6 +68,7 @@ export interface SchedulingPorts {
 
 export function defaultPorts(opts: {
   readonly coreBaseUrl?: string | undefined;
+  readonly gatewayToken?: () => string | undefined;
   readonly tenancyToken?: () => string | undefined;
   readonly catalogToken?: () => string | undefined;
   readonly workforceToken?: () => string | undefined;
@@ -75,8 +76,8 @@ export function defaultPorts(opts: {
 }): SchedulingPorts {
   const baseUrl = opts.coreBaseUrl ?? 'http://127.0.0.1:8080';
   return {
-    tenancy: httpTenancyClient({ baseUrl, token: opts.tenancyToken ?? (() => undefined) }),
-    catalog: httpCatalogClient({ baseUrl, token: opts.catalogToken ?? (() => undefined) }),
+    tenancy: httpTenancyClient({ baseUrl, token: opts.tenancyToken ?? (() => undefined), gatewayToken: opts.gatewayToken }),
+    catalog: httpCatalogClient({ baseUrl, token: opts.catalogToken ?? (() => undefined), gatewayToken: opts.gatewayToken }),
     workforce: httpWorkforceClient({ baseUrl, token: opts.workforceToken ?? (() => undefined) }),
     subjectDuration: defaultSubjectDurationPort(),
     identity: httpIdentityClient({ baseUrl, token: opts.identityToken ?? (() => undefined) }),

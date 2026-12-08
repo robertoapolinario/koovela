@@ -49,8 +49,10 @@ export const schedulingPlugin = fp(
     const spaces = opts.spaces ?? sharedSpaces();
     const getRedis = opts.redis ?? (() => sharedRedis().catch(() => null));
     const cache = opts.cache ?? redisFreeTimeCache(getRedis);
+    const gatewayToken = () => opts.gatewayToken ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined);
     const basePorts = defaultPorts({
       coreBaseUrl: String(config().CORE_URL ?? 'http://127.0.0.1:8080'),
+      gatewayToken,
       tenancyToken: () => config().TENANCY_SERVICE_TOKEN as string | undefined,
       catalogToken: () => config().CATALOG_SERVICE_TOKEN as string | undefined,
       workforceToken: () => config().WORKFORCE_SERVICE_TOKEN as string | undefined,
@@ -70,7 +72,6 @@ export const schedulingPlugin = fp(
 
     let cachedCrypto = opts.crypto;
     const getNoteCrypto = (): NoteCrypto => (cachedCrypto ??= noteCryptoFromConfig());
-    const gatewayToken = () => opts.gatewayToken ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined);
     const releaseAppointmentsOn = opts.releaseAppointmentsOn ?? releaseAppointmentsFromSnapshot();
 
     await app.register(schedulingRoutes, {
