@@ -73,3 +73,15 @@ test('G09: voltar a uma versão num passo e acionar o interruptor', async ({ pag
   await page.getByRole('button', { name: 'Salvar nova versão' }).click();
   expect(state.changes.at(-1)?.body).toMatchObject({ config: { kill_switch_off: true } });
 });
+
+test('G09: carga inesperada sem items exibe alerta sem quebrar a página', async ({ page }) => {
+  await page.route('**://api.koovela.localhost*/**', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === '/v1/admin/me') return route.fulfill({ json: { account_id: '0190f0a1-0000-7000-8000-0000000000d1', display_name: 'Bruno SRE', email: 'sre@exemplo.test', profile: 'sre', support_level: null, state: 'active', mfa_enrolled: true } });
+    if (pathname === '/v1/admin/flags') return route.fulfill({ json: {} });
+    return route.fulfill({ json: { status: 'ok', version: 'e2e', checked_at: '2026-11-28T12:00:00.000Z', checks: [] } });
+  });
+  await page.goto('/feature-flags');
+  await expect(page.locator('[data-screen-code="G09"]')).toBeVisible();
+  await expect(page.getByRole('alert')).toBeVisible();
+});

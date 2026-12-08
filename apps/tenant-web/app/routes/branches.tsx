@@ -3,6 +3,7 @@ import { t } from '@koovela/i18n';
 import { Button, Field } from '@koovela/ui-web';
 import { changeBranchState, cloneBranch, createBranch, updateBranch } from '@koovela/sdk/business';
 import { SettingsTabs } from '../components/SettingsTabs.tsx';
+import { BranchAddressFields, buildBranchAddressPayload, EMPTY_BRANCH_ADDRESS, isManualGeocodeError } from '../components/BranchAddressFields.tsx';
 import { problemDetail, useCurrentBusiness, type BranchSummary } from '../business.ts';
 
 /**
@@ -19,7 +20,12 @@ export default function Branches() {
   const { business, branches, reload } = useCurrentBusiness();
   const [cloning, setCloning] = useState<BranchSummary | null>(null);
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({ name: '', cep: '', number: '', phone: '', slug: '' });
+  const [pendingBranchId, setPendingBranchId] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [slug, setSlug] = useState('');
+  const [address, setAddress] = useState(EMPTY_BRANCH_ADDRESS);
+  const [manualMap, setManualMap] = useState(false);
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
   if (!business)
@@ -33,24 +39,53 @@ export default function Branches() {
   async function run(fn: () => Promise<{ status: number; data: unknown }>, ok: string) {
     setError(undefined);
     const r = await fn();
-    if (r.status >= 300) return setError(problemDetail(r.data, t('business.error')));
+    if (r.status >= 300) {
+      if (isManualGeocodeError(r.data)) setManualMap(true);
+      return setError(problemDetail(r.data, t('business.error')));
+    }
     setNotice(ok);
     setCloning(null);
     setCreating(false);
-    setForm({ name: '', cep: '', number: '', phone: '', slug: '' });
+    setPendingBranchId(null);
+    setName('');
+    setPhone('');
+    setSlug('');
+    setAddress(EMPTY_BRANCH_ADDRESS);
+    setManualMap(false);
     await reload();
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (cloning) {
-      await run(async () => {
-        const c = await cloneBranch(cloning.branch_id, { name: form.name.trim() });
-        if (c.status !== 201 || !form.cep) return c;
-        return updateBranch((c.data as unknown as { branch_id: string }).branch_id, { address: { cep: form.cep.replace(/\D/g, ''), number: form.number } } as never);
-      }, t('business.branches.cloned', { name: form.name }));
+    const addrPayload = buildBranchAddressPayload(address);
+    if (pendingBranchId && addrPayload) {
+      await run(() => updateBranch(pendingBranchId, { address: addrPayload } as never), t('business.branches.cloned', { name }));
       return;
     }
-    await run(() => createBranch({ business_id: business!.business_id, name: form.name.trim(), ...(form.cep ? { address: { cep: form.cep.replace(/\D/g, ''), number: form.number } } : {}), ...(form.phone ? { contact_phone: form.phone } : {}), ...(form.slug ? { slug: form.slug } : {}) } as never), t('business.branches.created', { name: form.name }));
+    if (cloning) {
+      await run(async () => {
+        const c = await cloneBranch(cloning.branch_id, { name: name.trim() });
+        if (c.status !== 201 || !addrPayload) return c;
+        const createdId = (c.data as unknown as { branch_id: string }).branch_id;
+        const up = await updateBranch(createdId, { address: addrPayload } as never);
+        if (up.status >= 300) {
+          setPendingBranchId(createdId);
+          await reload();
+        }
+        return up;
+      }, t('business.branches.cloned', { name }));
+      return;
+    }
+    await run(
+      () =>
+        createBranch({
+          business_id: business!.business_id,
+          name: name.trim(),
+          ...(addrPayload ? { address: addrPayload } : {}),
+          ...(phone ? { contact_phone: phone } : {}),
+          ...(slug ? { slug } : {}),
+        } as never),
+      t('business.branches.created', { name }),
+    );
   }
 
   return (
@@ -60,7 +95,7 @@ export default function Branches() {
           <h1>{t('business.settings.title')}</h1>
           <p className="kv-muted">{t('business.branches.count', { count: branches.length })}</p>
         </div>
-        <Button type="button" onClick={() => (setCreating(true), setCloning(null))}>
+        <Button type="button" onClick={() => (setCreating(true), setCloning(null), setPendingBranchId(null), setManualMap(false), setAddress(EMPTY_BRANCH_ADDRESS), setError(undefined))}>
           {t('business.branches.new')}
         </Button>
       </div>
@@ -78,7 +113,7 @@ export default function Branches() {
                 {t(`business.branch_state.${b.state}`)}
               </span>
               {b.state !== 'closed' ? (
-                <Button type="button" variant="secondary" onClick={() => (setCloning(b), setCreating(false), setForm({ ...form, name: '' }))}>
+                <Button type="button" variant="secondary" onClick={() => (setCloning(b), setCreating(false), setPendingBranchId(null), setName(''), setManualMap(false), setAddress(EMPTY_BRANCH_ADDRESS), setError(undefined))}>
                   {t('business.branches.clone')}
                 </Button>
               ) : null}
@@ -103,11 +138,10 @@ export default function Branches() {
         {cloning || creating ? (
           <form className="kv-panel kv-stack" onSubmit={submit} aria-label={cloning ? t('business.branches.clone_title', { name: cloning.name }) : t('business.branches.new')}>
             <h2>{cloning ? t('business.branches.clone_title', { name: cloning.name }) : t('business.branches.new')}</h2>
-            <Field label={t('business.branches.new_name')} name="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <Field label={t('business.address.cep')} name="cep" value={form.cep} onChange={(e) => setForm({ ...form, cep: e.target.value })} />
-            <Field label={t('business.address.number')} name="number" value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} />
-            {!cloning ? <Field label={t('business.branches.phone')} name="phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /> : null}
-            {!cloning ? <Field label={t('business.branches.slug')} name="slug" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })} /> : null}
+            <Field label={t('business.branches.new_name')} name="name" value={name} onChange={(e) => setName(e.target.value)} />
+            <BranchAddressFields value={address} onChange={setAddress} showManualMap={manualMap} />
+            {!cloning ? <Field label={t('business.branches.phone')} name="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /> : null}
+            {!cloning ? <Field label={t('business.branches.slug')} name="slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} /> : null}
             {cloning ? (
               <div className="kv-stack">
                 <strong>{t('business.branches.what_copies')}</strong>
@@ -119,7 +153,7 @@ export default function Branches() {
                 <p className="kv-info">{t('business.branches.not_copied')}</p>
               </div>
             ) : null}
-            <Button type="submit" disabled={!form.name.trim()}>
+            <Button type="submit" disabled={!name.trim()}>
               {cloning ? t('business.branches.clone_submit') : t('business.branches.create_submit')}
             </Button>
           </form>

@@ -711,6 +711,7 @@
     "brand": "Koovela",
     "nav_label": "Navegação principal",
     "branch_selector": "Filial",
+    "branch_none": "Nenhuma filial",
     "branch_example": "Filial Centro (sintética)",
     "status_label": "Estado da API",
     "status_ok": "API no ar",
@@ -1257,7 +1258,16 @@
       "cep": "CEP",
       "street": "Rua",
       "number": "Número",
-      "neighborhood": "Bairro"
+      "complement": "Complemento",
+      "neighborhood": "Bairro",
+      "city": "Cidade",
+      "state": "UF",
+      "cep_not_found": "CEP não encontrado. Preencha rua, bairro, cidade e UF manualmente.",
+      "map_toggle": "Marcar ponto no mapa",
+      "map_hint": "Clique no mapa para definir a localização exata ou ajuste latitude e longitude.",
+      "map_label": "Mapa para marcar localização da unidade",
+      "lat": "Latitude",
+      "lng": "Longitude"
     },
     "onboarding": {
       "title": "Configure seu negócio",
