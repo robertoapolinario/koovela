@@ -112,4 +112,16 @@ describe('repasse autenticado', () => {
     expect(seen[0]?.['last-event-id']).toBe('1');
     expect(res.body).toContain('scheduling.appointment.confirmed.v1');
   });
+
+  it('encaminha /v1/admin/me ao core para leitura do perfil do admin no painel', async () => {
+    const calls: string[] = [];
+    const f = (async (u: URL | string) => {
+      calls.push(String(u));
+      return new Response(JSON.stringify({ account_id: 'a1', profile: 'sre' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    const app = await gw(f);
+    const res = await app.inject({ url: '/v1/admin/me' });
+    expect(res.statusCode).toBe(200);
+    expect(calls[0]).toBe('http://core:3000/v1/admin/me');
+  });
 });

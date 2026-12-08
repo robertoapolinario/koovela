@@ -43,6 +43,8 @@ describe('geo', () => {
     expect(hidden?.searchParams.get('street')).toBe('Avenida Paulista');
     expect(hidden?.search).not.toMatch(/1000|Sala|42/);
     expect(n.calls[0]?.headers.get('user-agent')).toBe('Koovela/1.0');
+    await geocode({ cep: '01310100', number: '100', city: 'São Paulo', state: 'SP' }, 'full', deps);
+    expect(n.calls.at(-1)?.url.searchParams.get('street')).toBeNull();
   });
 
   it('cache: o mesmo endereço não volta ao Nominatim; 1 requisição por segundo', async () => {
