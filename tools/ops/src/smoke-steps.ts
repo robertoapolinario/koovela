@@ -198,6 +198,14 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
   });
 
   let staffToken = '';
+  let staffActiveTenantId: string | null = null;
+  let staffTenants: readonly { tenant_id?: string; roles?: readonly string[] }[] = [];
+  const captureTenants = (raw: unknown) => {
+    const o = asObj(raw);
+    staffActiveTenantId = typeof o.active_tenant_id === 'string' && o.active_tenant_id ? o.active_tenant_id : null;
+    staffTenants = Array.isArray(o.tenants) ? (o.tenants as { tenant_id?: string; roles?: readonly string[] }[]) : [];
+  };
+
   const okAuth = await step('003', 'staff-auth', async () => {
     if (deps.staff.totpSecret) {
       const login = await req('/v1/auth/staff/login', { body: { email: deps.staff.email, password: deps.staff.password, surface: 'pro_app' } });
@@ -212,6 +220,7 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
         const conf = await req('/v1/auth/staff/mfa/totp/confirm', { body: { mfa_challenge_id: challengeId, code } });
         if (conf.status !== 200 || typeof asObj(conf.data).access_token !== 'string') throw new SmokeStepError(`totp/confirm falhou (${formatProblem(conf.status, conf.data)})`);
         staffToken = String(asObj(conf.data).access_token);
+        captureTenants(conf.data);
         await deps.onStaffBootstrapped?.({ email: deps.staff.email, password: deps.staff.password, totpSecret: secret });
         return 'login + enroll TOTP';
       }
@@ -219,6 +228,7 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
       const mfa = await req('/v1/auth/staff/mfa', { body: { mfa_challenge_id: challengeId, method: 'totp', code } });
       if (mfa.status !== 200 || typeof asObj(mfa.data).access_token !== 'string') throw new SmokeStepError(`staff/mfa falhou (${formatProblem(mfa.status, mfa.data)})`);
       staffToken = String(asObj(mfa.data).access_token);
+      captureTenants(mfa.data);
       return 'login + TOTP';
     }
 
@@ -236,6 +246,7 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
     const conf = await req('/v1/auth/staff/mfa/totp/confirm', { body: { mfa_challenge_id: mfaChallengeId, code } });
     if (conf.status !== 200 || typeof asObj(conf.data).access_token !== 'string') throw new SmokeStepError(`totp/confirm falhou (${formatProblem(conf.status, conf.data)})`);
     staffToken = String(asObj(conf.data).access_token);
+    captureTenants(conf.data);
     await deps.onStaffBootstrapped?.({ email: deps.staff.email, password: deps.staff.password, totpSecret: secret });
     return 'signup + confirm + enroll TOTP';
   });
@@ -276,28 +287,40 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
   let tenantId = '';
   let businessId = '';
   const okOnb = await step('005', 'onboarding-and-terms', async () => {
-    const start = await req('/v1/onboarding/clients', {
-      token: staffToken,
-      idemKey: `smoke-onb-${randomUUID()}`,
-      body: { path: 'network', business_name: `Estúdio Smoke ${slug.slice(-4)}`, vertical_code: verticalCode, slug },
-    });
-    if (start.status !== 202) throw new SmokeStepError(`onboarding/clients falhou (${formatProblem(start.status, start.data)})`);
-    tenantId = String(asObj(start.data).tenant_id ?? '');
-    if (!tenantId) throw new SmokeStepError('onboarding/clients não retornou tenant_id.');
+    const hasExistingTenant = Boolean(staffActiveTenantId) || staffTenants.length > 0;
+    if (!hasExistingTenant) {
+      const start = await req('/v1/onboarding/clients', {
+        token: staffToken,
+        idemKey: `smoke-onb-${randomUUID()}`,
+        body: { path: 'network', business_name: `Estúdio Smoke ${slug.slice(-4)}`, vertical_code: verticalCode, slug },
+      });
+      if (start.status !== 202) throw new SmokeStepError(`onboarding/clients falhou (${formatProblem(start.status, start.data)})`);
+      tenantId = String(asObj(start.data).tenant_id ?? '');
+      if (!tenantId) throw new SmokeStepError('onboarding/clients não retornou tenant_id.');
 
-    const deadline = Date.now() + 45_000;
-    let state = String(asObj(start.data).tenant_state ?? 'provisioning');
-    while (state !== 'active' && Date.now() < deadline) {
-      if (state === 'provisioning_failed') throw new SmokeStepError(`Provisionamento falhou para tenant ${tenantId}`);
-      await sleep(1000);
-      const pr = await req('/v1/onboarding/progress', { token: staffToken });
-      if (pr.status === 200) state = String(asObj(pr.data).tenant_state ?? state);
+      const deadline = Date.now() + 45_000;
+      let state = String(asObj(start.data).tenant_state ?? 'provisioning');
+      while (state !== 'active' && Date.now() < deadline) {
+        if (state === 'provisioning_failed') throw new SmokeStepError(`Provisionamento falhou para tenant ${tenantId}`);
+        await sleep(1000);
+        const pr = await req('/v1/onboarding/progress', { token: staffToken });
+        if (pr.status === 200) state = String(asObj(pr.data).tenant_state ?? state);
+      }
+      if (state !== 'active') throw new SmokeStepError(`Timeout no provisionamento do tenant ${tenantId} (último estado: ${state})`);
+
+      const sw = await req('/v1/auth/switch-tenant', { token: staffToken, body: { tenant_id: tenantId } });
+      if (sw.status !== 200 || typeof asObj(sw.data).access_token !== 'string') throw new SmokeStepError(`switch-tenant falhou (${formatProblem(sw.status, sw.data)})`);
+      staffToken = String(asObj(sw.data).access_token);
+    } else {
+      const ownerTenant = staffTenants.find((t) => Array.isArray(t.roles) && t.roles.includes('owner')) ?? staffTenants[0];
+      tenantId = staffActiveTenantId ?? String(ownerTenant?.tenant_id ?? '');
+      if (!tenantId) throw new SmokeStepError('Conta staff sem tenant_id utilizável.');
+      if (!staffActiveTenantId) {
+        const sw = await req('/v1/auth/switch-tenant', { token: staffToken, body: { tenant_id: tenantId } });
+        if (sw.status !== 200 || typeof asObj(sw.data).access_token !== 'string') throw new SmokeStepError(`switch-tenant falhou (${formatProblem(sw.status, sw.data)})`);
+        staffToken = String(asObj(sw.data).access_token);
+      }
     }
-    if (state !== 'active') throw new SmokeStepError(`Timeout no provisionamento do tenant ${tenantId} (último estado: ${state})`);
-
-    const sw = await req('/v1/auth/switch-tenant', { token: staffToken, body: { tenant_id: tenantId } });
-    if (sw.status !== 200 || typeof asObj(sw.data).access_token !== 'string') throw new SmokeStepError(`switch-tenant falhou (${formatProblem(sw.status, sw.data)})`);
-    staffToken = String(asObj(sw.data).access_token);
 
     const tf = await req('/v1/flags', { token: staffToken });
     if (tf.status === 200) {
@@ -318,6 +341,18 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
         });
         if (ac.status !== 201 && ac.status !== 200) throw new SmokeStepError(`Aceite de termos falhou (${formatProblem(ac.status, ac.data)})`);
       }
+    }
+
+    if (hasExistingTenant) {
+      const cb = await req('/v1/tenant/businesses', {
+        token: staffToken,
+        body: { name: `Estúdio Smoke ${slug.slice(-4)}`, vertical_code: verticalCode, slug },
+      });
+      if (cb.status !== 201) throw new SmokeStepError(`createBusiness falhou (${formatProblem(cb.status, cb.data)})`);
+      businessId = String(asObj(cb.data).business_id ?? '');
+      if (!businessId) throw new SmokeStepError('createBusiness não retornou business_id.');
+      artifacts = { ...artifacts, tenantId, businessId };
+      return `tenant=${tenantId}, business=${businessId} (negócio novo em tenant existente)`;
     }
 
     const biz = await req('/v1/tenant/businesses', { token: staffToken });
@@ -475,10 +510,31 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
     const pb = await req(`/v1/tenant/businesses/${businessId}/publish`, { method: 'POST', token: staffToken });
     if (pb.status !== 200 || asObj(pb.data).state !== 'published') throw new SmokeStepError(`publish falhou (${formatProblem(pb.status, pb.data)})`);
 
-    for (const p of [`/v1/public/${slug}`, `/v1/public/${slug}/catalog`, `/v1/public/${slug}/professionals`]) {
-      const res = await req(p);
-      if (res.status !== 200) throw new SmokeStepError(`${p} respondeu ${formatProblem(res.status, res.data)}`);
+    const pubRes = await req(`/v1/public/${slug}`);
+    if (pubRes.status !== 200) throw new SmokeStepError(`/v1/public/${slug} respondeu ${formatProblem(pubRes.status, pubRes.data)}`);
+
+    const syncDeadline = Date.now() + 15_000;
+    let catOk = false;
+    let proOk = false;
+    let lastCat = '';
+    let lastPro = '';
+    while (Date.now() < syncDeadline) {
+      if (!catOk) {
+        const catRes = await req(`/v1/public/${slug}/catalog`);
+        if (catRes.status === 200) catOk = true;
+        else lastCat = formatProblem(catRes.status, catRes.data);
+      }
+      if (!proOk) {
+        const proRes = await req(`/v1/public/${slug}/professionals`);
+        const proItems = asObj(proRes.data).items;
+        if (proRes.status === 200 && Array.isArray(proItems) && proItems.length > 0) proOk = true;
+        else lastPro = proRes.status === 200 ? 'items=[]' : formatProblem(proRes.status, proRes.data);
+      }
+      if (catOk && proOk) break;
+      await sleep(500);
     }
+    if (!catOk) throw new SmokeStepError(`/v1/public/${slug}/catalog respondeu ${lastCat || 'erro'}`);
+    if (!proOk) throw new SmokeStepError(`/v1/public/${slug}/professionals sem itens (${lastPro || 'erro'})`);
     return `published slug=${slug}`;
   });
 
