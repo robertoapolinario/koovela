@@ -46,11 +46,22 @@ export interface ApiDeps {
   readonly cdnBaseUrl?: string;
   readonly maxBytes?: number;
   readonly dropTermsCache?: (tenantId: string) => Promise<unknown>;
+  readonly dropSlugCache?: (keys: string[]) => Promise<unknown>;
 }
 
 const dropTermsCache = async (tenantId: string) => {
   const r = await sharedRedis();
   return runWithTenant(tenantId, () => r.del(redisKey('terms')).catch(() => 0));
+};
+
+const dropSlugCache = async (keys: string[]) => {
+  if (!keys.length) return 0;
+  try {
+    const r = await sharedRedis();
+    return await r.unlink(...keys).catch(() => 0);
+  } catch {
+    return 0;
+  }
 };
 
 type Cfg = Record<string, string | number | boolean | undefined>;
@@ -80,7 +91,7 @@ export function businessApi(d: ApiDeps): BusinessApi {
   const env = () => d.env ?? String(c().KOOVELA_ENV);
   const store = () => d.store ?? s3Store({ endpoint: c().MEDIA_S3_ENDPOINT as string | undefined, bucket: String(c().MEDIA_BUCKET), accessKeyId: c().MEDIA_S3_KEY_ID as string | undefined, secretAccessKey: c().MEDIA_S3_SECRET as string | undefined });
   const tenantOf = (tenantId: string) => d.spaces.tenant(tenantId);
-  const bdeps = (tenantId: string) => ({ platform: d.spaces.platform, tenant: tenantOf(tenantId), purge });
+  const bdeps = (tenantId: string) => ({ platform: d.spaces.platform, projections: d.spaces.projections, tenant: tenantOf(tenantId), dropSlugCache: d.dropSlugCache ?? dropSlugCache, purge });
   const brdeps = async (tenantId: string) => ({ ...bdeps(tenantId), crypto: await d.crypto(), geocoder: geocoder() });
   const onboardingDeps = async () => ({ spaces: d.spaces, crypto: await d.crypto(), geocoder: geocoder(), grantOwner: d.grantOwner ?? identityOwnerGranter() });
 
