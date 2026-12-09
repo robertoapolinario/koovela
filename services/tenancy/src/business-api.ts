@@ -186,8 +186,8 @@ export function businessApi(d: ApiDeps): BusinessApi {
     },
     async internalBusinessesSummary(tenantId) {
       const t = tenantOf(tenantId);
-      const businesses = await t.selectFrom('tenancy_business').select(['business_id', 'state', 'vertical_code', 'price_display']).orderBy('created_at').execute();
-      const branches = await t.selectFrom('tenancy_branch').select(['branch_id', 'business_id', 'name', 'timezone', 'state']).orderBy('created_at').execute();
+      const businesses = await t.selectFrom('tenancy_business').select(['business_id', 'name', 'slug', 'state', 'vertical_code', 'price_display']).orderBy('created_at').execute();
+      const branches = await t.selectFrom('tenancy_branch').select(['branch_id', 'business_id', 'name', 'slug', 'timezone', 'state']).orderBy('created_at').execute();
       const verticals = await d.spaces.platform.selectFrom('tenancy_vertical').select(['vertical_code', 'cluster', 'category', 'health_restrictions']).execute();
       const vertByCode = new Map(verticals.map((v) => [v.vertical_code, v]));
       return {
@@ -196,6 +196,8 @@ export function businessApi(d: ApiDeps): BusinessApi {
           const v = vertByCode.get(biz.vertical_code);
           return {
             business_id: id,
+            name: biz.name,
+            slug: biz.slug,
             state: biz.state,
             vertical_code: biz.vertical_code,
             cluster: v?.cluster ?? 'beauty',
@@ -204,7 +206,7 @@ export function businessApi(d: ApiDeps): BusinessApi {
             price_display: biz.price_display,
             branches: branches
               .filter((br) => binToUuid(br.business_id) === id)
-              .map((br) => ({ branch_id: binToUuid(br.branch_id), name: br.name, timezone: br.timezone, state: br.state })),
+              .map((br) => ({ branch_id: binToUuid(br.branch_id), name: br.name, slug: br.slug, timezone: br.timezone, state: br.state })),
           };
         }),
       };
