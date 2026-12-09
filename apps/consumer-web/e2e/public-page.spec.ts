@@ -22,6 +22,7 @@ test('W07: SSR com nome, categoria, filiais, horário e mapa; sem erro de acessi
   await expect(page.getByRole('heading', { level: 1, name: 'Salão Ágata' })).toBeVisible();
   await expect(page.getByTestId('public-branch')).toHaveCount(2);
   await expect(page.getByText('dom fechado').first()).toBeVisible();
+  await expect(page.getByTestId('public-book-cta')).toHaveAttribute('href', /^\/salao-agata\/agendar\?/);
   await expectNoA11yViolations(page);
 });
 

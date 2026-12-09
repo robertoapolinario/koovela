@@ -111,7 +111,9 @@ export default function PublicSlug() {
       </>
     );
   }
-  const first = page.branches[0];
+  const activeBranch = (branch ? page.branches.find((b) => b.slug === branch) : undefined) ?? page.branches[0];
+  const first = activeBranch ?? page.branches[0];
+  const firstBookable = catalog?.groups.flatMap((g) => g.items).find((it) => it.kind === 'service' || it.kind === 'combo');
   const hidePrice = page.price_display === 'never' || catalog?.price_display === 'never';
   return (
     <>
@@ -205,7 +207,17 @@ export default function PublicSlug() {
           </section>
           <aside className="kv-panel kv-stack" aria-labelledby="book-title">
             <h2 id="book-title">{t('public.book_title')}</h2>
-            <p className="kv-muted">{t('public.book_soon')}</p>
+            {firstBookable && first ? (
+              <Link
+                to={`/${slug}/agendar?kind=${firstBookable.kind}&item_id=${firstBookable.id}&branch_id=${first.branch_id}`}
+                className="kv-button"
+                data-testid="public-book-cta"
+              >
+                {t('appointments.choose_slot_and_book')}
+              </Link>
+            ) : (
+              <p className="kv-muted">{t('public.book_soon')}</p>
+            )}
             {hidePrice ? <p data-testid="no-price">{t('public.health_no_price')}</p> : null}
             {page.health_deposit ? <p data-testid="health-deposit">{t('public.health_deposit', { value: brl(BigInt(page.health_deposit.amount_cents)) })}</p> : null}
             <p className="kv-muted">{page.payment_mode === 'on_site_only' ? t('public.pay_on_site') : t('public.pay_online')}</p>
