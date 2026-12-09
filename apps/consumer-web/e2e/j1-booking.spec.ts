@@ -192,7 +192,7 @@ test('W10 sem sessão redireciona ao W05 (/entrar) e retoma o horário escolhido
   await page.goto('http://koovela.localhost:4170/salao-agata/agendar');
   await page.getByTestId('slot-list').getByRole('button').first().click();
 
-  await expect(page).toHaveURL(/^http:\/\/app\.koovela\.localhost:4170\/entrar\?volta=.*slot=/);
+  await expect(page).toHaveURL(/^http:\/\/app\.koovela\.localhost:4170\/entrar\?volta=.*slot%3D/);
   await page.getByLabel('Nome').fill('Roberto');
   await page.getByLabel('Celular').fill('11999990001');
   await page.getByRole('button', { name: 'Receber código por SMS' }).click();
