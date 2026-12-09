@@ -9,7 +9,8 @@ KIND_TAGS="--tag kind=daily"
 trap 'write_metrics daily 0 0; log_event platform.backup.failed.v1 "{\"kind\":\"daily\",\"date\":\"$DAY\"}"; rm -rf "$DIR"' EXIT INT TERM
 rm -rf "$DIR"; mkdir -p "$(dirname "$DIR")"
 log_event platform.backup.started.v1 "{\"kind\":\"daily\",\"date\":\"$DAY\"}"
-MYSQL="mysql -h 127.0.0.1 -uroot -p$(cat $S/mysql_root_password) -N"
+DB_HOST=${MYSQL_HOST:-${PRIVATE_IP:-127.0.0.1}}
+MYSQL="mysql -h $DB_HOST -uroot -p$(cat $S/mysql_root_password) -N"
 
 # Versão por domínio de cada tenant no instante do dump (spec 002, T088): lida antes e depois. Se uma
 # migração mudou alguma no meio, o snapshot leva a marca `tenant-versions=migrating` e nenhuma versão
@@ -17,7 +18,7 @@ MYSQL="mysql -h 127.0.0.1 -uroot -p$(cat $S/mysql_root_password) -N"
 VERSIONS_SQL="SELECT t.schema_name, v.domain, v.version FROM koovela_platform.tenancy_tenant t JOIN koovela_platform.tenancy_tenant_domain_version v ON v.tenant_id = t.tenant_id ORDER BY 1, 2"
 versions_before=$($MYSQL -e "$VERSIONS_SQL" 2>/dev/null || echo unavailable)
 
-mysqlsh --no-wizard --uri "root@127.0.0.1:3306" --passwords-from-stdin --js \
+mysqlsh --no-wizard --uri "root@${DB_HOST}:3306" --passwords-from-stdin --js \
   -e "util.dumpInstance('$DIR', {threads: 2, consistent: true, compression: 'zstd', ocimds: false})" < $S/mysql_root_password
 
 versions_after=$($MYSQL -e "$VERSIONS_SQL" 2>/dev/null || echo unavailable)

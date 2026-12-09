@@ -2,7 +2,7 @@
 Description=Koovela: retenção restic (agenda)
 
 [Timer]
-OnCalendar=Sun *-*-* 07
+OnCalendar=Sun *-*-* 07:00:00 UTC
 Persistent=true
 RandomizedDelaySec=60
 

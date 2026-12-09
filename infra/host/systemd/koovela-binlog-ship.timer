@@ -2,7 +2,7 @@
 Description=Koovela: envio de binlogs (agenda)
 
 [Timer]
-OnCalendar=*
+OnCalendar=*:0/15:00
 Persistent=true
 RandomizedDelaySec=60
 
