@@ -5,7 +5,7 @@ import { Button, Field, OtpField, Turnstile as TurnstileWidget } from '@koovela/
 import { getOtpDelivery, requestOtp, verifyOtp } from '@koovela/sdk/identity';
 import { formatCountdown, hidePhone, maskPhone, RESEND_SECONDS, SUPPORT_POLL_MS, toE164 } from '@koovela/sdk/otp';
 import logo from '../assets/logo.png';
-import { isAppHost } from '../host.ts';
+import { isAppHost, safeBackTarget } from '../host.ts';
 import type { Route } from './+types/entrar';
 
 /**
@@ -93,7 +93,11 @@ export default function Entrar() {
     setError(undefined);
     try {
       const r = await verifyOtp({ challenge_id: challenge, code, surface: 'consumer_web' });
-      if (r.status === 200) return void navigate(back?.startsWith('/') && !back.startsWith('//') ? back : '/appointments', { replace: true });
+      if (r.status === 200) {
+        const target = safeBackTarget(back, window.location);
+        if (target?.external) return void window.location.assign(target.url);
+        return void navigate(target?.url ?? '/appointments', { replace: true });
+      }
       setError((r.data as Problem).detail ?? t('auth.otp.error'));
     } finally {
       setBusy(false);

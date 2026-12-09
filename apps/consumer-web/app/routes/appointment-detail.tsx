@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { t } from '@koovela/i18n';
+import { apiBaseFromHost } from '@koovela/sdk';
 import {
   cancelMyAppointment,
   getMyAppointment,
@@ -127,7 +128,14 @@ export default function AppointmentDetail() {
       {mode === 'view' ? (
         <div className="kv-row">
           {appt.allowed_actions.includes('add_to_calendar') ? (
-            <a className="kv-auth-link" href={`/v1/consumer/appointments/${appt.appointment_id}/ics`}>
+            <a
+              className="kv-auth-link"
+              href={
+                typeof window !== 'undefined'
+                  ? `${apiBaseFromHost(window.location.hostname, window.location.protocol)}/v1/consumer/appointments/${appt.appointment_id}/ics`
+                  : `#`
+              }
+            >
               {t('appointments.add_to_calendar')}
             </a>
           ) : null}

@@ -6,7 +6,7 @@ import { getConsumerProfile, updateConsumerProfile } from '@koovela/sdk/identity
 import arrowLeft from '../assets/arrow-left.svg';
 import lock from '../assets/lock.svg';
 import logo from '../assets/logo.png';
-import { isAppHost } from '../host.ts';
+import { isAppHost, safeBackTarget } from '../host.ts';
 import type { Route } from './+types/etapa-2';
 
 /**
@@ -44,7 +44,10 @@ export default function Etapa2() {
 
   useEffect(() => {
     void getConsumerProfile().then((r) => {
-      if (r.status === 401) return void navigate(`/entrar?modo=login&volta=${encodeURIComponent('/perfil/etapa-2')}`, { replace: true });
+      if (r.status === 401) {
+        const nextBack = back ? `/perfil/etapa-2?volta=${encodeURIComponent(back)}` : '/perfil/etapa-2';
+        return void navigate(`/entrar?modo=login&volta=${encodeURIComponent(nextBack)}`, { replace: true });
+      }
       if (r.status !== 200) return;
       if (r.data.email) setEmail(r.data.email);
       if (r.data.cpf_masked) setCpfLocked(r.data.cpf_masked);
@@ -53,7 +56,7 @@ export default function Etapa2() {
         setBirthLocked(true);
       }
     });
-  }, [navigate]);
+  }, [navigate, back]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -65,7 +68,11 @@ export default function Etapa2() {
     try {
       const r = await updateConsumerProfile({ email: email.trim(), ...(cpfLocked ? {} : { cpf: digits }), ...(birthLocked || !birth ? {} : { birth_date: birth }) });
       if (r.status !== 200) return setError((r.data as Problem).detail ?? t('auth.otp.error'));
-      if (r.data.profile_stage === 2) return void navigate(back?.startsWith('/') && !back.startsWith('//') ? back : '/profile', { replace: true });
+      if (r.data.profile_stage === 2) {
+        const target = safeBackTarget(back, window.location);
+        if (target?.external) return void window.location.assign(target.url);
+        return void navigate(target?.url ?? '/profile', { replace: true });
+      }
       if (r.data.cpf_masked) setCpfLocked(r.data.cpf_masked);
       if (r.data.birth_date) setBirthLocked(true);
       if (!r.data.email_verified && r.data.email) setPending(r.data.email);

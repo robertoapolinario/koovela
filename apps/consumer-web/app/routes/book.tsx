@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, data, useLoaderData, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
+import { apiBaseFromHost } from '@koovela/sdk';
 import {
   confirmMyAppointment,
   createDraftAppointment,
@@ -8,7 +9,7 @@ import {
 } from '@koovela/sdk/appointments';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { ApiStatus, Button } from '@koovela/ui-web';
-import { isAppHost } from '../host.ts';
+import { appOriginFromLocation, isAppHost } from '../host.ts';
 import { loadPublicCatalog, loadPublicPage } from '../public-api.ts';
 import { normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/book';
@@ -57,8 +58,8 @@ export default function BookAppointment() {
   const [branchId, setBranchId] = useState(search.get('branch_id') ?? business.branches[0]?.branch_id ?? '');
   const [itemKind, setItemKind] = useState<'service' | 'combo'>(initialKind);
   const [itemId, setItemId] = useState(search.get('item_id') ?? flatItems[0]?.id ?? '');
-  const [dateIso, setDateIso] = useState(() => new Date().toISOString().slice(0, 10));
-  const [professionalId, setProfessionalId] = useState<string>('');
+  const [dateIso, setDateIso] = useState(() => search.get('date') ?? new Date().toISOString().slice(0, 10));
+  const [professionalId, setProfessionalId] = useState<string>(() => search.get('professional_id') ?? '');
   const [slots, setSlots] = useState<{ start: string; professional_ids: string[] }[]>([]);
   const [pros, setPros] = useState<{ professional_id: string; display_name: string }[]>([]);
   const [selectedStart, setSelectedStart] = useState<string>('');
@@ -67,11 +68,30 @@ export default function BookAppointment() {
   const [note, setNote] = useState('');
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [authUrl, setAuthUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const autoHeldRef = useRef(false);
+
+  const authRedirectUrl = useCallback(
+    (path: '/entrar' | '/perfil/etapa-2', slotIso?: string) => {
+      const returnUrl = new URL(window.location.href);
+      returnUrl.searchParams.set('branch_id', branchId);
+      returnUrl.searchParams.set('kind', itemKind);
+      returnUrl.searchParams.set('item_id', itemId);
+      returnUrl.searchParams.set('date', dateIso);
+      if (professionalId) returnUrl.searchParams.set('professional_id', professionalId);
+      else returnUrl.searchParams.delete('professional_id');
+      if (slotIso) returnUrl.searchParams.set('slot', slotIso);
+      else returnUrl.searchParams.delete('slot');
+      return `${appOriginFromLocation(window.location)}${path}?volta=${encodeURIComponent(returnUrl.toString())}`;
+    },
+    [branchId, itemKind, itemId, dateIso, professionalId],
+  );
 
   useEffect(() => {
     if (!branchId || !itemId) return;
     setErrorMsg(null);
+    setAuthUrl(null);
     void getConsumerAvailability(slug, {
       branch_id: branchId,
       item_kind: itemKind,
@@ -111,41 +131,71 @@ export default function BookAppointment() {
     return () => clearInterval(id);
   }, [draft, confirmed]);
 
-  async function holdSlot(startIso: string) {
-    setBusy(true);
-    setErrorMsg(null);
-    setSelectedStart(startIso);
-    try {
-      const r = await createDraftAppointment(
-        slug,
-        {
-          branch_id: branchId,
-          item_kind: itemKind,
-          item_id: itemId,
-          professional_id: professionalId || null,
-          start: startIso,
-          src: 'direct',
-          channel: 'consumer_web',
-        },
-        { headers: { 'Idempotency-Key': crypto.randomUUID() } },
-      );
-      if (r.status === 201) {
-        setDraft(r.data);
-      } else {
-        const p = r.data as { detail?: string };
+  const holdSlot = useCallback(
+    async (startIso: string, auto = false) => {
+      setBusy(true);
+      setErrorMsg(null);
+      setAuthUrl(null);
+      setSelectedStart(startIso);
+      try {
+        const r = await createDraftAppointment(
+          slug,
+          {
+            branch_id: branchId,
+            item_kind: itemKind,
+            item_id: itemId,
+            professional_id: professionalId || null,
+            start: startIso,
+            src: 'direct',
+            channel: 'consumer_web',
+          },
+          { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+        );
+        if (r.status === 201) {
+          setDraft(r.data);
+          return;
+        }
+        const p = r.data as { code?: string; detail?: string };
+        const status: number = r.status;
+        if (status === 401) {
+          const target = authRedirectUrl('/entrar', startIso);
+          if (!auto) {
+            window.location.assign(target);
+            return;
+          }
+          setAuthUrl(target);
+          setErrorMsg('Entre com seu celular para concluir a reserva deste horário.');
+          return;
+        }
+        if (status === 403 && p.code === 'identity.stage2_required') {
+          window.location.assign(authRedirectUrl('/perfil/etapa-2', startIso));
+          return;
+        }
         setErrorMsg(p.detail ?? 'Não foi possível reservar este horário. Escolha outro.');
+      } catch {
+        setErrorMsg('Erro de comunicação ao reservar horário.');
+      } finally {
+        setBusy(false);
       }
-    } catch {
-      setErrorMsg('Erro de comunicação ao reservar horário.');
-    } finally {
-      setBusy(false);
-    }
-  }
+    },
+    [slug, branchId, itemKind, itemId, professionalId, authRedirectUrl],
+  );
+
+  useEffect(() => {
+    const pendingSlot = search.get('slot');
+    if (!pendingSlot || autoHeldRef.current || draft || confirmed || !branchId || !itemId) return;
+    autoHeldRef.current = true;
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete('slot');
+    window.history.replaceState(null, '', cleanUrl.toString());
+    void holdSlot(pendingSlot, true);
+  }, [search, draft, confirmed, branchId, itemId, holdSlot]);
 
   async function confirmBooking() {
     if (!draft) return;
     setBusy(true);
     setErrorMsg(null);
+    setAuthUrl(null);
     try {
       const r = await confirmMyAppointment(
         draft.appointment_id,
@@ -157,10 +207,19 @@ export default function BookAppointment() {
       );
       if (r.status === 200) {
         setConfirmed(r.data);
-      } else {
-        const p = r.data as { detail?: string };
-        setErrorMsg(p.detail ?? 'Não foi possível confirmar o agendamento.');
+        return;
       }
+      const p = r.data as { code?: string; detail?: string };
+      const status: number = r.status;
+      if (status === 401) {
+        window.location.assign(authRedirectUrl('/entrar', draft.start_at));
+        return;
+      }
+      if (status === 403 && p.code === 'identity.stage2_required') {
+        window.location.assign(authRedirectUrl('/perfil/etapa-2', draft.start_at));
+        return;
+      }
+      setErrorMsg(p.detail ?? 'Não foi possível confirmar o agendamento.');
     } catch {
       setErrorMsg('Erro ao confirmar o agendamento.');
     } finally {
@@ -195,10 +254,24 @@ export default function BookAppointment() {
                 </p>
               ) : null}
               <div className="kv-row">
-                <a className="kv-auth-link" href={`/appointments/${confirmed.appointment_id}`}>
+                <a
+                  className="kv-auth-link"
+                  href={
+                    typeof window !== 'undefined'
+                      ? `${appOriginFromLocation(window.location)}/appointments/${confirmed.appointment_id}`
+                      : `/appointments/${confirmed.appointment_id}`
+                  }
+                >
                   {t('appointments.view_details')}
                 </a>
-                <a className="kv-auth-link" href={`/v1/consumer/appointments/${confirmed.appointment_id}/ics`}>
+                <a
+                  className="kv-auth-link"
+                  href={
+                    typeof window !== 'undefined'
+                      ? `${apiBaseFromHost(window.location.hostname, window.location.protocol)}/v1/consumer/appointments/${confirmed.appointment_id}/ics`
+                      : `#`
+                  }
+                >
                   {t('appointments.add_to_calendar')}
                 </a>
               </div>
@@ -299,9 +372,16 @@ export default function BookAppointment() {
               </div>
 
               {errorMsg ? (
-                <p role="alert" className="kv-danger">
-                  {errorMsg}
-                </p>
+                <div role="alert" className="kv-stack">
+                  <p className="kv-danger">{errorMsg}</p>
+                  {authUrl ? (
+                    <p>
+                      <a className="kv-auth-link" href={authUrl} data-testid="book-auth-link">
+                        {t('auth.otp.title_login')}
+                      </a>
+                    </p>
+                  ) : null}
+                </div>
               ) : null}
 
               <div className="kv-stack">

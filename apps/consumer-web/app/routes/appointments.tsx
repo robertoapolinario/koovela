@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { t } from '@koovela/i18n';
 import { listMyAppointments, type MyAppointmentItem } from '@koovela/sdk/appointments';
 import { Button } from '@koovela/ui-web';
+import { publicOriginFromLocation } from '../host.ts';
 
 export function meta() {
   return [{ title: 'Meus agendamentos · Koovela' }];
@@ -93,12 +94,12 @@ export default function MyAppointments() {
                       {t('appointments.view_details')}
                     </Link>
                     {item.allowed_actions.includes('book_again') ? (
-                      <Link
-                        to={`/${item.business_slug}/agendar?item_kind=${item.item_kind}&item_id=${item.item_id}`}
+                      <a
+                        href={`${typeof window !== 'undefined' ? publicOriginFromLocation(window.location) : ''}/${item.business_slug}/agendar?kind=${item.item_kind}&item_id=${item.item_id}`}
                         className="kv-auth-link"
                       >
                         {t('appointments.book_again')}
-                      </Link>
+                      </a>
                     ) : null}
                   </div>
                 </div>
