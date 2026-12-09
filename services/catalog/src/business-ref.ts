@@ -169,7 +169,7 @@ export async function resolveBusinessBySlug(
   fallback?: TenancyFallback,
 ): Promise<BusinessRef | null> {
   const row = await tenantDb.selectFrom('catalog_business_ref').selectAll().where('slug', '=', slug).executeTakeFirst();
-  if (row) {
+  if (row && (row.state === 'published' || !fallback)) {
     return {
       business_id: binToUuid(row.business_id),
       slug: row.slug,
@@ -186,7 +186,81 @@ export async function resolveBusinessBySlug(
       return resolved.business;
     }
   }
+  if (row) {
+    return {
+      business_id: binToUuid(row.business_id),
+      slug: row.slug,
+      vertical_code: row.vertical_code,
+      price_display: row.price_display,
+      state: row.state,
+    };
+  }
   return null;
+}
+
+export function httpTenancyFallback(opts: {
+  readonly baseUrl: string;
+  readonly token: () => string | undefined;
+  readonly fetchFn?: typeof fetch | undefined;
+}): TenancyFallback {
+  const doFetch = opts.fetchFn ?? fetch;
+  const loadSummary = async (tenantId: string) => {
+    const tok = opts.token();
+    if (!tok) return [];
+    try {
+      const res = await doFetch(`${opts.baseUrl}/v1/internal/tenancy/businesses/summary`, {
+        headers: { authorization: `Bearer ${tok}`, 'x-tenant-id': tenantId },
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!res.ok) return [];
+      const body = (await res.json()) as {
+        items?: {
+          business_id: string;
+          slug?: string | undefined;
+          vertical_code: string;
+          price_display: 'public' | 'never';
+          state?: BusinessRef['state'] | undefined;
+          branches: { branch_id: string; name: string; slug?: string | null | undefined; state?: BranchRef['state'] | undefined }[];
+        }[];
+      };
+      return body.items ?? [];
+    } catch {
+      return [];
+    }
+  };
+  const mapItem = (
+    item: NonNullable<Awaited<ReturnType<typeof loadSummary>>[number]>,
+  ): { business: BusinessRef; branches: BranchRef[] } | null => {
+    if (!item.slug) return null;
+    return {
+      business: {
+        business_id: item.business_id,
+        slug: item.slug,
+        vertical_code: item.vertical_code,
+        price_display: item.price_display === 'never' ? 'never' : 'public',
+        state: item.state ?? 'draft',
+      },
+      branches: item.branches.map((br) => ({
+        branch_id: br.branch_id,
+        business_id: item.business_id,
+        name: br.name,
+        slug: br.slug ?? null,
+        state: br.state ?? 'active',
+      })),
+    };
+  };
+  return {
+    async getBusiness(tenantId, businessId) {
+      const items = await loadSummary(tenantId);
+      const found = items.find((i) => i.business_id === businessId);
+      return found ? mapItem(found) : null;
+    },
+    async getBusinessBySlug(tenantId, slug) {
+      const items = await loadSummary(tenantId);
+      const found = items.find((i) => i.slug === slug);
+      return found ? mapItem(found) : null;
+    },
+  };
 }
 
 export async function listBusinessBranches(

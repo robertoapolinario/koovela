@@ -3,7 +3,7 @@ import fp from 'fastify-plugin';
 import type { Kysely } from 'kysely';
 import { loadKeys } from '@koovela/platform-config';
 import { s3Store, type ObjectStore } from '@koovela/platform-media';
-import type { TenancyFallback } from './business-ref.ts';
+import { httpTenancyFallback, type TenancyFallback } from './business-ref.ts';
 import type { CatalogGlobalDb } from './db.ts';
 import { branchRoutes } from './http/branches.ts';
 import { comboRoutes } from './http/combos.ts';
@@ -37,6 +37,8 @@ type Cfg = Record<string, string | number | boolean | undefined>;
 let cfg: Cfg | undefined;
 const config = (): Cfg =>
   (cfg ??= loadKeys([
+    'CORE_URL',
+    'TENANCY_SERVICE_TOKEN',
     'GATEWAY_SERVICE_TOKEN',
     'CATALOG_SERVICE_TOKEN',
     'CLOUDFLARE_PURGE_TOKEN',
@@ -90,6 +92,7 @@ export const catalogPlugin = fp(
     let store = opts.store;
     let cdnBaseUrl = opts.cdnBaseUrl;
     let maxBytes = opts.maxBytes;
+    let fallback = opts.fallback;
     if (opts.gatewayToken === undefined) {
       const c = config();
       purge ??= cloudflarePurger(c.CLOUDFLARE_PURGE_TOKEN as string | undefined, c.CLOUDFLARE_ZONE_ID as string | undefined);
@@ -101,15 +104,19 @@ export const catalogPlugin = fp(
       });
       cdnBaseUrl ??= String(c.CDN_BASE_URL);
       maxBytes ??= Number(c.MEDIA_MAX_BYTES);
+      fallback ??= httpTenancyFallback({
+        baseUrl: String(c.CORE_URL ?? 'http://127.0.0.1:8080'),
+        token: () => config().TENANCY_SERVICE_TOKEN as string | undefined,
+      });
     }
 
     await app.register(async (scoped) => {
       problemHandler(scoped);
-      serviceRoutes(scoped, { spaces, gatewayToken: gw, releaseOn, store, cdnBaseUrl, maxBytes, purge, fallback: opts.fallback });
-      branchRoutes(scoped, { spaces, gatewayToken: gw, releaseOn, purge, fallback: opts.fallback });
-      comboRoutes(scoped, { spaces, gatewayToken: gw, releaseOn, purge, fallback: opts.fallback });
-      packageRoutes(scoped, { spaces, gatewayToken: gw, releaseOn, purge, fallback: opts.fallback });
-      publicRoutes(scoped, { spaces, gatewayToken: gw, releaseOn, fallback: opts.fallback });
+      serviceRoutes(scoped, { spaces, gatewayToken: gw, releaseOn, store, cdnBaseUrl, maxBytes, purge, fallback });
+      branchRoutes(scoped, { spaces, gatewayToken: gw, releaseOn, purge, fallback });
+      comboRoutes(scoped, { spaces, gatewayToken: gw, releaseOn, purge, fallback });
+      packageRoutes(scoped, { spaces, gatewayToken: gw, releaseOn, purge, fallback });
+      publicRoutes(scoped, { spaces, gatewayToken: gw, releaseOn, fallback });
       internalRoutes(scoped, { spaces, serviceToken: svcTok, cache });
     });
   },

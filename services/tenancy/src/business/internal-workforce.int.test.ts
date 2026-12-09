@@ -99,13 +99,15 @@ describe('rotas internas do tenancy para spec 007', () => {
       items: [
         {
           business_id: biz.business_id,
+          name: biz.name,
+          slug: biz.slug,
           state: 'draft',
           vertical_code: 'nails',
           cluster: 'A',
           category: 'Manicure e pedicure',
           health_restrictions: false,
           price_display: 'public',
-          branches: [{ branch_id: branch.branch_id, name: 'Unidade Centro', timezone: 'America/Sao_Paulo', state: 'draft' }],
+          branches: [{ branch_id: branch.branch_id, name: 'Unidade Centro', slug: null, timezone: 'America/Sao_Paulo', state: 'draft' }],
         },
       ],
     });
