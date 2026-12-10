@@ -4,7 +4,8 @@
 DATADIR=/srv/koovela/mysql
 STAGE=/srv/koovela/binlog-ship
 trap 'write_metrics binlog 0 0' EXIT INT TERM
-MYSQL="mysql -h 127.0.0.1 -uroot -p$(cat $S/mysql_root_password) -N"
+DB_HOST=${MYSQL_HOST:-${PRIVATE_IP:-127.0.0.1}}
+MYSQL="mysql -h $DB_HOST -uroot -p$(cat $S/mysql_root_password) -N"
 $MYSQL -e "FLUSH BINARY LOGS"
 CURRENT=$($MYSQL -e "SHOW BINARY LOG STATUS" | awk '{print $1}')
 mkdir -p "$STAGE"
