@@ -19,7 +19,7 @@ VERSIONS_SQL="SELECT t.schema_name, v.domain, v.version FROM koovela_platform.te
 versions_before=$($MYSQL -e "$VERSIONS_SQL" 2>/dev/null || echo unavailable)
 
 MYSQLSH_PW=$(cat "$S/mysql_root_password") mysqlsh --no-wizard --js \
-  -e "shell.connect('mysql://root@${DB_HOST}:3306', os.getenv('MYSQLSH_PW')); util.dumpInstance('$DIR', {threads: 2, consistent: true, compression: 'zstd', ocimds: false})"
+  -e "shell.connect('mysql://root@${DB_HOST}:3306', os.getenv('MYSQLSH_PW')); util.dumpInstance('$DIR', {threads: 2, consistent: true, compression: 'zstd', ocimds: false, compatibility: ['strip_invalid_grants']})"
 
 versions_after=$($MYSQL -e "$VERSIONS_SQL" 2>/dev/null || echo unavailable)
 if [ "$versions_before" = "$versions_after" ] && [ "$versions_after" != unavailable ]; then

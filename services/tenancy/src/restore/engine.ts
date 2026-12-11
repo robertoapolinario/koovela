@@ -65,7 +65,7 @@ export function mysqlToolsEngine(opts: { readonly source: SnapshotSource; readon
       const b = opts.binlogs;
       const events = `/tmp/restore-${s}.sql`;
       await opts.temp.exec(
-        `mysqlbinlog --read-from-remote-server --get-server-public-key --host=${b.host} --port=${b.port} --user=${b.user} --database=${s} ` +
+        `mysqlbinlog --read-from-remote-server --get-server-public-key --skip-gtids --host=${b.host} --port=${b.port} --user=${b.user} --database=${s} ` +
           `--start-position=${snap.binlogPosition} --stop-datetime='${binlogDatetime(point)}' --to-last-log --result-file=${events} ${snap.binlogFile}`,
         { env: { MYSQL_PWD: b.password } },
       );
@@ -100,14 +100,16 @@ export const hostExec: Exec = (command, opts = {}) =>
  * do tenant com `util.loadDump({ includeSchemas })` e lê do `@.json` o ponto do binlog e, de
  * `tenant-versions.tsv` (T088), as versões do tenant no instante da cópia.
  */
-export function dumpDirSource(opts: { readonly dumpDir: string; readonly readText: (path: string) => Promise<string> }): SnapshotSource {
+export function dumpDirSource(opts: { readonly dumpDir: string; readonly readText: (path: string) => Promise<string>; readonly loadExec?: Exec; readonly targetHost?: string }): SnapshotSource {
   return {
     async load(temp, schema) {
       const s = ident(schema);
       if (!/^[\w/.-]+$/.test(opts.dumpDir)) throw new Error('pasta do snapshot inválida');
-      await temp.exec(
-        `mysqlsh --no-wizard --uri=root@127.0.0.1:3306 --password="$MYSQL_PWD" --js -e "util.loadDump('${opts.dumpDir}', {includeSchemas: ['${s}'], loadUsers: false, threads: 2, skipBinlog: true})"`,
-        { env: { MYSQL_PWD: temp.password } },
+      const run = opts.loadExec ?? temp.exec;
+      const host = opts.targetHost ?? '127.0.0.1';
+      await run(
+        `mysqlsh --no-wizard --js -e "shell.connect('mysql://root@${host}:3306', os.getenv('MYSQLSH_PW')); util.loadDump('${opts.dumpDir}', {includeSchemas: ['${s}'], loadUsers: false, threads: 2, skipBinlog: true})"`,
+        { env: { MYSQLSH_PW: temp.password } },
       );
       const meta = JSON.parse(await opts.readText(`${opts.dumpDir}/@.json`)) as { binlogFile: string; binlogPosition: number };
       const tsv = await opts.readText(`${opts.dumpDir}/tenant-versions.tsv`).catch(() => '');
