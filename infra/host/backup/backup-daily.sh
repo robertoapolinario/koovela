@@ -18,8 +18,8 @@ MYSQL="mysql -h $DB_HOST -uroot -p$(cat $S/mysql_root_password) -N"
 VERSIONS_SQL="SELECT t.schema_name, v.domain, v.version FROM koovela_platform.tenancy_tenant t JOIN koovela_platform.tenancy_tenant_domain_version v ON v.tenant_id = t.tenant_id ORDER BY 1, 2"
 versions_before=$($MYSQL -e "$VERSIONS_SQL" 2>/dev/null || echo unavailable)
 
-mysqlsh --no-wizard --uri "root@${DB_HOST}:3306" --passwords-from-stdin --js \
-  -e "util.dumpInstance('$DIR', {threads: 2, consistent: true, compression: 'zstd', ocimds: false})" < $S/mysql_root_password
+MYSQLSH_PW=$(cat "$S/mysql_root_password") mysqlsh --no-wizard --js \
+  -e "shell.connect('mysql://root@${DB_HOST}:3306', os.getenv('MYSQLSH_PW')); util.dumpInstance('$DIR', {threads: 2, consistent: true, compression: 'zstd', ocimds: false})"
 
 versions_after=$($MYSQL -e "$VERSIONS_SQL" 2>/dev/null || echo unavailable)
 if [ "$versions_before" = "$versions_after" ] && [ "$versions_after" != unavailable ]; then

@@ -5,6 +5,6 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/30:00 UTC:backup-daily.sh
+ExecStart=/usr/local/bin/backup-daily.sh
 Nice=10
 IOSchedulingClass=idle
