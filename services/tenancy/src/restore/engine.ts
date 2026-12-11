@@ -108,7 +108,7 @@ export function dumpDirSource(opts: { readonly dumpDir: string; readonly readTex
       const run = opts.loadExec ?? temp.exec;
       const host = opts.targetHost ?? '127.0.0.1';
       await run(
-        `mysqlsh --no-wizard --mysql -h ${host} -P 3306 -u root --password="$MYSQLSH_PW" --js -e "util.loadDump('${opts.dumpDir}', {includeSchemas: ['${s}'], loadUsers: false, threads: 2, skipBinlog: true})"`,
+        `mysqlsh --no-wizard --mysql -h ${host} -P 3306 -u root --password="$MYSQLSH_PW" --js -e "util.loadDump('${opts.dumpDir}', {includeSchemas: ['${s}'], loadUsers: false, threads: 2, skipBinlog: true, progressFile: ''})"`,
         { env: { MYSQLSH_PW: temp.password } },
       );
       const meta = JSON.parse(await opts.readText(`${opts.dumpDir}/@.json`)) as { binlogFile: string; binlogPosition: number };
