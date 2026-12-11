@@ -27,7 +27,7 @@ describe('dumpDirSource + mysqlToolsEngine', () => {
     const snap = await engine.restore({ schema: 't_abcd', point: new Date('2026-12-11T17:15:00Z'), target: 'r_abcd_1' });
     expect(snap).toEqual({ binlogFile: 'binlog.000005', binlogPosition: 1234, versions: { catalog: 2 } });
     expect(calls[0]?.where).toBe('mysqlsh');
-    expect(calls[0]?.cmd).toContain("shell.connect('mysql://root@koovela-restore-test1234:3306', os.getenv('MYSQLSH_PW'))");
+    expect(calls[0]?.cmd).toContain('--mysql -h koovela-restore-test1234 -P 3306 -u root --password="$MYSQLSH_PW"');
     expect(calls[0]?.env?.MYSQLSH_PW).toBe('pw-t');
     expect(calls[1]?.where).toBe('temp');
     expect(calls[1]?.cmd).toContain('--skip-gtids');

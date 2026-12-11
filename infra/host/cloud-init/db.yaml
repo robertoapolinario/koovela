@@ -48,7 +48,7 @@ runcmd:
   - systemctl daemon-reload
   - systemctl enable --now docker koovela-secrets.timer
   - /usr/local/bin/koovela-sync-secrets && systemctl enable --now koovela-tunnel.service
-  - install -d -m 0755 /srv/koovela
+  - install -d -m 0755 /srv/koovela /var/lib/koovela /var/lib/koovela/metrics
   - install -d -m 0750 /srv/koovela/mysql /srv/koovela/redis /srv/koovela/rabbitmq /srv/koovela/binlog-ship
   - install -d -m 0750 -o 65534 -g 65534 /srv/koovela/prometheus
   - install -d -m 0750 -o 10001 -g 10001 /srv/koovela/loki /srv/koovela/tempo

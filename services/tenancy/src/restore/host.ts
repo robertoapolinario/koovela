@@ -43,7 +43,7 @@ export async function withDataHostEngine<T>(opts: DataHostOptions, fn: (engine: 
   try {
     for (let i = 0; ; i++) {
       try {
-        await exec(`docker exec -e MYSQL_PWD ${name} mysqladmin -uroot ping --silent`, { env: { MYSQL_PWD: tempPassword } });
+        await exec(`docker exec -e MYSQL_PWD ${name} mysqladmin -h 127.0.0.1 --protocol=tcp -uroot ping --silent`, { env: { MYSQL_PWD: tempPassword } });
         break;
       } catch (e) {
         if (i > 120) throw e;
