@@ -5,6 +5,6 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/00:00 UTC:retention.sh
+ExecStart=/usr/local/bin/retention.sh
 Nice=10
 IOSchedulingClass=idle

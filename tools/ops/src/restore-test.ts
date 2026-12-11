@@ -27,8 +27,12 @@ if (env !== 'staging') {
   process.exit(2);
 }
 
-function sh(cmd: string, input?: string): string {
-  const r = spawnSync('sh', ['-c', `. /usr/local/bin/lib.sh && ${cmd}`], { encoding: 'utf8', input, maxBuffer: 1 << 28 });
+function sh(cmd: string, env?: NodeJS.ProcessEnv): string {
+  const r = spawnSync('sh', ['-c', `. /usr/local/bin/lib.sh && ${cmd}`], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+    ...(env ? { env: { ...process.env, ...env } } : {}),
+  });
   if (r.status !== 0) throw new Error(`falhou: ${cmd.split(' ').slice(0, 3).join(' ')}… (${r.stderr.trim().split('\n').pop()})`);
   return r.stdout;
 }
@@ -56,7 +60,7 @@ try {
   sh(`for i in $(seq 90); do mysqladmin -h 127.0.0.1 -P 33306 -uroot -p'${rootPw}' ping --silent && exit 0; sleep 2; done; exit 1`);
 
   // 3. Carrega o dump e confere contra o manifesto (antes do replay).
-  sh(`mysqlsh --no-wizard --uri root@127.0.0.1:33306 --passwords-from-stdin --js -e "util.loadDump('${dumpDir}', {threads: 2, ignoreVersion: true, skipBinlog: true})"`, rootPw);
+  sh(`mysqlsh --no-wizard --js -e "shell.connect('mysql://root@127.0.0.1:33306', os.getenv('MYSQLSH_PW')); util.loadDump('${dumpDir}', {threads: 2, ignoreVersion: true, skipBinlog: true})"`, { MYSQLSH_PW: rootPw });
   const manifest = readFileSync(join(dumpDir, 'koovela-manifest.tsv'), 'utf8').trim().split('\n').filter(Boolean).map((l) => l.split('\t'));
   const schemas = new Set(manifest.map(([t]) => (t ?? '').split('.')[0]));
   const restored = new Set(mysql("SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE 'koovela\\_%'").split('\n'));

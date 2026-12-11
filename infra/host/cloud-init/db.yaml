@@ -2,7 +2,7 @@
 # Host db-host (Ubuntu 24.04 ARM64). Sem porta de entrada: acesso administrativo só por cloudflared (Access + MFA).
 package_update: true
 package_upgrade: true
-packages: [ca-certificates, curl, gnupg, jq, git, unattended-upgrades, python3-venv, chrony, restic, mysql-client, gettext-base]
+packages: [ca-certificates, curl, gnupg, jq, git, unattended-upgrades, python3-venv, chrony, restic, mysql-client, mysql-server-core-8.0, gettext-base]
 users:
   - default
   - name: koovela
@@ -57,8 +57,7 @@ runcmd:
   # Node 24 (mesma versão do .nvmrc) para as ferramentas de operação (restore-test)
   - curl -fsSL -o /tmp/node.tar.xz https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-arm64.tar.xz
   - echo "6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c  /tmp/node.tar.xz" | sha256sum -c - && tar -xJf /tmp/node.tar.xz -C /opt && ln -sf /opt/node-v24.22.3-linux-arm64/bin/node /usr/local/bin/node && ln -sf /opt/node-v24.22.3-linux-arm64/bin/corepack /usr/local/bin/corepack
-  # MySQL Shell (util.dumpInstance) do repositório oficial da Oracle
-  - curl -fsSL https://repo.mysql.com/RPM-GPG-KEY-mysql-2023 | gpg --dearmor -o /etc/apt/keyrings/mysql.gpg
-  - echo "deb [signed-by=/etc/apt/keyrings/mysql.gpg] http://repo.mysql.com/apt/ubuntu noble mysql-tools" > /etc/apt/sources.list.d/mysql.list
-  - apt-get update && apt-get install -y mysql-shell
+  # MySQL Shell 8.4 LTS ARM64 oficial da Oracle (compatível com MySQL 8.4; apt.mysql.com não publica arm64)
+  - curl -fsSL -o /tmp/mysqlsh.tar.gz https://dev.mysql.com/get/Downloads/MySQL-Shell/mysql-shell-8.4.10-linux-glibc2.28-arm-64bit.tar.gz
+  - echo "b9b89672bd6edd08dc94c89695159fa0  /tmp/mysqlsh.tar.gz" | md5sum -c - && mkdir -p /opt/mysql-shell && tar -xzf /tmp/mysqlsh.tar.gz -C /opt/mysql-shell --strip-components=1 && rm -f /tmp/mysqlsh.tar.gz && ln -sf /opt/mysql-shell/bin/mysqlsh /usr/local/bin/mysqlsh
   - systemctl enable koovela-data.service koovela-backup-daily.timer koovela-binlog-ship.timer koovela-backup-retention.timer koovela-backup-metrics.timer koovela-edge-scan.timer
