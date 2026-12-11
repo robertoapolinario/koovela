@@ -40,6 +40,7 @@ case "${1:-}" in
     mkdir -p "$WORK"
     started=$(date +%s)
     with_oci restic restore "$SNAP" --target "$WORK" || with_r2 restic restore "$SNAP" --target "$WORK"
+    chgrp -R "$(stat -c %g /var/run/docker.sock)" "$WORK" && chmod -R g+rX "$WORK"
     DUMP=$(ls -d "$WORK"/srv/koovela/backup/dump-* | head -1)
     cli tenant restore "$TENANT" --point "$POINT" --dump-dir "$DUMP"
     rm -rf "$WORK"

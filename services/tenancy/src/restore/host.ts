@@ -29,6 +29,8 @@ export const dockerExec =
     return exec(`docker exec -i ${envFlags} ${container} sh -c ${q(command)}`, opts);
   };
 
+const MYSQLSH_IMAGE = 'mysql@sha256:0f51e63e537a1f176423fa03ef559aabe6fa4372a53160a44bc7e75da7d15364';
+
 export async function withDataHostEngine<T>(opts: DataHostOptions, fn: (engine: RestoreEngine) => Promise<T>): Promise<T> {
   const exec = opts.exec ?? hostExec;
   const name = `koovela-restore-${randomBytes(4).toString('hex')}`;
@@ -50,8 +52,10 @@ export async function withDataHostEngine<T>(opts: DataHostOptions, fn: (engine: 
     }
     const temp: MysqlEndpoint = { exec: dockerExec(exec, name), clientArgs: '-uroot', password: tempPassword };
     const main: MysqlEndpoint = { exec: dockerExec(exec, opts.mainContainer), clientArgs: '-uroot', password: opts.mainPassword };
+    const loadExec: Exec = (command, o = {}) =>
+      exec(`docker run --rm --network ${network} -e MYSQLSH_PW -v ${opts.dumpDir}:${opts.dumpDir}:ro ${MYSQLSH_IMAGE} sh -c ${q(command)}`, o);
     const engine = mysqlToolsEngine({
-      source: dumpDirSource({ dumpDir: opts.dumpDir, readText: (p) => readFile(p, 'utf8') }),
+      source: dumpDirSource({ dumpDir: opts.dumpDir, readText: (p) => readFile(p, 'utf8'), loadExec, targetHost: name }),
       temp,
       main,
       binlogs: { host: opts.mainContainer, port: 3306, user: 'root', password: opts.mainPassword },
