@@ -45,4 +45,11 @@ A aprovação fica em `ops_action_log` (`restore_approve`). O tenant fica suspen
 
 ## Ensaio em staging
 
-Registro do ensaio (SC-006): *pendente* — a fazer em staging com um tenant sintético (`tenant seed`), apagando dados depois de um instante marcado e restaurando para ele.
+- **Data**: 2026-12-11 · **Operador**: `sre-roberto` · **Release**: `2026.12.11-57001e0`
+- **Tenant sintético**: `019b76da-a800-7773-9c46-40d51657675c` (`t_019b76daa80077739c4640d51657675c`)
+- **Cenário**: registro sintético inserido em `tenancy_client_profile` (`solo` / `ENSAIO_T080_ANTES`), instante marcado em `2026-12-11T18:48:54Z`, registro apagado após o instante e binlogs rotacionados/enviados.
+- **Resultado**:
+  - `restore-tenant.sh restore`: `restore_id 01a266fb-4bb4-75bd-aa6c-58edad34a649`, espaço isolado `r_019b76daa80077739c4640d51657675c_1797024074` em `ready_for_review` em **57 s** (`real 58,1 s`), com o registro `ENSAIO_T080_ANTES` restaurado.
+  - `restore-tenant.sh approve`: troca atômica (`swapped`) em **19 s**; registro voltou ao schema vivo e tenant retornou a `active`.
+  - **Tempo total**: **~1 min 17 s** (meta SC-006: até **4 h**).
+

@@ -1,6 +1,6 @@
 # R2 com bucket lock para os selos da trilha de auditoria (spec 004, T026)
 
-**Data**: 2026-11-29 · **Situação**: adotado, com confirmação de plano pendente
+**Data**: 2026-11-29 (confirmado em staging em 2026-12-11) · **Situação**: adotado e confirmado no plano gratuito
 
 ## O que foi verificado
 
@@ -9,9 +9,11 @@
   têm precedência sobre as regras de ciclo de vida; o bucket não pode ser esvaziado enquanto houver regra.
   Configuração pelo painel, pelo `wrangler r2 bucket lock add`, pela API e pelo provider Terraform
   (`cloudflare_r2_bucket_lock`).
-- A documentação não cita restrição de plano para o recurso, mas também **não afirma** que ele está no plano
-  gratuito. **Pendente**: confirmar no painel da conta (ou na página de preços do R2) ao aplicar o
-  `infra/tofu/modules/cloudflare-r2-audit` em staging.
+- **Confirmação em staging (2026-12-11)**: no plano gratuito do Cloudflare R2, o bucket
+  `koovela-audit-seals-staging` aceitou e ativou a regra de Bucket Lock `selos-5-anos` (`1825 day(s)`,
+  `Enabled`), e o bucket separado `koovela-audit-exports-staging` ficou com regra de ciclo de vida de `1` dia.
+  O comando `audit verify` gravou com sucesso os selos `seals/staging/2026-12-10.json` e
+  `seals/staging/2026-12-11.json`, e a exportação em `G10` gerou `.csv` e `-prova.json` (SHA-256 + RFC 8785).
 
 Fontes: <https://developers.cloudflare.com/r2/buckets/bucket-locks/> ·
 <https://developers.cloudflare.com/changelog/post/2025-03-06-r2-bucket-locks/>
