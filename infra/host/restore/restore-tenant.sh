@@ -9,6 +9,7 @@
 # técnico de quem executa, nunca e-mail). O snapshot vem do restic (OCI; R2 se a OCI falhar): o mais
 # recente anterior ao instante. Nada aqui apaga schema: a limpeza é do job diário do workers.
 . /usr/local/bin/lib.sh
+export KOOVELA_ENV
 : "${MIGRATE_IMAGE:?imagem migrate por digest}" "${RESTORE_TOOLS_IMAGE:?imagem restore-tools por digest}" "${KOOVELA_OPERATOR:?id técnico do operador}"
 ROOT=/srv/koovela/restore
 NETWORK=${RESTORE_NETWORK:-koovela-data_data}
