@@ -1489,6 +1489,87 @@ export const matrix: Matrix = {
       "scope": "internal",
       "description": "Busca interna de consumer_id por HMAC do telefone sem PII",
       "cells": {}
+    },
+    "policy.read": {
+      "spec": "010",
+      "scope": "branch",
+      "description": "DF 7 / D55 — Ver política, versões e contador de faltas",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "finance_ops": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "policy.update": {
+      "spec": "010",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "sensitive": true,
+      "description": "DF 7 / D55 — Configurar política de cancelamento, no-show e exceções",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "policy.fee.waive": {
+      "spec": "010",
+      "scope": "branch",
+      "audit_category": "financial",
+      "sensitive": true,
+      "description": "DF 7 / D55 — Abonar multa (Gerente com limite configurável, Proprietário e Fin/Ops)",
+      "cells": {
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "finance_ops": "allow"
+      }
+    },
+    "policy.dispute.read": {
+      "spec": "010",
+      "scope": "branch",
+      "description": "DF 7 / D55 — Listar fila de contestações da filial",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "policy.dispute.decide": {
+      "spec": "010",
+      "scope": "branch",
+      "audit_category": "tenant_admin",
+      "description": "DF 7 / D55 — Decidir contestação de multa na filial",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "consumer.policy.dispute.open": {
+      "spec": "010",
+      "scope": "self",
+      "description": "DF 7 / D55 — Consumidor contesta multa ou registra não atendimento",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "internal.scheduling.policy.evaluate": {
+      "spec": "010",
+      "scope": "internal",
+      "description": "Avaliação interna de política para 009 e telas",
+      "cells": {}
+    },
+    "ops.scheduling.fee_forms.update": {
+      "spec": "010",
+      "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
+      "sensitive": true,
+      "description": "D55 — Back-office define formas de multa permitidas",
+      "cells": {
+        "sre": "allow"
+      }
     }
   }
 };
@@ -1660,4 +1741,12 @@ export type ActionId =
   | 'scheduling.appointment.attend'
   | 'scheduling.appointment.reassign'
   | 'internal.scheduling.appointment.read'
-  | 'internal.identity.consumer.lookup';
+  | 'internal.identity.consumer.lookup'
+  | 'policy.read'
+  | 'policy.update'
+  | 'policy.fee.waive'
+  | 'policy.dispute.read'
+  | 'policy.dispute.decide'
+  | 'consumer.policy.dispute.open'
+  | 'internal.scheduling.policy.evaluate'
+  | 'ops.scheduling.fee_forms.update';

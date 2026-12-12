@@ -448,6 +448,12 @@ importers:
         specifier: 4.11.0
         version: 4.11.0
 
+  packages/domain/policy:
+    devDependencies:
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+
   packages/domain/time-grid:
     devDependencies:
       fast-check:
@@ -1451,6 +1457,9 @@ importers:
       '@koovela/domain-appointment-state':
         specifier: workspace:*
         version: link:../../packages/domain/appointment-state
+      '@koovela/domain-policy':
+        specifier: workspace:*
+        version: link:../../packages/domain/policy
       '@koovela/domain-time-grid':
         specifier: workspace:*
         version: link:../../packages/domain/time-grid

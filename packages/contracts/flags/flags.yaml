@@ -65,3 +65,11 @@ flags:
     client: true
     remove_by: '2027-09-30'
     spec: '009'
+  scheduling.policy_v1:
+    description: Política de cancelamento, no-show, abono e contestação (spec 010); desligada até a liberação gradual
+    owner: sre
+    type: release
+    safe_value: false
+    client: true
+    remove_by: '2027-09-30'
+    spec: '010'
