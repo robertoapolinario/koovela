@@ -5,6 +5,7 @@ import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { registerInternalRoutes } from './internal.ts';
+import { registerPolicyRoutes } from './policy.ts';
 import { problemHandler } from './problem.ts';
 import { registerPublicRoutes } from './public.ts';
 import { registerSettingsRoutes } from './settings.ts';
@@ -43,6 +44,13 @@ export async function schedulingRoutes(app: FastifyInstance, opts: SchedulingRou
     spaces: opts.spaces,
     ports: opts.ports,
     cache: opts.cache,
+    gatewayToken: opts.gatewayToken,
+    assertFlag,
+    now: opts.now,
+  });
+
+  registerPolicyRoutes(app, {
+    spaces: opts.spaces,
     gatewayToken: opts.gatewayToken,
     assertFlag,
     now: opts.now,

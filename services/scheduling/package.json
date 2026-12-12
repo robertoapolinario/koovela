@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@koovela/domain-appointment-state": "workspace:*",
+    "@koovela/domain-policy": "workspace:*",
     "@koovela/domain-time-grid": "workspace:*",
     "@koovela/i18n": "workspace:*",
     "@koovela/migrations": "workspace:*",
