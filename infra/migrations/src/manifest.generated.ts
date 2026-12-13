@@ -12,6 +12,7 @@ import * as m_scheduling_0002_person_occupancy_index from '../../../services/sch
 import * as m_scheduling_0003_appointments from '../../../services/scheduling/migrations/0003_appointments.ts';
 import * as m_scheduling_0004_consumer_appointments_index from '../../../services/scheduling/migrations/0004_consumer_appointments_index.ts';
 import * as m_scheduling_0005_protect_concluded from '../../../services/scheduling/migrations/0005_protect_concluded.ts';
+import * as m_scheduling_0006_policy from '../../../services/scheduling/migrations/0006_policy.ts';
 import * as m_tenancy_0001_platform_registry from '../../../services/tenancy/migrations/0001_platform_registry.ts';
 import * as m_tenancy_0002_migration_result_from_version from '../../../services/tenancy/migrations/0002_migration_result_from_version.ts';
 import * as m_tenancy_0003_ops_action_idempotency from '../../../services/tenancy/migrations/0003_ops_action_idempotency.ts';
@@ -35,6 +36,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'scheduling', fileName: '0003_appointments.ts', path: 'services/scheduling/migrations/0003_appointments.ts', checksum: 'f811aa9fd405679c057c28acb28bc341feacc4da9ed2ed83586ca100dd0eaed5', mod: m_scheduling_0003_appointments },
   { domain: 'scheduling', fileName: '0004_consumer_appointments_index.ts', path: 'services/scheduling/migrations/0004_consumer_appointments_index.ts', checksum: '05fb8ae99c2f1ba938688cbd5ce43f936cac9a8cdfc4b9461c79a814cb54b8a2', mod: m_scheduling_0004_consumer_appointments_index },
   { domain: 'scheduling', fileName: '0005_protect_concluded.ts', path: 'services/scheduling/migrations/0005_protect_concluded.ts', checksum: 'b079544cb8b209a7eb7f56a4629877487a60d7667af4dcc6ca7af764974aaddb', mod: m_scheduling_0005_protect_concluded },
+  { domain: 'scheduling', fileName: '0006_policy.ts', path: 'services/scheduling/migrations/0006_policy.ts', checksum: '5630bc46746f383097701abf7046d2efd57ab7bd6709c3e7b086c768a968e49a', mod: m_scheduling_0006_policy },
   { domain: 'tenancy', fileName: '0001_platform_registry.ts', path: 'services/tenancy/migrations/0001_platform_registry.ts', checksum: 'a8cc5b8dfc73061c6a4dea4f6aba9926a4b1a37e29c89dbc30f9272e6dd93104', mod: m_tenancy_0001_platform_registry },
   { domain: 'tenancy', fileName: '0002_migration_result_from_version.ts', path: 'services/tenancy/migrations/0002_migration_result_from_version.ts', checksum: '2506f5521145853cd8de0ca65d808eff3455feea89d0ed3705d69fd41e16190e', mod: m_tenancy_0002_migration_result_from_version },
   { domain: 'tenancy', fileName: '0003_ops_action_idempotency.ts', path: 'services/tenancy/migrations/0003_ops_action_idempotency.ts', checksum: '4910d6f4e2f6595083681d06f4a7aeb89ef89338ff76a8a9212c68c8b9f0d95e', mod: m_tenancy_0003_ops_action_idempotency },
