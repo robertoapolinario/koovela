@@ -51,6 +51,41 @@
     "checksum": "6018546984971ea7c05b6b4ab1e5382b4be267df75def06ced9fc6e2261de8bc"
   },
   {
+    "domain": "notification",
+    "version": 3,
+    "phase": "expand",
+    "migrations": [
+      {
+        "version": 3,
+        "name": "0003_tenant",
+        "phase": "expand",
+        "checksum": "29c8bd9232bff18d5c0f048b80fa51748c877ce8f359d3643ffd185a97d177c0"
+      }
+    ],
+    "appendOnly": [],
+    "tables": [
+      "notification_attendance_confirmation",
+      "notification_delivery",
+      "notification_manage_link",
+      "notification_message",
+      "notification_outbox",
+      "notification_scheduled_reminder",
+      "notification_settings",
+      "notification_usage_daily"
+    ],
+    "statements": [
+      "CREATE TABLE `notification_attendance_confirmation` (\n  `id` binary(16) NOT NULL,\n  `appointment_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `channel` varchar(32) NOT NULL,\n  `confirmed_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `appointment_id` (`appointment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `notification_delivery` (\n  `id` binary(16) NOT NULL,\n  `message_id` binary(16) NOT NULL,\n  `channel` varchar(32) NOT NULL,\n  `provider` varchar(64) NOT NULL,\n  `provider_ref` varchar(255) DEFAULT NULL,\n  `state` varchar(32) NOT NULL,\n  `failure_reason` text,\n  `cost_cents` int NOT NULL DEFAULT '0',\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `notification_manage_link` (\n  `id` binary(16) NOT NULL,\n  `appointment_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `token_hash` varchar(255) NOT NULL,\n  `expires_at` datetime(6) NOT NULL,\n  `revoked_at` datetime(6) DEFAULT NULL,\n  `uses` int NOT NULL DEFAULT '0',\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `token_hash` (`token_hash`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `notification_message` (\n  `id` binary(16) NOT NULL,\n  `idempotency_key` varchar(255) NOT NULL,\n  `type_code` varchar(128) NOT NULL,\n  `recipient_id` binary(16) NOT NULL,\n  `appointment_id` binary(16) DEFAULT NULL,\n  `state` varchar(32) NOT NULL DEFAULT 'queued',\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `idempotency_key` (`idempotency_key`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `notification_outbox` (\n  `id` binary(16) NOT NULL,\n  `event_type` varchar(128) NOT NULL,\n  `payload` json NOT NULL,\n  `published_at` datetime(6) DEFAULT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `notification_scheduled_reminder` (\n  `id` binary(16) NOT NULL,\n  `appointment_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `index` int NOT NULL,\n  `due_at` datetime(6) NOT NULL,\n  `state` varchar(32) NOT NULL DEFAULT 'pending',\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uq_nsr_appointment_index` (`appointment_id`,`index`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `notification_settings` (\n  `tenant_id` binary(16) NOT NULL,\n  `reminders` json NOT NULL,\n  `quiet_start` varchar(16) NOT NULL DEFAULT '21:00',\n  `quiet_end` varchar(16) NOT NULL DEFAULT '08:00',\n  `short_note` text,\n  `discreet_service_ids` json NOT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`tenant_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `notification_usage_daily` (\n  `day` date NOT NULL,\n  `channel` varchar(32) NOT NULL,\n  `sent_count` int NOT NULL DEFAULT '0',\n  `cost_cents` int NOT NULL DEFAULT '0',\n  PRIMARY KEY (`day`,`channel`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ],
+    "checksum": "87d8665337e4778460e717596cea06e25cb2976357fc193787ef28e22f75fb6e"
+  },
+  {
     "domain": "scheduling",
     "version": 6,
     "phase": "expand",
