@@ -1,5 +1,8 @@
 import { type Kysely, sql } from 'kysely';
 
+export const phase = 'expand';
+export const space = 'koovela_platform';
+
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
     CREATE TABLE IF NOT EXISTS koovela_platform.notification_type (
@@ -10,8 +13,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       allowed_channels TEXT[] NOT NULL,
       active BOOLEAN NOT NULL DEFAULT true,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS koovela_platform.notification_template_version (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       code TEXT NOT NULL REFERENCES koovela_platform.notification_type(code),
@@ -25,8 +30,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       created_by TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       UNIQUE (code, channel, locale, version)
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS koovela_platform.notification_channel_policy (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       version INTEGER NOT NULL UNIQUE,
@@ -34,8 +41,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       active BOOLEAN NOT NULL DEFAULT true,
       created_by TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS koovela_platform.notification_limit (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       scope TEXT NOT NULL CHECK (scope IN ('global', 'plan', 'tenant')),
@@ -50,10 +59,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`
-    DROP TABLE IF EXISTS koovela_platform.notification_limit;
-    DROP TABLE IF EXISTS koovela_platform.notification_channel_policy;
-    DROP TABLE IF EXISTS koovela_platform.notification_template_version;
-    DROP TABLE IF EXISTS koovela_platform.notification_type;
-  `.execute(db);
+  await sql`DROP TABLE IF EXISTS koovela_platform.notification_limit`.execute(db);
+  await sql`DROP TABLE IF EXISTS koovela_platform.notification_channel_policy`.execute(db);
+  await sql`DROP TABLE IF EXISTS koovela_platform.notification_template_version`.execute(db);
+  await sql`DROP TABLE IF EXISTS koovela_platform.notification_type`.execute(db);
 }

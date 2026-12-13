@@ -1,5 +1,6 @@
 import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
+import type { DomainModule } from '@koovela/platform-runtime';
 import type { EmailSender } from '@koovela/platform-email';
 import type { SmsProvider } from '@koovela/platform-sms';
 import { FakePushProvider } from '@koovela/platform-push';
@@ -16,7 +17,7 @@ import { registerPreferencesRoutes } from './http/preferences.js';
 import { ManageLinkStore } from './manage-link/manage-link.js';
 import { PreferencesStore } from './preferences/preferences.js';
 
-export const domainModule = fp(async function notificationDomain(app: FastifyInstance) {
+export const notificationPlugin = fp(async function notificationDomain(app: FastifyInstance) {
   const email: EmailSender = { name: 'fake', send: async () => ({ id: 'fake-email' }) };
   const sms: SmsProvider = { name: 'fake', send: async () => ({ provider: 'fake', providerMessageId: 'fake-sms' }) };
   const dispatcher = new NotificationDispatcher({
@@ -38,3 +39,10 @@ export const domainModule = fp(async function notificationDomain(app: FastifyIns
   registerAdminRoutes(app);
   registerPreferencesRoutes(app, preferencesStore, secret);
 });
+
+export const domainModule: DomainModule = {
+  name: 'notification',
+  database: 'koovela_platform',
+  plugin: notificationPlugin,
+  hasOutbox: false,
+};

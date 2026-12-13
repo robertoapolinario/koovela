@@ -990,6 +990,9 @@ importers:
       '@koovela/svc-identity':
         specifier: workspace:*
         version: link:../../services/identity
+      '@koovela/svc-notification':
+        specifier: workspace:*
+        version: link:../../services/notification
       '@koovela/svc-platform':
         specifier: workspace:*
         version: link:../../services/platform
@@ -1041,6 +1044,9 @@ importers:
       '@koovela/svc-identity':
         specifier: workspace:*
         version: link:../../services/identity
+      '@koovela/svc-notification':
+        specifier: workspace:*
+        version: link:../../services/notification
       '@koovela/svc-platform':
         specifier: workspace:*
         version: link:../../services/platform

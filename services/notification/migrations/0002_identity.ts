@@ -1,5 +1,8 @@
 import { type Kysely, sql } from 'kysely';
 
+export const phase = 'expand';
+export const space = 'koovela_identity';
+
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
     CREATE TABLE IF NOT EXISTS koovela_identity.notification_preference (
@@ -9,8 +12,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       channels TEXT[] NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       UNIQUE (consumer_id, "group")
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS koovela_identity.notification_destination (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       consumer_id UUID NOT NULL,
@@ -22,8 +27,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       UNIQUE (consumer_id, channel, token_or_endpoint)
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS koovela_identity.notification_inbox_item (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       consumer_id UUID NOT NULL,
@@ -34,8 +41,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       manage_url TEXT,
       read_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS koovela_identity.notification_unsubscribe (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       consumer_id UUID NOT NULL,
@@ -49,10 +58,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`
-    DROP TABLE IF EXISTS koovela_identity.notification_unsubscribe;
-    DROP TABLE IF EXISTS koovela_identity.notification_inbox_item;
-    DROP TABLE IF EXISTS koovela_identity.notification_destination;
-    DROP TABLE IF EXISTS koovela_identity.notification_preference;
-  `.execute(db);
+  await sql`DROP TABLE IF EXISTS koovela_identity.notification_unsubscribe`.execute(db);
+  await sql`DROP TABLE IF EXISTS koovela_identity.notification_inbox_item`.execute(db);
+  await sql`DROP TABLE IF EXISTS koovela_identity.notification_destination`.execute(db);
+  await sql`DROP TABLE IF EXISTS koovela_identity.notification_preference`.execute(db);
 }

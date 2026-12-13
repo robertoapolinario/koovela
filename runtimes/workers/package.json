@@ -20,6 +20,7 @@
     "@koovela/svc-backoffice": "workspace:*",
     "@koovela/svc-catalog": "workspace:*",
     "@koovela/svc-identity": "workspace:*",
+    "@koovela/svc-notification": "workspace:*",
     "@koovela/svc-platform": "workspace:*",
     "@koovela/svc-scheduling": "workspace:*",
     "@koovela/svc-tenancy": "workspace:*",

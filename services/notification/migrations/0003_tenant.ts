@@ -1,5 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
+export const phase = 'expand';
+
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
     CREATE TABLE IF NOT EXISTS notification_settings (
@@ -10,8 +12,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       short_note TEXT,
       discreet_service_ids UUID[] NOT NULL DEFAULT '{}',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS notification_message (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       idempotency_key TEXT NOT NULL UNIQUE,
@@ -20,8 +24,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       appointment_id UUID,
       state TEXT NOT NULL DEFAULT 'queued',
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS notification_delivery (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       message_id UUID NOT NULL REFERENCES notification_message(id),
@@ -33,8 +39,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       cost_cents INTEGER NOT NULL DEFAULT 0,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS notification_scheduled_reminder (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       appointment_id UUID NOT NULL,
@@ -44,8 +52,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'sent', 'cancelled')),
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       UNIQUE (appointment_id, "index")
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS notification_manage_link (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       appointment_id UUID NOT NULL,
@@ -55,24 +65,30 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       revoked_at TIMESTAMPTZ,
       uses INTEGER NOT NULL DEFAULT 0,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS notification_attendance_confirmation (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       appointment_id UUID NOT NULL UNIQUE,
       consumer_id UUID NOT NULL,
       channel TEXT NOT NULL,
       confirmed_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS notification_usage_daily (
       day DATE NOT NULL,
       channel TEXT NOT NULL CHECK (channel IN ('push', 'sms', 'email', 'whatsapp')),
       sent_count INTEGER NOT NULL DEFAULT 0,
       cost_cents INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (day, channel)
-    );
+    )
+  `.execute(db);
 
+  await sql`
     CREATE TABLE IF NOT EXISTS notification_outbox (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       event_type TEXT NOT NULL,
@@ -84,14 +100,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`
-    DROP TABLE IF EXISTS notification_outbox;
-    DROP TABLE IF EXISTS notification_usage_daily;
-    DROP TABLE IF EXISTS notification_attendance_confirmation;
-    DROP TABLE IF EXISTS notification_manage_link;
-    DROP TABLE IF EXISTS notification_scheduled_reminder;
-    DROP TABLE IF EXISTS notification_delivery;
-    DROP TABLE IF EXISTS notification_message;
-    DROP TABLE IF EXISTS notification_settings;
-  `.execute(db);
+  await sql`DROP TABLE IF EXISTS notification_outbox`.execute(db);
+  await sql`DROP TABLE IF EXISTS notification_usage_daily`.execute(db);
+  await sql`DROP TABLE IF EXISTS notification_attendance_confirmation`.execute(db);
+  await sql`DROP TABLE IF EXISTS notification_manage_link`.execute(db);
+  await sql`DROP TABLE IF EXISTS notification_scheduled_reminder`.execute(db);
+  await sql`DROP TABLE IF EXISTS notification_delivery`.execute(db);
+  await sql`DROP TABLE IF EXISTS notification_message`.execute(db);
+  await sql`DROP TABLE IF EXISTS notification_settings`.execute(db);
 }
