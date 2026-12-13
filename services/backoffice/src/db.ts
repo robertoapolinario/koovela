@@ -4,7 +4,7 @@ import type { ColumnType, Generated } from 'kysely';
 export type AuditCategory = 'management' | 'financial' | 'support' | 'tenant_admin' | 'audit_access';
 export type FlagType = 'release' | 'kill_switch' | 'ops';
 export type FlagState = 'active' | 'expired' | 'unused' | 'removed';
-export type Environment = 'staging' | 'production';
+export type Environment = 'dev' | 'production';
 type Json<T> = ColumnType<T, string, string>;
 
 export interface BackofficeDb {

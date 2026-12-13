@@ -21,7 +21,7 @@ describe('sincronização da definição', () => {
     expect(s.flags['platform.example_banner']).toMatchObject({ type: 'release', client: true, state: 'active', config: { default: false } });
     expect(s.flags['payments.checkout_kill']).toMatchObject({ type: 'kill_switch', config: { default: true } });
     const versions = await env.db.selectFrom('backoffice_feature_flag_version').select(['flag_key', 'environment']).where('flag_key', '=', 'platform.example_banner').execute();
-    expect(versions.map((v) => v.environment).sort()).toEqual(['production', 'staging']);
+    expect(versions.map((v) => v.environment).sort()).toEqual(['production', 'dev']);
   });
 
   it('rodar de novo não muda nada; chave fora do código vira removed e não volta', async () => {

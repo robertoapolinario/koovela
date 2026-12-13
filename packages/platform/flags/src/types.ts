@@ -1,6 +1,6 @@
 /** Tipos das feature flags (spec 004; packages/contracts/flags/flags.schema.json e data-model.md §3). */
 export type FlagType = 'release' | 'kill_switch' | 'ops';
-export type Environment = 'staging' | 'production' | 'local' | 'test';
+export type Environment = 'dev' | 'production' | 'local' | 'test';
 
 export interface FlagDefinition {
   readonly description: string;

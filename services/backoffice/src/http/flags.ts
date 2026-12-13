@@ -13,7 +13,7 @@ import { adminViewer } from './viewer.ts';
 export interface FlagsService {
   list(): Promise<unknown[]>;
   versions(key: string): Promise<unknown[]>;
-  change(v: Viewer, i: { flagKey: string; ifMatch: number; environment: 'staging' | 'production'; config: ConfigInput; justification: string; dryRun?: boolean | undefined }): Promise<ChangeResult>;
+  change(v: Viewer, i: { flagKey: string; ifMatch: number; environment: 'dev' | 'production'; config: ConfigInput; justification: string; dryRun?: boolean | undefined }): Promise<ChangeResult>;
   revert(v: Viewer, i: { flagKey: string; ifMatch: number; toVersion: number; justification: string }): Promise<ChangeResult>;
 }
 
@@ -28,7 +28,7 @@ const config = z.strictObject({
   percentage: z.number().int().min(0).max(10_000).optional(),
   reshuffle: z.boolean().optional(),
 });
-const changeBody = z.strictObject({ environment: z.enum(['staging', 'production']), config, justification: z.string().min(10).max(500), dry_run: z.boolean().optional() });
+const changeBody = z.strictObject({ environment: z.enum(['dev', 'production']), config, justification: z.string().min(10).max(500), dry_run: z.boolean().optional() });
 const revertBody = z.strictObject({ to_version: z.number().int().min(1), justification: z.string().min(10).max(500) });
 
 function ifMatch(req: FastifyRequest): number {

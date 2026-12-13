@@ -11,7 +11,7 @@ const base = navItems('admin-web', { homeKey: 'overview' });
 const accounts: NavItem = { key: 'accounts', label: t('admin.accounts.nav'), screen: 'G-contas', path: '/contas' };
 const catalogSuggestions: NavItem = { key: 'catalog_suggestions', label: t('catalog.admin_suggestions_title'), screen: 'G-catalog-suggestions', path: '/catalog-suggestions' };
 
-/** admin.koovela.com → bi.koovela.com (e admin-stg. → bi-stg. no staging). */
+/** admin.koovela.com → bi.koovela.com (e admin-dev. → bi-dev. no dev). */
 const biHost = (external: string) =>
   typeof window === 'undefined' ? external : window.location.hostname.replace(/^admin(?=[.-])/, 'bi');
 

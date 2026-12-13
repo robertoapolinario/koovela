@@ -53,7 +53,11 @@ export const VERTICALS: readonly VerticalSeed[] = [
   later('events', 'events', 'Eventos', 'phase3'),
 ];
 
-/** Subdomínios e caminhos da CONST 3, rotas das webs e da API (REQ-NEG-040; edge case da spec). */
+/**
+ * Subdomínios e caminhos da CONST 3, rotas das webs e da API (REQ-NEG-040; edge case da spec).
+ * `dev` é o ambiente de Desenvolvimento/Homologação (D54); `staging` continua reservado até a limpeza do DNS
+ * antigo (Fase 4 da migração para o dev).
+ */
 export const RESERVED_ROUTES: readonly string[] = [
   'app', 'painel', 'api', 'admin', 'bi', 'parceiros', 'status', 'cdn', 'www', 'pro', 'ajuda', 'termos', 'privacidade',
   'dev', 'staging', 'mail', 'news', 'well-known', 'koovela', 'suporte', 'entrar', 'login', 'cadastro', 'confirmar-email',

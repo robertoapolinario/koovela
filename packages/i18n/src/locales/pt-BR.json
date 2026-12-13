@@ -129,7 +129,7 @@
       },
       "synthetic_forbidden": {
         "title": "Tenants sintéticos não permitidos",
-        "detail": "Tenants sintéticos só existem em local, test e staging."
+        "detail": "Tenants sintéticos só existem em local, test e dev."
       },
       "migration_domain_unknown": {
         "title": "Domínio sem migrações",
@@ -1140,7 +1140,7 @@
       "subtitle": "Liberação por tenant, vertical ou percentual, sem deploy. Novas flags nascem no flags.yaml do repositório.",
       "environment": "Ambiente",
       "env_production": "Produção",
-      "env_staging": "Staging",
+      "env_dev": "Dev (Desenvolvimento/Homologação)",
       "error": "Não foi possível carregar as flags.",
       "col_flag": "Flag",
       "col_scope": "Escopo",
