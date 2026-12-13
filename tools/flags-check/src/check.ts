@@ -23,9 +23,9 @@ export interface Finding {
   readonly detail: string;
 }
 
-const USE = /\b(?:isEnabled|useFlag|withFlag)\(\s*['"]([a-z_]+\.[a-z_]+)['"]/g;
-const NAV = /"flag"\s*:\s*"([a-z_]+\.[a-z_]+)"/g;
-const WITH = /\bwithFlag\(\s*['"]([a-z_]+\.[a-z_]+)['"]\s*,\s*\[\s*(true\s*,\s*false|false\s*,\s*true)\s*\]/g;
+const USE = /\b(?:isEnabled|useFlag|withFlag)\(\s*['"]([a-z0-9_]+\.[a-z0-9_]+)['"]/g;
+const NAV = /"flag"\s*:\s*"([a-z0-9_]+\.[a-z0-9_]+)"/g;
+const WITH = /\bwithFlag\(\s*['"]([a-z0-9_]+\.[a-z0-9_]+)['"]\s*,\s*\[\s*(true\s*,\s*false|false\s*,\s*true)\s*\]/g;
 const DAY = 86_400_000;
 
 export interface Sources {
