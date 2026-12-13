@@ -1,0 +1,89 @@
+#cloud-config
+# dev-ws-01 (Ubuntu 24.04 ARM64): estação de desenvolvimento do ambiente dev (D53, REQ-FND-002, REQ-FND-023).
+# Sem porta de entrada e sem IP público: acesso só pelo túnel da Cloudflare, atrás do Access com MFA
+# (code-dev.koovela.com no navegador ou VS Code Remote-SSH por `cloudflared access ssh` em ssh-ws-dev).
+# Login só por chave (as chaves vêm dos metadados da instância). Nenhum banco nem segredo de produção aqui.
+package_update: true
+package_upgrade: true
+packages: [ca-certificates, curl, gnupg, jq, git, unattended-upgrades, python3-venv, chrony, build-essential, unzip]
+users:
+  - default
+write_files:
+  - path: /etc/chrony/conf.d/10-koovela.conf
+    content: |
+      pool time.cloudflare.com iburst
+      pool pool.ntp.org iburst
+      makestep 1.0 3
+      rtcsync
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+  - path: /etc/ssh/sshd_config.d/10-koovela.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      ListenAddress 127.0.0.1
+  # Editor no navegador (code-dev): só em localhost; a autenticação é o Access com MFA na frente do túnel.
+  - path: /etc/systemd/system/koovela-code.service
+    content: |
+      [Unit]
+      Description=Koovela: editor da dev-ws-01 (code-dev.koovela.com, atrás do Access — REQ-FND-095)
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      User=ubuntu
+      Environment=HOME=/home/ubuntu
+      ExecStart=/usr/bin/code-server --bind-addr 127.0.0.1:8080 --auth none --disable-telemetry --disable-update-check
+      Restart=always
+      RestartSec=5
+
+      [Install]
+      WantedBy=multi-user.target
+  # Primeiro uso do desenvolvedor: clona os dois repositórios, liga os links e instala os hooks.
+  - path: /usr/local/bin/koovela-ws-setup
+    permissions: '0755'
+    content: |
+      #!/bin/sh
+      # Uso (como ubuntu, depois de `gh auth login`): koovela-ws-setup
+      set -eu
+      mkdir -p "$HOME/dev" && cd "$HOME/dev"
+      [ -d koovela ] || gh repo clone robertoapolinario/koovela
+      [ -d koovela-specs ] || gh repo clone robertoapolinario/koovela-specs
+      cd koovela
+      sh tools/dev/link-specs.sh
+      corepack enable --install-directory "$HOME/.local/bin" pnpm
+      PATH="$HOME/.local/bin:$PATH" pnpm install --frozen-lockfile
+      sh tools/dev/install-hooks.sh
+runcmd:
+  # Docker Engine + Compose v2 (repositório oficial)
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  - echo "deb [arch=arm64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable" > /etc/apt/sources.list.d/docker.list
+  # GitHub CLI (repositório oficial)
+  - curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli.gpg
+  - echo "deb [arch=arm64 signed-by=/etc/apt/keyrings/githubcli.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+  # cloudflared (repositório oficial), para o SSH até a dev-hml-01 pelo Access
+  - curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /etc/apt/keyrings/cloudflare-main.gpg
+  - echo "deb [signed-by=/etc/apt/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared noble main" > /etc/apt/sources.list.d/cloudflared.list
+  - apt-get update && apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin gh cloudflared
+  - usermod -aG docker ubuntu
+  # Node da .nvmrc (24.22.3) com corepack para o pnpm
+  - curl -fsSL -o /tmp/node.tar.xz https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-arm64.tar.xz
+  - echo "6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c  /tmp/node.tar.xz" | sha256sum -c - && tar -xJf /tmp/node.tar.xz -C /opt && rm -f /tmp/node.tar.xz
+  - for b in node npm npx corepack; do ln -sf /opt/node-v24.22.3-linux-arm64/bin/$b /usr/local/bin/$b; done
+  # code-server fixado por versão e SHA-256
+  - curl -fsSL -o /tmp/code-server.deb https://github.com/coder/code-server/releases/download/v4.150.0/code-server_4.150.0_arm64.deb
+  - echo "cec37d3f1fbc69df31d69bf9a2da7fe77dcf1baff0ccf40cc555812d2c4f7540  /tmp/code-server.deb" | sha256sum -c - && apt-get install -y /tmp/code-server.deb && rm -f /tmp/code-server.deb
+  # OCI CLI (leitura do token do túnel com instance principal)
+  - python3 -m venv /opt/oci-cli && /opt/oci-cli/bin/pip install --quiet oci-cli && ln -sf /opt/oci-cli/bin/oci /usr/local/bin/oci
+  # Túnel: mesmos units e sincronização de segredos dos outros hosts (só o tunnel_token da dev-ws-01)
+  - git clone --depth 1 https://github.com/robertoapolinario/koovela.git /opt/koovela
+  - install -m 0755 /opt/koovela/infra/host/koovela-deploy/secrets.sh /usr/local/bin/koovela-sync-secrets
+  - install -d -m 0750 -o root -g docker /etc/koovela
+  - cp /opt/koovela/infra/host/systemd/koovela-secrets.service /opt/koovela/infra/host/systemd/koovela-secrets.timer /opt/koovela/infra/host/systemd/koovela-tunnel.service /etc/systemd/system/
+  - systemctl daemon-reload
+  - systemctl enable --now docker koovela-secrets.timer koovela-code.service
+  - /usr/local/bin/koovela-sync-secrets && systemctl enable --now koovela-tunnel.service

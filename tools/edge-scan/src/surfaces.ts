@@ -1,5 +1,5 @@
 /** Endereços canônicos da CONST 3 e o que a borda deve garantir em cada um (REQ-FND-030 a 036). */
-export type Env = 'staging' | 'production';
+export type Env = 'dev' | 'production';
 export type CspProfile = 'web' | 'api' | 'static';
 
 export interface Surface {
@@ -15,10 +15,12 @@ export interface Surface {
   readonly reserved?: boolean;
   /** Hospedado fora da OCI (ex.: status). */
   readonly external?: boolean;
+  /** Só existe no ambiente dev. */
+  readonly onlyDev?: boolean;
 }
 
-const sub = (s: string) => (env: Env) => (env === 'production' ? `${s}.koovela.com` : `${s}-stg.koovela.com`);
-const apex = (env: Env) => (env === 'production' ? 'koovela.com' : 'staging.koovela.com');
+const sub = (s: string) => (env: Env) => (env === 'production' ? `${s}.koovela.com` : `${s}-dev.koovela.com`);
+const apex = (env: Env) => (env === 'production' ? 'koovela.com' : 'dev.koovela.com');
 
 export const SURFACES: readonly Surface[] = [
   { name: 'apex', host: apex, csp: 'web' },
@@ -33,6 +35,7 @@ export const SURFACES: readonly Surface[] = [
   { name: 'parceiros', host: sub('parceiros'), csp: 'static', reserved: true },
   { name: 'status', host: () => 'status.koovela.com', csp: 'static', external: true },
   { name: 'security-txt', host: apex, path: '/.well-known/security.txt', csp: 'static' },
-  { name: 'www', host: (env) => (env === 'production' ? 'www.koovela.com' : 'www-stg.koovela.com'), csp: 'web' },
-  { name: 'dev', host: () => 'dev.koovela.com', csp: 'static', reserved: true },
+  { name: 'www', host: sub('www'), csp: 'web' },
+  // Editor da dev-ws-01: só existe no dev, sempre atrás do Access com MFA (REQ-FND-095).
+  { name: 'code', host: sub('code'), csp: 'static', access: true, noindexAlways: true, onlyDev: true },
 ];

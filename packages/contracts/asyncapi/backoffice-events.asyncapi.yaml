@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Koovela Backoffice — eventos de auditoria e flags (spec 004)
-  version: 1.0.0
+  version: 2.0.0
   description: Outbox do backoffice → exchange backoffice.events. Envelope da spec 001. Sem PII.
 defaultContentType: application/json
 channels:
@@ -100,7 +100,7 @@ components:
             required: [flag_key, environment, version]
             properties:
               flag_key: { type: string }
-              environment: { type: string, enum: [staging, production] }
+              environment: { type: string, enum: [dev, production] }
               version: { type: integer }
               previous_version: { type: [integer, 'null'] }
               affected_tenants: { type: integer }

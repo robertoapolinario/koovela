@@ -6,10 +6,10 @@ import { jsonOf, type BackofficeDb, type Environment } from '../db.ts';
 /**
  * Estado das flags no `backoffice` (spec 004; data-model.md `backoffice_feature_flag.*`,
  * `backoffice_feature_flag_version.*`): a configuração vigente de cada ambiente é a da versão mais nova
- * daquele ambiente. `local` e `test` usam a regra de staging.
+ * daquele ambiente. `local` e `test` usam a regra do dev.
  */
-export const ENVIRONMENTS: readonly Environment[] = ['staging', 'production'];
-export const ruleEnvironment = (koovelaEnv: string): Environment => (koovelaEnv === 'production' ? 'production' : 'staging');
+export const ENVIRONMENTS: readonly Environment[] = ['dev', 'production'];
+export const ruleEnvironment = (koovelaEnv: string): Environment => (koovelaEnv === 'production' ? 'production' : 'dev');
 
 type Db = Kysely<BackofficeDb> | Transaction<BackofficeDb>;
 

@@ -4,11 +4,11 @@ import { checkEmailSecurity } from './checks/email-security.ts';
 import { scan } from './scan.ts';
 import type { Env } from './surfaces.ts';
 
-/** pnpm ops:edge-scan --env staging|production [--metrics <arquivo .prom>] */
+/** pnpm ops:edge-scan --env dev|production [--metrics <arquivo .prom>] */
 const args = process.argv.slice(2);
 const env = args[args.indexOf('--env') + 1] as Env;
-if (env !== 'staging' && env !== 'production') {
-  console.error('uso: edge-scan --env staging|production [--metrics arquivo.prom]');
+if (env !== 'dev' && env !== 'production') {
+  console.error('uso: edge-scan --env dev|production [--metrics arquivo.prom]');
   process.exit(2);
 }
 const metricsFile = args.includes('--metrics') ? args[args.indexOf('--metrics') + 1] : undefined;

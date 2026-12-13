@@ -36,4 +36,8 @@ if [ "$(uname -s)" = Darwin ]; then
 fi
 cd "$ROOT"
 sh tools/dev/lefthook install --force
-echo "✔ hooks instalados: $(ls .git/hooks | grep -v sample | tr '\n' ' ')"
+echo "✔ hooks instalados: $(ls "$(git rev-parse --git-path hooks)" | grep -v sample | tr '\n' ' ')"
+# O spec-lint do pre-commit lê specs/ pelo link para o koovela-specs privado (CONST 4.2).
+if ! sh tools/dev/link-specs.sh --check >/dev/null 2>&1; then
+  echo "⚠ specs/ e demais documentos não estão ligados ao koovela-specs: rode sh tools/dev/link-specs.sh" >&2
+fi

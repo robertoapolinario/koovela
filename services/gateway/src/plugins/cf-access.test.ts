@@ -28,12 +28,12 @@ function fakeCore() {
   return { calls, fetch: f };
 }
 
-async function gateway(access: Partial<CfAccessOptions> | undefined, env: 'test' | 'staging' = 'staging') {
+async function gateway(access: Partial<CfAccessOptions> | undefined, env: 'test' | 'dev' = 'dev') {
   const core = fakeCore();
   const app = await buildGateway({
     env,
     version: 't',
-    corsAllowedOrigins: env === 'staging' ? ['https://admin-stg.koovela.com'] : [],
+    corsAllowedOrigins: env === 'dev' ? ['https://admin-dev.koovela.com'] : [],
     probes: [],
     rateLimit: { max: 1000, windowSeconds: 60 },
     admin: {
@@ -87,8 +87,8 @@ describe('Cloudflare Access na API de operação', () => {
     expect(core.calls).toHaveLength(1);
   });
 
-  it('staging sem Access configurado → fechado; test aceita o operador de desenvolvimento', async () => {
-    const closed = await gateway(undefined, 'staging');
+  it('dev sem Access configurado → fechado; test aceita o operador de desenvolvimento', async () => {
+    const closed = await gateway(undefined, 'dev');
     expect((await closed.app.inject({ method: 'GET', url: '/v1/admin/tenancy/tenants', headers: { 'x-koovela-dev-operator': 'dev' } })).statusCode).toBe(403);
     const dev = await gateway(undefined, 'test');
     expect((await dev.app.inject({ method: 'GET', url: '/v1/admin/tenancy/tenants', headers: { 'x-koovela-dev-operator': 'dev' } })).statusCode).toBe(200);

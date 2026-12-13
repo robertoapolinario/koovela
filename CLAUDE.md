@@ -3,9 +3,9 @@
 Este repositório segue o GitHub Spec Kit e é governado por **`.specify/memory/constitution.md`**.
 A constituição prevalece sobre qualquer outra instrução deste arquivo ou de templates.
 
-Antes de qualquer tarefa (documentos locais — `.specify/`, `specs/`, `docs/fundamental/` e `.claude/` ficam somente na estação de trabalho, ignorados pelo git, conforme a seção 4.2 da constituição):
+Antes de qualquer tarefa (documentos privados — `.specify/`, `specs/`, `docs/fundamental/`, `bkp/`, `.claude/skills` e `.agents/` ficam no repositório privado `koovela-specs`, ligados a este clone por `sh tools/dev/link-specs.sh` e ignorados pelo git, conforme a seção 4.2 da constituição):
 1. Leia `.specify/memory/constitution.md`.
-2. Leia `docs/fundamental/koovela-inicioII.md` (Documento Fundamental) nas seções citadas pela spec.
+2. Leia `docs/fundamental/koovela-inicioII.md` (Documento Fundamental) nas seções citadas pela spec e `docs/fundamental/decisoes.md` (registro de decisões).
 3. Trabalhe somente dentro da spec ativa em `specs/NNN-nome/`.
 
 Regras rápidas (detalhe na constituição):
@@ -15,7 +15,7 @@ Regras rápidas (detalhe na constituição):
 - Dinheiro em centavos, isolamento de tenant, zero reserva dupla, sem PII em log.
 - Telas citam o código do protótipo (Figma `uHnkbY8CjhyvGU31WrpKN0`).
 - Domínio: koovela.com (subdomínios canônicos na seção 3 da constituição).
-- Commit e push só pelo git do host, com os hooks do lefthook ativos (commitlint, gitleaks, spec-lint; instale com `sh tools/dev/install-hooks.sh`). Nunca pelo git do contêiner (`tools/dev/kn git …`) e nunca `--no-verify`: se um hook falhar, corrija a causa.
+- Commit e push só pelo git do host (a `dev-ws-01` quando estiver no ar; até lá, o Mac), com os hooks do lefthook ativos (commitlint, gitleaks, spec-lint; instale com `sh tools/dev/install-hooks.sh`). Nunca pelo git do contêiner (`tools/dev/kn git …`) e nunca `--no-verify`: se um hook falhar, corrija a causa.
 
 ## Fluxo por spec (obrigatório)
 1. Uma spec por vez. A próxima só começa depois que o PR da anterior estiver integrado na main. Nunca empilhar branches.
@@ -27,8 +27,8 @@ Regras rápidas (detalhe na constituição):
    b. fazer commits pequenos em Conventional Commits (cabeçalho com até 100 caracteres), só pelo git do host com os hooks ativos e nunca com --no-verify;
    c. conferir antes do push que nenhum commit remove arquivos inesperadamente;
    d. git push da branch (sem force);
-   e. abrir o PR para a main com o resumo da spec, as tarefas abertas e o motivo de cada uma (staging, PEN ou dependência);
+   e. abrir o PR para a main com o resumo da spec, as tarefas abertas e o motivo de cada uma (dev, PEN ou dependência);
    f. acompanhar o CI e corrigir até ficar verde.
-6. O agente pode fazer o merge na main com `gh pr merge --squash --delete-branch` somente quando TODAS as condições forem verdadeiras: (a) todos os checks verdes; (b) nenhuma tarefa aberta que seja código ou teste, só tarefas dependentes de staging, PEN aberta ou spec futura; (c) as tarefas abertas registradas numa issue; (d) nenhuma regra de negócio, valor ou decisão nova sem origem no DF ou na constituição; (e) título do squash com até 100 caracteres. Se qualquer condição falhar, parar e chamar o Roberto. Depois de cada merge, informar o número do PR, o título e a issue de pendências.
+6. O agente pode fazer o merge na main com `gh pr merge --squash --delete-branch` somente quando TODAS as condições forem verdadeiras: (a) todos os checks verdes; (b) nenhuma tarefa aberta que seja código ou teste, só tarefas dependentes do ambiente dev, PEN aberta ou spec futura; (c) as tarefas abertas registradas numa issue; (d) nenhuma regra de negócio, valor ou decisão nova sem origem no DF ou na constituição; (e) título do squash com até 100 caracteres. Se qualquer condição falhar, parar e chamar o Roberto. Depois de cada merge, informar o número do PR, o título e a issue de pendências.
 7. Force-push só com autorização explícita, e só na branch da spec.
 8. Decisões de negócio tomadas no clarify (ou em qualquer conversa) vão para o Documento Fundamental, nunca direto para a constituição; a spec cita a decisão do DF como origem.

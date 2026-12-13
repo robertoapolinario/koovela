@@ -1,6 +1,8 @@
 // Gerado por `pnpm --filter @koovela/migrations manifest` (infra/migrations/src/manifest.ts). Não edite.
 import * as m_backoffice_0001_audit_flags from '../../../services/backoffice/migrations/0001_audit_flags.ts';
 import * as m_backoffice_0002_tenant_projection from '../../../services/backoffice/migrations/0002_tenant_projection.ts';
+import * as m_backoffice_0003_flag_env_dev_expand from '../../../services/backoffice/migrations/0003_flag_env_dev_expand.ts';
+import * as m_backoffice_0004_flag_env_dev_migrate from '../../../services/backoffice/migrations/0004_flag_env_dev_migrate.ts';
 import * as m_catalog_0001_catalog from '../../../services/catalog/migrations/0001_catalog.ts';
 import * as m_catalog_0002_suggestions from '../../../services/catalog/migrations/0002_suggestions.ts';
 import * as m_identity_0001_identity_core from '../../../services/identity/migrations/0001_identity_core.ts';
@@ -28,6 +30,8 @@ import { migrationsFromManifest, type ManifestEntry } from './manifest.ts';
 export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'backoffice', fileName: '0001_audit_flags.ts', path: 'services/backoffice/migrations/0001_audit_flags.ts', checksum: '8cc39052b6e9ec2d6ffb76e040e7753662a32ecf121ca31e7f7d03a7c412becf', mod: m_backoffice_0001_audit_flags },
   { domain: 'backoffice', fileName: '0002_tenant_projection.ts', path: 'services/backoffice/migrations/0002_tenant_projection.ts', checksum: '0a80a597c8feea6bfb38dbc1a63d41dd69864d5c5610e01529944faccc120388', mod: m_backoffice_0002_tenant_projection },
+  { domain: 'backoffice', fileName: '0003_flag_env_dev_expand.ts', path: 'services/backoffice/migrations/0003_flag_env_dev_expand.ts', checksum: '960325aac57711fad7fdb13bd94dd727728d17fe8a6280b53b1c0fa7ea4843b3', mod: m_backoffice_0003_flag_env_dev_expand },
+  { domain: 'backoffice', fileName: '0004_flag_env_dev_migrate.ts', path: 'services/backoffice/migrations/0004_flag_env_dev_migrate.ts', checksum: '0058fcd87b4c8a96cbb8d02e874352c93876dd2978f455b98c00eea5dad92c74', mod: m_backoffice_0004_flag_env_dev_migrate },
   { domain: 'catalog', fileName: '0001_catalog.ts', path: 'services/catalog/migrations/0001_catalog.ts', checksum: '1575187a5b631561edba9f5652219dc35c63f32a9624fceb4f811907da6d8e31', mod: m_catalog_0001_catalog },
   { domain: 'catalog', fileName: '0002_suggestions.ts', path: 'services/catalog/migrations/0002_suggestions.ts', checksum: '445107ed70bab0732bcce0f613d5b2fb5a3ad608421b749163e8d2e8b8cc7ac0', mod: m_catalog_0002_suggestions },
   { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: 'fd0d84fb7ffa1b19e1b3994a01f90494b15630087eb0bfc73312d9b13ac0a28c', mod: m_identity_0001_identity_core },

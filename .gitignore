@@ -81,6 +81,14 @@ bkp/
 specs/
 docs/fundamental/
 .claude/
+.agents/
+# Os mesmos caminhos como links simbólicos para o koovela-specs privado (tools/dev/link-specs.sh):
+# um padrão com barra no fim só casa pasta real, não link.
+/bkp
+/.specify
+/specs
+/docs/fundamental
+/.agents
 .turbo/
 coverage/
 .terraform/

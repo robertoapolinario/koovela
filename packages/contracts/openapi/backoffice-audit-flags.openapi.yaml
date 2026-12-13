@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Koovela Backoffice — trilha de auditoria e feature flags
-  version: 1.0.0
+  version: 2.0.0
   description: >
     Spec 004. Todas as rotas passam pelo gateway (api.koovela.com/v1). Cada operação declara
     `x-koovela-action` (id da matriz RBAC). Erros: Problem Details da spec 001. A trilha guarda só
@@ -241,7 +241,7 @@ paths:
               additionalProperties: false
               required: [environment, config, justification]
               properties:
-                environment: { type: string, enum: [staging, production] }
+                environment: { type: string, enum: [dev, production] }
                 config: { $ref: '#/components/schemas/FlagConfig' }
                 justification: { type: string, minLength: 10, maxLength: 500 }
                 dry_run: { type: boolean, description: Só devolve quantos tenants seriam afetados }
@@ -506,7 +506,7 @@ components:
       required: [version, environment, config, author_id, justification, created_at]
       properties:
         version: { type: integer }
-        environment: { type: string, enum: [staging, production] }
+        environment: { type: string, enum: [dev, production] }
         config: { $ref: '#/components/schemas/FlagConfig' }
         author_id: { type: string, format: uuid }
         justification: { type: string }

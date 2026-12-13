@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Koovela — eventos da plataforma (spec 001)
-  version: 1.0.0
+  version: 2.0.0
   description: >
     Envelope comum de eventos (CONST IX) e eventos operacionais da fundação.
     Nesta spec os eventos `platform.*` são emitidos como registros estruturados
@@ -125,7 +125,7 @@ components:
                 required: [deploy_id, environment, version, kind, status]
                 properties:
                   deploy_id: { type: string, format: uuid }
-                  environment: { type: string, enum: [staging, production] }
+                  environment: { type: string, enum: [dev, production] }
                   version: { type: string }
                   previous_version: { type: [string, 'null'] }
                   kind: { type: string, enum: [deploy, promotion, rollback] }
@@ -191,7 +191,7 @@ components:
                 properties:
                   alert: { type: string }
                   severity: { type: string, enum: [critical, warning] }
-                  environment: { type: string, enum: [staging, production] }
+                  environment: { type: string, enum: [dev, production] }
                   state: { type: string, enum: [fired, resolved] }
                   runbook: { type: string }
     IncidentResolved:

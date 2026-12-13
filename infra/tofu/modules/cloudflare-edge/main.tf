@@ -1,5 +1,5 @@
 # Borda Cloudflare da zona koovela.com (REQ-FND-031/032/034/035): TLS, HSTS preload, cabeçalhos por superfície,
-# www → apex, rate limit em api., noindex em staging e sempre em admin/bi.
+# www → apex, rate limit em api., noindex no dev e sempre em admin/bi.
 terraform {
   required_providers {
     cloudflare = { source = "cloudflare/cloudflare", version = "5.29.0" }
@@ -12,11 +12,11 @@ variable "api_rate_limit_per_10s" {
   default = 100
 }
 
-# A zona koovela.com é uma só: as regras de produção e de staging ficam juntas aqui (um ruleset por fase).
+# A zona koovela.com é uma só: as regras de produção e do dev ficam juntas aqui (um ruleset por fase).
 locals {
   envs = {
     production = { suffix = "", apex = "koovela.com", noindex = false }
-    staging    = { suffix = "-stg", apex = "staging.koovela.com", noindex = true }
+    dev        = { suffix = "-dev", apex = "dev.koovela.com", noindex = true }
   }
   hosts = { for e, v in local.envs : e => merge(v, {
     app    = "app${v.suffix}.koovela.com"
@@ -63,6 +63,17 @@ locals {
       action_parameters = { headers = merge(local.common, { "Content-Security-Policy" = { operation = "set", value = h.csp_web } }, h.noindex ? local.noindex : {}) }
     },
   ]])
+  # code-dev (editor da dev-ws-01, D53): noindex e cabeçalhos básicos; sem CSP nem X-Frame-Options, que
+  # quebrariam o editor. Fica atrás do Cloudflare Access com MFA (REQ-FND-095).
+  code_rule = {
+    ref         = "dev_code"
+    description = "dev: code-dev (noindex, REQ-FND-035)"
+    expression  = "(http.host eq \"code-dev.koovela.com\")"
+    action      = "rewrite"
+    action_parameters = { headers = merge(
+      { for k, v in local.common : k => v if k != "X-Frame-Options" }, local.noindex,
+    ) }
+  }
 }
 
 resource "cloudflare_zone_setting" "always_https" {
@@ -106,7 +117,7 @@ resource "cloudflare_ruleset" "redirects" {
   rules = [for e, h in local.hosts : {
     ref         = "${e}_www_to_apex"
     description = "${e}: www → apex"
-    expression  = "(http.host eq \"${h.suffix == "" ? "www.koovela.com" : "www-stg.koovela.com"}\")"
+    expression  = "(http.host eq \"${"www${h.suffix}.koovela.com"}\")"
     action      = "redirect"
     action_parameters = {
       from_value = {
@@ -118,16 +129,16 @@ resource "cloudflare_ruleset" "redirects" {
   }]
 }
 
-# Cabeçalhos de segurança por superfície (REQ-FND-032), noindex em staging (035) e sempre em admin/bi (034).
+# Cabeçalhos de segurança por superfície (REQ-FND-032), noindex no dev (035) e sempre em admin/bi (034).
 resource "cloudflare_ruleset" "headers" {
   zone_id = var.zone_id
   name    = "koovela-headers"
   kind    = "zone"
   phase   = "http_response_headers_transform"
-  rules   = local.header_rules
+  rules   = concat(local.header_rules, [local.code_rule])
 }
 
-# A única regra de rate limit do plano gratuito: api. de produção e staging (o fino fica no gateway).
+# A única regra de rate limit do plano gratuito: api. de produção e do dev (o fino fica no gateway).
 resource "cloudflare_ruleset" "ratelimit" {
   zone_id = var.zone_id
   name    = "koovela-ratelimit"
@@ -136,7 +147,7 @@ resource "cloudflare_ruleset" "ratelimit" {
   rules = [{
     ref         = "api"
     description = "api: limite por IP"
-    expression  = "(http.host in {\"${local.hosts.production.api}\" \"${local.hosts.staging.api}\"})"
+    expression  = "(http.host in {\"${local.hosts.production.api}\" \"${local.hosts.dev.api}\"})"
     action      = "block"
     ratelimit = {
       characteristics     = ["ip.src", "cf.colo.id"]
@@ -149,7 +160,7 @@ resource "cloudflare_ruleset" "ratelimit" {
 
 # Endereços reservados e www: respondem na borda sem aplicação (REQ-FND-030/031).
 resource "cloudflare_dns_record" "edge_only" {
-  for_each = toset(flatten([for e, h in local.hosts : ["parceiros${h.suffix}.koovela.com", "cdn${h.suffix}.koovela.com", h.suffix == "" ? "www.koovela.com" : "www-stg.koovela.com"]]))
+  for_each = toset(flatten([for e, h in local.hosts : ["parceiros${h.suffix}.koovela.com", "cdn${h.suffix}.koovela.com", "www${h.suffix}.koovela.com"]]))
   zone_id  = var.zone_id
   name     = each.value
   type     = "AAAA"
@@ -157,12 +168,4 @@ resource "cloudflare_dns_record" "edge_only" {
   proxied  = true
   ttl      = 1
   comment  = "só borda (CONST 3)"
-}
-
-resource "cloudflare_dns_record" "dev_reserved" {
-  zone_id = var.zone_id
-  name    = "dev.koovela.com"
-  type    = "TXT"
-  content = "\"reservado (CONST 3): ambientes de desenvolvimento usam *.localhost\""
-  ttl     = 3600
 }

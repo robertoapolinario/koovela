@@ -3,7 +3,7 @@ import { renderRestoreRecord, validateRestoreRecord, type RestoreRecord } from '
 
 const rec: RestoreRecord = {
   date: '2026-11-27',
-  environment: 'staging',
+  environment: 'dev',
   restored_point: '2026-11-27T03:00:00Z',
   source: 'cloudflare-r2',
   duration_minutes: 42,

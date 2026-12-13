@@ -1,6 +1,6 @@
 #!/bin/sh
 # Executa o koovela-deploy no host de aplicação pelo túnel da Cloudflare (sem porta aberta na OCI).
-# Uso (no runner do GitHub): remote.sh <staging|production> <release.json|-> <deploy|promotion|rollback> [approved_by]
+# Uso (no runner do GitHub): remote.sh <dev|production> <release.json|-> <deploy|promotion|rollback> [approved_by]
 set -eu
 ENVIRONMENT=$1 MANIFEST=$2 KIND=$3 APPROVED_BY=${4:-}
 : "${SSH_HOST:?}" "${SSH_KEY:?}" "${SSH_KNOWN_HOSTS:?}" "${TUNNEL_SERVICE_TOKEN_ID:?}" "${TUNNEL_SERVICE_TOKEN_SECRET:?}"

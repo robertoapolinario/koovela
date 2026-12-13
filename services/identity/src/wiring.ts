@@ -71,7 +71,7 @@ export const gatewayTokenFromConfig = (): string | undefined => config().GATEWAY
 export function webLinksFromConfig(): { consumer: string; staff: string; admin: string } {
   const env = String(config().KOOVELA_ENV);
   if (env === 'production') return { consumer: 'https://app.koovela.com', staff: 'https://painel.koovela.com', admin: 'https://admin.koovela.com' };
-  if (env === 'staging') return { consumer: 'https://app-stg.koovela.com', staff: 'https://painel-stg.koovela.com', admin: 'https://admin-stg.koovela.com' };
+  if (env === 'dev') return { consumer: 'https://app-dev.koovela.com', staff: 'https://painel-dev.koovela.com', admin: 'https://admin-dev.koovela.com' };
   return { consumer: 'http://app.koovela.localhost', staff: 'http://painel.koovela.localhost', admin: 'http://admin.koovela.localhost' };
 }
 
@@ -92,7 +92,7 @@ export function emailFromConfig(): EmailSender {
 export function rpFromConfig(): RelyingParty {
   const env = String(config().KOOVELA_ENV);
   if (env === 'production') return { id: 'koovela.com', name: 'Koovela', origins: ['https://painel.koovela.com', 'https://admin.koovela.com'] };
-  if (env === 'staging') return { id: 'koovela.com', name: 'Koovela', origins: ['https://painel-stg.koovela.com', 'https://admin-stg.koovela.com'] };
+  if (env === 'dev') return { id: 'koovela.com', name: 'Koovela', origins: ['https://painel-dev.koovela.com', 'https://admin-dev.koovela.com'] };
   return { id: 'koovela.localhost', name: 'Koovela', origins: ['http://painel.koovela.localhost', 'http://admin.koovela.localhost'] };
 }
 

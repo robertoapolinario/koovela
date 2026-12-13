@@ -13,7 +13,7 @@ const flag = (key: string, type: string, version: number, config: Record<string,
   version,
   last_evaluated_at: null,
   client: true,
-  environments: { production: { config, affected_tenants: affected }, staging: { config: { default: false }, affected_tenants: 0 } },
+  environments: { production: { config, affected_tenants: affected }, dev: { config: { default: false }, affected_tenants: 0 } },
 });
 
 async function mockApi(page: Page, state: { changes: { body: Record<string, unknown>; ifMatch: string | null }[]; reverts: unknown[] }) {

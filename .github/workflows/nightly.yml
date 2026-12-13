@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [staging, production]
+        env: [dev, production]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -77,13 +77,13 @@ jobs:
     if: github.event_name == 'schedule' && github.event.schedule == '41 7 3 * *' || inputs.job == 'restore-test'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 300
-    environment: staging
+    environment: dev
     permissions:
       contents: write
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: restauração mensal no db-stg-01 a partir do R2 (REQ-FND-052)
+      - name: restauração mensal na dev-hml-01 a partir do backup do dev no R2 (REQ-FND-052)
         env:
           TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}

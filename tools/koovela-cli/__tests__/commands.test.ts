@@ -240,7 +240,7 @@ describe('tenant seed e list', () => {
     expect(calls[0]?.[2]).toBe('deploy');
     expect(log.mock.calls[0]?.[0]).toBe('✔ 49 criado(s), 1 já existia(m), 0 com falha (de 50)');
     expect(closed()).toBe(1);
-    // A lista menor é o começo da maior (3 no local/CI ⊂ 50 em staging).
+    // A lista menor é o começo da maior (3 no local/CI ⊂ 50 no dev).
     await tenantCommand(['seed', '--count', '3'], d);
     expect(calls[1]?.[1]).toEqual(ids.slice(0, 3));
   });
@@ -249,7 +249,7 @@ describe('tenant seed e list', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const failing = ops({ seed: async (ids) => ({ created: [], existing: [], failed: ids }) });
     expect(await tenantCommand(['seed', '--count', '1'], failing.d)).toBe(1);
-    const prod = ops({ seed: async () => Promise.reject(Object.assign(new Error('tenants sintéticos só em local, test e staging'), { code: 'tenancy.synthetic_forbidden' })) });
+    const prod = ops({ seed: async () => Promise.reject(Object.assign(new Error('tenants sintéticos só em local, test e dev'), { code: 'tenancy.synthetic_forbidden' })) });
     expect(await tenantCommand(['seed', '--count', '3'], prod.d)).toBe(1);
     expect(err.mock.calls.at(-1)?.[0]).toContain('tenancy.synthetic_forbidden');
     expect(await tenantCommand(['seed', '--count', '0'], prod.d)).toBe(1);

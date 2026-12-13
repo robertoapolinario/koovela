@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintSpec } from './lint.ts';
@@ -9,6 +9,14 @@ const argv = process.argv.slice(2);
 const specArg = argv.indexOf('--spec');
 const specsDir = join(root, 'specs');
 
+function isLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 let dirs: string[];
 if (specArg >= 0) {
   const d = argv[specArg + 1];
@@ -17,6 +25,10 @@ if (specArg >= 0) {
     process.exit(2);
   }
   dirs = [d.startsWith('/') ? d : join(root, d)];
+} else if (!existsSync(specsDir) && isLink(specsDir)) {
+  // specs/ é link para o koovela-specs (tools/dev/link-specs.sh) e não resolve: falha em vez de passar vazio.
+  console.error('✖ spec-lint: specs/ é um link quebrado; rode sh tools/dev/link-specs.sh');
+  process.exit(1);
 } else if (!existsSync(specsDir)) {
   // CI e clones sem specs locais: nada a verificar.
   console.log('spec-lint: pasta specs/ ausente; nada a verificar');

@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { renderRestoreRecord, validateRestoreRecord, type RestoreRecord } from './restore-record.ts';
 
 /**
- * pnpm ops:restore-test --env staging --point <ISO-8601> [--out docs/ops/restore-tests]
+ * pnpm ops:restore-test --env dev --point <ISO-8601> [--out docs/ops/restore-tests]
  *
- * Roda NO host de dados do staging (o job mensal entra por SSH no túnel). Restaura do R2 (cópia externa):
+ * Roda NO host do dev (dev-hml-01) (o job mensal entra por SSH no túnel). Restaura do R2 (cópia externa):
  * dump diário anterior ao instante + binlogs até o instante, num MySQL descartável; confere contagens e
  * CHECKSUM TABLE contra o manifesto do dump; mede a duração (RTO 4 h) e escreve o registro (data-model §1.4).
  */
@@ -22,8 +22,8 @@ const arg = (n: string) => {
 const env = arg('env');
 const point = arg('point') ?? new Date(Date.now() - 3_600_000).toISOString();
 const outDir = arg('out') ?? 'docs/ops/restore-tests';
-if (env !== 'staging') {
-  console.error('o teste de restauração roda sempre em staging (--env staging)');
+if (env !== 'dev') {
+  console.error('o teste de restauração roda sempre no dev (--env dev)');
   process.exit(2);
 }
 
@@ -82,7 +82,7 @@ const duration = Math.round((Date.now() - started) / 60_000);
 check(`duração dentro do RTO (${RTO_MINUTES} min)`, duration <= RTO_MINUTES, `${duration} min`);
 const record: RestoreRecord = {
   date: new Date().toISOString().slice(0, 10),
-  environment: 'staging',
+  environment: 'dev',
   restored_point: point,
   source: 'cloudflare-r2',
   duration_minutes: duration,

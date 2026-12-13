@@ -11,8 +11,8 @@ import { changeFlag, listFlags, listFlagVersions, revertFlag, type Flag, type Fl
  */
 export const meta = () => [{ title: `${t('admin.flags.title')} · Koovela` }];
 
-type Env = 'production' | 'staging';
-const ENVS: readonly Env[] = ['production', 'staging'];
+type Env = 'production' | 'dev';
+const ENVS: readonly Env[] = ['production', 'dev'];
 type Problem = { code?: string; detail?: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ids = (s: string) => s.split(/[\s,]+/).map((x) => x.trim()).filter((x) => UUID.test(x));

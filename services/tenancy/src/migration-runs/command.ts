@@ -132,7 +132,7 @@ export interface TenantOps {
 export class SyntheticTenantsForbidden extends Error {
   readonly code = 'tenancy.synthetic_forbidden';
   constructor() {
-    super('tenants sintéticos só em local, test e staging');
+    super('tenants sintéticos só em local, test e dev');
   }
 }
 

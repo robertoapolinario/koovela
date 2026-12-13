@@ -2,7 +2,7 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 /**
- * Valores só para o ambiente local. Nunca vão para staging ou produção (lá os segredos vêm do
+ * Valores só para o ambiente local. Nunca vão para o dev ou a produção (lá os segredos vêm do
  * OCI Vault como Docker secrets — REQ-FND-081).
  */
 export function localDefaults(): Record<string, string> {

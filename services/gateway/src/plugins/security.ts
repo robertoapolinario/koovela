@@ -6,7 +6,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
  * - Qualquer `Set-Cookie` com `Domain=.koovela.com` (ou sem `Secure`/`HttpOnly` fora do local) é barrado.
  * - O CORS aceita só as origens canônicas do ambiente.
  */
-export type KoovelaEnv = 'local' | 'test' | 'staging' | 'production';
+export type KoovelaEnv = 'local' | 'test' | 'dev' | 'production';
 
 export function canonicalOrigins(env: KoovelaEnv): string[] {
   const surfaces = (apex: string, scheme: string) => [
@@ -16,8 +16,8 @@ export function canonicalOrigins(env: KoovelaEnv): string[] {
   switch (env) {
     case 'production':
       return surfaces('koovela.com', 'https');
-    case 'staging':
-      return ['https://staging.koovela.com', ...['app', 'painel', 'admin'].map((s) => `https://${s}-stg.koovela.com`)];
+    case 'dev':
+      return ['https://dev.koovela.com', ...['app', 'painel', 'admin'].map((s) => `https://${s}-dev.koovela.com`)];
     default:
       return surfaces('koovela.localhost', 'http');
   }
@@ -37,7 +37,7 @@ export interface SessionCookieOptions {
 
 export function sessionCookie(name: string, value: string, env: KoovelaEnv, o: SessionCookieOptions = {}): string {
   if (!/^(__Host-)?[A-Za-z0-9_-]+$/.test(name)) throw new Error('nome de cookie inválido');
-  const secure = env === 'staging' || env === 'production';
+  const secure = env === 'dev' || env === 'production';
   // __Host- garante no navegador: Secure, Path=/ e sem Domain.
   const finalName = secure && !name.startsWith('__Host-') ? `__Host-${name}` : name;
   const parts = [`${finalName}=${encodeURIComponent(value)}`, `Path=${o.path ?? '/'}`, 'HttpOnly', 'SameSite=Lax'];
@@ -54,7 +54,7 @@ export function isCookieAllowed(cookie: string, env: KoovelaEnv): boolean {
   const attrs = cookie.split(';').map((p) => p.trim().toLowerCase());
   if (attrs.some((a) => a.startsWith('domain='))) return false;
   if (!attrs.includes('httponly') || !attrs.includes('samesite=lax')) return false;
-  if ((env === 'staging' || env === 'production') && !attrs.includes('secure')) return false;
+  if ((env === 'dev' || env === 'production') && !attrs.includes('secure')) return false;
   return true;
 }
 

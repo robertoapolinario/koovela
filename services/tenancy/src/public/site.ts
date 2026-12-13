@@ -1,7 +1,7 @@
 /** Base pública do site por ambiente (domínios canônicos da CONST 3). */
 export function siteBase(env: string): string {
   if (env === 'production') return 'https://koovela.com';
-  if (env === 'staging') return 'https://staging.koovela.com';
+  if (env === 'dev') return 'https://dev.koovela.com';
   return 'http://koovela.localhost';
 }
 

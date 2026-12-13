@@ -26,7 +26,7 @@ describe('ops:smoke', () => {
       calls.push(key);
       const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-      if (url.origin !== 'https://api-stg.koovela.com') return new Response('ok', { status: url.host.startsWith('admin') ? 302 : 200 });
+      if (url.origin !== 'https://api-dev.koovela.com') return new Response('ok', { status: url.host.startsWith('admin') ? 302 : 200 });
       if (key === 'GET /v1/health') return json({ status: 'ok', checks: [{ name: 'mysql', status: 'ok' }, { name: 'redis', status: 'ok' }] });
       if (key === 'GET /v1/flags') {
         return json({
@@ -92,7 +92,7 @@ describe('ops:smoke', () => {
     }) as typeof fetch;
 
     const report = await runSmokeSuite({
-      targets: defaultTargets('staging'),
+      targets: defaultTargets('dev'),
       staff: { email: 'smoke@koovela.test', password: 'SenhaForte!Smoke123' },
       consumerPhone: '+5511999990001',
       runBrowser: true,
@@ -134,7 +134,7 @@ describe('ops:smoke', () => {
     const fetchFn = (async (input: string | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       const method = (init?.method ?? 'GET').toUpperCase();
-      if (url.origin !== 'https://api-stg.koovela.com') return new Response('ok', { status: 200 });
+      if (url.origin !== 'https://api-dev.koovela.com') return new Response('ok', { status: 200 });
       const key = `${method} ${url.pathname}`;
       calls.push(key);
       if (key === 'GET /v1/health') return json({ status: 'ok', checks: [{ name: 'mysql', status: 'ok' }] });
@@ -181,7 +181,7 @@ describe('ops:smoke', () => {
     }) as typeof fetch;
 
     const report = await runSmokeSuite({
-      targets: defaultTargets('staging'),
+      targets: defaultTargets('dev'),
       staff: { email: 'owner@koovela.test', password: 'pw', totpSecret: RFC6238_BASE32 },
       consumerPhone: '+5511999990001',
       fetchFn,
@@ -199,14 +199,14 @@ describe('ops:smoke', () => {
   it('falha com diagnóstico claro quando alguma flag global obrigatória está desligada', async () => {
     const fetchFn = (async (input: string | URL) => {
       const url = new URL(String(input));
-      if (url.origin !== 'https://api-stg.koovela.com') return new Response('ok', { status: 200 });
+      if (url.origin !== 'https://api-dev.koovela.com') return new Response('ok', { status: 200 });
       if (url.pathname === '/v1/health') return new Response(JSON.stringify({ status: 'ok', checks: [] }), { status: 200 });
       if (url.pathname === '/v1/flags') return new Response(JSON.stringify({ version: 'v1', flags: { 'tenancy.business_onboarding': false } }), { status: 200 });
       return new Response(JSON.stringify({ code: 'platform.not_found' }), { status: 404 });
     }) as typeof fetch;
 
     const report = await runSmokeSuite({
-      targets: defaultTargets('staging'),
+      targets: defaultTargets('dev'),
       staff: { email: 's@test', password: 'pw', totpSecret: RFC6238_BASE32 },
       consumerPhone: '+5511999990001',
       fetchFn,

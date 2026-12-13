@@ -45,7 +45,7 @@ tests:
             exp_annotations: { summary: 'certificado de api.koovela.com expira em 12 dias', runbook: docs/ops/runbooks/alertas/cert-expiring.md }
 
   - interval: 1m
-    external_labels: { environment: staging }
+    external_labels: { environment: dev }
     input_series:
       - series: 'up{job="node",host="app"}'
         values: '1 1 1 1 1'

@@ -32,7 +32,8 @@ no R2 concluída.
 
 ## Teste mensal (obrigatório)
 
-`nightly.yml` (dia 3) entra no `db-stg-01` e roda `koovela-restore-test.service`
-(`pnpm ops:restore-test --env staging --point <instante>`): restaura **do R2**, confere o manifesto, aplica os
+`nightly.yml` (dia 3) entra na `dev-hml-01` e roda `koovela-restore-test.service`
+(`pnpm ops:restore-test --env dev --point <instante>`): restaura **do backup do dev no R2** (nunca de produção:
+dado real não entra no dev), confere o manifesto, aplica os
 binlogs, mede a duração e grava `docs/ops/restore-tests/AAAA-MM.md` (abre um PR para revisão do SRE).
 O alerta `RestoreTestStale` dispara se o último teste tiver mais de 35 dias.

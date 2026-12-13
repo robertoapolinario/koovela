@@ -1,5 +1,5 @@
 # Borda de produção: túnel e Access de produção, e as regras da zona koovela.com inteira
-# (produção e staging — ver modules/cloudflare-edge) e o e-mail.
+# (produção e dev — ver modules/cloudflare-edge) e o e-mail.
 module "edge" {
   source  = "../../modules/cloudflare-edge"
   zone_id = var.cloudflare_zone_id

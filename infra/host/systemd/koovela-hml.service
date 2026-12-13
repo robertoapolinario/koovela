@@ -1,0 +1,17 @@
+[Unit]
+Description=Koovela: dev-hml-01 — aplicação e dados juntos (D53; versão em /var/lib/koovela/images.env)
+Requires=docker.service
+After=docker.service koovela-secrets.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/koovela/infra/compose
+EnvironmentFile=/etc/koovela/data.env
+EnvironmentFile=/etc/koovela/compose.env
+ExecStartPre=/usr/bin/python3 -c 'import json, pathlib; p = pathlib.Path("/etc/koovela/secrets/redis_password").read_text().strip(); out = pathlib.Path("/etc/koovela/secrets/redis_exporter_passwords.json"); out.write_text(json.dumps({"redis://redis:6379": p})); out.chmod(0o644)'
+ExecStart=/usr/bin/docker compose --env-file /var/lib/koovela/images.env up -d
+ExecStop=/usr/bin/docker compose --env-file /var/lib/koovela/images.env stop
+
+[Install]
+WantedBy=multi-user.target

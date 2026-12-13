@@ -43,7 +43,7 @@ paths:
         - name: X-Koovela-Inject-Failure
           in: header
           required: false
-          description: Só em local/test (quickstart §2); falhas injetadas no passo de grants. Ignorado em staging e produção.
+          description: Só em local/test (quickstart §2); falhas injetadas no passo de grants. Ignorado no dev e em produção.
           schema: { type: integer, minimum: 1, maximum: 10 }
       requestBody:
         required: true

@@ -1,0 +1,55 @@
+# OpenTelemetry Collector do dev (dev-hml-01, D53). Sem Prometheus, Loki e Tempo locais: recebe OTLP dos
+# processos, raspa os exporters do host e envia tudo para o Grafana Cloud Free. Mesma segunda linha de
+# mascaramento de PII da produção (a primeira é no processo — REQ-FND-041).
+# O cabeçalho de autenticação vem do segredo grafana_cloud_otlp_auth (base64 de "instância:token"),
+# lido pelo provedor `file:` do collector; o endpoint vem de GRAFANA_CLOUD_OTLP_ENDPOINT (data.env).
+receivers:
+  otlp:
+    protocols:
+      http: { endpoint: 0.0.0.0:4318 }
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: node
+          scrape_interval: 60s
+          static_configs: [{ targets: ['node-exporter:9100'], labels: { host: hml } }]
+        - job_name: traefik
+          scrape_interval: 60s
+          static_configs: [{ targets: ['traefik:8082'] }]
+        - job_name: rabbitmq
+          scrape_interval: 60s
+          static_configs: [{ targets: ['rabbitmq:15692'] }]
+        - job_name: mysql
+          scrape_interval: 60s
+          static_configs: [{ targets: ['mysqld-exporter:9104'] }]
+        - job_name: redis
+          scrape_interval: 60s
+          static_configs: [{ targets: ['redis-exporter:9121'] }]
+
+processors:
+  memory_limiter: { check_interval: 1s, limit_mib: 300, spike_limit_mib: 60 }
+  batch: { timeout: 5s, send_batch_size: 1024 }
+  redaction:
+    allow_all_keys: true
+    blocked_values:
+      - '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'          # e-mail
+      - '\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b'                         # CPF
+      - '\b(?:\d[ -]?){12,18}\d\b'                                 # cartão
+      - '(?:\+?55[\s-]?)?\(?\b\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}\b'  # telefone
+      - 'eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}' # JWT
+    summary: silent
+  resource/env:
+    attributes:
+      - { key: deployment.environment.name, value: '${env:KOOVELA_ENV}', action: upsert }
+
+exporters:
+  otlphttp/grafanacloud:
+    endpoint: '${env:GRAFANA_CLOUD_OTLP_ENDPOINT}'
+    headers: { Authorization: 'Basic ${file:/run/secrets/grafana_cloud_otlp_auth}' }
+
+service:
+  telemetry: { metrics: { level: basic } }
+  pipelines:
+    traces: { receivers: [otlp], processors: [memory_limiter, redaction, resource/env, batch], exporters: [otlphttp/grafanacloud] }
+    metrics: { receivers: [otlp, prometheus], processors: [memory_limiter, resource/env, batch], exporters: [otlphttp/grafanacloud] }
+    logs: { receivers: [otlp], processors: [memory_limiter, redaction, resource/env, batch], exporters: [otlphttp/grafanacloud] }

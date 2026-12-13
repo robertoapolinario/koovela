@@ -3,7 +3,7 @@ date: AAAA-MM-DD
 reason: offboarding        # offboarding | suspected_leak | scheduled
 secrets:                   # SÓ NOMES, nunca valores
   - mysql_password_platform
-environments: [staging, production]
+environments: [dev, production]
 executor: login-do-github
 ---
 

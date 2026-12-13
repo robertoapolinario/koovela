@@ -27,6 +27,9 @@ while read -r name ocid; do
   fi
 done < "$OCIDS"
 # Segredo novo → recria os contêineres que o usam (rotação, REQ-FND-083).
+# Na dev-hml-01 a pilha é app-host.yml + db-host.yml + dev-hml.yml (COMPOSE_FILE em /etc/koovela/compose.env).
+COMPOSE_FILE=app-host.yml
+[ -f /etc/koovela/compose.env ] && . /etc/koovela/compose.env
 if [ "$changed" -eq 1 ] && [ -f /var/lib/koovela/images.env ]; then
-  docker compose -f /opt/koovela/infra/compose/app-host.yml --env-file /var/lib/koovela/images.env up -d --force-recreate 2>/dev/null || true
+  (cd /opt/koovela/infra/compose && COMPOSE_FILE=$COMPOSE_FILE docker compose --env-file /var/lib/koovela/images.env up -d --force-recreate 2>/dev/null) || true
 fi

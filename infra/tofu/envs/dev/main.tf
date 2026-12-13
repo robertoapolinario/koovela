@@ -1,4 +1,4 @@
-# Ambiente staging — conta OCI própria (REQ-FND-023). Estado no Object Storage desta conta
+# Ambiente dev (Desenvolvimento/Homologação) — conta OCI própria (REQ-FND-023, D53). Estado no Object Storage desta conta
 # (endpoint compatível com S3). Credenciais só por variáveis de ambiente, nunca em arquivo versionado.
 terraform {
   required_version = ">= 1.12.0"
@@ -7,8 +7,8 @@ terraform {
     cloudflare = { source = "cloudflare/cloudflare", version = "5.29.0" }
   }
   backend "s3" {
-    bucket                      = "koovela-tofu-state-staging"
-    key                         = "staging/terraform.tfstate"
+    bucket                      = "koovela-tofu-state-dev"
+    key                         = "dev/terraform.tfstate"
     region                      = "sa-saopaulo-1"
     use_path_style              = true
     skip_region_validation      = true
@@ -41,10 +41,43 @@ variable "admin_allowed_ips" {
 }
 variable "github_org" { type = string }
 
+# Tamanho dos hosts (D53: 2 OCPU + 12 GB cada, conta paga dentro das horas gratuitas do A1).
+variable "ws_ocpus" {
+  type    = number
+  default = 2
+}
+variable "ws_memory_gb" {
+  type    = number
+  default = 12
+}
+variable "ws_boot_volume_gb" {
+  type    = number
+  default = 100
+}
+variable "hml_ocpus" {
+  type    = number
+  default = 2
+}
+variable "hml_memory_gb" {
+  type    = number
+  default = 12
+}
+variable "hml_boot_volume_gb" {
+  type    = number
+  default = 100
+}
+
 locals {
-  env      = "staging"
-  hostname = "app-stg-01"
-  db_name  = "db-stg-01"
+  env      = "dev"
+  ws_name  = "dev-ws-01"
+  hml_name = "dev-hml-01"
+}
+
+check "boot_volume_total" {
+  assert {
+    condition     = var.ws_boot_volume_gb + var.hml_boot_volume_gb <= 200
+    error_message = "Os dois hosts do dev somam no máximo 200 GB de boot volume (cota gratuita)."
+  }
 }
 
 module "network" {
@@ -67,37 +100,40 @@ module "vault" {
     "mysql_root_password", "mysql_migrator_password", "mysql_password_platform", "mysql_password_gateway",
     "mysql_password_tenancy", "tenancy_service_token",
     "redis_password", "rabbitmq_password", "rabbitmq_url", "redis_url", "sentry_dsn",
-    "grafana_admin_password", "smtp_password", "ntfy_token",
-    "tunnel_token_app", "tunnel_token_db", "restic_password", "r2_access_key_id", "r2_secret_access_key",
+    "grafana_cloud_otlp_auth", "smtp_password", "ntfy_token", "github_runner_token",
+    "tunnel_token_app", "tunnel_token_ws", "restic_password", "r2_access_key_id", "r2_secret_access_key",
     "oci_s3_access_key_id", "oci_s3_secret_access_key", "mysql_exporter_cnf", "alertmanager_webhook_token",
   ])
 }
 
-# Divisão da cota Always Free da conta: 4 OCPU e 24 GB entre os dois hosts.
-module "app_host" {
+# dev-ws-01: estação de desenvolvimento, sem IP público; acesso só pelo túnel (code-dev e ssh-ws-dev).
+module "ws_host" {
   source              = "../../modules/compute"
   compartment_id      = var.compartment_id
   availability_domain = var.availability_domain
-  name                = local.hostname
+  name                = local.ws_name
   subnet_id           = module.network.app_subnet_id
-  ocpus               = 2
-  memory_gb           = 12
+  ocpus               = var.ws_ocpus
+  memory_gb           = var.ws_memory_gb
+  boot_volume_gb      = var.ws_boot_volume_gb
   ssh_public_keys     = var.ssh_public_keys
-  user_data           = file("${path.module}/../../../host/cloud-init/app.yaml")
+  user_data           = file("${path.module}/../../../host/cloud-init/workstation.yaml")
 }
 
-module "db_host" {
+# dev-hml-01: homologação com os serviços do host de aplicação e do host de dados juntos (plan da 001,
+# emenda 2026-12) e o runner self-hosted do GitHub (REQ-FND-096). A porta 3306 não sai do host.
+module "hml_host" {
   source              = "../../modules/compute"
   compartment_id      = var.compartment_id
   availability_domain = var.availability_domain
-  name                = local.db_name
+  name                = local.hml_name
   subnet_id           = module.network.data_subnet_id
-  ocpus               = 2
-  memory_gb           = 12
-  boot_volume_gb      = 100
+  ocpus               = var.hml_ocpus
+  memory_gb           = var.hml_memory_gb
+  boot_volume_gb      = var.hml_boot_volume_gb
   ssh_public_keys     = var.ssh_public_keys
-  user_data           = file("${path.module}/../../../host/cloud-init/db.yaml")
+  user_data           = file("${path.module}/../../../host/cloud-init/hml.yaml")
 }
 
-output "app_private_ip" { value = module.app_host.private_ip }
-output "db_private_ip" { value = module.db_host.private_ip }
+output "ws_private_ip" { value = module.ws_host.private_ip }
+output "hml_private_ip" { value = module.hml_host.private_ip }

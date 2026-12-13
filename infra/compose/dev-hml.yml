@@ -1,0 +1,63 @@
+# Sobreposição da dev-hml-01 (D53; plan da 001, emenda 2026-12): app-host.yml e db-host.yml sobem juntos
+#   docker compose -f app-host.yml -f db-host.yml -f dev-hml.yml …
+# - um host só: aplicação e dados numa rede interna; banco, fila e cache sem porta publicada (a 3306 não
+#   sai do host); no app.env do dev, MYSQL_HOST=mysql e os URLs de fila e cache apontam para os serviços;
+# - observabilidade: sem Prometheus, Loki, Tempo, Grafana e Alertmanager locais; o collector manda tudo
+#   para o Grafana Cloud Free e os erros vão para o Sentry Free (sentry_dsn do Vault do dev);
+# - memória: cabe em 12 GB com folga para o sistema e o runner (aplicação ≈ 4,1 GB, dados ≈ 5,3 GB).
+name: koovela
+
+services:
+  gateway: { networks: [app, data] }
+  core: { networks: [app, data], ports: !reset [] } # sem Alertmanager local, o webhook de incidentes não abre porta
+  workers: { networks: [app, data] }
+  migrate: { networks: [app, data] }
+  traefik: { ports: !override ['127.0.0.1:8000:8000'] } # métricas raspadas pelo collector na rede interna
+
+  mysql:
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+      - --binlog-format=ROW
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --binlog-expire-logs-seconds=3024000 # 35 dias (REQ-FND-053)
+      - --innodb-buffer-pool-size=1G
+      - --require-secure-transport=ON
+      - --table-open-cache=4000
+      - --table-definition-cache=10000
+      - --innodb-open-files=10000
+      - --open-files-limit=65535
+    ports: !reset []
+    deploy: { resources: { limits: { memory: 3g } } }
+  redis:
+    ports: !reset []
+    deploy: { resources: { limits: { memory: 640m } } }
+  rabbitmq:
+    ports: !reset []
+    deploy: { resources: { limits: { memory: 768m } } }
+  node-exporter:
+    ports: !reset []
+    networks: !override [data]
+
+  otel-collector:
+    environment:
+      KOOVELA_ENV: '${KOOVELA_ENV:?}'
+      GRAFANA_CLOUD_OTLP_ENDPOINT: '${GRAFANA_CLOUD_OTLP_ENDPOINT:?}'
+    volumes: !override ['../observability/otel-collector.dev.yaml:/etc/otelcol/config.yaml:ro']
+    secrets: [grafana_cloud_otlp_auth]
+    ports: !reset []
+    networks: [app, data]
+
+  prometheus: { profiles: [observabilidade-local] }
+  loki: { profiles: [observabilidade-local] }
+  tempo: { profiles: [observabilidade-local] }
+  grafana: { profiles: [observabilidade-local] }
+  alertmanager: { profiles: [observabilidade-local] }
+
+secrets:
+  grafana_cloud_otlp_auth: { file: /etc/koovela/secrets/grafana_cloud_otlp_auth }
+
+networks:
+  data:
