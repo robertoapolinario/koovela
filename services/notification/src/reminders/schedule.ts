@@ -1,0 +1,69 @@
+export interface ScheduledReminder {
+  id: string;
+  appointmentId: string;
+  consumerId: string;
+  index: 1 | 2 | 3;
+  dueAt: Date;
+  state: 'pending' | 'sent' | 'cancelled';
+}
+
+export interface ReminderSettings {
+  /** Offsets in minutes before appointment (30 to 4320 = 72h), max 3 */
+  remindersMinutes: number[];
+  quietStartHour: number; // e.g. 21
+  quietEndHour: number;   // e.g. 8
+}
+
+const DEFAULT_SETTINGS: ReminderSettings = {
+  remindersMinutes: [1440, 120],
+  quietStartHour: 21,
+  quietEndHour: 8,
+};
+
+export function computeReminderDueDates(
+  appointmentAt: Date,
+  now: Date,
+  settings: ReminderSettings = DEFAULT_SETTINGS,
+): Array<{ index: 1 | 2 | 3; dueAt: Date }> {
+  const leadMs = appointmentAt.getTime() - now.getTime();
+  // Edge case: appointment made < 2h in advance only gets confirmation, no reminders
+  if (leadMs < 2 * 60 * 60 * 1000) {
+    return [];
+  }
+
+  const offsets = settings.remindersMinutes
+    .filter((m) => m >= 30 && m <= 72 * 60)
+    .slice(0, 3);
+
+  const result: Array<{ index: 1 | 2 | 3; dueAt: Date }> = [];
+  offsets.forEach((minutes, idx) => {
+    const rawDue = new Date(appointmentAt.getTime() - minutes * 60 * 1000);
+    if (rawDue.getTime() <= now.getTime()) {
+      return;
+    }
+    const adjusted =
+      minutes <= 180
+        ? rawDue // <= 3h before ignores quiet hours (REQ-NOT-013)
+        : adjustForQuietHours(rawDue, settings.quietStartHour, settings.quietEndHour);
+
+    if (adjusted.getTime() > now.getTime()) {
+      result.push({ index: (idx + 1) as 1 | 2 | 3, dueAt: adjusted });
+    }
+  });
+
+  return result;
+}
+
+function adjustForQuietHours(date: Date, quietStart: number, quietEnd: number): Date {
+  const hour = date.getUTCHours();
+  const inQuiet = quietStart > quietEnd ? hour >= quietStart || hour < quietEnd : hour >= quietStart && hour < quietEnd;
+  if (!inQuiet) return date;
+
+  // Anticipate to quietStart - 1 min on the same/previous day
+  const adjusted = new Date(date.getTime());
+  if (hour < quietEnd) {
+    adjusted.setUTCDate(adjusted.getUTCDate() - 1);
+  }
+  adjusted.setUTCHours(quietStart - 1, 59, 0, 0);
+  return adjusted;
+}

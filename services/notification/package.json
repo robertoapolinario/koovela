@@ -1,0 +1,46 @@
+{
+  "name": "@koovela/svc-notification",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --no-error-on-unmatched-pattern src migrations seeds bench",
+    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
+    "test:integration": "vitest run --config ../../vitest.integration.config.ts",
+    "test:isolation": "vitest run --config ../../vitest.isolation.config.ts"
+  },
+  "dependencies": {
+    "@koovela/i18n": "workspace:*",
+    "@koovela/migrations": "workspace:*",
+    "@koovela/platform-audit": "workspace:*",
+    "@koovela/platform-authz": "workspace:*",
+    "@koovela/platform-config": "workspace:*",
+    "@koovela/platform-crypto": "workspace:*",
+    "@koovela/platform-email": "workspace:*",
+    "@koovela/platform-errors": "workspace:*",
+    "@koovela/platform-flags": "workspace:*",
+    "@koovela/platform-logger": "workspace:*",
+    "@koovela/platform-otel": "workspace:*",
+    "@koovela/platform-outbox": "workspace:*",
+    "@koovela/platform-push": "workspace:*",
+    "@koovela/platform-runtime": "workspace:*",
+    "@koovela/platform-sms": "workspace:*",
+    "@koovela/platform-tenancy": "workspace:*",
+    "@koovela/platform-tenant-context": "workspace:*",
+    "@koovela/platform-whatsapp": "workspace:*",
+    "fastify": "5.12.8",
+    "fastify-plugin": "6.0.1",
+    "kysely": "0.29.9",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@koovela/sdk": "workspace:*",
+    "@koovela/testing": "workspace:*",
+    "@koovela/testing-isolation": "workspace:*",
+    "@koovela/testing-tenants": "workspace:*"
+  }
+}

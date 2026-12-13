@@ -7,6 +7,9 @@ import * as m_catalog_0001_catalog from '../../../services/catalog/migrations/00
 import * as m_catalog_0002_suggestions from '../../../services/catalog/migrations/0002_suggestions.ts';
 import * as m_identity_0001_identity_core from '../../../services/identity/migrations/0001_identity_core.ts';
 import * as m_identity_0002_staff_signup from '../../../services/identity/migrations/0002_staff_signup.ts';
+import * as m_notification_0001_platform from '../../../services/notification/migrations/0001_platform.ts';
+import * as m_notification_0002_identity from '../../../services/notification/migrations/0002_identity.ts';
+import * as m_notification_0003_tenant from '../../../services/notification/migrations/0003_tenant.ts';
 import * as m_platform_0001_pings_and_outbox from '../../../services/platform/migrations/0001_pings_and_outbox.ts';
 import * as m_platform_0002_incidents from '../../../services/platform/migrations/0002_incidents.ts';
 import * as m_scheduling_0001_occupancy from '../../../services/scheduling/migrations/0001_occupancy.ts';
@@ -33,6 +36,9 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'catalog', fileName: '0002_suggestions.ts', path: 'services/catalog/migrations/0002_suggestions.ts', checksum: '445107ed70bab0732bcce0f613d5b2fb5a3ad608421b749163e8d2e8b8cc7ac0', mod: m_catalog_0002_suggestions },
   { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: 'fd0d84fb7ffa1b19e1b3994a01f90494b15630087eb0bfc73312d9b13ac0a28c', mod: m_identity_0001_identity_core },
   { domain: 'identity', fileName: '0002_staff_signup.ts', path: 'services/identity/migrations/0002_staff_signup.ts', checksum: '8d20dba872d31af0153e5ce35cb8b38697c06bebb6c9b6ae2ab5866c43aabd14', mod: m_identity_0002_staff_signup },
+  { domain: 'notification', fileName: '0001_platform.ts', path: 'services/notification/migrations/0001_platform.ts', checksum: '33201d62d4f5e7303a13026777bf68de3fb6aafcda68e84530a6b68534bd454d', mod: m_notification_0001_platform },
+  { domain: 'notification', fileName: '0002_identity.ts', path: 'services/notification/migrations/0002_identity.ts', checksum: 'e2c61efa37665b7a45b8a0445709c4e3de4226c967d71c414275d8942af703dc', mod: m_notification_0002_identity },
+  { domain: 'notification', fileName: '0003_tenant.ts', path: 'services/notification/migrations/0003_tenant.ts', checksum: '29c8bd9232bff18d5c0f048b80fa51748c877ce8f359d3643ffd185a97d177c0', mod: m_notification_0003_tenant },
   { domain: 'platform', fileName: '0001_pings_and_outbox.ts', path: 'services/platform/migrations/0001_pings_and_outbox.ts', checksum: '63601065eabe3a2fa734780126fa2ed15faf3d03c79d7ef885fca5dbd157b1f1', mod: m_platform_0001_pings_and_outbox },
   { domain: 'platform', fileName: '0002_incidents.ts', path: 'services/platform/migrations/0002_incidents.ts', checksum: '65dfe12399c92d8386e215aaff60d99f7e88ab5f3301e53e95439cc65dcf61ad', mod: m_platform_0002_incidents },
   { domain: 'scheduling', fileName: '0001_occupancy.ts', path: 'services/scheduling/migrations/0001_occupancy.ts', checksum: 'd929e305cd8eadad3840e2e05edd12a2ccc4521b0835dd6da7db9095349fdcbf', mod: m_scheduling_0001_occupancy },
