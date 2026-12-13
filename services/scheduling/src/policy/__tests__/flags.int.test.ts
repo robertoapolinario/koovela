@@ -31,11 +31,11 @@ const stubSpaces: SchedulingSpaces = {
   destroy: async () => {},
 };
 
-withFlag('scheduling.policy_v1', [true, false], (on, flags) => {
+withFlag('scheduling.policy', [true, false], (on, flags) => {
   it(
     on
-      ? 'scheduling.policy_v1 ativo permite consultar política do tenant (200)'
-      : 'scheduling.policy_v1 desligado retorna 404',
+      ? 'scheduling.policy ativo permite consultar política do tenant (200)'
+      : 'scheduling.policy desligado retorna 404',
     async () => {
       const app = Fastify({ genReqId: () => newId() });
       problemHandler(app);
@@ -43,8 +43,8 @@ withFlag('scheduling.policy_v1', [true, false], (on, flags) => {
         spaces: stubSpaces,
         gatewayToken: () => GW,
         assertFlag: () => {
-          if (!flags['scheduling.policy_v1']) {
-            throw Object.assign(new Error('Flag scheduling.policy_v1 desligada'), { statusCode: 404 });
+          if (!flags['scheduling.policy']) {
+            throw Object.assign(new Error('Flag scheduling.policy desligada'), { statusCode: 404 });
           }
         },
       });
