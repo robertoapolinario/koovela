@@ -13,8 +13,16 @@ fi
 SOCK_GID="$(docker run --rm --entrypoint stat -v /var/run/docker.sock:/var/run/docker.sock "$IMAGE" -c %g /var/run/docker.sock)"
 TTY="-i"
 if [ -t 0 ] && [ -t 1 ]; then TTY="-it"; fi
+# specs/ e os demais documentos privados são links para o clone do koovela-specs (tools/dev/link-specs.sh):
+# monta esse clone no mesmo caminho absoluto, para os links resolverem dentro do contêiner.
+SPECS_MOUNT=()
+if [ -L "$ROOT/specs" ]; then
+  SPECS_ROOT="$(dirname "$(readlink "$ROOT/specs")")"
+  SPECS_MOUNT=(-v "$SPECS_ROOT":"$SPECS_ROOT")
+fi
 exec docker run --rm "$TTY" \
   -v "$ROOT":"$ROOT" -w "$PWD" \
+  ${SPECS_MOUNT[@]+"${SPECS_MOUNT[@]}"} \
   --group-add "$SOCK_GID" \
   -v koovela_pnpm_store_node:/pnpm-store \
   -v "$HOME/.koovela":/home/node/.koovela \
