@@ -1,4 +1,4 @@
-# Host de dados (db-stg-01 / db-worker-01) — REQ-FND-027/029. Sem IP público; portas só na VCN privada.
+# Host de dados (db-worker-01; no dev, junto com o app-host.yml na dev-hml-01) — REQ-FND-027/029. Sem IP público; portas só na VCN privada.
 # Limites de memória para caber no Always Free (12 GB por host — research R11).
 name: koovela-data
 

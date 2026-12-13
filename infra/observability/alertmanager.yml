@@ -1,5 +1,5 @@
 # Alertmanager (data-model §1.6). Crítico em produção → push (ntfy) + e-mail 24x7, reenvio a cada 15 min;
-# warning em produção e tudo de staging → e-mail em horário comercial (seg–sex, 9h–18h, São Paulo), resumo diário.
+# warning em produção e tudo do dev → e-mail em horário comercial (seg–sex, 9h–18h, São Paulo), resumo diário.
 global:
   smtp_smarthost: smtp.resend.com:587
   smtp_from: alertas@mail.koovela.com
@@ -30,7 +30,7 @@ route:
       active_time_intervals: [horario-comercial]
       group_interval: 24h
       repeat_interval: 24h
-    - matchers: [environment="staging"]
+    - matchers: [environment="dev"]
       receiver: email-sre
       active_time_intervals: [horario-comercial]
       group_interval: 24h

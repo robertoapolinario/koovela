@@ -1,4 +1,4 @@
-# Host de aplicação (app-stg-01 / app-prod-01) — REQ-FND-029, D44.
+# Host de aplicação (app-prod-01; no dev, junto com o db-host.yml na dev-hml-01 por dev-hml.yml) — REQ-FND-029, D51.
 # Imagens SEMPRE por digest, vindas do release.json (koovela-deploy grava /var/lib/koovela/images.env).
 # Entrada só pelo cloudflared (nenhuma porta publicada no host — REQ-FND-033).
 # Segredos: Docker secrets em /etc/koovela/secrets/<nome>, sincronizados do OCI Vault (REQ-FND-081).

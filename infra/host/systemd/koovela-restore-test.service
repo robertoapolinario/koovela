@@ -1,6 +1,6 @@
 [Unit]
-Description=Koovela: teste de restauração a partir do R2 (só staging — REQ-FND-052)
-After=koovela-data.service
+Description=Koovela: teste de restauração a partir do R2 (só no dev, sobre o backup do dev — REQ-FND-052)
+After=koovela-data.service koovela-hml.service
 ConditionPathExists=/etc/koovela/data.env
 
 [Service]
