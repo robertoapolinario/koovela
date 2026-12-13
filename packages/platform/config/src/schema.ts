@@ -278,6 +278,36 @@ export const keys = {
     description: 'Envio de e-mail transacional: resend (staging e produção), mailpit (dev) ou fake (CI)',
     example: 'mailpit',
   },
+  VAPID_PUBLIC_KEY: {
+    schema: z.string().min(1).optional(),
+    group: 'queue_cache',
+    description: 'Chave pública VAPID para Web Push (spec 011)',
+    example: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
+  },
+  VAPID_PRIVATE_KEY: {
+    schema: z.string().min(1).optional(),
+    group: 'queue_cache',
+    description: 'Chave privada VAPID para Web Push (spec 011)',
+    secret: true,
+  },
+  EXPO_ACCESS_TOKEN: {
+    schema: z.string().min(1).optional(),
+    group: 'queue_cache',
+    description: 'Token de acesso do Expo Push (spec 011)',
+    secret: true,
+  },
+  WHATSAPP_TOKEN: {
+    schema: z.string().min(1).optional(),
+    group: 'queue_cache',
+    description: 'Token da Cloud API do WhatsApp (spec 011)',
+    secret: true,
+  },
+  MANAGE_LINK_BASE_URL: {
+    schema: z.string().url().default('https://koovela.com/a'),
+    group: 'process',
+    description: 'URL base do link de gestão de agendamento sem login (spec 011)',
+    example: 'https://koovela.com/a',
+  },
   GATEWAY_SERVICE_TOKEN: {
     schema: z.string().min(32).optional(),
     group: 'process',

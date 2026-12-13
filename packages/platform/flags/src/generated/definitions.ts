@@ -1,7 +1,7 @@
 // Gerado por `pnpm flags:generate` de packages/contracts/flags/flags.yaml. Não edite.
 import type { FlagDefinition } from '../types.ts';
 
-export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","payments.checkout_kill","platform.example_banner","scheduling.appointments","scheduling.engine","scheduling.policy","tenancy.business_onboarding","workforce.enabled"] as const;
+export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","notification.enabled","notification.whatsapp","payments.checkout_kill","platform.example_banner","scheduling.appointments","scheduling.engine","scheduling.policy","tenancy.business_onboarding","workforce.enabled"] as const;
 export type FlagKey = (typeof FLAG_KEYS)[number];
 export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
   "catalog.enabled": {
@@ -21,6 +21,24 @@ export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
     "safe_value": false,
     "remove_by": "2027-12-31",
     "spec": "024"
+  },
+  "notification.enabled": {
+    "client": true,
+    "description": "Notificações multicanal (spec 011); desligada até a liberação gradual",
+    "owner": "sre",
+    "type": "release",
+    "safe_value": false,
+    "remove_by": "2027-10-31",
+    "spec": "011"
+  },
+  "notification.whatsapp": {
+    "client": false,
+    "description": "Canal WhatsApp Cloud API para notificações transacionais (spec 011); kill switch desligado por padrão",
+    "owner": "sre",
+    "type": "kill_switch",
+    "safe_value": false,
+    "remove_by": "2027-10-31",
+    "spec": "011"
   },
   "payments.checkout_kill": {
     "client": true,

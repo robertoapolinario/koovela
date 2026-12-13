@@ -1570,6 +1570,167 @@ export const matrix: Matrix = {
       "cells": {
         "sre": "allow"
       }
+    },
+    "consumer.notification.devices.register": {
+      "spec": "011",
+      "scope": "self",
+      "description": "REQ-NOT-003 — Consumidor registra dispositivo para push ou Web Push",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.notification.inbox.read": {
+      "spec": "011",
+      "scope": "self",
+      "description": "REQ-NOT-003 — Consumidor lê central de avisos",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.notification.preferences.read": {
+      "spec": "011",
+      "scope": "self",
+      "description": "REQ-NOT-040 — Consumidor consulta preferências de notificação",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.notification.preferences.update": {
+      "spec": "011",
+      "scope": "self",
+      "description": "REQ-NOT-040 — Consumidor atualiza preferências de notificação",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "tenant.notification.settings.update": {
+      "spec": "011",
+      "scope": "branch",
+      "audit_category": "tenant_admin",
+      "description": "REQ-NOT-010/032/033 — Tenant configura lembretes, nota curta e serviços discretos",
+      "cells": {
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "internal.notification.dispatch": {
+      "spec": "011",
+      "scope": "internal",
+      "description": "REQ-NOT-071 — Outros domínios solicitam envio de notificação",
+      "cells": {}
+    },
+    "ops.notification.templates.update": {
+      "spec": "011",
+      "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
+      "description": "REQ-NOT-030 — Gestão edita modelos de notificação",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "ops.notification.policy.update": {
+      "spec": "011",
+      "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
+      "description": "REQ-NOT-003 — Gestão edita política de canais",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "ops.notification.limits.update": {
+      "spec": "011",
+      "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
+      "description": "REQ-NOT-062 — Gestão edita limites de SMS/WhatsApp",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "internal.notification.request": {
+      "spec": "011",
+      "scope": "internal",
+      "description": "REQ-NOT-071 — Outros domínios solicitam envio de notificação",
+      "cells": {}
+    },
+    "consumer.notification.device.register": {
+      "spec": "011",
+      "scope": "self",
+      "description": "REQ-NOT-003 — Consumidor registra dispositivo para push ou Web Push",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "public.notification.unsubscribe": {
+      "spec": "011",
+      "scope": "public",
+      "description": "REQ-NOT-041 — Descadastro em um clique sem login",
+      "cells": {}
+    },
+    "public.appointment.manage.read": {
+      "spec": "011",
+      "scope": "public",
+      "description": "REQ-NOT-020 — Leitura do agendamento pelo link de gestão",
+      "cells": {}
+    },
+    "public.appointment.manage.confirm": {
+      "spec": "011",
+      "scope": "public",
+      "description": "REQ-NOT-012 — Confirmação de presença pelo link de gestão",
+      "cells": {}
+    },
+    "public.appointment.manage.change": {
+      "spec": "011",
+      "scope": "public",
+      "description": "REQ-NOT-021 — Remarcação ou cancelamento pelo link de gestão com OTP",
+      "cells": {}
+    },
+    "notification.settings.update": {
+      "spec": "011",
+      "scope": "branch",
+      "audit_category": "tenant_admin",
+      "description": "REQ-NOT-010/032/033 — Tenant configura lembretes, nota curta e serviços discretos",
+      "cells": {
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "notification.usage.read": {
+      "spec": "011",
+      "scope": "branch",
+      "description": "REQ-NOT-062 — Leitura do consumo de notificações do tenant",
+      "cells": {
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "notification.template.update": {
+      "spec": "011",
+      "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
+      "description": "REQ-NOT-030 — Gestão edita modelos de notificação",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "notification.channel_policy.update": {
+      "spec": "011",
+      "scope": "platform",
+      "audit_category": "management",
+      "justification_required": true,
+      "description": "REQ-NOT-003 — Gestão edita política de canais",
+      "cells": {
+        "sre": "allow"
+      }
+    },
+    "public.notification.provider_webhook": {
+      "spec": "011",
+      "scope": "public",
+      "description": "REQ-NOT-060 — Webhook assinado de provedores de notificação",
+      "cells": {}
     }
   }
 };
@@ -1749,4 +1910,24 @@ export type ActionId =
   | 'policy.dispute.decide'
   | 'consumer.policy.dispute.open'
   | 'internal.scheduling.policy.evaluate'
-  | 'ops.scheduling.fee_forms.update';
+  | 'ops.scheduling.fee_forms.update'
+  | 'consumer.notification.devices.register'
+  | 'consumer.notification.inbox.read'
+  | 'consumer.notification.preferences.read'
+  | 'consumer.notification.preferences.update'
+  | 'tenant.notification.settings.update'
+  | 'internal.notification.dispatch'
+  | 'ops.notification.templates.update'
+  | 'ops.notification.policy.update'
+  | 'ops.notification.limits.update'
+  | 'internal.notification.request'
+  | 'consumer.notification.device.register'
+  | 'public.notification.unsubscribe'
+  | 'public.appointment.manage.read'
+  | 'public.appointment.manage.confirm'
+  | 'public.appointment.manage.change'
+  | 'notification.settings.update'
+  | 'notification.usage.read'
+  | 'notification.template.update'
+  | 'notification.channel_policy.update'
+  | 'public.notification.provider_webhook';

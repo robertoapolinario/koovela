@@ -877,6 +877,76 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "platform_admin.deactivate"
   },
   {
+    "method": "POST",
+    "path": "/v1/internal/notifications",
+    "action": "internal.notification.request"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/notification-preferences",
+    "action": "consumer.notification.preferences.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/consumer/notification-preferences",
+    "action": "consumer.notification.preferences.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/inbox",
+    "action": "consumer.notification.inbox.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/devices",
+    "action": "consumer.notification.device.register"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/unsubscribe/{signed}",
+    "action": "public.notification.unsubscribe"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/a/{token}",
+    "action": "public.appointment.manage.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/a/{token}/confirm-attendance",
+    "action": "public.appointment.manage.confirm"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/a/{token}/{action}",
+    "action": "public.appointment.manage.change"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/notification-settings",
+    "action": "notification.settings.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/notification-usage",
+    "action": "notification.usage.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/notification/templates/{code}",
+    "action": "notification.template.update"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/notification/channel-policy",
+    "action": "notification.channel_policy.update"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/webhooks/notification/{provider}",
+    "action": "public.notification.provider_webhook"
+  },
+  {
     "method": "GET",
     "path": "/v1/tenant/policy",
     "action": "policy.read"
