@@ -16,6 +16,15 @@ variable "github_client_secret" {
   sensitive = true
 }
 variable "admin_allowed_ips" { type = list(string) }
+variable "separate_db_host" {
+  type    = bool
+  default = true
+}
+# dev-ws-01 (D53): code${suffix} e ssh-ws${suffix} atrás do Access com MFA (REQ-FND-095).
+variable "workstation" {
+  type    = bool
+  default = false
+}
 
 resource "cloudflare_zero_trust_access_identity_provider" "github" {
   account_id = var.account_id
@@ -60,12 +69,20 @@ resource "cloudflare_zero_trust_access_policy" "deploy" {
 }
 
 locals {
-  apps = {
-    admin   = { domain = "admin${var.suffix}.koovela.com", policy = cloudflare_zero_trust_access_policy.admin_ip.id }
-    bi      = { domain = "bi${var.suffix}.koovela.com", policy = cloudflare_zero_trust_access_policy.staff_mfa.id }
-    grafana = { domain = "grafana${var.suffix}.koovela.com", policy = cloudflare_zero_trust_access_policy.staff_mfa.id }
-    ssh_db  = { domain = "ssh-db${var.suffix}.koovela.com", policy = cloudflare_zero_trust_access_policy.staff_mfa.id }
-  }
+  apps = merge(
+    {
+      admin = { domain = "admin${var.suffix}.koovela.com", policy = cloudflare_zero_trust_access_policy.admin_ip.id }
+      bi    = { domain = "bi${var.suffix}.koovela.com", policy = cloudflare_zero_trust_access_policy.staff_mfa.id }
+    },
+    var.separate_db_host ? {
+      grafana = { domain = "grafana${var.suffix}.koovela.com", policy = cloudflare_zero_trust_access_policy.staff_mfa.id }
+      ssh_db  = { domain = "ssh-db${var.suffix}.koovela.com", policy = cloudflare_zero_trust_access_policy.staff_mfa.id }
+    } : {},
+    var.workstation ? {
+      code   = { domain = "code${var.suffix}.koovela.com", policy = cloudflare_zero_trust_access_policy.staff_mfa.id }
+      ssh_ws = { domain = "ssh-ws${var.suffix}.koovela.com", policy = cloudflare_zero_trust_access_policy.staff_mfa.id }
+    } : {},
+  )
 }
 
 resource "cloudflare_zero_trust_access_application" "this" {

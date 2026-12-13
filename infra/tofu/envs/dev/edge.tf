@@ -1,19 +1,23 @@
-# Borda do staging: túnel e Access próprios. As regras da zona (cabeçalhos, www → apex, rate limit e o
-# X-Robots-Tag: noindex de TODO o staging — REQ-FND-035) ficam no módulo cloudflare-edge, aplicado uma vez
+# Borda do dev: túnel e Access próprios. As regras da zona (cabeçalhos, www → apex, rate limit e o
+# X-Robots-Tag: noindex de TODO o dev — REQ-FND-035) ficam no módulo cloudflare-edge, aplicado uma vez
 # pela raiz de produção, porque a zona koovela.com é única e a Cloudflare aceita um ruleset por fase.
 module "tunnel" {
-  source     = "../../modules/cloudflare-tunnel"
-  account_id = var.cloudflare_account_id
-  zone_id    = var.cloudflare_zone_id
-  env        = "staging"
-  suffix     = "-stg"
+  source           = "../../modules/cloudflare-tunnel"
+  account_id       = var.cloudflare_account_id
+  zone_id          = var.cloudflare_zone_id
+  env              = "dev"
+  suffix           = "-dev"
+  separate_db_host = false
+  workstation      = true
 }
 
 module "access" {
   source               = "../../modules/cloudflare-access"
   account_id           = var.cloudflare_account_id
-  env                  = "staging"
-  suffix               = "-stg"
+  env                  = "dev"
+  suffix               = "-dev"
+  separate_db_host     = false
+  workstation          = true
   github_org           = var.github_org
   github_client_id     = var.github_oauth_client_id
   github_client_secret = var.github_oauth_client_secret
@@ -30,5 +34,5 @@ variable "github_oauth_client_secret" {
 module "r2_audit" {
   source      = "../../modules/cloudflare-r2-audit"
   account_id  = var.cloudflare_account_id
-  environment = "staging"
+  environment = "dev"
 }
