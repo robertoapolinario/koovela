@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 export const phase = 'expand';
-export const space = 'koovela_identity';
+export const space = 'koovela_platform';
 
 const id = 'binary(16)';
 const dt = sql`datetime(6)`;
@@ -10,7 +10,7 @@ const now = sql`CURRENT_TIMESTAMP(6)`;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
   await db.schema
-    .createTable('koovela_identity.notification_preference')
+    .createTable('koovela_platform.notification_preference')
     .ifNotExists()
     .addColumn('id', id, (c) => c.primaryKey())
     .addColumn('consumer_id', id, (c) => c.notNull())
@@ -21,7 +21,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .execute();
 
   await db.schema
-    .createTable('koovela_identity.notification_destination')
+    .createTable('koovela_platform.notification_destination')
     .ifNotExists()
     .addColumn('id', id, (c) => c.primaryKey())
     .addColumn('consumer_id', id, (c) => c.notNull())
@@ -40,7 +40,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .execute();
 
   await db.schema
-    .createTable('koovela_identity.notification_inbox_item')
+    .createTable('koovela_platform.notification_inbox_item')
     .ifNotExists()
     .addColumn('id', id, (c) => c.primaryKey())
     .addColumn('consumer_id', id, (c) => c.notNull())
@@ -54,7 +54,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .execute();
 
   await db.schema
-    .createTable('koovela_identity.notification_unsubscribe')
+    .createTable('koovela_platform.notification_unsubscribe')
     .ifNotExists()
     .addColumn('id', id, (c) => c.primaryKey())
     .addColumn('consumer_id', id, (c) => c.notNull())
@@ -73,8 +73,8 @@ export async function up(db: Kysely<any>): Promise<void> {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function down(db: Kysely<any>): Promise<void> {
-  await db.schema.dropTable('koovela_identity.notification_unsubscribe').ifExists().execute();
-  await db.schema.dropTable('koovela_identity.notification_inbox_item').ifExists().execute();
-  await db.schema.dropTable('koovela_identity.notification_destination').ifExists().execute();
-  await db.schema.dropTable('koovela_identity.notification_preference').ifExists().execute();
+  await db.schema.dropTable('koovela_platform.notification_unsubscribe').ifExists().execute();
+  await db.schema.dropTable('koovela_platform.notification_inbox_item').ifExists().execute();
+  await db.schema.dropTable('koovela_platform.notification_destination').ifExists().execute();
+  await db.schema.dropTable('koovela_platform.notification_preference').ifExists().execute();
 }
