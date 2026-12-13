@@ -10,7 +10,7 @@ const now = sql`CURRENT_TIMESTAMP(6)`;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
   await db.schema
-    .createTable('koovela_platform.notification_type')
+    .createTable('notification_type')
     .ifNotExists()
     .addColumn('code', 'varchar(128)', (c) => c.primaryKey())
     .addColumn('group', 'varchar(32)', (c) => c.notNull())
@@ -22,11 +22,11 @@ export async function up(db: Kysely<any>): Promise<void> {
     .execute();
 
   await db.schema
-    .createTable('koovela_platform.notification_template_version')
+    .createTable('notification_template_version')
     .ifNotExists()
     .addColumn('id', id, (c) => c.primaryKey())
     .addColumn('code', 'varchar(128)', (c) =>
-      c.notNull().references('koovela_platform.notification_type.code'),
+      c.notNull().references('notification_type.code'),
     )
     .addColumn('channel', 'varchar(32)', (c) => c.notNull())
     .addColumn('locale', 'varchar(16)', (c) => c.notNull().defaultTo('pt-BR'))
@@ -46,7 +46,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .execute();
 
   await db.schema
-    .createTable('koovela_platform.notification_channel_policy')
+    .createTable('notification_channel_policy')
     .ifNotExists()
     .addColumn('id', id, (c) => c.primaryKey())
     .addColumn('version', 'integer', (c) => c.notNull().unique())
@@ -57,7 +57,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .execute();
 
   await db.schema
-    .createTable('koovela_platform.notification_limit')
+    .createTable('notification_limit')
     .ifNotExists()
     .addColumn('id', id, (c) => c.primaryKey())
     .addColumn('scope', 'varchar(32)', (c) => c.notNull())
@@ -72,8 +72,8 @@ export async function up(db: Kysely<any>): Promise<void> {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function down(db: Kysely<any>): Promise<void> {
-  await db.schema.dropTable('koovela_platform.notification_limit').ifExists().execute();
-  await db.schema.dropTable('koovela_platform.notification_channel_policy').ifExists().execute();
-  await db.schema.dropTable('koovela_platform.notification_template_version').ifExists().execute();
-  await db.schema.dropTable('koovela_platform.notification_type').ifExists().execute();
+  await db.schema.dropTable('notification_limit').ifExists().execute();
+  await db.schema.dropTable('notification_channel_policy').ifExists().execute();
+  await db.schema.dropTable('notification_template_version').ifExists().execute();
+  await db.schema.dropTable('notification_type').ifExists().execute();
 }
