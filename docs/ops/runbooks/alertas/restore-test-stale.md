@@ -8,7 +8,7 @@ O último teste de restauração registrado tem mais de 35 dias (REQ-FND-052).
 
 ## Primeiros 10 minutos
 
-1. Rode `pnpm ops:restore-test --env staging --point <instante>` ou dispare o job mensal no `nightly.yml`.
+1. Rode `pnpm ops:restore-test --env dev --point <instante>` ou dispare o job mensal no `nightly.yml`.
 2. Registre o resultado em `docs/ops/restore-tests/AAAA-MM.md`.
 
 ## Resolver e registrar

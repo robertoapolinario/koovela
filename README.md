@@ -4,11 +4,15 @@ Monorepo da plataforma Koovela (pnpm + Turborepo, TypeScript sobre Node.js 24).
 
 ## Ambiente local
 
-Pré-requisitos (macOS Intel ou Apple Silicon, Linux):
+O desenvolvimento roda na `dev-ws-01` (Ubuntu 24.04 ARM64 na OCI, D53 e D54), que já vem com Docker, Node.js 24
+(`.nvmrc`), pnpm (`corepack`), `gh` e `cloudflared` pelo cloud-init. Acesso, sempre pelo Cloudflare Access com MFA:
 
-- Docker com Compose v2: [Colima](https://github.com/abiosoft/colima) (`colima start --cpu 4 --memory 8`) ou Docker Desktop, com pelo menos **8 GB de RAM** para o Docker;
-- **20 GB** livres em disco;
-- Node.js 24 (veja `.nvmrc`) e pnpm 10 (`corepack enable`). Sem Node no host, use `tools/dev/kn` na frente de cada comando (ex.: `tools/dev/kn pnpm koovela up`), que roda tudo num contêiner.
+- VS Code Remote-SSH: no `~/.ssh/config`, `Host dev-ws-01` com `HostName ssh-ws-dev.koovela.com`, `User ubuntu` e
+  `ProxyCommand cloudflared access ssh --hostname %h`;
+- navegador: https://code-dev.koovela.com.
+
+No primeiro acesso, `gh auth login` e depois `koovela-ws-setup` (clona o código e o `koovela-specs`, liga os links e
+instala os hooks). Para recriar a máquina, veja `docs/ops/runbooks/recriar-dev-ws-01.md`.
 
 Comando único:
 

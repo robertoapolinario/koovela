@@ -1,6 +1,6 @@
 # Restaurar um tenant
 
-**Spec**: 002 (REQ-TEN-055, SC-006: até 4 h; research R10) · **Onde**: host de dados (`db-stg-01` / `db-prod-01`)
+**Spec**: 002 (REQ-TEN-055, SC-006: até 4 h; research R10) · **Onde**: host de dados (`dev-hml-01` no dev / `db-prod-01`)
 
 Restaura um único tenant para um instante escolhido, num espaço separado `r_<hex32>_<ts>`, sem tocar no espaço em uso nem nos outros tenants. A troca só acontece com aprovação registrada.
 
@@ -44,6 +44,8 @@ A aprovação fica em `ops_action_log` (`restore_approve`). O tenant fica suspen
 - Registre o tempo total (pedido → troca) em `docs/ops/decisions/`. Meta: até 4 horas.
 
 ## Ensaio em staging
+
+> Ambiente staging substituído por dev em 2026-12 (D53). O registro abaixo é histórico.
 
 - **Data**: 2026-12-11 · **Operador**: `sre-roberto` · **Release**: `2026.12.11-57001e0`
 - **Tenant sintético**: `019b76da-a800-7773-9c46-40d51657675c` (`t_019b76daa80077739c4640d51657675c`)
