@@ -1,0 +1,45 @@
+export type NotificationGroup = 'essential' | 'operational' | 'engagement' | 'marketing' | 'promotional';
+export type NotificationChannel = 'push' | 'sms' | 'email' | 'whatsapp' | 'inbox';
+export type NotificationRecipient = 'consumer' | 'professional' | 'receptionist' | 'manager' | 'owner' | 'partner';
+
+export interface NotificationCatalogEntry {
+  code: string;
+  group: NotificationGroup;
+  recipients: NotificationRecipient[];
+  urgent: boolean;
+  allowedChannels: NotificationChannel[];
+}
+
+export const DEFAULT_CHANNEL_POLICY: NotificationChannel[] = ['push', 'sms', 'email', 'whatsapp'];
+
+export const NOTIFICATION_CATALOG: NotificationCatalogEntry[] = [
+  { code: 'appointment_confirmed', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
+  { code: 'appointment_reminder', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
+  { code: 'appointment_cancelled', group: 'essential', recipients: ['consumer', 'professional', 'receptionist'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
+  { code: 'appointment_rescheduled', group: 'essential', recipients: ['consumer', 'professional'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
+  { code: 'appointment_professional_changed', group: 'essential', recipients: ['consumer'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
+  { code: 'pre_registered_first_notice', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['sms', 'email', 'inbox'] },
+  { code: 'policy_fee_applied', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'inbox'] },
+  { code: 'policy_fee_waived', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'inbox'] },
+  { code: 'payment_confirmed', group: 'essential', recipients: ['consumer', 'owner'], urgent: false, allowedChannels: ['push', 'email', 'inbox'] },
+  { code: 'security_alert', group: 'essential', recipients: ['consumer', 'owner'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'inbox'] },
+  { code: 'team_schedule_changed', group: 'operational', recipients: ['professional', 'receptionist', 'manager'], urgent: true, allowedChannels: ['push', 'inbox'] },
+  { code: 'package_balance_expiring', group: 'engagement', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'email', 'inbox'] },
+  { code: 'settlement_notice', group: 'operational', recipients: ['professional', 'manager', 'owner'], urgent: false, allowedChannels: ['push', 'inbox'] },
+  { code: 'billing_notice', group: 'essential', recipients: ['owner'], urgent: false, allowedChannels: ['email', 'inbox', 'push'] },
+  { code: 'care_consent_notice', group: 'essential', recipients: ['consumer', 'owner', 'professional'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'inbox'] },
+  { code: 'backoffice_notice', group: 'essential', recipients: ['owner', 'consumer'], urgent: true, allowedChannels: ['email', 'sms', 'inbox'] },
+  { code: 'privacy_notice', group: 'essential', recipients: ['consumer', 'owner'], urgent: true, allowedChannels: ['email', 'sms', 'inbox'] },
+  { code: 'discovery_notice', group: 'operational', recipients: ['owner', 'consumer'], urgent: false, allowedChannels: ['email', 'push', 'inbox'] },
+  { code: 'subject_guardian_notice', group: 'essential', recipients: ['consumer'], urgent: true, allowedChannels: ['sms', 'email', 'inbox'] },
+  { code: 'classes_notice', group: 'essential', recipients: ['consumer'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'inbox'] },
+  { code: 'pro_conflict_notice', group: 'operational', recipients: ['professional', 'receptionist', 'owner'], urgent: true, allowedChannels: ['push', 'inbox'] },
+  { code: 'gift_card_notice', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['sms', 'email', 'inbox'] },
+  { code: 'combo_step_notice', group: 'operational', recipients: ['consumer', 'professional', 'receptionist', 'owner'], urgent: true, allowedChannels: ['push', 'sms', 'inbox'] },
+  { code: 'sponsored_slot_notice', group: 'operational', recipients: ['owner'], urgent: false, allowedChannels: ['email', 'push', 'inbox'] },
+  { code: 'address_quote_notice', group: 'essential', recipients: ['consumer', 'receptionist'], urgent: true, allowedChannels: ['push', 'sms', 'inbox'] },
+  { code: 'lessons_notice', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'inbox'] },
+  { code: 'events_quote_notice', group: 'essential', recipients: ['consumer', 'owner'], urgent: false, allowedChannels: ['email', 'push', 'inbox'] },
+  { code: 'finance_advance_notice', group: 'operational', recipients: ['owner', 'professional'], urgent: false, allowedChannels: ['push', 'email', 'inbox'] },
+  { code: 'partner_notice', group: 'operational', recipients: ['partner', 'owner'], urgent: false, allowedChannels: ['email', 'inbox'] },
+];

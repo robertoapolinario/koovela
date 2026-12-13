@@ -73,3 +73,19 @@ flags:
     client: true
     remove_by: '2027-09-30'
     spec: '010'
+  notification.enabled:
+    description: Notificações multicanal (spec 011); desligada até a liberação gradual
+    owner: sre
+    type: release
+    safe_value: false
+    client: true
+    remove_by: '2027-10-31'
+    spec: '011'
+  notification.whatsapp:
+    description: Canal WhatsApp Cloud API para notificações transacionais (spec 011); kill switch desligado por padrão
+    owner: sre
+    type: kill_switch
+    safe_value: false
+    client: false
+    remove_by: '2027-10-31'
+    spec: '011'
