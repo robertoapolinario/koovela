@@ -18,7 +18,7 @@ describe('gerador de tenants sintéticos', () => {
     expect(ts[0]?.schema_name).toBe(`t_${ts[0]?.tenant_id.replace(/-/g, '')}`);
   });
 
-  it('a lista menor é prefixo da maior (3 locais e no CI, 50 em staging)', () => {
+  it('a lista menor é prefixo da maior (3 locais e no CI, 50 no dev)', () => {
     expect(generateTenants(50).slice(0, 3)).toEqual(generateTenants(3));
   });
 

@@ -3,13 +3,13 @@ import { schemaNameFor } from '@koovela/platform-tenancy';
 /**
  * Tenants sintéticos determinísticos (spec 002, T022; REQ-TEN-060; data-model.md `tenant.synthetic`):
  * a mesma semente gera os mesmos `tenant_id` em toda máquina. 3 no ambiente local e no CI, 50 em
- * staging; a lista menor é sempre o começo da maior.
+ * dev; a lista menor é sempre o começo da maior.
  */
 export const DEFAULT_TENANT_SEED = 20261125;
 /** Instante fixo dos UUIDv7 sintéticos (um milissegundo por tenant, em ordem). */
 const BASE_MS = Date.UTC(2026, 0, 1);
 
-export const SYNTHETIC_TENANTS = { local: 3, ci: 3, staging: 50 } as const;
+export const SYNTHETIC_TENANTS = { local: 3, ci: 3, dev: 50 } as const;
 
 export interface SyntheticTenant {
   readonly tenant_id: string;

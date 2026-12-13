@@ -1,6 +1,6 @@
 /**
  * E-mail transacional (spec 003, T017; research R4): `EmailSender` com adaptadores `resend`
- * (staging e produção), `mailpit` (dev, pela API HTTP de envio do Mailpit) e `fake` (CI). Remetente
+ * (dev e produção), `mailpit` (local, pela API HTTP de envio do Mailpit) e `fake` (CI). Remetente
  * `notificacoes@mail.koovela.com`. O conteúdo (que pode levar link de uso único) nunca vai para log.
  */
 export const FROM = 'Koovela <notificacoes@mail.koovela.com>';

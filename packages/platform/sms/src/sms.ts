@@ -1,6 +1,6 @@
 /**
  * Envio de SMS do OTP (spec 003, T017; research R3): interface `SmsProvider` com adaptadores `fake`
- * (dev, CI e staging sintético: grava para leitura, custo zero) e `generic-http` (provedor real,
+ * (local, CI e dev sintético: grava para leitura, custo zero) e `generic-http` (provedor real,
  * configurável), mais failover do primário para o alternativo e leitura do webhook de status.
  * O conteúdo da mensagem (que leva o código) nunca vai para log: só provedor, referência e resultado.
  */

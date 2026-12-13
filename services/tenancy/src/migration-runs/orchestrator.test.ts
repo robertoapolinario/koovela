@@ -26,7 +26,7 @@ describe('canário (data-model.md migration_run.canary_size; REQ-TEN-034)', () =
   it('alvo = última versão de cada domínio; trava por ambiente', () => {
     const m = (domain: string, version: number) => ({ domain, version }) as Parameters<typeof targetOf>[0][number];
     expect(targetOf([m('catalog', 1), m('catalog', 3), m('booking', 2)])).toEqual({ catalog: 3, booking: 2 });
-    expect(migrationLockName('staging')).toBe('koovela:migration:staging');
+    expect(migrationLockName('dev')).toBe('koovela:migration:dev');
   });
 });
 

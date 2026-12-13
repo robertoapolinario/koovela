@@ -3,7 +3,7 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 /**
  * `pnpm koovela otp last <celular>` (spec 003, T020; quickstart §1): o último SMS que o adaptador
  * `fake` registrou para o celular, no ambiente local. O `fake` guarda as mensagens no Redis
- * (`sms:fake:<E.164>`, as 10 últimas, por 1 hora); aqui só se lê. Nunca existe em staging e produção
+ * (`sms:fake:<E.164>`, as 10 últimas, por 1 hora); aqui só se lê. Nunca existe no dev e em produção
  * com provedor real.
  */
 export const OTP_HELP = `uso: pnpm koovela otp last <celular>

@@ -16,7 +16,7 @@ export const TENANT_HELP = `uso: pnpm koovela tenant <subcomando> [opções]
                                  muda o estado do tenant; motivo sem dado pessoal
   list                           lista os tenants, o estado e a versão por domínio
   seed --count <N>               garante os N primeiros tenants sintéticos determinísticos, active
-                                 (3 no local e no CI, 50 em staging; recusado em produção)
+                                 (3 no local e no CI, 50 no dev; recusado em produção)
   restore <tenant_id> --point <instante ISO 8601> --dump-dir <pasta>
                                  restaura num espaço separado r_<hex32>_<ts> (só no host de dados:
                                  infra/host/restore/restore-tenant.sh traz o dump do restic)
