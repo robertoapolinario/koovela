@@ -4,19 +4,19 @@ export interface HostLocation {
   readonly hostname: string;
 }
 
-/** app.koovela.com (e app-stg.koovela.com, app.koovela.localhost) → shell; o resto → páginas públicas. */
-export const isAppHost = (request: Request): boolean => /^app(-stg)?\./.test(new URL(request.url).hostname);
+/** app.koovela.com (e app-dev.koovela.com, app.koovela.localhost) → shell; o resto → páginas públicas. */
+export const isAppHost = (request: Request): boolean => /^app(-dev)?\./.test(new URL(request.url).hostname);
 
-/** Origem do shell autenticado correspondente ao host atual (`app(-stg).koovela.com` ou `app.koovela.localhost`). */
+/** Origem do shell autenticado correspondente ao host atual (`app(-dev).koovela.com` ou `app.koovela.localhost`). */
 export function appOriginFromLocation(loc: HostLocation): string {
-  if (/^app(-stg)?\./.test(loc.hostname)) return `${loc.protocol}//${loc.host}`;
-  if (loc.hostname === 'staging.koovela.com') return `${loc.protocol}//app-stg.koovela.com`;
+  if (/^app(-dev)?\./.test(loc.hostname)) return `${loc.protocol}//${loc.host}`;
+  if (loc.hostname === 'dev.koovela.com') return `${loc.protocol}//app-dev.koovela.com`;
   return `${loc.protocol}//app.${loc.host}`;
 }
 
-/** Origem da vitrine pública correspondente ao host atual (`staging.koovela.com`, `koovela.com` ou `koovela.localhost`). */
+/** Origem da vitrine pública correspondente ao host atual (`dev.koovela.com`, `koovela.com` ou `koovela.localhost`). */
 export function publicOriginFromLocation(loc: HostLocation): string {
-  if (loc.hostname === 'app-stg.koovela.com') return `${loc.protocol}//staging.koovela.com`;
+  if (loc.hostname === 'app-dev.koovela.com') return `${loc.protocol}//dev.koovela.com`;
   if (loc.hostname.startsWith('app.')) return `${loc.protocol}//${loc.host.slice(4)}`;
   return `${loc.protocol}//${loc.host}`;
 }

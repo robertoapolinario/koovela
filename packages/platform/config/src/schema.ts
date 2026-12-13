@@ -6,7 +6,7 @@ export interface KeySpec {
   readonly schema: z.ZodType;
   readonly group: ConfigGroup;
   readonly description: string;
-  /** Chave secreta: vem do Docker secret ou do cofre em staging e produção e nunca é logada. */
+  /** Chave secreta: vem do Docker secret ou do cofre no dev e em produção e nunca é logada. */
   readonly secret?: boolean;
   readonly example?: string;
 }
@@ -23,7 +23,7 @@ const csv = z
  */
 export const keys = {
   KOOVELA_ENV: {
-    schema: z.enum(['local', 'test', 'staging', 'production']),
+    schema: z.enum(['local', 'test', 'dev', 'production']),
     group: 'process',
     description: 'Ambiente em execução',
     example: 'local',
@@ -207,7 +207,7 @@ export const keys = {
   CRYPTO_KEK_LOCAL: {
     schema: z.string().regex(/^[A-Za-z0-9+/_-]{43}=?$/, "32 bytes em base64").optional(),
     group: 'process',
-    description: 'KEK local, só em dev e CI (nunca em staging ou produção)',
+    description: 'KEK local, só em local e CI (nunca no dev ou em produção)',
     secret: true,
   },
   HMAC_KEY_PHONE: { schema: z.string().regex(/^[A-Za-z0-9+/_-]{43}=?$/, "32 bytes em base64").optional(), group: 'process', description: 'Chave do HMAC de busca do celular (E.164)', secret: true },
@@ -229,7 +229,7 @@ export const keys = {
   SMS_PRIMARY: {
     schema: z.enum(['fake', 'generic-http']).default('fake'),
     group: 'queue_cache',
-    description: 'Provedor primário de SMS do OTP (fake em dev, CI e staging sintético)',
+    description: 'Provedor primário de SMS do OTP (fake em local, CI e dev sintético)',
     example: 'fake',
   },
   SMS_FALLBACK: {
@@ -269,13 +269,13 @@ export const keys = {
   RESEND_API_KEY: {
     schema: z.string().min(1).optional(),
     group: 'queue_cache',
-    description: 'Chave da API do Resend (e-mail transacional em staging e produção)',
+    description: 'Chave da API do Resend (e-mail transacional no dev e em produção)',
     secret: true,
   },
   EMAIL_PROVIDER: {
     schema: z.enum(['resend', 'mailpit', 'fake']).default('fake'),
     group: 'queue_cache',
-    description: 'Envio de e-mail transacional: resend (staging e produção), mailpit (dev) ou fake (CI)',
+    description: 'Envio de e-mail transacional: resend (dev e produção), mailpit (local) ou fake (CI)',
     example: 'mailpit',
   },
   GATEWAY_SERVICE_TOKEN: {

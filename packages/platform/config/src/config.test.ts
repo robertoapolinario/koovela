@@ -83,11 +83,11 @@ describe('domainDbCredentials', () => {
 });
 
 describe('mysqlSslOptions', () => {
-  it('ativa TLS em staging e production, mantém desligado em local/test', () => {
+  it('ativa TLS em dev e production, mantém desligado em local/test', () => {
     expect(mysqlSslOptions({})).toEqual({});
     expect(mysqlSslOptions({ KOOVELA_ENV: 'local' })).toEqual({});
     expect(mysqlSslOptions({ KOOVELA_ENV: 'test' })).toEqual({});
-    expect(mysqlSslOptions({ KOOVELA_ENV: 'staging' })).toEqual({ ssl: { rejectUnauthorized: false } });
+    expect(mysqlSslOptions({ KOOVELA_ENV: 'dev' })).toEqual({ ssl: { rejectUnauthorized: false } });
     expect(mysqlSslOptions({ KOOVELA_ENV: 'production' })).toEqual({ ssl: { rejectUnauthorized: false } });
   });
 });

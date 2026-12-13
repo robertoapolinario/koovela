@@ -31,11 +31,11 @@ describe('CORS por ambiente', () => {
       'https://painel.koovela.com',
       'https://admin.koovela.com',
     ]);
-    expect(canonicalOrigins('staging')).toContain('https://app-stg.koovela.com');
+    expect(canonicalOrigins('dev')).toContain('https://app-dev.koovela.com');
   });
   it('recusa origem fora do conjunto do ambiente', () => {
     expect(() => assertCorsOrigins('production', ['https://app.koovela.com'])).not.toThrow();
-    expect(() => assertCorsOrigins('production', ['https://app-stg.koovela.com'])).toThrow(/fora do conjunto/);
+    expect(() => assertCorsOrigins('production', ['https://app-dev.koovela.com'])).toThrow(/fora do conjunto/);
     expect(() => assertCorsOrigins('production', ['*'])).toThrow();
   });
 });

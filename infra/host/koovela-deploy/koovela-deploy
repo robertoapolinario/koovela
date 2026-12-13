@@ -1,7 +1,7 @@
 #!/bin/sh
 # koovela-deploy — deploy por pull no host (REQ-FND-021/022/025/026).
 #
-#   koovela-deploy --env staging --manifest release.json [--kind deploy|promotion] [--approved-by login]
+#   koovela-deploy --env dev --manifest release.json [--kind deploy|promotion] [--approved-by login]
 #   koovela-deploy --env production --rollback
 #
 # Verifica a assinatura cosign de cada imagem (identidade do deliver.yml da main), puxa por digest,
@@ -22,8 +22,8 @@ PROCESSES=${PROCESSES:-"traefik gateway core workers consumer-web tenant-web adm
 NTFY_URL=${NTFY_URL:-}
 # Migrações antes da troca de versão (spec 002, T049): 0 desliga (só para o teste do próprio deploy).
 MIGRATE=${MIGRATE:-1}
-# Staging garante este mínimo de tenants sintéticos antes de migrar (REQ-TEN-039/060).
-STAGING_SYNTHETIC_TENANTS=${STAGING_SYNTHETIC_TENANTS:-50}
+# O dev garante este mínimo de tenants sintéticos antes de migrar (REQ-TEN-039/060).
+DEV_SYNTHETIC_TENANTS=${DEV_SYNTHETIC_TENANTS:-50}
 
 if [ -f "$HOST_ENV" ]; then
   for k in PRIVATE_IP CORE_DOMAINS WORKER_DOMAINS; do
@@ -52,7 +52,7 @@ die() { echo "koovela-deploy: $*" >&2; exit 1; }
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 uuid() { cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \n' | sed 's/\(........\)\(....\)\(....\)\(....\)\(............\)/\1-\2-\3-\4-\5/'; }
 
-case "$ENVIRONMENT" in staging|production) ;; *) die "--env deve ser staging ou production" ;; esac
+case "$ENVIRONMENT" in dev|production) ;; *) die "--env deve ser dev ou production" ;; esac
 case "$KIND" in deploy|promotion|rollback) ;; *) die "--kind inválido: $KIND" ;; esac
 if [ "$ENVIRONMENT" = production ] && [ "$KIND" != rollback ] && [ -z "$APPROVED_BY" ]; then
   die "produção exige --approved-by (aprovação registrada no environment)"
@@ -129,13 +129,13 @@ task() { # images.env args… — roda a imagem do executor (tarefa pontual, per
   $DOCKER compose -f "$COMPOSE_FILE" --env-file "$env_file" --profile tasks run --rm --no-deps migrate "$@"
 }
 
-# Staging mantém $STAGING_SYNTHETIC_TENANTS tenants sintéticos (REQ-TEN-039/060): cada release migra todos
+# O dev mantém $DEV_SYNTHETIC_TENANTS tenants sintéticos (REQ-TEN-039/060): cada release migra todos
 # eles antes da troca. A semente roda depois da troca, com a versão nova já saudável: no primeiro
 # deploy da 002 não há tenant nenhum, e os criados nascem na baseline da versão em uso.
-seed_staging() {
-  [ "$MIGRATE" = 1 ] && [ "$ENVIRONMENT" = staging ] && [ "$KIND" != rollback ] || return 0
-  task "$IMAGES_ENV" tenant seed --count "$STAGING_SYNTHETIC_TENANTS" --operator "deploy:$VERSION" \
-    || alert "semente de $STAGING_SYNTHETIC_TENANTS tenants sintéticos falhou em $VERSION; o próximo release migra menos tenants que o portão exige"
+seed_dev() {
+  [ "$MIGRATE" = 1 ] && [ "$ENVIRONMENT" = dev ] && [ "$KIND" != rollback ] || return 0
+  task "$IMAGES_ENV" tenant seed --count "$DEV_SYNTHETIC_TENANTS" --operator "deploy:$VERSION" \
+    || alert "semente de $DEV_SYNTHETIC_TENANTS tenants sintéticos falhou em $VERSION; o próximo release migra menos tenants que o portão exige"
 }
 
 # Migrações com a imagem da versão nova (research R4): globais → canário → demais, e só então a troca
@@ -169,7 +169,7 @@ apply() { # images.env
 healthy() {
   if [ -n "$HEALTH_CMD" ]; then sh -c "$HEALTH_CMD"; return; fi
   host_hdr=${HEALTH_HOST:-api.koovela.com}
-  [ "$ENVIRONMENT" = staging ] && [ -z "${HEALTH_HOST:-}" ] && host_hdr=api-stg.koovela.com
+  [ "$ENVIRONMENT" = dev ] && [ -z "${HEALTH_HOST:-}" ] && host_hdr=api-dev.koovela.com
   end=$(( $(date +%s) + HEALTH_TIMEOUT ))
   while [ "$(date +%s)" -lt "$end" ]; do
     if curl -fsS -H "Host: $host_hdr" "$HEALTH_URL" 2>/dev/null | $JQ -e '.status == "ok" or .status == "degraded"' >/dev/null; then return 0; fi
@@ -197,7 +197,7 @@ if healthy; then
   fi
   record succeeded
   metric 1
-  seed_staging
+  seed_dev
   echo "✔ $ENVIRONMENT em $VERSION ($KIND)"
 else
   record failed

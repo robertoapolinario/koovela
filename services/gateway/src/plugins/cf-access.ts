@@ -88,7 +88,7 @@ export interface AdminProxyOptions {
   readonly serviceToken: string | undefined;
   /** Sem Access configurado: só `local`/`test` aceitam o operador de desenvolvimento. */
   readonly access: CfAccessOptions | undefined;
-  readonly env: 'local' | 'test' | 'staging' | 'production';
+  readonly env: 'local' | 'test' | 'dev' | 'production';
   /** Testes: o `fetch` até o core. */
   readonly fetch?: typeof fetch;
   /**
@@ -115,7 +115,7 @@ export function adminProxy(app: FastifyInstance, opts: AdminProxyOptions): void 
     }
     const dev = req.headers['x-koovela-dev-operator'];
     if (devMode && typeof dev === 'string' && /^[a-z0-9][a-z0-9._:-]{0,63}$/i.test(dev)) return dev;
-    throw accessDenied(); // staging/produção sem Access configurado: fechado
+    throw accessDenied(); // dev/produção sem Access configurado: fechado
   };
 
   app.route({

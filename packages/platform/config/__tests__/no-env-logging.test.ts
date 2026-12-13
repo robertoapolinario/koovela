@@ -12,11 +12,11 @@ const SECRET_VALUES = {
   ALERTMANAGER_WEBHOOK_TOKEN: 'S3gredo-Webhook-Token-0123456789',
 };
 const env = {
-  KOOVELA_ENV: 'staging',
+  KOOVELA_ENV: 'dev',
   KOOVELA_PROCESS: 'core',
   KOOVELA_DOMAINS: 'platform',
   MYSQL_HOST: 'db',
-  CORS_ALLOWED_ORIGINS: 'https://app-stg.koovela.com',
+  CORS_ALLOWED_ORIGINS: 'https://app-dev.koovela.com',
   ...SECRET_VALUES,
 };
 const secretKeys = Object.entries(keys).filter(([, s]) => 'secret' in s && s.secret).map(([k]) => k);

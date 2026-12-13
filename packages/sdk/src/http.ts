@@ -31,11 +31,11 @@ function csrfFromCookie(): string | undefined {
 
 /** api.<ambiente>.koovela.com (ou mesma origem no admin atrás do Cloudflare Access). */
 export function apiBaseFromHost(hostname: string, protocol = 'https:'): string {
-  if (hostname === 'admin-stg.koovela.com' || hostname === 'admin.koovela.com') {
+  if (hostname === 'admin-dev.koovela.com' || hostname === 'admin.koovela.com') {
     return `${protocol}//${hostname}`;
   }
-  if (hostname === 'staging.koovela.com' || /^[a-z]+-stg\.koovela\.com$/.test(hostname)) {
-    return `${protocol}//api-stg.koovela.com`;
+  if (hostname === 'dev.koovela.com' || /^[a-z]+-dev\.koovela\.com$/.test(hostname)) {
+    return `${protocol}//api-dev.koovela.com`;
   }
   const apex = hostname.replace(/^(app|painel|admin|bi)\./, '');
   return `${protocol}//api.${apex}`;

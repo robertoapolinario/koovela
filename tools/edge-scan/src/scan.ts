@@ -16,7 +16,7 @@ export async function scan(env: Env, fetchFn: Fetch = fetch): Promise<ScanOutput
   for (const s of SURFACES) {
     const host = s.host(env);
     const url = `https://${host}${s.path ?? ''}`;
-    if (s.name === 'dev' && env === 'staging') continue;
+    if (s.onlyDev && env !== 'dev') continue;
     results.push(await checkResolves(host));
     if (s.reserved || s.external) continue;
     if (s.name === 'www') {
@@ -33,7 +33,7 @@ export async function scan(env: Env, fetchFn: Fetch = fetch): Promise<ScanOutput
     }
     const res = await fetchFn(url, { redirect: 'manual' });
     if (s.name !== 'security-txt') results.push(...checkSecurityHeaders(url, res.headers, s.csp));
-    if (env === 'staging' || s.noindexAlways) results.push(checkNoindex(url, res.headers));
+    if (env === 'dev' || s.noindexAlways) results.push(checkNoindex(url, res.headers));
   }
   return { results, metrics };
 }

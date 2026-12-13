@@ -30,7 +30,7 @@ export function checkSecurityHeaders(target: string, h: Headers, csp: CspProfile
   return out;
 }
 
-/** Staging e admin/bi: X-Robots-Tag noindex (REQ-FND-034/035). */
+/** Dev e admin/bi: X-Robots-Tag noindex (REQ-FND-034/035). */
 export function checkNoindex(target: string, h: Headers): CheckResult {
   const v = (h.get('x-robots-tag') ?? '').toLowerCase();
   return result('noindex', target, v.includes('noindex'), v || 'ausente');

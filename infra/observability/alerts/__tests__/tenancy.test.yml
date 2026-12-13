@@ -3,7 +3,7 @@ rule_files: [../tenancy.yml]
 evaluation_interval: 1m
 tests:
   - interval: 1m
-    external_labels: { environment: staging }
+    external_labels: { environment: dev }
     input_series:
       # uma falha final aos 3 min
       - series: 'tenancy_provisioning_failures_total{service_name="workers"}'
@@ -24,14 +24,14 @@ tests:
       - eval_time: 5m
         alertname: TenantProvisioningFailed
         exp_alerts:
-          - exp_labels: { severity: critical, environment: staging }
+          - exp_labels: { severity: critical, environment: dev }
             exp_annotations:
               summary: 'provisionamento de tenant terminou em provisioning_failed (3 tentativas)'
               runbook: docs/ops/runbooks/alertas/tenant-provisioning-failed.md
       - eval_time: 30m
         alertname: TenantProvisioningSlow
         exp_alerts:
-          - exp_labels: { severity: warning, environment: staging }
+          - exp_labels: { severity: warning, environment: dev }
             exp_annotations:
               summary: 'p95 do provisionamento acima de 2 min (REQ-TEN-020)'
               runbook: docs/ops/runbooks/alertas/tenant-provisioning-slow.md

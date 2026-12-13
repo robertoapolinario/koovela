@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /**
  * T084 — SC-001: do pedido do código à conta autenticada em ≤ 90 s no p90. Execução sintética: a API é
  * simulada, a chegada do SMS é um atraso (3 s) e a digitação é feita tecla a
- * tecla, como uma pessoa. O tempo real do SMS é medido em staging (T089).
+ * tecla, como uma pessoa. O tempo real do SMS é medido no dev (T089).
  */
 const CHALLENGE = '0190f0a1-2b3c-7d4e-8f50-6a7b8c9d0eaa';
 const RUNS = 5;

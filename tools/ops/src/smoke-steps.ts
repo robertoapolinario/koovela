@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { generateTotp } from './smoke-totp.ts';
 
-export type SmokeEnv = 'local' | 'staging';
+export type SmokeEnv = 'local' | 'dev';
 
 export interface SmokeTargets {
   readonly env: SmokeEnv;
@@ -72,14 +72,14 @@ export interface SmokeDeps {
 }
 
 export function defaultTargets(env: SmokeEnv, httpPort = '80'): SmokeTargets {
-  if (env === 'staging') {
+  if (env === 'dev') {
     return {
       env,
-      apiUrl: 'https://api-stg.koovela.com',
-      publicUrl: 'https://staging.koovela.com',
-      appUrl: 'https://app-stg.koovela.com',
-      painelUrl: 'https://painel-stg.koovela.com',
-      adminUrl: 'https://admin-stg.koovela.com',
+      apiUrl: 'https://api-dev.koovela.com',
+      publicUrl: 'https://dev.koovela.com',
+      appUrl: 'https://app-dev.koovela.com',
+      painelUrl: 'https://painel-dev.koovela.com',
+      adminUrl: 'https://admin-dev.koovela.com',
     };
   }
   const suffix = httpPort === '80' ? '' : `:${httpPort}`;

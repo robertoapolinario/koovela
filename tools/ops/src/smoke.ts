@@ -11,12 +11,12 @@ import { defaultTargets, formatSmokeMarkdown, runSmokeSuite, type BrowserCheckIn
 const execFileAsync = promisify(execFile);
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
-const HELP = `uso: pnpm ops:smoke [--env local|staging] [opções]
+const HELP = `uso: pnpm ops:smoke [--env local|dev] [opções]
 
 Opções:
-  --env local|staging          Ambiente alvo (padrão: local)
+  --env local|dev          Ambiente alvo (padrão: local)
   --browser                    Abre W07, W10, /entrar e /appointments no Chromium (Playwright)
-  --ssh-db <host>              Host DB para ler OTP fake do Redis via SSH (ex.: nic02-stg)
+  --ssh-db <host>              Host DB para ler OTP fake do Redis via SSH (ex.: ssh-app-dev.koovela.com)
   --staff-email <email>        E-mail da conta staff (ou SMOKE_STAFF_EMAIL)
   --staff-password <senha>     Senha da conta staff (ou SMOKE_STAFF_PASSWORD)
   --staff-totp-secret <b32>    Segredo TOTP Base32 para login sem interação (ou SMOKE_STAFF_TOTP_SECRET)
@@ -169,8 +169,8 @@ async function main(): Promise<void> {
   }
 
   const rawEnv = argOf(args, '--env') ?? 'local';
-  if (rawEnv !== 'local' && rawEnv !== 'staging') {
-    console.error('✖ --env deve ser local ou staging');
+  if (rawEnv !== 'local' && rawEnv !== 'dev') {
+    console.error('✖ --env deve ser local ou dev');
     process.exit(2);
   }
   const env: SmokeEnv = rawEnv;
@@ -216,7 +216,7 @@ async function main(): Promise<void> {
       if (sshDb) return readSshRedisOtp(sshDb, phone);
       if (env === 'local') return readLocalRedisOtp(phone);
       if (process.stdin.isTTY) return promptLine('Informe o código OTP de 6 dígitos (ex.: Redis sms:fake): ');
-      throw new Error('Informe --otp-code ou --ssh-db <host> para ler o OTP fake em staging.');
+      throw new Error('Informe --otp-code ou --ssh-db <host> para ler o OTP fake no dev.');
     },
   });
 

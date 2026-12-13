@@ -25,17 +25,17 @@ JSON
 }
 
 @test "deploy saudável registra started → verifying_health → succeeded" {
-  HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  HEALTH_CMD=true run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
   [ "$status" -eq 0 ]
   [ "$(cat "$STATE_DIR/current")" = 2026.11.27-aaaaaaa ]
   run jq -r .status "$STATE_DIR/deploys.jsonl"
   [ "$output" = "$(printf 'started\nverifying_health\nsucceeded')" ]
   grep -q "pull --quiet gateway core" "$STATE_DIR/docker.calls"
-  grep -q 'koovela_deploy_last_status{environment="staging",version="2026.11.27-aaaaaaa",kind="deploy"} 1' "$STATE_DIR/metrics/deploy.prom"
+  grep -q 'koovela_deploy_last_status{environment="dev",version="2026.11.27-aaaaaaa",kind="deploy"} 1' "$STATE_DIR/metrics/deploy.prom"
 }
 
 @test "recusa imagem sem assinatura do deliver.yml da main" {
-  COSIGN_VALID="" HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  COSIGN_VALID="" HEALTH_CMD=true run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
   [ "$status" -ne 0 ]
   [[ "$output" == *"assinatura cosign inválida"* ]]
   [ ! -f "$STATE_DIR/current" ]
@@ -44,15 +44,15 @@ JSON
 
 @test "recusa manifesto com identidade de outro workflow" {
   sed -i 's#deliver.yml@refs/heads/main#deliver.yml@refs/heads/feature#' "$BATS_TEST_TMPDIR/v1.json"
-  HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  HEALTH_CMD=true run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
   [ "$status" -ne 0 ]
   [[ "$output" == *"não é o deliver.yml da main"* ]]
 }
 
 @test "falha de readiness volta ao manifest anterior" {
-  HEALTH_CMD=true "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  HEALTH_CMD=true "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
   : > "$STATE_DIR/docker.calls"
-  HEALTH_CMD=false run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v2.json"
+  HEALTH_CMD=false run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v2.json"
   [ "$status" -ne 0 ]
   [[ "$output" == *"revertido automaticamente para 2026.11.27-aaaaaaa"* ]]
   [ "$(cat "$STATE_DIR/current")" = 2026.11.27-aaaaaaa ]
@@ -62,7 +62,7 @@ JSON
 
 @test "segundo deploy concorrente é recusado" {
   mkdir "$STATE_DIR/deploy.lock"; echo "999 agora" > "$STATE_DIR/deploy.lock/owner"
-  HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  HEALTH_CMD=true run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
   [ "$status" -ne 0 ]
   [[ "$output" == *"outro deploy em andamento"* ]]
   [ -d "$STATE_DIR/deploy.lock" ]
@@ -98,16 +98,16 @@ JSON
   [ "$output" = "$(printf 'started\nverifying_health\nsucceeded')" ]
 }
 
-@test "staging garante 50 tenants sintéticos depois da troca (os próximos releases migram os 50)" {
-  HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+@test "dev garante 50 tenants sintéticos depois da troca (os próximos releases migram os 50)" {
+  HEALTH_CMD=true run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
   [ "$status" -eq 0 ]
   seed=$(grep -n "migrate tenant seed --count 50 --operator deploy:2026.11.27-aaaaaaa" "$STATE_DIR/docker.calls" | cut -d: -f1)
   last_up=$(grep -n " up -d " "$STATE_DIR/docker.calls" | tail -1 | cut -d: -f1)
   [ -n "$seed" ] && [ "$seed" -gt "$last_up" ]
 }
 
-@test "semente com falha em staging alerta sem desfazer o deploy saudável" {
-  SEED_RC=1 HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+@test "semente com falha no dev alerta sem desfazer o deploy saudável" {
+  SEED_RC=1 HEALTH_CMD=true run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
   [ "$status" -eq 0 ]
   [[ "$output" == *"semente de 50 tenants sintéticos falhou"* ]]
   [ "$(tail -1 "$STATE_DIR/deploys.jsonl" | jq -r .status)" = succeeded ]
@@ -120,9 +120,9 @@ JSON
 }
 
 @test "canário com falha (saída 1) para o release sem trocar a versão" {
-  HEALTH_CMD=true "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  HEALTH_CMD=true "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
   : > "$STATE_DIR/docker.calls"
-  MIGRATE_RC=1 HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v2.json"
+  MIGRATE_RC=1 HEALTH_CMD=true run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v2.json"
   [ "$status" -ne 0 ]
   [[ "$output" == *"migração falhou; release parado antes da troca de versão"* ]]
   ! grep -q " up -d " "$STATE_DIR/docker.calls"
@@ -131,7 +131,7 @@ JSON
 }
 
 @test "falha isolada (saída 3) alerta e segue com o release" {
-  MIGRATE_RC=3 HEALTH_CMD=true run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+  MIGRATE_RC=3 HEALTH_CMD=true run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
   [ "$status" -eq 0 ]
   [[ "$output" == *"migration_pending; release segue"* ]]
   [ "$(cat "$STATE_DIR/current")" = 2026.11.27-aaaaaaa ]
@@ -156,7 +156,7 @@ STUB
   chmod +x "$BATS_TEST_TMPDIR/docker-stub"
   unset PRIVATE_IP
   HOST_ENV="$BATS_TEST_TMPDIR/app.env" HEALTH_CMD=true DOCKER="$BATS_TEST_TMPDIR/docker-stub" \
-    run "$BIN" --env staging --manifest "$BATS_TEST_TMPDIR/v1.json"
+    run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
   [ "$status" -eq 0 ]
   grep -qx "PRIVATE_IP=192.168.0.79" "$STATE_DIR/docker.env"
 }

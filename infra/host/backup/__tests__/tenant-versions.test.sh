@@ -3,7 +3,7 @@
 
 setup() {
   export STUB_DIR="$BATS_TEST_TMPDIR"
-  export PATH="$BATS_TEST_DIRNAME/stubs:$PATH" KOOVELA_LIB="$BATS_TEST_DIRNAME/stubs/lib.sh" KOOVELA_ENV=staging
+  export PATH="$BATS_TEST_DIRNAME/stubs:$PATH" KOOVELA_LIB="$BATS_TEST_DIRNAME/stubs/lib.sh" KOOVELA_ENV=dev
   mkdir -p "$STUB_DIR/secrets" && echo root > "$STUB_DIR/secrets/mysql_root_password"
   printf 't_aaaa\tcatalog\t2\nt_bbbb\tcatalog\t2\n' > "$STUB_DIR/versions.1"
   BIN="$BATS_TEST_DIRNAME/../backup-daily.sh"

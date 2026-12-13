@@ -3,7 +3,7 @@ import { parse, stringify } from 'yaml';
 /** Cabeçalho de docs/ops/restore-tests/AAAA-MM.md (data-model §1.4). */
 export interface RestoreRecord {
   date: string;
-  environment: 'staging';
+  environment: 'dev';
   restored_point: string;
   source: 'cloudflare-r2' | 'own-equipment';
   duration_minutes: number;
@@ -22,7 +22,7 @@ export function validateRestoreRecord(text: string): string[] {
   const h = parse(m[1] ?? '') as Partial<RestoreRecord> & Record<string, unknown>;
   const e: string[] = [];
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(h.date ?? ''))) e.push('date: AAAA-MM-DD');
-  if (h.environment !== 'staging') e.push('environment: sempre staging');
+  if (h.environment !== 'dev') e.push('environment: sempre dev');
   if (Number.isNaN(Date.parse(String(h.restored_point ?? ''))) || !/T/.test(String(h.restored_point ?? ''))) e.push('restored_point: ISO-8601');
   if (h.source !== 'cloudflare-r2' && h.source !== 'own-equipment') e.push('source: cloudflare-r2 ou own-equipment');
   if (typeof h.duration_minutes !== 'number' || h.duration_minutes < 0) e.push('duration_minutes: número ≥ 0');

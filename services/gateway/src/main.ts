@@ -34,7 +34,7 @@ const app = await buildGateway({
       host: cfg.MYSQL_HOST,
       port: cfg.MYSQL_PORT,
       ...db,
-      ssl: cfg.KOOVELA_ENV === 'staging' || cfg.KOOVELA_ENV === 'production',
+      ssl: cfg.KOOVELA_ENV === 'dev' || cfg.KOOVELA_ENV === 'production',
     }),
     redisProbe(redis),
     rabbitProbe(cfg.RABBITMQ_URL),

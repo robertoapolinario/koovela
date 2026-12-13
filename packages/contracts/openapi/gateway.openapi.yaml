@@ -8,8 +8,8 @@ info:
 servers:
   - url: https://api.koovela.com
     description: Produção
-  - url: https://api-stg.koovela.com
-    description: Staging
+  - url: https://api-dev.koovela.com
+    description: Dev (Desenvolvimento/Homologação)
   - url: http://api.koovela.localhost
     description: Local
 paths:

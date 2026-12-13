@@ -126,11 +126,11 @@ export function renderEnvExample(domains: readonly string[] = ['platform', 'gate
 }
 
 /**
- * Opções de TLS para conexões MySQL (db-host exige `--require-secure-transport=ON` em staging/production).
+ * Opções de TLS para conexões MySQL (db-host exige `--require-secure-transport=ON` em dev/production).
  * Usa certificado autoassinado gerado pelo MySQL no host de dados dentro da VCN privada.
  */
 export function mysqlSslOptions(env: Env = process.env): { ssl?: { rejectUnauthorized: false } } {
   const v = env.KOOVELA_ENV;
-  return v === 'staging' || v === 'production' ? { ssl: { rejectUnauthorized: false } } : {};
+  return v === 'dev' || v === 'production' ? { ssl: { rejectUnauthorized: false } } : {};
 }
 
