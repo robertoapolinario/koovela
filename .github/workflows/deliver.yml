@@ -1,5 +1,5 @@
 # Entrega (REQ-FND-014/020/021/022): merge na main → imagens linux/arm64 assinadas no GHCR,
-# SBOM, release.json no GitHub Release e deploy por pull no staging.
+# SBOM, release.json no GitHub Release e deploy por pull no dev (dev-hml-01, runner self-hosted — REQ-FND-096).
 name: deliver
 
 on:
@@ -146,25 +146,20 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: release, path: release.json }
 
-  deploy-staging:
+  # Runner self-hosted na própria dev-hml-01: só neste workflow (push na main), sem segredo do GitHub e
+  # sem acesso à produção; o usuário `runner` só pode chamar `sudo koovela-deploy` (REQ-FND-096).
+  deploy-dev:
     needs: [meta, release]
-    runs-on: ubuntu-24.04-arm
+    runs-on: [self-hosted, dev-hml-01]
     timeout-minutes: 15
     environment:
-      name: staging
-      url: https://staging.koovela.com
+      name: dev
+      url: https://dev.koovela.com
     concurrency:
-      group: deploy-staging
+      group: deploy-dev
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: release }
-      - name: deploy por pull no app-stg-01 (via Cloudflare Access + túnel)
-        env:
-          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
-          SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
-        run: sh infra/host/koovela-deploy/remote.sh staging release.json deploy
+      - name: deploy por pull na dev-hml-01
+        run: sudo /usr/local/bin/koovela-deploy --env dev --manifest "$PWD/release.json" --kind deploy

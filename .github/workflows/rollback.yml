@@ -8,7 +8,7 @@ on:
       environment:
         description: Ambiente
         type: choice
-        options: [staging, production]
+        options: [dev, production]
         required: true
 
 permissions:
