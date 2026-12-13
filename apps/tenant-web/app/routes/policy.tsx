@@ -1,6 +1,6 @@
 /* eslint-disable i18next/no-literal-string */
 import { useState } from 'react';
-import { Card, PageShell, PrimaryButton, SectionTitle } from '@koovela/ui-web';
+import { Button } from '@koovela/ui-web';
 
 /**
  * P19 · Política de cancelamento e no-show + histórico de versões (Figma P19; Spec 010 US1/US6).
@@ -20,9 +20,10 @@ export default function PolicyPage() {
   const previewText = `Cancelamento gratuito até ${freeCancelHours}h antes do horário. Remarcação gratuita até ${freeRescheduleHours}h antes. Tolerância de atraso: ${graceMinutes} minutos. Cancelamento tardio: multa de ${lateCancelPct}% (ex.: R$ ${(lateCancelPct).toFixed(2).replace('.', ',')} em R$ 100,00). Não comparecimento: multa de ${noShowPct}% (ex.: R$ ${(noShowPct).toFixed(2).replace('.', ',')} em R$ 100,00).`;
 
   return (
-    <PageShell title="Política de cancelamento e no-show (P19)">
-      <Card>
-        <SectionTitle>Configuração da política</SectionTitle>
+    <section className="kv-stack" data-screen-code="P19">
+      <h1>Política de cancelamento e no-show (P19)</h1>
+      <div className="kv-card">
+        <h2>Configuração da política</h2>
         <div style={{ display: 'grid', gap: 12, maxWidth: 480 }}>
           <label>
             Janela de cancelamento gratuito (horas)
@@ -76,20 +77,20 @@ export default function PolicyPage() {
           </label>
         </div>
         <div style={{ marginTop: 16 }}>
-          <PrimaryButton onClick={() => setSaved(true)}>Salvar nova versão</PrimaryButton>
+          <Button onClick={() => setSaved(true)}>Salvar nova versão</Button>
           {saved ? <p role="status">Política salva como nova versão.</p> : null}
         </div>
-      </Card>
+      </div>
 
-      <Card>
-        <SectionTitle>Pré-visualização para o consumidor</SectionTitle>
+      <div className="kv-card">
+        <h2>Pré-visualização para o consumidor</h2>
         <p data-testid="policy-preview-text">{previewText}</p>
-      </Card>
+      </div>
 
-      <Card>
-        <SectionTitle>Histórico de versões</SectionTitle>
+      <div className="kv-card">
+        <h2>Histórico de versões</h2>
         <p>As versões publicadas ficam congeladas nos agendamentos já criados.</p>
-      </Card>
-    </PageShell>
+      </div>
+    </section>
   );
 }
