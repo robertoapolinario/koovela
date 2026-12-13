@@ -3,64 +3,77 @@ import { type Kysely, sql } from 'kysely';
 export const phase = 'expand';
 export const space = 'koovela_platform';
 
-export async function up(db: Kysely<unknown>): Promise<void> {
-  await sql`
-    CREATE TABLE IF NOT EXISTS koovela_platform.notification_type (
-      code TEXT PRIMARY KEY,
-      "group" TEXT NOT NULL CHECK ("group" IN ('essential', 'operational', 'engagement', 'marketing', 'promotional')),
-      recipients TEXT[] NOT NULL,
-      urgent BOOLEAN NOT NULL DEFAULT false,
-      allowed_channels TEXT[] NOT NULL,
-      active BOOLEAN NOT NULL DEFAULT true,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
-  `.execute(db);
+const id = 'binary(16)';
+const dt = sql`datetime(6)`;
+const now = sql`CURRENT_TIMESTAMP(6)`;
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS koovela_platform.notification_template_version (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      code TEXT NOT NULL REFERENCES koovela_platform.notification_type(code),
-      channel TEXT NOT NULL CHECK (channel IN ('push', 'sms', 'email', 'whatsapp', 'inbox')),
-      locale TEXT NOT NULL DEFAULT 'pt-BR',
-      version INTEGER NOT NULL,
-      subject TEXT,
-      body TEXT NOT NULL,
-      variables JSONB NOT NULL DEFAULT '[]'::jsonb,
-      valid_from TIMESTAMPTZ NOT NULL DEFAULT now(),
-      created_by TEXT NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-      UNIQUE (code, channel, locale, version)
-    )
-  `.execute(db);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function up(db: Kysely<any>): Promise<void> {
+  await db.schema
+    .createTable('koovela_platform.notification_type')
+    .ifNotExists()
+    .addColumn('code', 'varchar(128)', (c) => c.primaryKey())
+    .addColumn('group', 'varchar(32)', (c) => c.notNull())
+    .addColumn('recipients', 'json', (c) => c.notNull())
+    .addColumn('urgent', 'boolean', (c) => c.notNull().defaultTo(false))
+    .addColumn('allowed_channels', 'json', (c) => c.notNull())
+    .addColumn('active', 'boolean', (c) => c.notNull().defaultTo(true))
+    .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
+    .execute();
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS koovela_platform.notification_channel_policy (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      version INTEGER NOT NULL UNIQUE,
-      "order" TEXT[] NOT NULL,
-      active BOOLEAN NOT NULL DEFAULT true,
-      created_by TEXT NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  await db.schema
+    .createTable('koovela_platform.notification_template_version')
+    .ifNotExists()
+    .addColumn('id', id, (c) => c.primaryKey())
+    .addColumn('code', 'varchar(128)', (c) =>
+      c.notNull().references('koovela_platform.notification_type.code'),
     )
-  `.execute(db);
+    .addColumn('channel', 'varchar(32)', (c) => c.notNull())
+    .addColumn('locale', 'varchar(16)', (c) => c.notNull().defaultTo('pt-BR'))
+    .addColumn('version', 'integer', (c) => c.notNull())
+    .addColumn('subject', 'text')
+    .addColumn('body', 'text', (c) => c.notNull())
+    .addColumn('variables', 'json', (c) => c.notNull())
+    .addColumn('valid_from', dt, (c) => c.notNull().defaultTo(now))
+    .addColumn('created_by', 'varchar(128)', (c) => c.notNull())
+    .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
+    .addUniqueConstraint('uq_ntv_code_channel_locale_version', [
+      'code',
+      'channel',
+      'locale',
+      'version',
+    ])
+    .execute();
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS koovela_platform.notification_limit (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      scope TEXT NOT NULL CHECK (scope IN ('global', 'plan', 'tenant')),
-      scope_id TEXT,
-      channel TEXT NOT NULL CHECK (channel IN ('sms', 'whatsapp', 'email')),
-      daily_limit INTEGER NOT NULL CHECK (daily_limit >= 0),
-      monthly_limit INTEGER NOT NULL CHECK (monthly_limit >= 0),
-      updated_by TEXT NOT NULL,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
-  `.execute(db);
+  await db.schema
+    .createTable('koovela_platform.notification_channel_policy')
+    .ifNotExists()
+    .addColumn('id', id, (c) => c.primaryKey())
+    .addColumn('version', 'integer', (c) => c.notNull().unique())
+    .addColumn('order', 'json', (c) => c.notNull())
+    .addColumn('active', 'boolean', (c) => c.notNull().defaultTo(true))
+    .addColumn('created_by', 'varchar(128)', (c) => c.notNull())
+    .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
+    .execute();
+
+  await db.schema
+    .createTable('koovela_platform.notification_limit')
+    .ifNotExists()
+    .addColumn('id', id, (c) => c.primaryKey())
+    .addColumn('scope', 'varchar(32)', (c) => c.notNull())
+    .addColumn('scope_id', 'varchar(128)')
+    .addColumn('channel', 'varchar(32)', (c) => c.notNull())
+    .addColumn('daily_limit', 'integer', (c) => c.notNull())
+    .addColumn('monthly_limit', 'integer', (c) => c.notNull())
+    .addColumn('updated_by', 'varchar(128)', (c) => c.notNull())
+    .addColumn('updated_at', dt, (c) => c.notNull().defaultTo(now))
+    .execute();
 }
 
-export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`DROP TABLE IF EXISTS koovela_platform.notification_limit`.execute(db);
-  await sql`DROP TABLE IF EXISTS koovela_platform.notification_channel_policy`.execute(db);
-  await sql`DROP TABLE IF EXISTS koovela_platform.notification_template_version`.execute(db);
-  await sql`DROP TABLE IF EXISTS koovela_platform.notification_type`.execute(db);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function down(db: Kysely<any>): Promise<void> {
+  await db.schema.dropTable('koovela_platform.notification_limit').ifExists().execute();
+  await db.schema.dropTable('koovela_platform.notification_channel_policy').ifExists().execute();
+  await db.schema.dropTable('koovela_platform.notification_template_version').ifExists().execute();
+  await db.schema.dropTable('koovela_platform.notification_type').ifExists().execute();
 }

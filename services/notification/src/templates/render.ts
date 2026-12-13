@@ -1,4 +1,3 @@
-import mjml2html from 'mjml';
 import { z } from 'zod';
 import type { NotificationChannel } from '../../seeds/catalog.js';
 
@@ -75,21 +74,10 @@ export function renderNotification(input: RenderInput): RenderedNotification {
 
   let html = '';
   if (input.channel === 'email') {
-    const mjmlSource = `
-      <mjml>
-        <mj-body>
-          <mj-section>
-            <mj-column>
-              <mj-text font-size="16px" color="#111111">${escapeHtml(subject)}</mj-text>
-              <mj-text font-size="14px" color="#333333">${escapeHtml(text)}</mj-text>
-              ${vars.unsubscribeUrl ? `<mj-text font-size="12px" color="#666666"><a href="${escapeHtml(vars.unsubscribeUrl)}">Descadastrar</a></mj-text>` : ''}
-            </mj-column>
-          </mj-section>
-        </mj-body>
-      </mjml>
-    `;
-    const parsed = mjml2html(mjmlSource, { validationLevel: 'soft' }) as unknown as { html: string };
-    html = parsed.html;
+    const unsubscribeBlock = vars.unsubscribeUrl
+      ? `<p style="font-size:12px;color:#666666;margin-top:16px;"><a href="${escapeHtml(vars.unsubscribeUrl)}">Descadastrar</a></p>`
+      : '';
+    html = `<!doctype html><html><body style="font-family:sans-serif;margin:0;padding:24px;background:#ffffff;"><div style="max-width:600px;margin:0 auto;"><h1 style="font-size:16px;color:#111111;margin:0 0 12px;">${escapeHtml(subject)}</h1><p style="font-size:14px;color:#333333;margin:0;white-space:pre-line;">${escapeHtml(text)}</p>${unsubscribeBlock}</div></body></html>`;
   }
 
   return { subject, text, html };

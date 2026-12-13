@@ -2,110 +2,116 @@ import { type Kysely, sql } from 'kysely';
 
 export const phase = 'expand';
 
-export async function up(db: Kysely<unknown>): Promise<void> {
-  await sql`
-    CREATE TABLE IF NOT EXISTS notification_settings (
-      tenant_id UUID PRIMARY KEY,
-      reminders INTEGER[] NOT NULL DEFAULT '{1440,120}',
-      quiet_start TEXT NOT NULL DEFAULT '21:00',
-      quiet_end TEXT NOT NULL DEFAULT '08:00',
-      short_note TEXT,
-      discreet_service_ids UUID[] NOT NULL DEFAULT '{}',
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
-  `.execute(db);
+const id = 'binary(16)';
+const dt = sql`datetime(6)`;
+const now = sql`CURRENT_TIMESTAMP(6)`;
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS notification_message (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      idempotency_key TEXT NOT NULL UNIQUE,
-      type_code TEXT NOT NULL,
-      recipient_id UUID NOT NULL,
-      appointment_id UUID,
-      state TEXT NOT NULL DEFAULT 'queued',
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
-  `.execute(db);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function up(db: Kysely<any>): Promise<void> {
+  await db.schema
+    .createTable('notification_settings')
+    .ifNotExists()
+    .addColumn('tenant_id', id, (c) => c.primaryKey())
+    .addColumn('reminders', 'json', (c) => c.notNull())
+    .addColumn('quiet_start', 'varchar(16)', (c) => c.notNull().defaultTo('21:00'))
+    .addColumn('quiet_end', 'varchar(16)', (c) => c.notNull().defaultTo('08:00'))
+    .addColumn('short_note', 'text')
+    .addColumn('discreet_service_ids', 'json', (c) => c.notNull())
+    .addColumn('updated_at', dt, (c) => c.notNull().defaultTo(now))
+    .execute();
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS notification_delivery (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      message_id UUID NOT NULL REFERENCES notification_message(id),
-      channel TEXT NOT NULL CHECK (channel IN ('push', 'sms', 'email', 'whatsapp', 'inbox')),
-      provider TEXT NOT NULL,
-      provider_ref TEXT,
-      state TEXT NOT NULL CHECK (state IN ('queued', 'sent', 'delivered', 'failed', 'bounced')),
-      failure_reason TEXT,
-      cost_cents INTEGER NOT NULL DEFAULT 0,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
-  `.execute(db);
+  await db.schema
+    .createTable('notification_message')
+    .ifNotExists()
+    .addColumn('id', id, (c) => c.primaryKey())
+    .addColumn('idempotency_key', 'varchar(255)', (c) => c.notNull().unique())
+    .addColumn('type_code', 'varchar(128)', (c) => c.notNull())
+    .addColumn('recipient_id', id, (c) => c.notNull())
+    .addColumn('appointment_id', id)
+    .addColumn('state', 'varchar(32)', (c) => c.notNull().defaultTo('queued'))
+    .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
+    .execute();
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS notification_scheduled_reminder (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      appointment_id UUID NOT NULL,
-      consumer_id UUID NOT NULL,
-      "index" INTEGER NOT NULL CHECK ("index" BETWEEN 1 AND 3),
-      due_at TIMESTAMPTZ NOT NULL,
-      state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'sent', 'cancelled')),
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-      UNIQUE (appointment_id, "index")
-    )
-  `.execute(db);
+  await db.schema
+    .createTable('notification_delivery')
+    .ifNotExists()
+    .addColumn('id', id, (c) => c.primaryKey())
+    .addColumn('message_id', id, (c) => c.notNull().references('notification_message.id'))
+    .addColumn('channel', 'varchar(32)', (c) => c.notNull())
+    .addColumn('provider', 'varchar(64)', (c) => c.notNull())
+    .addColumn('provider_ref', 'varchar(255)')
+    .addColumn('state', 'varchar(32)', (c) => c.notNull())
+    .addColumn('failure_reason', 'text')
+    .addColumn('cost_cents', 'integer', (c) => c.notNull().defaultTo(0))
+    .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
+    .addColumn('updated_at', dt, (c) => c.notNull().defaultTo(now))
+    .execute();
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS notification_manage_link (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      appointment_id UUID NOT NULL,
-      consumer_id UUID NOT NULL,
-      token_hash TEXT NOT NULL UNIQUE,
-      expires_at TIMESTAMPTZ NOT NULL,
-      revoked_at TIMESTAMPTZ,
-      uses INTEGER NOT NULL DEFAULT 0,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
-  `.execute(db);
+  await db.schema
+    .createTable('notification_scheduled_reminder')
+    .ifNotExists()
+    .addColumn('id', id, (c) => c.primaryKey())
+    .addColumn('appointment_id', id, (c) => c.notNull())
+    .addColumn('consumer_id', id, (c) => c.notNull())
+    .addColumn('index', 'integer', (c) => c.notNull())
+    .addColumn('due_at', dt, (c) => c.notNull())
+    .addColumn('state', 'varchar(32)', (c) => c.notNull().defaultTo('pending'))
+    .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
+    .addUniqueConstraint('uq_nsr_appointment_index', ['appointment_id', 'index'])
+    .execute();
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS notification_attendance_confirmation (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      appointment_id UUID NOT NULL UNIQUE,
-      consumer_id UUID NOT NULL,
-      channel TEXT NOT NULL,
-      confirmed_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
-  `.execute(db);
+  await db.schema
+    .createTable('notification_manage_link')
+    .ifNotExists()
+    .addColumn('id', id, (c) => c.primaryKey())
+    .addColumn('appointment_id', id, (c) => c.notNull())
+    .addColumn('consumer_id', id, (c) => c.notNull())
+    .addColumn('token_hash', 'varchar(255)', (c) => c.notNull().unique())
+    .addColumn('expires_at', dt, (c) => c.notNull())
+    .addColumn('revoked_at', dt)
+    .addColumn('uses', 'integer', (c) => c.notNull().defaultTo(0))
+    .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
+    .execute();
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS notification_usage_daily (
-      day DATE NOT NULL,
-      channel TEXT NOT NULL CHECK (channel IN ('push', 'sms', 'email', 'whatsapp')),
-      sent_count INTEGER NOT NULL DEFAULT 0,
-      cost_cents INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (day, channel)
-    )
-  `.execute(db);
+  await db.schema
+    .createTable('notification_attendance_confirmation')
+    .ifNotExists()
+    .addColumn('id', id, (c) => c.primaryKey())
+    .addColumn('appointment_id', id, (c) => c.notNull().unique())
+    .addColumn('consumer_id', id, (c) => c.notNull())
+    .addColumn('channel', 'varchar(32)', (c) => c.notNull())
+    .addColumn('confirmed_at', dt, (c) => c.notNull().defaultTo(now))
+    .execute();
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS notification_outbox (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      event_type TEXT NOT NULL,
-      payload JSONB NOT NULL,
-      published_at TIMESTAMPTZ,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
-  `.execute(db);
+  await db.schema
+    .createTable('notification_usage_daily')
+    .ifNotExists()
+    .addColumn('day', 'date', (c) => c.notNull())
+    .addColumn('channel', 'varchar(32)', (c) => c.notNull())
+    .addColumn('sent_count', 'integer', (c) => c.notNull().defaultTo(0))
+    .addColumn('cost_cents', 'integer', (c) => c.notNull().defaultTo(0))
+    .addPrimaryKeyConstraint('pk_nud_day_channel', ['day', 'channel'])
+    .execute();
+
+  await db.schema
+    .createTable('notification_outbox')
+    .ifNotExists()
+    .addColumn('id', id, (c) => c.primaryKey())
+    .addColumn('event_type', 'varchar(128)', (c) => c.notNull())
+    .addColumn('payload', 'json', (c) => c.notNull())
+    .addColumn('published_at', dt)
+    .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
+    .execute();
 }
 
-export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`DROP TABLE IF EXISTS notification_outbox`.execute(db);
-  await sql`DROP TABLE IF EXISTS notification_usage_daily`.execute(db);
-  await sql`DROP TABLE IF EXISTS notification_attendance_confirmation`.execute(db);
-  await sql`DROP TABLE IF EXISTS notification_manage_link`.execute(db);
-  await sql`DROP TABLE IF EXISTS notification_scheduled_reminder`.execute(db);
-  await sql`DROP TABLE IF EXISTS notification_delivery`.execute(db);
-  await sql`DROP TABLE IF EXISTS notification_message`.execute(db);
-  await sql`DROP TABLE IF EXISTS notification_settings`.execute(db);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function down(db: Kysely<any>): Promise<void> {
+  await db.schema.dropTable('notification_outbox').ifExists().execute();
+  await db.schema.dropTable('notification_usage_daily').ifExists().execute();
+  await db.schema.dropTable('notification_attendance_confirmation').ifExists().execute();
+  await db.schema.dropTable('notification_manage_link').ifExists().execute();
+  await db.schema.dropTable('notification_scheduled_reminder').ifExists().execute();
+  await db.schema.dropTable('notification_delivery').ifExists().execute();
+  await db.schema.dropTable('notification_message').ifExists().execute();
+  await db.schema.dropTable('notification_settings').ifExists().execute();
 }
