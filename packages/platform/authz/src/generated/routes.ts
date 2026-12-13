@@ -877,6 +877,46 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "platform_admin.deactivate"
   },
   {
+    "method": "GET",
+    "path": "/v1/tenant/policy",
+    "action": "policy.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/policy",
+    "action": "policy.update"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/policy/preview",
+    "action": "policy.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/scheduling/policy/evaluate",
+    "action": "internal.scheduling.policy.evaluate"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/fees/{fee_id}/waive",
+    "action": "policy.fee.waive"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/disputes",
+    "action": "policy.dispute.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/disputes/{dispute_id}/decide",
+    "action": "policy.dispute.decide"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/appointments/{appointment_id}/disputes",
+    "action": "consumer.policy.dispute.open"
+  },
+  {
     "method": "POST",
     "path": "/v1/internal/tenancy/audit/export-provisional",
     "action": "internal.tenancy.audit_export"

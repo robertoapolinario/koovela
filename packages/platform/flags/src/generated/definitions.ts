@@ -1,7 +1,7 @@
 // Gerado por `pnpm flags:generate` de packages/contracts/flags/flags.yaml. Não edite.
 import type { FlagDefinition } from '../types.ts';
 
-export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","payments.checkout_kill","platform.example_banner","scheduling.appointments","scheduling.engine","tenancy.business_onboarding","workforce.enabled"] as const;
+export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","payments.checkout_kill","platform.example_banner","scheduling.appointments","scheduling.engine","scheduling.policy","tenancy.business_onboarding","workforce.enabled"] as const;
 export type FlagKey = (typeof FLAG_KEYS)[number];
 export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
   "catalog.enabled": {
@@ -56,6 +56,15 @@ export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
     "safe_value": false,
     "remove_by": "2027-09-30",
     "spec": "008"
+  },
+  "scheduling.policy": {
+    "client": true,
+    "description": "Política de cancelamento, no-show, abono e contestação (spec 010); desligada até a liberação gradual",
+    "owner": "sre",
+    "type": "release",
+    "safe_value": false,
+    "remove_by": "2027-09-30",
+    "spec": "010"
   },
   "tenancy.business_onboarding": {
     "client": true,

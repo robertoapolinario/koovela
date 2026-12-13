@@ -250,4 +250,94 @@ export interface SchedulingTenantDb {
     event_id: string;
     processed_at: Generated<Date>;
   };
+  scheduling_policy: {
+    policy_id: Buffer;
+    business_id: Buffer;
+    created_at: Generated<Date>;
+  };
+  scheduling_policy_version: {
+    policy_version_id: Buffer;
+    policy_id: Buffer;
+    number: number;
+    free_cancel_hours: number;
+    free_reschedule_hours: number;
+    reschedule_limit: number | null;
+    // eslint-disable-next-line koovela/no-number-money -- percentual inteiro 0-100
+    late_cancel_fee_pct: number;
+    // eslint-disable-next-line koovela/no-number-money -- percentual inteiro 0-100
+    no_show_fee_pct: number;
+    grace_minutes: number;
+    block_app_cancel_outside_window: number | boolean;
+    fee_form: 'retain_deposit' | 'retain_deposit_and_charge_card' | 'record_only';
+    deposit_kind: 'percent' | 'fixed';
+    deposit_value: bigint;
+    deposit_payment_minutes: number;
+    require_deposit_after_no_shows: number | null;
+    display_text: string;
+    display_text_sha256: string;
+    valid_from: Date;
+    status: 'scheduled' | 'active' | 'superseded';
+    author_id: Buffer;
+    created_at: Generated<Date>;
+  };
+  scheduling_policy_service_deposit_mode: {
+    policy_version_id: Buffer;
+    service_id: Buffer;
+    mode: 'none' | 'all' | 'new_or_recent_no_show';
+  };
+  scheduling_policy_exception: {
+    policy_version_id: Buffer;
+    target_kind: 'service' | 'consumer';
+    target_id: Buffer;
+    scope: 'fee' | 'deposit' | 'both';
+  };
+  scheduling_policy_acceptance: {
+    appointment_id: Buffer;
+    policy_version_id: Buffer;
+    text_sha256: string;
+    ip: string | null;
+    device: string | null;
+    accepted_at: Date;
+    channel: 'consumer' | 'staff_informed';
+    staff_id: Buffer | null;
+  };
+  scheduling_policy_fee: {
+    fee_id: Buffer;
+    appointment_id: Buffer;
+    business_id: Buffer;
+    branch_id: Buffer;
+    consumer_id: Buffer;
+    kind: 'late_cancel' | 'no_show';
+    amount_cents: bigint;
+    currency: string;
+    form: 'retain_deposit' | 'retain_deposit_and_charge_card' | 'record_only';
+    state: 'applied' | 'suspended' | 'charged' | 'reverted' | 'waived';
+    reason: string | null;
+    decided_by: Buffer | null;
+    decided_at: Date | null;
+    created_at: Generated<Date>;
+  };
+  scheduling_no_show_counter: {
+    business_id: Buffer;
+    consumer_id: Buffer;
+    count: number;
+    last_dates: unknown;
+    updated_at: Generated<Date>;
+  };
+  scheduling_policy_dispute: {
+    dispute_id: Buffer;
+    fee_id: Buffer | null;
+    appointment_id: Buffer;
+    business_id: Buffer;
+    branch_id: Buffer;
+    consumer_id: Buffer;
+    kind: 'fee' | 'not_served';
+    text: string;
+    opened_at: Date;
+    due_at: Date;
+    state: 'open' | 'accepted' | 'rejected' | 'auto_accepted';
+    response: string | null;
+    decided_by: Buffer | null;
+    decided_at: Date | null;
+  };
 }

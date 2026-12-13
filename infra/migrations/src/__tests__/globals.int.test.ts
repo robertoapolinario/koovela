@@ -92,10 +92,10 @@ describe('espaços globais', () => {
   });
 
   it('migração global: dono por prefixo, grant por tabela e versão no registro', async () => {
-    const proj = mem({ domain: 'scheduling', space: 'koovela_projections', version: 6, name: 'extra_index', up: 'CREATE TABLE scheduling_extra_index (id BINARY(16) PRIMARY KEY)', down: 'DROP TABLE scheduling_extra_index' });
+    const proj = mem({ domain: 'scheduling', space: 'koovela_projections', version: 7, name: 'extra_index', up: 'CREATE TABLE scheduling_extra_index (id BINARY(16) PRIMARY KEY)', down: 'DROP TABLE scheduling_extra_index' });
     const ident = mem({ domain: 'identity', space: 'koovela_identity', version: 3, name: 'accounts', up: 'CREATE TABLE identity_account (id BINARY(16) PRIMARY KEY)', down: 'DROP TABLE identity_account' });
     const out = await migrateGlobals(access, [...repo, proj, ident], { domains: DOMAINS });
-    expect(out.map((r) => `${r.name}:${r.applied.map((a) => a.name).join(',')}`)).toEqual(['koovela_platform:', 'koovela_identity:0003_accounts', 'koovela_projections:0006_extra_index']);
+    expect(out.map((r) => `${r.name}:${r.applied.map((a) => a.name).join(',')}`)).toEqual(['koovela_platform:', 'koovela_identity:0003_accounts', 'koovela_projections:0007_extra_index']);
     expect((await registry()).map((r) => r.version)).toEqual([3, 9, 4]);
     const tablePriv = await sql<{ g: string }>`SELECT GRANTEE AS g FROM information_schema.TABLE_PRIVILEGES WHERE TABLE_SCHEMA = 'koovela_projections' AND TABLE_NAME = 'scheduling_extra_index' AND PRIVILEGE_TYPE = 'UPDATE'`.execute(root);
     expect(tablePriv.rows.map((r) => r.g)).toEqual(["'r_scheduling'@'%'"]);
@@ -106,7 +106,7 @@ describe('espaços globais', () => {
     expect(schemaPriv.rows).toEqual([]);
 
     // mesma reversão dos tenants: down em ordem, e a versão volta
-    expect((await rollbackLast(access, 'koovela_projections', 'scheduling', [...repo, proj]))?.name).toBe('0006_extra_index');
+    expect((await rollbackLast(access, 'koovela_projections', 'scheduling', [...repo, proj]))?.name).toBe('0007_extra_index');
     await migrateGlobals(access, [...repo, ident], { domains: DOMAINS });
     expect((await registry()).map((r) => r.version)).toEqual([3, 9, 3]);
   });
