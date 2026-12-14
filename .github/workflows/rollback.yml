@@ -19,7 +19,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Dev (D53): o rollback roda no runner self-hosted da própria dev-hml-01, como o deploy-dev do
+  # deliver.yml; sem túnel, sem chave SSH e sem segredo do GitHub. Só a partir da main (REQ-FND-096).
+  rollback-dev:
+    if: inputs.environment == 'dev' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, dev-hml-01]
+    timeout-minutes: 10
+    environment:
+      name: dev-rollback
+    steps:
+      - name: rollback na dev-hml-01
+        run: sudo /usr/local/bin/koovela-deploy --env dev --rollback
+
   rollback:
+    if: inputs.environment == 'production'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     environment:
