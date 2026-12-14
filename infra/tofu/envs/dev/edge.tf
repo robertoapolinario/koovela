@@ -23,6 +23,8 @@ module "access" {
   github_client_secret = var.github_oauth_client_secret
   admin_allowed_ips    = var.admin_allowed_ips
   allowed_emails       = var.access_allowed_emails
+  # A conta da Cloudflare é a mesma da produção; o App Launcher (cadastro do MFA) é criado pelo dev.
+  manage_app_launcher = true
 }
 
 variable "github_oauth_client_id" { type = string }

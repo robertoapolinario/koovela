@@ -131,6 +131,32 @@ resource "cloudflare_zero_trust_access_application" "ssh_app" {
   ]
 }
 
+# App Launcher: é por onde a equipe cadastra o segundo fator do MFA independente (TOTP, biometria ou
+# chave), e fica isento do MFA para permitir o primeiro cadastro. Existe um só por conta da Cloudflare:
+# só o ambiente que liga manage_app_launcher o cria.
+variable "manage_app_launcher" {
+  type    = bool
+  default = false
+}
+
+resource "cloudflare_zero_trust_access_policy" "staff_launcher" {
+  count      = var.manage_app_launcher ? 1 : 0
+  account_id = var.account_id
+  name       = "koovela-${var.env}-staff-launcher"
+  decision   = "allow"
+  include    = local.staff_include
+  require    = local.staff_require
+}
+
+resource "cloudflare_zero_trust_access_application" "app_launcher" {
+  count            = var.manage_app_launcher ? 1 : 0
+  account_id       = var.account_id
+  type             = "app_launcher"
+  session_duration = "12h"
+  allowed_idps     = [cloudflare_zero_trust_access_identity_provider.github.id]
+  policies         = [{ id = cloudflare_zero_trust_access_policy.staff_launcher[0].id, precedence = 1 }]
+}
+
 output "deploy_client_id" { value = cloudflare_zero_trust_access_service_token.deploy.client_id }
 output "deploy_client_secret" {
   value     = cloudflare_zero_trust_access_service_token.deploy.client_secret
