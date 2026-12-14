@@ -157,6 +157,9 @@ resource "cloudflare_zero_trust_access_application" "app_launcher" {
   policies         = [{ id = cloudflare_zero_trust_access_policy.staff_launcher[0].id, precedence = 1 }]
 }
 
+# AUD de cada aplicação do Access (o gateway valida o JWT do admin com ele).
+output "app_aud" { value = { for k, a in cloudflare_zero_trust_access_application.this : k => a.aud } }
+
 output "deploy_client_id" { value = cloudflare_zero_trust_access_service_token.deploy.client_id }
 output "deploy_client_secret" {
   value     = cloudflare_zero_trust_access_service_token.deploy.client_secret
