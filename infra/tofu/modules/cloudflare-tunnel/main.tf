@@ -45,7 +45,7 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "app" {
     ingress = concat(
       [for name, host in local.routes : { hostname = host, service = "http://localhost:8000" }],
       [
-        { hostname = "ssh-app${var.suffix}.koovela.com", service = "ssh://localhost:22" },
+        { hostname = "ssh-app${var.suffix}.koovela.com", service = "ssh://127.0.0.1:22" },
         { service = "http_status:404" },
       ],
     )
@@ -66,7 +66,7 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "db" {
   config = {
     ingress = [
       { hostname = "grafana${var.suffix}.koovela.com", service = "http://localhost:3000" },
-      { hostname = "ssh-db${var.suffix}.koovela.com", service = "ssh://localhost:22" },
+      { hostname = "ssh-db${var.suffix}.koovela.com", service = "ssh://127.0.0.1:22" },
       { service = "http_status:404" },
     ]
   }
@@ -124,7 +124,7 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "ws" {
   config = {
     ingress = [
       { hostname = local.ws_routes.code, service = "http://localhost:8080" },
-      { hostname = local.ws_routes.ssh, service = "ssh://localhost:22" },
+      { hostname = local.ws_routes.ssh, service = "ssh://127.0.0.1:22" },
       { service = "http_status:404" },
     ]
   }
