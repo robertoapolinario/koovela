@@ -33,6 +33,11 @@ write_files:
       PasswordAuthentication no
       PermitRootLogin no
       ListenAddress 127.0.0.1
+  # Nome e OCID de cada segredo do Vault, gerados pelo OpenTofu (lidos pelo koovela-sync-secrets).
+  - path: /etc/koovela/secrets.ocids
+    permissions: '0600'
+    content: |
+      ${indent(6, secrets_ocids)}
   # Pilha combinada do dev (lida pelo koovela-sync-secrets e pelo koovela-deploy)
   - path: /etc/koovela/compose.env
     content: |
