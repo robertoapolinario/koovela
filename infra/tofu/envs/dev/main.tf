@@ -149,14 +149,18 @@ module "hml_host" {
     ])
     # Configuração não secreta dos processos (app.env, esquema em packages/platform/config); os
     # segredos chegam como Docker secrets. O PRIVATE_IP também é acrescentado no boot.
-    app_env = join("\n", [
+    app_env = join("\n", concat([
       "KOOVELA_ENV=${local.env}",
       "MYSQL_HOST=mysql",
       "OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318",
       "AUDIT_SEAL_ENDPOINT=https://${var.cloudflare_account_id}.r2.cloudflarestorage.com",
       "AUDIT_SEAL_BUCKET=koovela-audit-seals-${local.env}",
       "AUDIT_EXPORT_BUCKET=koovela-audit-exports-${local.env}",
-    ])
+      ], [
+      # Usuário de banco por domínio (REQ-FND-028); a senha vem do Docker secret mysql_password_<domínio>.
+      for d in ["platform", "gateway", "tenancy", "identity", "backoffice", "catalog", "workforce", "scheduling"] :
+      "MYSQL_USER_${upper(d)}=svc_${d}"
+    ]))
   })
 }
 
