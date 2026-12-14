@@ -10,8 +10,23 @@
 set -eu
 
 STATE_DIR=${STATE_DIR:-/var/lib/koovela}
-COMPOSE_FILE=${COMPOSE_FILE:-/opt/koovela/infra/compose/app-host.yml}
+COMPOSE_DIR=${COMPOSE_DIR:-/opt/koovela/infra/compose}
+COMPOSE_ENV=${COMPOSE_ENV:-/etc/koovela/compose.env}
 HOST_ENV=${HOST_ENV:-/etc/koovela/app.env}
+DATA_ENV=${DATA_ENV:-/etc/koovela/data.env}
+# Na dev-hml-01 a pilha junta app-host.yml, db-host.yml e dev-hml.yml (COMPOSE_FILE em compose.env,
+# separado por ":"); o sudo do runner não repassa o ambiente, então o arquivo é lido aqui.
+if [ -z "${COMPOSE_FILE:-}" ] && [ -f "$COMPOSE_ENV" ]; then
+  COMPOSE_FILE=$(grep -E '^COMPOSE_FILE=' "$COMPOSE_ENV" | head -1 | cut -d= -f2- | tr -d '\r')
+fi
+COMPOSE_FILE=${COMPOSE_FILE:-$COMPOSE_DIR/app-host.yml}
+COMPOSE_ARGS=""
+for f in $(echo "$COMPOSE_FILE" | tr ':' ' '); do
+  case "$f" in /*) ;; *) f="$COMPOSE_DIR/$f" ;; esac
+  COMPOSE_ARGS="$COMPOSE_ARGS -f $f"
+done
+# Serviços de dados que sobem antes das migrações quando a pilha inclui o db-host.yml (dev-hml-01).
+DATA_SERVICES=${DATA_SERVICES:-mysql redis rabbitmq otel-collector}
 COSIGN=${COSIGN:-cosign}
 DOCKER=${DOCKER:-docker}
 JQ=${JQ:-jq}
@@ -25,15 +40,20 @@ MIGRATE=${MIGRATE:-1}
 # O dev garante este mínimo de tenants sintéticos antes de migrar (REQ-TEN-039/060).
 DEV_SYNTHETIC_TENANTS=${DEV_SYNTHETIC_TENANTS:-50}
 
-if [ -f "$HOST_ENV" ]; then
-  for k in PRIVATE_IP CORE_DOMAINS WORKER_DOMAINS; do
+import_env() { # arquivo chaves… — exporta as chaves ainda vazias para a interpolação do Compose
+  file=$1; shift
+  [ -f "$file" ] || return 0
+  for k in "$@"; do
     eval "cur=\${$k:-}"
     if [ -z "$cur" ]; then
-      val=$(grep -E "^${k}=" "$HOST_ENV" | head -1 | cut -d= -f2- | tr -d '\r')
+      val=$(grep -E "^${k}=" "$file" | head -1 | cut -d= -f2- | tr -d '\r')
       [ -n "$val" ] && export "$k=$val"
     fi
   done
-fi
+  return 0
+}
+import_env "$HOST_ENV" PRIVATE_IP CORE_DOMAINS WORKER_DOMAINS
+import_env "$DATA_ENV" PRIVATE_IP KOOVELA_ENV GRAFANA_CLOUD_OTLP_ENDPOINT
 
 ENVIRONMENT="" MANIFEST="" KIND="deploy" APPROVED_BY="" ROLLBACK=0
 while [ $# -gt 0 ]; do
@@ -126,7 +146,7 @@ done
 
 task() { # images.env args… — roda a imagem do executor (tarefa pontual, perfil tasks)
   env_file=$1; shift
-  $DOCKER compose -f "$COMPOSE_FILE" --env-file "$env_file" --profile tasks run --rm --no-deps migrate "$@"
+  $DOCKER compose $COMPOSE_ARGS --env-file "$env_file" --profile tasks run --rm --no-deps migrate "$@"
 }
 
 # O dev mantém $DEV_SYNTHETIC_TENANTS tenants sintéticos (REQ-TEN-039/060): cada release migra todos
@@ -161,9 +181,9 @@ migrate() {
 
 apply() { # images.env
   ln -sf "$1" "$STATE_DIR/images.env"
-  $DOCKER compose -f "$COMPOSE_FILE" --env-file "$STATE_DIR/images.env" pull --quiet $PROCESSES
+  $DOCKER compose $COMPOSE_ARGS --env-file "$STATE_DIR/images.env" pull --quiet $PROCESSES
   for p in $PROCESSES; do
-    $DOCKER compose -f "$COMPOSE_FILE" --env-file "$STATE_DIR/images.env" up -d --no-deps "$p"
+    $DOCKER compose $COMPOSE_ARGS --env-file "$STATE_DIR/images.env" up -d --no-deps "$p"
   done
 }
 healthy() {
@@ -178,7 +198,16 @@ healthy() {
   return 1
 }
 
+# Host combinado do dev (db-host.yml na pilha): banco, fila, cache e collector no ar antes das migrações.
+data_up() {
+  case "$COMPOSE_ARGS" in *db-host.yml*) ;; *) return 0 ;; esac
+  echo "• serviços de dados: $DATA_SERVICES"
+  $DOCKER compose $COMPOSE_ARGS --env-file "$IMAGES_ENV" up -d --wait $DATA_SERVICES \
+    || { record failed; metric 0; alert "serviços de dados não subiram para $VERSION"; die "serviços de dados não subiram"; }
+}
+
 # 2. Migrações (globais → canário → demais) com a imagem nova, antes da troca de versão.
+data_up
 migrate
 
 # 3. Pull por digest e subida por processo.
