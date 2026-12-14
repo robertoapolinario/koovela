@@ -71,6 +71,8 @@ locals {
   env      = "dev"
   ws_name  = "dev-ws-01"
   hml_name = "dev-hml-01"
+  # Domínios que o core e os workers carregam (runtimes/core/src/registry.ts).
+  domains = "platform,tenancy,identity,backoffice,catalog,workforce,scheduling,notification"
 }
 
 check "boot_volume_total" {
@@ -102,7 +104,14 @@ module "vault" {
     "redis_password", "rabbitmq_password", "rabbitmq_url", "redis_url", "sentry_dsn",
     "grafana_cloud_otlp_auth", "smtp_password", "ntfy_token", "github_runner_token",
     "tunnel_token_app", "tunnel_token_ws", "restic_password", "r2_access_key_id", "r2_secret_access_key",
-    "oci_s3_access_key_id", "oci_s3_secret_access_key", "mysql_exporter_cnf", "alertmanager_webhook_token",
+    "oci_s3_access_key_id", "oci_s3_secret_access_key", "mysql_exporter_cnf", "alertmanager_webhook_token", "ntfy_url",
+    # Domínios além do platform/gateway/tenancy (identity, backoffice, catálogo, equipe, agenda, notificação).
+    "mysql_password_identity", "mysql_password_backoffice", "mysql_password_catalog",
+    "mysql_password_workforce", "mysql_password_scheduling", "mysql_password_notification",
+    "gateway_service_token", "identity_service_token", "catalog_service_token",
+    "workforce_service_token", "scheduling_service_token", "crypto_kek_ref", "hmac_key_phone",
+    "hmac_key_email", "hmac_key_cpf", "hmac_key_otp", "jwt_signing_key_ref", "turnstile_secret",
+    "sms_webhook_secret", "resend_api_key", "audit_seal_key_id", "audit_seal_secret",
   ])
 }
 
@@ -156,9 +165,18 @@ module "hml_host" {
       "AUDIT_SEAL_ENDPOINT=https://${var.cloudflare_account_id}.r2.cloudflarestorage.com",
       "AUDIT_SEAL_BUCKET=koovela-audit-seals-${local.env}",
       "AUDIT_EXPORT_BUCKET=koovela-audit-exports-${local.env}",
+      # Todos os domínios no core e nos workers (D44); o koovela-deploy lê CORE_DOMAINS/WORKER_DOMAINS daqui.
+      "CORE_DOMAINS=${local.domains}",
+      "WORKER_DOMAINS=${local.domains}",
+      "EMAIL_PROVIDER=resend",
+      "SMS_PRIMARY=fake",
+      "MANAGE_LINK_BASE_URL=https://dev.koovela.com/a",
+      "CORS_ALLOWED_ORIGINS=https://dev.koovela.com,https://app-dev.koovela.com,https://painel-dev.koovela.com,https://admin-dev.koovela.com",
+      "CF_ACCESS_TEAM_DOMAIN=${var.cf_access_team_domain}",
+      "CF_ACCESS_ADMIN_AUD=${module.access.app_aud["admin"]}",
       ], [
       # Usuário de banco por domínio (REQ-FND-028); a senha vem do Docker secret mysql_password_<domínio>.
-      for d in ["platform", "gateway", "tenancy", "identity", "backoffice", "catalog", "workforce", "scheduling"] :
+      for d in concat(["gateway"], split(",", local.domains)) :
       "MYSQL_USER_${upper(d)}=svc_${d}"
     ]))
   })
@@ -171,6 +189,12 @@ resource "cloudflare_r2_bucket" "backup" {
 }
 
 # Endpoint OTLP do Grafana Cloud (a credencial fica no segredo grafana_cloud_otlp_auth do Vault).
+# Domínio do time no Cloudflare Access (Zero Trust): o gateway confere o JWT do Access no admin.
+variable "cf_access_team_domain" {
+  type    = string
+  default = "cool-bread-7be1.cloudflareaccess.com"
+}
+
 variable "grafana_cloud_otlp_endpoint" {
   type    = string
   default = "https://otlp-gateway-prod-sa-east-1.grafana.net/otlp"

@@ -28,6 +28,10 @@ write_files:
       PermitRootLogin no
       ListenAddress 127.0.0.1
 runcmd:
+  # sshd sem ativação por socket (Ubuntu 24.04): o ssh.socket ignora o ListenAddress do sshd_config.d
+  # escrito acima e o túnel recebia "connection refused" em 127.0.0.1:22. O ssh.service lê o arquivo.
+  - systemctl disable --now ssh.socket || true
+  - systemctl enable ssh.service && systemctl restart ssh.service
   # Docker Engine + Compose v2 (repositório oficial)
   - install -m 0755 -d /etc/apt/keyrings
   - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
