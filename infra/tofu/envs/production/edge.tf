@@ -22,6 +22,7 @@ module "access" {
   github_client_id     = var.github_oauth_client_id
   github_client_secret = var.github_oauth_client_secret
   admin_allowed_ips    = var.admin_allowed_ips
+  allowed_emails       = var.access_allowed_emails
 }
 
 module "email" {
@@ -33,6 +34,12 @@ module "email" {
 }
 
 variable "github_oauth_client_id" { type = string }
+# E-mails da equipe no Access quando a conta do GitHub é pessoal (só por TF_VAR, nunca versionado).
+variable "access_allowed_emails" {
+  type      = list(string)
+  default   = []
+  sensitive = true
+}
 variable "github_oauth_client_secret" {
   type      = string
   sensitive = true

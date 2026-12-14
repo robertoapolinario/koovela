@@ -22,13 +22,17 @@ export interface LoadOptions {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
+// Arquivo de segredo vazio (ou só com quebra de linha) vale como ausente, como a variável vazia: o
+// Vault não guarda conteúdo vazio, então um segredo opcional ainda não usado (ex.: SENTRY_DSN) fica
+// com uma quebra de linha.
+const orAbsent = (v: string | undefined): string | undefined => (v === '' ? undefined : v);
+
 function readRaw(env: Env, key: string, secretsDir: string): string | undefined {
   const fromFile = env[`${key}_FILE`];
-  if (fromFile && existsSync(fromFile)) return readFileSync(fromFile, 'utf8').trim();
+  if (fromFile && existsSync(fromFile)) return orAbsent(readFileSync(fromFile, 'utf8').trim());
   const secretPath = join(secretsDir, key.toLowerCase());
-  if (existsSync(secretPath)) return readFileSync(secretPath, 'utf8').trim();
-  const v = env[key];
-  return v === '' ? undefined : v;
+  if (existsSync(secretPath)) return orAbsent(readFileSync(secretPath, 'utf8').trim());
+  return orAbsent(env[key]);
 }
 
 /** Lê e valida toda a configuração. Falha listando as chaves com problema. */
