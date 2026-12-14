@@ -9,6 +9,11 @@ packages: [ca-certificates, curl, gnupg, jq, git, unattended-upgrades, python3-v
 users:
   - default
 write_files:
+  # Nome e OCID de cada segredo do Vault, gerados pelo OpenTofu (lidos pelo koovela-sync-secrets).
+  - path: /etc/koovela/secrets.ocids
+    permissions: '0600'
+    content: |
+      ${indent(6, secrets_ocids)}
   - path: /etc/chrony/conf.d/10-koovela.conf
     content: |
       pool time.cloudflare.com iburst
