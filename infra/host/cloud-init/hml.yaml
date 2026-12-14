@@ -43,6 +43,11 @@ write_files:
     permissions: '0640'
     content: |
       ${indent(6, data_env)}
+  # Configuração não secreta dos processos da aplicação (env_file do app-host.yml), gerada pelo OpenTofu.
+  - path: /etc/koovela/app.env
+    permissions: '0640'
+    content: |
+      ${indent(6, app_env)}
   # Pilha combinada do dev (lida pelo koovela-sync-secrets e pelo koovela-deploy)
   - path: /etc/koovela/compose.env
     content: |
@@ -68,7 +73,7 @@ runcmd:
   # IP privado do host (portas só na VCN): vem dos metadados da instância e vale para o data.env e o app.env
   - |
     ip=$(curl -fsS -H 'Authorization: Bearer Oracle' http://169.254.169.254/opc/v2/vnics/ | jq -r '.[0].privateIp')
-    echo "PRIVATE_IP=$ip" >> /etc/koovela/data.env && echo "PRIVATE_IP=$ip" > /etc/koovela/app.env
+    echo "PRIVATE_IP=$ip" >> /etc/koovela/data.env && echo "PRIVATE_IP=$ip" >> /etc/koovela/app.env
     chgrp docker /etc/koovela/data.env /etc/koovela/app.env
   - systemctl daemon-reload
   - systemctl enable --now docker koovela-secrets.timer
