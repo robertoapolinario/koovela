@@ -45,3 +45,12 @@ module "r2_audit" {
   account_id  = var.cloudflare_account_id
   environment = "dev"
 }
+
+# Imagens públicas do painel no R2, servidas por cdn-dev.koovela.com (spec 005).
+module "r2_media" {
+  source      = "../../modules/cloudflare-r2-media"
+  account_id  = var.cloudflare_account_id
+  zone_id     = var.cloudflare_zone_id
+  environment = "dev"
+  suffix      = "-dev"
+}

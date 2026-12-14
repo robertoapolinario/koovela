@@ -77,6 +77,7 @@ module "vault" {
     "workforce_service_token", "scheduling_service_token", "crypto_kek_ref", "hmac_key_phone",
     "hmac_key_email", "hmac_key_cpf", "hmac_key_otp", "jwt_signing_key_ref", "turnstile_secret",
     "sms_webhook_secret", "resend_api_key", "audit_seal_key_id", "audit_seal_secret",
+    "media_s3_key_id", "media_s3_secret", "cloudflare_purge_token",
   ])
 }
 

@@ -158,9 +158,10 @@ resource "cloudflare_ruleset" "ratelimit" {
   }]
 }
 
-# Endereços reservados e www: respondem na borda sem aplicação (REQ-FND-030/031).
+# Endereços reservados e www: respondem na borda sem aplicação (REQ-FND-030/031). O cdn é o domínio
+# próprio do bucket de mídia (módulo cloudflare-r2-media, aplicado pela raiz de cada ambiente).
 resource "cloudflare_dns_record" "edge_only" {
-  for_each = toset(flatten([for e, h in local.hosts : ["parceiros${h.suffix}.koovela.com", "cdn${h.suffix}.koovela.com", "www${h.suffix}.koovela.com"]]))
+  for_each = toset(flatten([for e, h in local.hosts : ["parceiros${h.suffix}.koovela.com", "www${h.suffix}.koovela.com"]]))
   zone_id  = var.zone_id
   name     = each.value
   type     = "AAAA"

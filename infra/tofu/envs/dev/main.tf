@@ -112,6 +112,7 @@ module "vault" {
     "workforce_service_token", "scheduling_service_token", "crypto_kek_ref", "hmac_key_phone",
     "hmac_key_email", "hmac_key_cpf", "hmac_key_otp", "jwt_signing_key_ref", "turnstile_secret",
     "sms_webhook_secret", "resend_api_key", "audit_seal_key_id", "audit_seal_secret",
+    "media_s3_key_id", "media_s3_secret", "cloudflare_purge_token",
   ])
 }
 
@@ -165,6 +166,10 @@ module "hml_host" {
       "AUDIT_SEAL_ENDPOINT=https://${var.cloudflare_account_id}.r2.cloudflarestorage.com",
       "AUDIT_SEAL_BUCKET=koovela-audit-seals-${local.env}",
       "AUDIT_EXPORT_BUCKET=koovela-audit-exports-${local.env}",
+      "MEDIA_S3_ENDPOINT=https://${var.cloudflare_account_id}.r2.cloudflarestorage.com",
+      "MEDIA_BUCKET=${module.r2_media.bucket}",
+      "CDN_BASE_URL=${module.r2_media.cdn_base_url}",
+      "CLOUDFLARE_ZONE_ID=${var.cloudflare_zone_id}",
       # Todos os domínios no core e nos workers (D44); o koovela-deploy lê CORE_DOMAINS/WORKER_DOMAINS daqui.
       "CORE_DOMAINS=${local.domains}",
       "WORKER_DOMAINS=${local.domains}",
