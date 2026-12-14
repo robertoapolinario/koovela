@@ -138,7 +138,28 @@ module "hml_host" {
     secrets_ocids = join("\n", [
       for k, id in module.vault.secret_ids : "${k == "tunnel_token_app" ? "tunnel_token" : k} ${id}" if k != "tunnel_token_ws"
     ])
+    # Configuração não secreta do host (data.env): o PRIVATE_IP é acrescentado no boot pelos metadados.
+    data_env = join("\n", [
+      "KOOVELA_ENV=${local.env}",
+      "OCI_S3_ENDPOINT=https://${module.object_storage.namespace}.compat.objectstorage.${var.region}.oraclecloud.com",
+      "OCI_BUCKET=${module.object_storage.backup_bucket}",
+      "R2_ENDPOINT=https://${var.cloudflare_account_id}.r2.cloudflarestorage.com",
+      "R2_BUCKET=${cloudflare_r2_bucket.backup.name}",
+      "GRAFANA_CLOUD_OTLP_ENDPOINT=${var.grafana_cloud_otlp_endpoint}",
+    ])
   })
+}
+
+# Cópia externa e obrigatória dos backups do dev (restic no R2, REQ-FND-050/051).
+resource "cloudflare_r2_bucket" "backup" {
+  account_id = var.cloudflare_account_id
+  name       = "koovela-${local.env}-backup"
+}
+
+# Endpoint OTLP do Grafana Cloud (a credencial fica no segredo grafana_cloud_otlp_auth do Vault).
+variable "grafana_cloud_otlp_endpoint" {
+  type    = string
+  default = "https://otlp-gateway-prod-sa-east-1.grafana.net/otlp"
 }
 
 # Os hosts leem os segredos do Vault por instance principal (koovela-sync-secrets): só leitura dos
