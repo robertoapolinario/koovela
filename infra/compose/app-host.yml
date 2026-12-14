@@ -47,7 +47,8 @@ services:
     image: ${IMAGE_GATEWAY:?}
     environment: { KOOVELA_PROCESS: gateway, KOOVELA_DOMAINS: '', KOOVELA_VERSION: '${KOOVELA_VERSION:-}' }
     # tenancy_service_token: o gateway repassa /v1/admin/tenancy ao core depois do Cloudflare Access (spec 002)
-    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_gateway, tenancy_service_token]
+    # gateway_service_token: o gateway se identifica ao core nas chamadas internas (identity, backoffice)
+    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_gateway, tenancy_service_token, gateway_service_token]
     deploy: { resources: { limits: { memory: 512m, cpus: '0.5' } } }
 
   core:
@@ -56,7 +57,17 @@ services:
     environment: { KOOVELA_PROCESS: core, KOOVELA_DOMAINS: '${CORE_DOMAINS:-platform}', KOOVELA_VERSION: '${KOOVELA_VERSION:-}' }
     ports: ['${PRIVATE_IP:?}:8081:8080'] # só VCN: webhook do Alertmanager (incidentes, T130)
     # tenancy (spec 002): credencial do domínio e token da API interna /v1/internal/tenancy
-    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_platform, alertmanager_webhook_token, mysql_password_tenancy, tenancy_service_token]
+    # Demais domínios (identity, backoffice, catálogo, equipe, agenda, notificação): credenciais, tokens
+    # internos, chaves de cifra e de JWT e provedores. O processo só lê as chaves dos domínios que carrega.
+    secrets: [
+      rabbitmq_url, redis_url, sentry_dsn, mysql_password_platform, alertmanager_webhook_token,
+      mysql_password_tenancy, tenancy_service_token, mysql_password_identity, mysql_password_backoffice,
+      mysql_password_catalog, mysql_password_workforce, mysql_password_scheduling,
+      mysql_password_notification, gateway_service_token, identity_service_token, catalog_service_token,
+      workforce_service_token, scheduling_service_token, crypto_kek_ref, hmac_key_phone, hmac_key_email,
+      hmac_key_cpf, hmac_key_otp, jwt_signing_key_ref, turnstile_secret, sms_webhook_secret, resend_api_key,
+      audit_seal_key_id, audit_seal_secret
+    ]
     deploy: { resources: { limits: { memory: 1536m, cpus: '1.0' } } }
 
   workers:
@@ -64,7 +75,15 @@ services:
     image: ${IMAGE_WORKERS:?}
     environment: { KOOVELA_PROCESS: workers, KOOVELA_DOMAINS: '${WORKER_DOMAINS:-platform}', MYSQL_MIGRATOR_USER: '${MYSQL_MIGRATOR_USER:-koovela_migrator}', KOOVELA_VERSION: '${KOOVELA_VERSION:-}' }
     # tenancy (spec 002): o job de provisionamento usa a credencial do executor (koovela_migrator)
-    secrets: [rabbitmq_url, redis_url, sentry_dsn, mysql_password_platform, mysql_password_tenancy, mysql_migrator_password]
+    secrets: [
+      rabbitmq_url, redis_url, sentry_dsn, mysql_password_platform, mysql_password_tenancy,
+      mysql_migrator_password, tenancy_service_token, mysql_password_identity, mysql_password_backoffice,
+      mysql_password_catalog, mysql_password_workforce, mysql_password_scheduling,
+      mysql_password_notification, gateway_service_token, identity_service_token, catalog_service_token,
+      workforce_service_token, scheduling_service_token, crypto_kek_ref, hmac_key_phone, hmac_key_email,
+      hmac_key_cpf, hmac_key_otp, jwt_signing_key_ref, turnstile_secret, sms_webhook_secret, resend_api_key,
+      audit_seal_key_id, audit_seal_secret
+    ]
     deploy: { resources: { limits: { memory: 1024m, cpus: '0.5' } } }
 
   # Executor de migrações (spec 002, T049): tarefa pontual do koovela-deploy, antes da troca de
@@ -75,7 +94,12 @@ services:
     profiles: [tasks]
     restart: 'no'
     environment: { KOOVELA_PROCESS: migrate, KOOVELA_DOMAINS: '', MYSQL_MIGRATOR_USER: '${MYSQL_MIGRATOR_USER:-koovela_migrator}' }
-    secrets: [sentry_dsn, mysql_migrator_password, mysql_password_tenancy, mysql_password_gateway, mysql_password_platform, tenancy_service_token]
+    # As senhas de cada domínio: o executor cria ou atualiza o usuário svc_<domínio> de cada um.
+    secrets: [
+      sentry_dsn, mysql_migrator_password, mysql_password_tenancy, mysql_password_gateway,
+      mysql_password_platform, tenancy_service_token, mysql_password_identity, mysql_password_backoffice,
+      mysql_password_catalog, mysql_password_workforce, mysql_password_scheduling, mysql_password_notification
+    ]
     deploy: { resources: { limits: { memory: 768m, cpus: '1.0' } } }
 
   consumer-web:
@@ -118,6 +142,28 @@ secrets:
   mysql_password_tenancy: { file: /etc/koovela/secrets/mysql_password_tenancy }
   tenancy_service_token: { file: /etc/koovela/secrets/tenancy_service_token }
   alertmanager_webhook_token: { file: /etc/koovela/secrets/alertmanager_webhook_token }
+  mysql_password_identity: { file: /etc/koovela/secrets/mysql_password_identity }
+  mysql_password_backoffice: { file: /etc/koovela/secrets/mysql_password_backoffice }
+  mysql_password_catalog: { file: /etc/koovela/secrets/mysql_password_catalog }
+  mysql_password_workforce: { file: /etc/koovela/secrets/mysql_password_workforce }
+  mysql_password_scheduling: { file: /etc/koovela/secrets/mysql_password_scheduling }
+  mysql_password_notification: { file: /etc/koovela/secrets/mysql_password_notification }
+  gateway_service_token: { file: /etc/koovela/secrets/gateway_service_token }
+  identity_service_token: { file: /etc/koovela/secrets/identity_service_token }
+  catalog_service_token: { file: /etc/koovela/secrets/catalog_service_token }
+  workforce_service_token: { file: /etc/koovela/secrets/workforce_service_token }
+  scheduling_service_token: { file: /etc/koovela/secrets/scheduling_service_token }
+  crypto_kek_ref: { file: /etc/koovela/secrets/crypto_kek_ref }
+  hmac_key_phone: { file: /etc/koovela/secrets/hmac_key_phone }
+  hmac_key_email: { file: /etc/koovela/secrets/hmac_key_email }
+  hmac_key_cpf: { file: /etc/koovela/secrets/hmac_key_cpf }
+  hmac_key_otp: { file: /etc/koovela/secrets/hmac_key_otp }
+  jwt_signing_key_ref: { file: /etc/koovela/secrets/jwt_signing_key_ref }
+  turnstile_secret: { file: /etc/koovela/secrets/turnstile_secret }
+  sms_webhook_secret: { file: /etc/koovela/secrets/sms_webhook_secret }
+  resend_api_key: { file: /etc/koovela/secrets/resend_api_key }
+  audit_seal_key_id: { file: /etc/koovela/secrets/audit_seal_key_id }
+  audit_seal_secret: { file: /etc/koovela/secrets/audit_seal_secret }
 
 networks:
   app:
