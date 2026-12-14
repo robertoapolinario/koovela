@@ -16,6 +16,7 @@ import { cookiesCsrfPlugin } from './plugins/cookies-csrf.ts';
 import { tenantResolutionPlugin, type TenantResolutionOptions } from './plugins/tenant-resolution.ts';
 import { coreProxy, type CoreProxyOptions } from './plugins/core-proxy.ts';
 import { assertCorsOrigins, securityPlugin, type KoovelaEnv } from './plugins/security.ts';
+import { manageLinkRatePlugin } from './plugins/manage-link-rate.ts';
 import type { ServerFlags } from '@koovela/platform-flags';
 import { flagsRoute } from './plugins/flags.ts';
 
@@ -76,6 +77,7 @@ export async function buildGateway(opts: GatewayOptions): Promise<FastifyInstanc
   if (env !== 'test') assertCorsOrigins(env, opts.corsAllowedOrigins);
   const allowed = new Set(opts.corsAllowedOrigins);
   securityPlugin(app, env);
+  manageLinkRatePlugin(app);
   fastifyMetrics(app);
 
   app.addHook('onRequest', (req, reply, done) => {
