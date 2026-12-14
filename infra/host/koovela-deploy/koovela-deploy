@@ -131,7 +131,9 @@ record started
 
 # 1. Assinatura: só imagem do pipeline da main (REQ-FND-021).
 IMAGES_ENV="$STATE_DIR/images.$VERSION.env"
-: > "$IMAGES_ENV"
+# A versão vai junto com as imagens: o /v1/health, a telemetria e o Sentry mostram o release no ar,
+# inclusive depois de um --rollback (que reusa o images.<versão>.env anterior).
+echo "KOOVELA_VERSION=$VERSION" > "$IMAGES_ENV"
 for row in $($JQ -r '.images[] | "\(.service)=\(.image)@\(.digest)"' "$MANIFEST"); do
   svc=${row%%=*}; ref=${row#*=}
   if ! $COSIGN verify --certificate-oidc-issuer "$ISSUER" --certificate-identity "$IDENTITY" "$ref" >/dev/null 2>&1; then
