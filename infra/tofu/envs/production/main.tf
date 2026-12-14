@@ -69,7 +69,7 @@ module "vault" {
     "redis_password", "rabbitmq_password", "rabbitmq_url", "redis_url", "sentry_dsn",
     "grafana_admin_password", "smtp_password", "ntfy_token",
     "tunnel_token_app", "tunnel_token_db", "restic_password", "r2_access_key_id", "r2_secret_access_key",
-    "oci_s3_access_key_id", "oci_s3_secret_access_key", "mysql_exporter_cnf", "alertmanager_webhook_token",
+    "oci_s3_access_key_id", "oci_s3_secret_access_key", "mysql_exporter_cnf", "alertmanager_webhook_token", "ntfy_url",
     # Domínios além do platform/gateway/tenancy (identity, backoffice, catálogo, equipe, agenda, notificação).
     "mysql_password_identity", "mysql_password_backoffice", "mysql_password_catalog",
     "mysql_password_workforce", "mysql_password_scheduling", "mysql_password_notification",

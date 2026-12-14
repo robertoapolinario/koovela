@@ -34,7 +34,12 @@ HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:8000/v1/health}
 HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-300}
 HEALTH_CMD=${HEALTH_CMD:-}
 PROCESSES=${PROCESSES:-"traefik gateway core workers consumer-web tenant-web admin-web bi-placeholder node-exporter"}
-NTFY_URL=${NTFY_URL:-}
+# Alerta de deploy (ntfy): endereço do tópico e token vêm dos segredos do Vault sincronizados no host
+# (ntfy_url, ntfy_token); o tópico fica fora do repositório. Sem endereço, o alerta só vai para o log.
+SECRETS_DIR=${SECRETS_DIR:-/etc/koovela/secrets}
+read_secret() { [ -r "$SECRETS_DIR/$1" ] && tr -d '\r\n' < "$SECRETS_DIR/$1" || true; }
+NTFY_URL=${NTFY_URL:-$(read_secret ntfy_url)}
+NTFY_TOKEN=${NTFY_TOKEN:-$(read_secret ntfy_token)}
 # Migrações antes da troca de versão (spec 002, T049): 0 desliga (só para o teste do próprio deploy).
 MIGRATE=${MIGRATE:-1}
 # O dev garante este mínimo de tenants sintéticos antes de migrar (REQ-TEN-039/060).
@@ -124,7 +129,13 @@ record() { # status
 }
 alert() {
   echo "ALERTA: $*" >&2
-  [ -n "$NTFY_URL" ] && curl -fsS -H "Priority: urgent" -H "Tags: rotating_light" -d "[$ENVIRONMENT] $*" "$NTFY_URL" >/dev/null 2>&1 || true
+  [ -n "$NTFY_URL" ] || return 0
+  if [ -n "$NTFY_TOKEN" ]; then
+    curl -fsS -m 10 -H "Authorization: Bearer $NTFY_TOKEN" -H "Priority: urgent" -H "Tags: rotating_light" \
+      -d "[$ENVIRONMENT] $*" "$NTFY_URL" >/dev/null 2>&1 || true
+  else
+    curl -fsS -m 10 -H "Priority: urgent" -H "Tags: rotating_light" -d "[$ENVIRONMENT] $*" "$NTFY_URL" >/dev/null 2>&1 || true
+  fi
 }
 
 record started
