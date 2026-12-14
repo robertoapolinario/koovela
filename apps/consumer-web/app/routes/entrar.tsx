@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { data, useNavigate, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { Button, Field, OtpField, Turnstile as TurnstileWidget } from '@koovela/ui-web';
@@ -40,6 +40,17 @@ export default function Entrar() {
   const [fieldError, setFieldError] = useState<{ name?: string; phone?: string }>({});
   const [needsTurnstile, setNeedsTurnstile] = useState(false);
   const [support, setSupport] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // O que a pessoa digitou antes da hidratação fica só no DOM: traz para o estado ao montar, senão o
+  // nome some no envio ("Informe seu nome") e o código nunca é pedido.
+  useEffect(() => {
+    const field = (n: string) => (formRef.current?.elements.namedItem(n) as HTMLInputElement | null)?.value ?? '';
+    const typedName = field('name');
+    const typedPhone = field('phone');
+    if (typedName) setName((cur) => cur || typedName);
+    if (typedPhone) setPhone((cur) => cur || maskPhone(typedPhone));
+  }, []);
 
   // Contagem a partir de um prazo absoluto (aba em segundo plano atrasa timers, não o relógio).
   useEffect(() => {
@@ -112,7 +123,7 @@ export default function Entrar() {
         </a>
       </header>
       <main id="conteudo" className="kv-auth-main">
-        <form className="kv-auth-card" onSubmit={verify} noValidate>
+        <form ref={formRef} className="kv-auth-card" onSubmit={verify} noValidate>
           {signup ? <p className="kv-auth-step">{t('auth.otp.step')}</p> : null}
           <h1>{t(signup ? 'auth.otp.title' : 'auth.otp.title_login')}</h1>
           <p className="kv-auth-sub">{t(signup ? 'auth.otp.subtitle' : 'auth.otp.subtitle_login')}</p>
