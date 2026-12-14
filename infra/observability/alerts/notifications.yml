@@ -1,0 +1,39 @@
+# Alertas de notificações multicanal (spec 011, T054; REQ-NOT-061/062/063).
+groups:
+  - name: notifications
+    rules:
+      - alert: NotificationProviderFailureRateHigh
+        expr: |
+          (
+            sum by (provider) (increase(notification_provider_failure_total[5m]))
+            / clamp_min(sum by (provider) (increase(notification_delivery_total[5m])), 1)
+          ) > 0.10
+          and sum by (provider) (increase(notification_delivery_total[5m])) >= 20
+        for: 5m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'taxa de falha do provedor de notificação acima de 10% em 5 min (REQ-NOT-061)'
+          runbook: docs/ops/runbooks/alertas/notifications.md
+      - alert: NotificationConfirmationLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(notification_confirmation_latency_ms_bucket[5m]))) > 60000
+        for: 10m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'latência p95 da confirmação de agendamento acima de 1 min (T018)'
+          runbook: docs/ops/runbooks/alertas/notifications.md
+      - alert: NotificationReminderLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(notification_reminder_latency_ms_bucket[5m]))) > 120000
+        for: 10m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'latência p95 do lembrete acima de 2 min (T018)'
+          runbook: docs/ops/runbooks/alertas/notifications.md
+      - alert: NotificationSmsDailyLimitReached
+        expr: |
+          sum(increase(notification_limit_reached_total{channel="sms"}[15m])) > 0
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'limite diário de SMS atingido por tenant (REQ-NOT-062)'
+          runbook: docs/ops/runbooks/alertas/notifications.md
