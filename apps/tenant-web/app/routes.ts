@@ -32,6 +32,8 @@ export default [
     route('settings/support-sessions', 'routes/support-sessions.tsx', { id: 'P26-support' }),
     // P26 › Trilha de auditoria do próprio tenant (spec 004, T049; sem frame no protótipo).
     route('settings/audit', 'routes/settings-audit.tsx', { id: 'P26-audit' }),
+    // T051 (spec 011): P26 — Consumo do mês por canal.
+    route('settings/notifications/usage', 'routes/settings-notifications-usage.tsx', { id: 'P26-usage' }),
   ]),
   // Entrada da equipe (spec 003, T056): fora do menu lateral.
   route('entrar', 'routes/entrar.tsx', { id: 'staff-login' }),
@@ -47,6 +49,8 @@ export default [
       route('commissions', 'routes/pro/commissions.tsx', { id: 'KD3' }),
       route('time-off', 'routes/pro/time-off.tsx', { id: 'KD4' }),
       route('profile', 'routes/pro/profile.tsx', { id: 'KD5' }),
+      // T045 (spec 011): KD5 — Preferências de avisos da equipe.
+      route('profile/notifications', 'routes/pro/profile/notifications.tsx', { id: 'KD5-notifications' }),
     ]),
   ]),
   ...prefix('onboarding', [

@@ -24,6 +24,9 @@ export default [
     route('contas', 'routes/contas.tsx', { id: 'G-contas' }),
     // Sugestões de catálogo por vertical (spec 006, T018).
     route('catalog-suggestions', 'routes/catalog-suggestions.tsx', { id: 'G-catalog-suggestions' }),
+    // T037 & T051 (spec 011): Modelos, política de canais, limites e custos.
+    route('notifications', 'routes/notifications/index.tsx', { id: 'G-notifications' }),
+    route('notifications/limits', 'routes/notifications/limits.tsx', { id: 'G-notifications-limits' }),
   ]),
   // Entrada e ativação da conta da Gestão (spec 003, T067): fora do menu.
   route('entrar', 'routes/entrar.tsx', { id: 'admin-login' }),
