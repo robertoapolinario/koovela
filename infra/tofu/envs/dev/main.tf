@@ -117,7 +117,9 @@ module "ws_host" {
   memory_gb           = var.ws_memory_gb
   boot_volume_gb      = var.ws_boot_volume_gb
   ssh_public_keys     = var.ssh_public_keys
-  user_data           = file("${path.module}/../../../host/cloud-init/workstation.yaml")
+  user_data = templatefile("${path.module}/../../../host/cloud-init/workstation.yaml", {
+    secrets_ocids = "tunnel_token ${module.vault.secret_ids["tunnel_token_ws"]}"
+  })
 }
 
 # dev-hml-01: homologação com os serviços do host de aplicação e do host de dados juntos (plan da 001,
@@ -132,7 +134,62 @@ module "hml_host" {
   memory_gb           = var.hml_memory_gb
   boot_volume_gb      = var.hml_boot_volume_gb
   ssh_public_keys     = var.ssh_public_keys
-  user_data           = file("${path.module}/../../../host/cloud-init/hml.yaml")
+  user_data = templatefile("${path.module}/../../../host/cloud-init/hml.yaml", {
+    secrets_ocids = join("\n", [
+      for k, id in module.vault.secret_ids : "${k == "tunnel_token_app" ? "tunnel_token" : k} ${id}" if k != "tunnel_token_ws"
+    ])
+    # Configuração não secreta do host (data.env): o PRIVATE_IP é acrescentado no boot pelos metadados.
+    data_env = join("\n", [
+      "KOOVELA_ENV=${local.env}",
+      "OCI_S3_ENDPOINT=https://${module.object_storage.namespace}.compat.objectstorage.${var.region}.oraclecloud.com",
+      "OCI_BUCKET=${module.object_storage.backup_bucket}",
+      "R2_ENDPOINT=https://${var.cloudflare_account_id}.r2.cloudflarestorage.com",
+      "R2_BUCKET=${cloudflare_r2_bucket.backup.name}",
+      "GRAFANA_CLOUD_OTLP_ENDPOINT=${var.grafana_cloud_otlp_endpoint}",
+    ])
+    # Configuração não secreta dos processos (app.env, esquema em packages/platform/config); os
+    # segredos chegam como Docker secrets. O PRIVATE_IP também é acrescentado no boot.
+    app_env = join("\n", concat([
+      "KOOVELA_ENV=${local.env}",
+      "MYSQL_HOST=mysql",
+      "OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318",
+      "AUDIT_SEAL_ENDPOINT=https://${var.cloudflare_account_id}.r2.cloudflarestorage.com",
+      "AUDIT_SEAL_BUCKET=koovela-audit-seals-${local.env}",
+      "AUDIT_EXPORT_BUCKET=koovela-audit-exports-${local.env}",
+      ], [
+      # Usuário de banco por domínio (REQ-FND-028); a senha vem do Docker secret mysql_password_<domínio>.
+      for d in ["platform", "gateway", "tenancy", "identity", "backoffice", "catalog", "workforce", "scheduling"] :
+      "MYSQL_USER_${upper(d)}=svc_${d}"
+    ]))
+  })
+}
+
+# Cópia externa e obrigatória dos backups do dev (restic no R2, REQ-FND-050/051).
+resource "cloudflare_r2_bucket" "backup" {
+  account_id = var.cloudflare_account_id
+  name       = "koovela-${local.env}-backup"
+}
+
+# Endpoint OTLP do Grafana Cloud (a credencial fica no segredo grafana_cloud_otlp_auth do Vault).
+variable "grafana_cloud_otlp_endpoint" {
+  type    = string
+  default = "https://otlp-gateway-prod-sa-east-1.grafana.net/otlp"
+}
+
+# Os hosts leem os segredos do Vault por instance principal (koovela-sync-secrets): só leitura dos
+# bundles, só neste compartimento e só para as instâncias dele (REQ-FND-081).
+resource "oci_identity_dynamic_group" "hosts" {
+  compartment_id = var.compartment_id
+  name           = "koovela-${local.env}-hosts"
+  description    = "Instâncias do ambiente ${local.env}"
+  matching_rule  = "ALL {instance.compartment.id = '${var.compartment_id}'}"
+}
+
+resource "oci_identity_policy" "hosts_secrets" {
+  compartment_id = var.compartment_id
+  name           = "koovela-${local.env}-hosts-secrets"
+  description    = "Leitura dos segredos do Vault pelas instâncias do ambiente ${local.env}"
+  statements     = ["Allow dynamic-group ${oci_identity_dynamic_group.hosts.name} to read secret-bundles in ${startswith(var.compartment_id, "ocid1.tenancy.") ? "tenancy" : "compartment id ${var.compartment_id}"}"]
 }
 
 output "ws_private_ip" { value = module.ws_host.private_ip }
