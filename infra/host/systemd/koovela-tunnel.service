@@ -8,8 +8,8 @@ Wants=network-online.target
 Restart=always
 RestartSec=5
 ExecStartPre=-/usr/bin/docker rm -f koovela-cloudflared
-# O cloudflared roda como 65532 (sem privilégio) e o token é 0640 root:docker no tmpfs de segredos:
-# o grupo docker do host entra como grupo suplementar para ler só esse arquivo. O token precisa existir
+# O cloudflared roda como 65532 (sem privilégio); o grupo docker do host entra como grupo suplementar
+# (defesa extra, além do 0644 do koovela-sync-secrets dentro da pasta 0750). O token precisa existir
 # antes do contêiner subir, senão o Docker cria um diretório no lugar do arquivo.
 ExecStartPre=/bin/sh -c 'mountpoint -q /etc/koovela/secrets && test -f /etc/koovela/secrets/tunnel_token || /usr/local/bin/koovela-sync-secrets'
 ExecStart=/bin/sh -c 'exec /usr/bin/docker run --rm --name koovela-cloudflared --network host --read-only \
