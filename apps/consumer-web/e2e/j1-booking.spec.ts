@@ -194,6 +194,7 @@ test('W10 sem sessão redireciona ao W05 (/entrar) e retoma o horário escolhido
 
   await expect(page).toHaveURL(/^http:\/\/app\.koovela\.localhost:4170\/entrar\?volta=.*slot%3D/);
   await page.getByLabel('Nome').fill('Roberto');
+  await expect(page.getByLabel('Nome')).toHaveValue('Roberto');
   await page.getByLabel('Celular').fill('11999990001');
   await expect(page.getByLabel('Celular')).toHaveValue('(11) 99999-0001');
   await page.getByRole('button', { name: 'Receber código por SMS' }).click();
