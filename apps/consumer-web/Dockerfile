@@ -3,6 +3,8 @@ FROM node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b3453
 WORKDIR /src
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
+# Chave pública do Turnstile (variável TURNSTILE_SITE_KEY do repositório); vazia, fica a de teste.
+ARG VITE_TURNSTILE_SITE_KEY=
 COPY . .
 RUN pnpm install --frozen-lockfile \
  && pnpm --filter @koovela/consumer-web build \

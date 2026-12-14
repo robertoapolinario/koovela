@@ -12,7 +12,7 @@ import logo from '../assets/logo.png';
  */
 export const meta = () => [{ title: `${t('staff.signup.title')} · Koovela` }];
 
-const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '1x00000000000000000000AA';
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
 type Problem = { code?: string; detail?: string };
 
 export default function CriarConta() {
