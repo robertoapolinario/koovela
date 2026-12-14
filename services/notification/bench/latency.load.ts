@@ -8,8 +8,9 @@
  *   BASE_URL=https://api-dev.koovela.com node --experimental-strip-types services/notification/bench/latency.load.ts
  */
 
-const BASE_URL = process.env.BASE_URL ?? 'https://api-dev.koovela.com';
-const ITERATIONS = Number(process.env.ITERATIONS ?? 20);
+const env = process.env;
+const BASE_URL = env['BASE_URL'] ?? 'https://api-dev.koovela.com';
+const ITERATIONS = Number(env['ITERATIONS'] ?? 20);
 const CONFIRM_TARGET_MS = 60_000;
 const REMINDER_TARGET_MS = 120_000;
 
