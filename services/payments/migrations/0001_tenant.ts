@@ -1,5 +1,8 @@
 import { sql, type Kysely } from 'kysely';
 
+export const phase = 'expand';
+export const space = 'tenant';
+
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
     CREATE TABLE payments_payee (

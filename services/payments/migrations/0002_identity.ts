@@ -1,5 +1,8 @@
 import { sql, type Kysely } from 'kysely';
 
+export const phase = 'expand';
+export const space = 'koovela_identity';
+
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
     CREATE TABLE IF NOT EXISTS payments_saved_card (
