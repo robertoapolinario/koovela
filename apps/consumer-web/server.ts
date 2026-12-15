@@ -1,6 +1,7 @@
 import { createRequestHandler } from '@react-router/express';
 import express from 'express';
 import type { ServerBuild } from 'react-router';
+import { isDevHostname, robotsTxtFor } from './app/host.ts';
 
 /**
  * Servidor da web do consumidor: app.koovela.com (shell) e koovela.com (institucional, /{slug}, /.well-known).
@@ -13,6 +14,21 @@ app.disable('x-powered-by');
 
 app.get('/healthz', (_req, res) => {
   res.json({ status: 'ok' });
+});
+
+// Dev nunca indexado (REQ-FND-035): o X-Robots-Tag vem daqui também, sem depender da regra de borda.
+app.use((req, res, next) => {
+  if (isDevHostname(req.hostname)) res.setHeader('x-robots-tag', 'noindex, nofollow');
+  next();
+});
+
+app.get('/robots.txt', (req, res) => {
+  const body = robotsTxtFor(req.hostname);
+  if (body === null) {
+    res.status(404).type('text/plain').send('');
+    return;
+  }
+  res.type('text/plain').send(body);
 });
 
 // Links universais (REQ-FND-090): AASA sem extensão e com Content-Type application/json.

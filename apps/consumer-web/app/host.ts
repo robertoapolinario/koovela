@@ -39,3 +39,13 @@ export function safeBackTarget(back: string | null, loc: HostLocation): { readon
   }
   return null;
 }
+
+/** Hosts do dev (`dev.koovela.com` e `*-dev.koovela.com`): nunca indexados (REQ-FND-035, CONST 3). */
+export const isDevHostname = (hostname: string): boolean => /^([a-z0-9]+-)?dev\.koovela\.com$/.test(hostname);
+
+/**
+ * robots.txt servido pela aplicação: no dev, bloqueia tudo (REQ-FND-035); fora do dev, nenhum arquivo
+ * (404), como antes. Sem isso, `/robots.txt` caía na rota `/{slug}` e virava 301 para `/robots-txt`.
+ */
+export const robotsTxtFor = (hostname: string): string | null =>
+  isDevHostname(hostname) ? 'User-agent: *\nDisallow: /\n' : null;
