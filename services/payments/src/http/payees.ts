@@ -47,7 +47,7 @@ export function registerPayeeRoutes(
 ): void {
   app.post('/v1/tenant/payees', async (req, reply) => {
     const actor = requirePayeeActor(req, opts.gatewayToken(), ['owner', 'professional']);
-    const body = z
+    const parsed = z
       .object({
         level: z.enum(['business', 'branch', 'professional']).default('business'),
         owner_ref: z.string().min(1),
@@ -56,7 +56,9 @@ export function registerPayeeRoutes(
         holder_document: z.string().min(11).max(18),
         bank_account: bankAccountSchema,
       })
-      .parse(req.body);
+      .safeParse(req.body);
+    if (!parsed.success) throw new AppError('platform.validation', 422);
+    const body = parsed.data;
 
     const res = await registerPayee(opts.tenantDb(actor.tenantId), opts.provider, {
       tenantId: actor.tenantId,
@@ -79,8 +81,12 @@ export function registerPayeeRoutes(
 
   app.put('/v1/tenant/payees/:payee_id/bank-account', async (req) => {
     const actor = requirePayeeActor(req, opts.gatewayToken(), ['owner', 'professional']);
-    const p = z.object({ payee_id: z.string().min(1) }).parse(req.params);
-    const body = z.object({ bank_account: bankAccountSchema }).parse(req.body);
+    const pParsed = z.object({ payee_id: z.string().min(1) }).safeParse(req.params);
+    if (!pParsed.success) throw new AppError('platform.validation', 422);
+    const p = pParsed.data;
+    const bParsed = z.object({ bank_account: bankAccountSchema }).safeParse(req.body);
+    if (!bParsed.success) throw new AppError('platform.validation', 422);
+    const body = bParsed.data;
     const reauth = req.headers['x-reauthenticated'] === 'true';
 
     return changeBankAccount(opts.tenantDb(actor.tenantId), {
@@ -103,7 +109,7 @@ export function registerPayeeRoutes(
     const rows = await opts
       .tenantDb(actor.tenantId)
       .selectFrom('payments_payee')
-      .select(['id', 'level', 'owner_ref', 'holder_kind', 'psp_recipient_ref', 'state', 'reject_reason', 'verified_at'])
+      .select(['id', 'level', 'owner_ref', 'psp_recipient_ref', 'state', 'reject_reason', 'verified_at'])
       .execute();
     return { items: rows };
   });
