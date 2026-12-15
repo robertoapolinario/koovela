@@ -51,11 +51,16 @@ export default [
       route('profile', 'routes/pro/profile.tsx', { id: 'KD5' }),
       // T045 (spec 011): KD5 — Preferências de avisos da equipe.
       route('profile/notifications', 'routes/pro/profile/notifications.tsx', { id: 'KD5-notifications' }),
+      // T019 (spec 012): Recebedor do colaborador.
+      route('profile/payee', 'routes/pro/profile-payee.tsx', { id: 'KD5-payee' }),
     ]),
   ]),
   ...prefix('onboarding', [
     // O01–O05 (spec 005, T028): um fluxo só, passo pela URL.
-    layout('routes/onboarding-layout.tsx', [route(':step', 'routes/onboarding.tsx', { id: 'onboarding' })]),
+    layout('routes/onboarding-layout.tsx', [
+      route(':step', 'routes/onboarding.tsx', { id: 'onboarding' }),
+      route('payee', 'routes/onboarding-payee.tsx', { id: 'O05-payee' }),
+    ]),
   ]),
   route('*', 'routes/not-found.tsx'),
 ] satisfies RouteConfig;

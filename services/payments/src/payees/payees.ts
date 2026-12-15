@@ -68,8 +68,8 @@ export async function registerPayee(
       .insertInto('payments_payee')
       .values({
         id: payeeId,
+        level: input.level,
         owner_ref: input.ownerRef,
-        holder_kind: input.holderKind,
         holder_document: encDoc,
         bank_account: encBank,
         psp_recipient_ref: pspRes.pspRecipientRef,
