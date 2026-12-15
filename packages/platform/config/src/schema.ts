@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export type ConfigGroup = 'process' | 'database' | 'queue_cache' | 'observability' | 'edge';
+export type ConfigGroup = 'process' | 'database' | 'queue_cache' | 'observability' | 'edge' | 'payments';
 
 export interface KeySpec {
   readonly schema: z.ZodType;
