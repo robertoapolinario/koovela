@@ -458,6 +458,24 @@ export const keys = {
     description: 'Origens canônicas aceitas pelo CORS do gateway, separadas por vírgula',
     example: 'http://koovela.localhost,http://app.koovela.localhost,http://painel.koovela.localhost,http://admin.koovela.localhost',
   },
+  PSP_PROVIDER: {
+    schema: z.enum(['fake', 'sandbox']).default('fake'),
+    group: 'payments',
+    description: 'Adaptador do PSP (fake para testes/dev sem conta comercial; sandbox após escolha do PSP)',
+    example: 'fake',
+  },
+  PSP_API_KEY: {
+    schema: z.string().min(1).optional(),
+    group: 'payments',
+    description: 'Chave de API do PSP (obrigatória fora de fake)',
+    secret: true,
+  },
+  PSP_WEBHOOK_SECRET: {
+    schema: z.string().min(1).optional(),
+    group: 'payments',
+    description: 'Segredo de assinatura de webhooks do PSP',
+    secret: true,
+  },
 } as const satisfies Record<string, KeySpec>;
 
 export type KeyName = keyof typeof keys;

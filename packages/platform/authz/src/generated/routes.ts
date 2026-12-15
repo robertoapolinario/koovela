@@ -947,6 +947,96 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "public.notification.provider_webhook"
   },
   {
+    "method": "POST",
+    "path": "/v1/consumer/appointments/{appointment_id}/payments",
+    "action": "consumer.payment.create"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/cards",
+    "action": "consumer.card.list"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/consumer/cards/{card_id}",
+    "action": "consumer.card.remove"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/balances",
+    "action": "consumer.balance.list"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/payment-requests/{request_id}",
+    "action": "consumer.payment_request.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/payees",
+    "action": "payments.payee.register"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/payees/{payee_id}/bank-account",
+    "action": "payments.payee.change_bank_account"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/{appointment_id}/on-site-payments",
+    "action": "payments.on_site.record"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/payments/{payment_id}/void",
+    "action": "payments.on_site.void"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/payments/{payment_id}/refunds",
+    "action": "payments.refund.manual"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/payment-requests",
+    "action": "payments.payment_request.create"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/finance/summary",
+    "action": "payments.finance.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/payments/balances/{account_id}/{op}",
+    "action": "internal.payments.balance.write"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/payments/metrics",
+    "action": "internal.payments.metrics.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/payments/reconciliation/issues",
+    "action": "payments.reconciliation.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/payments/reconciliation/issues/{issue_id}/close",
+    "action": "payments.reconciliation.close"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/payments/fee-config",
+    "action": "payments.fee_config.update"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/webhooks/psp/{provider}",
+    "action": "public.payments.psp_webhook"
+  },
+  {
     "method": "GET",
     "path": "/v1/tenant/policy",
     "action": "policy.read"

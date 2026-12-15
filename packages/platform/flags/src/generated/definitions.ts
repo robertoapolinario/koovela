@@ -1,7 +1,7 @@
 // Gerado por `pnpm flags:generate` de packages/contracts/flags/flags.yaml. Não edite.
 import type { FlagDefinition } from '../types.ts';
 
-export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","notification.enabled","notification.whatsapp","payments.checkout_kill","platform.example_banner","scheduling.appointments","scheduling.engine","scheduling.policy","tenancy.business_onboarding","workforce.enabled"] as const;
+export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","notification.enabled","notification.whatsapp","payments.checkout_kill","payments.enabled","platform.example_banner","scheduling.appointments","scheduling.engine","scheduling.policy","tenancy.business_onboarding","workforce.enabled"] as const;
 export type FlagKey = (typeof FLAG_KEYS)[number];
 export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
   "catalog.enabled": {
@@ -46,6 +46,15 @@ export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
     "owner": "sre",
     "type": "kill_switch",
     "safe_value": true,
+    "spec": "012"
+  },
+  "payments.enabled": {
+    "client": true,
+    "description": "Pagamentos e split (spec 012); desligada até a liberação gradual",
+    "owner": "sre",
+    "type": "release",
+    "safe_value": false,
+    "remove_by": "2027-12-31",
     "spec": "012"
   },
   "platform.example_banner": {
