@@ -1,0 +1,110 @@
+import type { PaymentProvider } from '@koovela/platform-payments';
+import { AppError } from '@koovela/platform-errors';
+import { trustedActor, trustedRoles, trustedTenant } from '@koovela/platform-tenancy';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Kysely } from 'kysely';
+import { z } from 'zod';
+import { changeBankAccount, registerPayee } from '../payees/payees.ts';
+
+const bankAccountSchema = z.object({
+  bank_code: z.string().min(3).max(8),
+  branch: z.string().min(1).max(10),
+  account: z.string().min(1).max(20),
+  account_digit: z.string().max(4).optional(),
+  type: z.enum(['checking', 'savings']),
+});
+
+function requirePayeeActor(req: FastifyRequest, gatewayToken: string | undefined, allowedRoles: readonly string[]) {
+  const actor = trustedActor(req.headers, gatewayToken);
+  const tenantId = trustedTenant(req.headers, gatewayToken);
+  if (!actor || !tenantId || !actor.tenant_id || actor.tenant_id !== tenantId) {
+    throw new AppError('platform.unauthorized', 401);
+  }
+  const roles = trustedRoles(req.headers, gatewayToken);
+  if (!roles.some((r) => allowedRoles.includes(r))) {
+    throw new AppError('platform.forbidden', 403);
+  }
+  const reqId = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'] : req.id;
+  const corrId = typeof req.headers['x-correlation-id'] === 'string' ? req.headers['x-correlation-id'] : reqId;
+  return {
+    tenantId,
+    actorId: actor.subject_id,
+    profile: (roles.includes('owner') ? 'owner' : 'professional') as 'owner' | 'professional',
+    ip: req.ip,
+    requestId: reqId,
+    correlationId: corrId,
+  };
+}
+
+export function registerPayeeRoutes(
+  app: FastifyInstance,
+  opts: {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    readonly tenantDb: (tenantId: string) => Kysely<any>;
+    readonly provider: PaymentProvider;
+    readonly gatewayToken: () => string | undefined;
+  },
+): void {
+  app.post('/v1/tenant/payees', async (req, reply) => {
+    const actor = requirePayeeActor(req, opts.gatewayToken(), ['owner', 'professional']);
+    const body = z
+      .object({
+        level: z.enum(['business', 'branch', 'professional']).default('business'),
+        owner_ref: z.string().min(1),
+        holder_kind: z.enum(['pf', 'pj']),
+        holder_name: z.string().min(2),
+        holder_document: z.string().min(11).max(18),
+        bank_account: bankAccountSchema,
+      })
+      .parse(req.body);
+
+    const res = await registerPayee(opts.tenantDb(actor.tenantId), opts.provider, {
+      tenantId: actor.tenantId,
+      level: body.level,
+      ownerRef: body.owner_ref,
+      holderKind: body.holder_kind,
+      holderName: body.holder_name,
+      holderDocument: body.holder_document,
+      bankAccount: body.bank_account,
+      actor: {
+        id: actor.actorId,
+        profile: actor.profile,
+        ip: actor.ip,
+        requestId: actor.requestId,
+        correlationId: actor.correlationId,
+      },
+    });
+    return reply.status(201).send(res);
+  });
+
+  app.put('/v1/tenant/payees/:payee_id/bank-account', async (req) => {
+    const actor = requirePayeeActor(req, opts.gatewayToken(), ['owner', 'professional']);
+    const p = z.object({ payee_id: z.string().min(1) }).parse(req.params);
+    const body = z.object({ bank_account: bankAccountSchema }).parse(req.body);
+    const reauth = req.headers['x-reauthenticated'] === 'true';
+
+    return changeBankAccount(opts.tenantDb(actor.tenantId), {
+      tenantId: actor.tenantId,
+      payeeId: p.payee_id,
+      bankAccount: body.bank_account,
+      reauthenticated: reauth,
+      actor: {
+        id: actor.actorId,
+        profile: actor.profile,
+        ip: actor.ip,
+        requestId: actor.requestId,
+        correlationId: actor.correlationId,
+      },
+    });
+  });
+
+  app.get('/v1/tenant/payees', async (req) => {
+    const actor = requirePayeeActor(req, opts.gatewayToken(), ['owner', 'manager', 'finance_ops', 'professional']);
+    const rows = await opts
+      .tenantDb(actor.tenantId)
+      .selectFrom('payments_payee')
+      .select(['id', 'level', 'owner_ref', 'holder_kind', 'psp_recipient_ref', 'state', 'reject_reason', 'verified_at'])
+      .execute();
+    return { items: rows };
+  });
+}
