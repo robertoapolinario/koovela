@@ -1,9 +1,9 @@
 /* eslint-disable i18next/no-literal-string */
 import { useState } from 'react';
-import { Card, PageShell, PrimaryButton, SectionTitle } from '@koovela/ui-web';
+import { Button, Field } from '@koovela/ui-web';
 
 /**
- * Cadastro de recebedor do colaborador (Spec 012 US1 T019; tela nova sem código no Figma).
+ * Cadastro de recebedor do colaborador (Spec 012 US1 T019).
  */
 export function meta() {
   return [{ title: 'Recebedor do colaborador · Koovela' }];
@@ -17,32 +17,19 @@ export default function ProProfilePayeePage() {
   const [saved, setSaved] = useState(false);
 
   return (
-    <PageShell title="Dados bancários do colaborador">
-      <Card>
-        <SectionTitle>Recebedor para comissão via split</SectionTitle>
-        <div style={{ display: 'grid', gap: 12, maxWidth: 480 }}>
-          <label>
-            CPF ou CNPJ
-            <input value={holderDocument} onChange={(e) => setHolderDocument(e.target.value)} />
-          </label>
-          <label>
-            Banco (código)
-            <input value={bankCode} onChange={(e) => setBankCode(e.target.value)} />
-          </label>
-          <label>
-            Agência
-            <input value={branch} onChange={(e) => setBranch(e.target.value)} />
-          </label>
-          <label>
-            Conta
-            <input value={account} onChange={(e) => setAccount(e.target.value)} />
-          </label>
-        </div>
-        <div style={{ marginTop: 16 }}>
-          <PrimaryButton onClick={() => setSaved(true)}>Salvar recebedor</PrimaryButton>
-          {saved ? <p role="status">Recebedor enviado para verificação.</p> : null}
-        </div>
-      </Card>
-    </PageShell>
+    <main style={{ padding: 24, maxWidth: 480 }}>
+      <h1>Dados bancários do colaborador</h1>
+      <h2>Recebedor para comissão via split</h2>
+      <div style={{ display: 'grid', gap: 12 }}>
+        <Field label="CPF ou CNPJ" value={holderDocument} onChange={(e) => setHolderDocument(e.target.value)} />
+        <Field label="Banco (código)" value={bankCode} onChange={(e) => setBankCode(e.target.value)} />
+        <Field label="Agência" value={branch} onChange={(e) => setBranch(e.target.value)} />
+        <Field label="Conta" value={account} onChange={(e) => setAccount(e.target.value)} />
+      </div>
+      <div style={{ marginTop: 16 }}>
+        <Button onClick={() => setSaved(true)}>Salvar recebedor</Button>
+        {saved ? <p role="status">Recebedor enviado para verificação.</p> : null}
+      </div>
+    </main>
   );
 }
