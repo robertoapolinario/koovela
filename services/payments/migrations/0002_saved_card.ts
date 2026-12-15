@@ -1,7 +1,7 @@
 import { sql, type Kysely } from 'kysely';
 
 export const phase = 'expand';
-export const space = 'koovela_identity';
+export const space = 'koovela_platform';
 
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`

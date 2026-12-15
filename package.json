@@ -60,7 +60,8 @@
   },
   "pnpm": {
     "overrides": {
-      "cross-spawn": "7.1.2"
+      "cross-spawn": "7.1.2",
+      "unzipper": ">=0.12.5"
     },
     "onlyBuiltDependencies": [
       "@koovela/design-tokens",
