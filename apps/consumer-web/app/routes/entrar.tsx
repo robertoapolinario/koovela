@@ -21,7 +21,7 @@ export function loader({ request }: Route.LoaderArgs) {
 export const meta = () => [{ title: `${t('auth.otp.title_login')} · Koovela` }];
 
 type Problem = { code?: string; detail?: string };
-const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '1x00000000000000000000AA';
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
 const Turnstile = ({ onToken }: { readonly onToken: (token: string) => void }) => <TurnstileWidget siteKey={TURNSTILE_SITE_KEY} onToken={onToken} />;
 
 export default function Entrar() {
