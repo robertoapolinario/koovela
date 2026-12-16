@@ -591,10 +591,10 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   tabBtnActive: {
-    backgroundColor: c.brand.terracota.DEFAULT,
-    borderColor: c.brand.terracota.DEFAULT,
+    backgroundColor: c.surface.brand,
+    borderColor: c.border.brand,
   },
-  primaryBtn: { padding: 14, borderRadius: 8, backgroundColor: c.brand.terracota.DEFAULT, alignItems: 'center' },
+  primaryBtn: { padding: 14, borderRadius: 8, backgroundColor: c.surface.brand, alignItems: 'center' },
   primaryBtnText: { color: c.surface.card, fontWeight: '600' },
   secondaryBtn: {
     padding: 12,
@@ -612,7 +612,7 @@ const s = StyleSheet.create({
     gap: 4,
   },
   savedCardSelected: {
-    borderColor: c.brand.terracota.DEFAULT,
+    borderColor: c.border.brand,
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   switchLabel: { flex: 1, fontSize: 13, color: c.text.primary },
