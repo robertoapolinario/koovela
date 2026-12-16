@@ -100,4 +100,6 @@ export * from './http/webhooks.ts';
 export * from './on-site/on-site.ts';
 export * from './checkout/payment-request.ts';
 export * from './http/on-site.ts';
+export * from './fees/execute.ts';
+export * from './refunds/policy-refund.ts';
 export { spacesFrom, sharedSpaces, type PaymentsSpaces } from './tenant-db.ts';
