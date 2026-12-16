@@ -84,6 +84,6 @@ const s = StyleSheet.create({
   muted: { fontSize: 14, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 14, padding: 14, gap: 4 },
   chip: { borderWidth: 1, borderColor: c.border.default, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  chipActive: { backgroundColor: c.brand.terracota.DEFAULT },
+  chipActive: { backgroundColor: c.surface.brand },
   chipText: { fontSize: 14, fontWeight: '600', color: c.text.primary },
 });

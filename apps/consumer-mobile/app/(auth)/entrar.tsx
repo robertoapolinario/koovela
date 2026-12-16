@@ -181,7 +181,7 @@ export default function Entrar() {
 
 const caption = { fontSize: 12, fontWeight: '500' as const, lineHeight: 17, letterSpacing: 0.2 };
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: c.brand.creme['50'] },
+  page: { flex: 1, backgroundColor: c.surface.page },
   content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 20 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, alignItems: 'center', justifyContent: 'center' },
@@ -192,7 +192,7 @@ const s = StyleSheet.create({
   barOn: { backgroundColor: c.surface.brand },
   title: { fontSize: 32, fontWeight: '700', lineHeight: 37, letterSpacing: -1, color: c.text.primary },
   subtitle: { fontSize: 15, lineHeight: 22, color: c.text.secondary },
-  card: { backgroundColor: c.surface.card, borderRadius: 20, padding: 16, gap: 12, shadowColor: c.neutral['900'], shadowOpacity: 0.07, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  card: { backgroundColor: c.surface.card, borderRadius: 20, padding: 16, gap: 12, shadowColor: c.text.primary, shadowOpacity: 0.07, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   small: { fontSize: 13, lineHeight: 19, color: c.text.secondary },
   row: { flexDirection: 'row', alignItems: 'center' },
   error: { fontSize: 13, color: c.feedback.error.DEFAULT },

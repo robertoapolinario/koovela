@@ -42,9 +42,9 @@ const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.nav },
   art: { alignItems: 'center', marginTop: 43 },
   content: { flex: 1, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24, gap: 14 },
-  title: { fontSize: 32, fontWeight: '700', lineHeight: 37, letterSpacing: -1, color: c.brand.creme.DEFAULT },
-  subtitle: { fontSize: 15, lineHeight: 22, color: c.brand.oliveira['100'] },
+  title: { fontSize: 32, fontWeight: '700', lineHeight: 37, letterSpacing: -1, color: c.text['on-brand'] },
+  subtitle: { fontSize: 15, lineHeight: 22, color: c.text['on-dark-muted'] },
   flex: { flex: 1 },
   secondary: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
-  secondaryText: { fontSize: 15, fontWeight: '600', color: c.brand.creme.DEFAULT },
+  secondaryText: { fontSize: 15, fontWeight: '600', color: c.text['on-brand'] },
 });
