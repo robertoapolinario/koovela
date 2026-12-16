@@ -20,9 +20,18 @@ if [ -L "$ROOT/specs" ]; then
   SPECS_ROOT="$(dirname "$(readlink "$ROOT/specs")")"
   SPECS_MOUNT=(-v "$SPECS_ROOT":"$SPECS_ROOT")
 fi
+# Em worktree, o .git comum fica fora do worktree: monta-o no mesmo caminho absoluto, senão o git de dentro
+# do contêiner (commitlint dos hooks, turbo --filter) responde "not a git repository".
+GIT_MOUNT=()
+COMMON="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+case "$COMMON" in
+  "" | "$ROOT"/*) ;;
+  *) GIT_MOUNT=(-v "$COMMON":"$COMMON") ;;
+esac
 exec docker run --rm "$TTY" \
   -v "$ROOT":"$ROOT" -w "$PWD" \
   ${SPECS_MOUNT[@]+"${SPECS_MOUNT[@]}"} \
+  ${GIT_MOUNT[@]+"${GIT_MOUNT[@]}"} \
   --group-add "$SOCK_GID" \
   -v koovela_pnpm_store_node:/pnpm-store \
   -v "$HOME/.koovela":/home/node/.koovela \
