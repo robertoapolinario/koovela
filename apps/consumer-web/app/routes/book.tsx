@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, data, useLoaderData, useSearchParams } from 'react-router';
+import { Link, data, useLoaderData, useNavigate, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { apiBaseFromHost } from '@koovela/sdk';
 import {
@@ -41,6 +41,7 @@ const brl = (cents: unknown) =>
 
 export default function BookAppointment() {
   const { slug, business, catalog } = useLoaderData<typeof loader>();
+  const navigate = useNavigate();
   const [search] = useSearchParams();
   const initialKind = (search.get('kind') === 'combo' ? 'combo' : 'service') as 'service' | 'combo';
   const flatItems = useMemo(() => {
@@ -206,6 +207,10 @@ export default function BookAppointment() {
         { headers: { 'Idempotency-Key': crypto.randomUUID() } },
       );
       if (r.status === 200) {
+        if (r.data.state === 'PENDENTE_PAGAMENTO') {
+          void navigate(`/${slug}/agendar/pagamento?appointment_id=${encodeURIComponent(r.data.appointment_id)}`);
+          return;
+        }
         setConfirmed(r.data);
         return;
       }
