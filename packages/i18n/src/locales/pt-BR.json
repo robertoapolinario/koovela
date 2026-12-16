@@ -1841,5 +1841,16 @@
     "on_site_fallback_btn": "Confirmar para pagar no local",
     "retry_btn": "Tentar novamente",
     "back_to_booking_btn": "Voltar ao agendamento"
+  },
+  "ui": {
+    "loading": "Carregando…",
+    "status": {
+      "confirmed": "Confirmado",
+      "pending": "Pendente",
+      "in_service": "Em atendimento",
+      "completed": "Concluído",
+      "cancelled": "Cancelado",
+      "no_show": "No-show"
+    }
   }
 }
