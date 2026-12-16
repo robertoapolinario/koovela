@@ -1,2 +1,13 @@
-// Pure split calculation will be implemented in US3 (Phase 4).
-export {};
+export {
+  computeSplit,
+  computeComboStepSplits,
+  computeProportionalRefundSplit,
+  SplitExceedsNetError,
+  type SplitParty,
+  type SplitPartStatus,
+  type SplitPart,
+  type ComputeSplitInput,
+  type ComputeSplitResult,
+  type ComboStepInput,
+  type ComputeComboStepSplitsInput,
+} from './split.ts';
