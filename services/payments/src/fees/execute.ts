@@ -151,17 +151,44 @@ async function getRefundableForPayment(
   return remaining > 0n ? remaining : 0n;
 }
 
-async function resolveCandidateSavedCardId(
+type ResolvedFeeCard =
+  | { readonly status: 'usable'; readonly card: Awaited<ReturnType<typeof getUsableSavedCard>> }
+  | { readonly status: 'no_saved_card' }
+  | { readonly status: 'no_fee_consent' };
+
+async function resolveUsableFeeCard(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   platformDb: Kysely<any>,
   consumerId: string,
-  preferredCardId: string | null,
-): Promise<string | null> {
-  if (preferredCardId) {
-    return preferredCardId;
+  explicitCardId: string | undefined,
+  fallbackCardId: string | null,
+  now: Date,
+): Promise<ResolvedFeeCard> {
+  if (explicitCardId) {
+    try {
+      const card = await getUsableSavedCard(platformDb, consumerId, explicitCardId, 'fee', now);
+      return { status: 'usable', card };
+    } catch (err) {
+      if (err instanceof AppError && err.code.startsWith('payments.card_')) {
+        return { status: 'no_fee_consent' };
+      }
+      throw err;
+    }
   }
 
-  const consented = await platformDb
+  if (fallbackCardId) {
+    try {
+      const card = await getUsableSavedCard(platformDb, consumerId, fallbackCardId, 'fee', now);
+      return { status: 'usable', card };
+    } catch (err) {
+      if (!(err instanceof AppError && err.code.startsWith('payments.card_'))) {
+        throw err;
+      }
+      // Deposit card lacks fee consent or is unusable — fall back to consumer's other consented cards.
+    }
+  }
+
+  const consentedCards = await platformDb
     .selectFrom('payments_saved_card')
     .select(['id'])
     .where('consumer_id', '=', consumerId)
@@ -169,11 +196,17 @@ async function resolveCandidateSavedCardId(
     .where('blocked_at', 'is', null)
     .where('consent_fee_at', 'is not', null)
     .orderBy('created_at', 'desc')
-    .limit(1)
-    .executeTakeFirst();
+    .execute();
 
-  if (consented) {
-    return String(consented.id);
+  for (const row of consentedCards) {
+    try {
+      const card = await getUsableSavedCard(platformDb, consumerId, String(row.id), 'fee', now);
+      return { status: 'usable', card };
+    } catch (err) {
+      if (!(err instanceof AppError && err.code.startsWith('payments.card_'))) {
+        throw err;
+      }
+    }
   }
 
   const anyCard = await platformDb
@@ -181,11 +214,10 @@ async function resolveCandidateSavedCardId(
     .select(['id'])
     .where('consumer_id', '=', consumerId)
     .where('removed_at', 'is', null)
-    .orderBy('created_at', 'desc')
     .limit(1)
     .executeTakeFirst();
 
-  return anyCard ? String(anyCard.id) : null;
+  return anyCard ? { status: 'no_fee_consent' } : { status: 'no_saved_card' };
 }
 
 /**
@@ -367,12 +399,15 @@ export async function handlePolicyFeeChanged(
         },
       );
       refundIds.push(refundRes.refundId);
-      refundedCents += refundRes.refundGrossCents;
+      if (!refundRes.alreadyRefunded && refundRes.refundState === 'settled') {
+        refundedCents += refundRes.refundGrossCents;
+      }
       remainingToRefund -= chunk;
     }
   }
 
-  const retainedCents = totalDepositAvailable - refundedCents;
+  const retainedCents =
+    totalDepositAvailable > refundedCents ? totalDepositAvailable - refundedCents : 0n;
 
   if (form === 'retain_deposit') {
     return {
@@ -412,15 +447,15 @@ export async function handlePolicyFeeChanged(
     .executeTakeFirst();
 
   if (existingFeeCharge) {
+    const isApproved = existingFeeCharge.state === 'approved';
     return {
-      action: 'already_charged',
+      action: isApproved ? 'already_charged' : 'card_charge_refused',
       feeId,
       appointmentId,
       state,
       retainedCents,
       refundedCents,
-      chargedCents:
-        existingFeeCharge.state === 'approved' ? BigInt(existingFeeCharge.amount_cents) : 0n,
+      chargedCents: isApproved ? BigInt(existingFeeCharge.amount_cents) : 0n,
       refundIds,
       feePaymentId: String(existingFeeCharge.id),
     };
@@ -443,15 +478,20 @@ export async function handlePolicyFeeChanged(
   }
 
   const fallbackCardId = paymentBalances.find((p) => p.savedCardId !== null)?.savedCardId ?? null;
-  const candidateCardId = await resolveCandidateSavedCardId(
+  const resolvedCard = await resolveUsableFeeCard(
     deps.platformDb,
     consumerId,
-    event.data.saved_card_id ?? fallbackCardId,
+    event.data.saved_card_id,
+    fallbackCardId,
+    now,
   );
 
-  if (!candidateCardId) {
+  if (resolvedCard.status !== 'usable') {
     return {
-      action: 'skipped_no_saved_card',
+      action:
+        resolvedCard.status === 'no_saved_card'
+          ? 'skipped_no_saved_card'
+          : 'skipped_no_fee_consent',
       feeId,
       appointmentId,
       state,
@@ -463,25 +503,7 @@ export async function handlePolicyFeeChanged(
     };
   }
 
-  let usableCard;
-  try {
-    usableCard = await getUsableSavedCard(deps.platformDb, consumerId, candidateCardId, 'fee', now);
-  } catch (err) {
-    if (err instanceof AppError && err.code.startsWith('payments.card_')) {
-      return {
-        action: 'skipped_no_fee_consent',
-        feeId,
-        appointmentId,
-        state,
-        retainedCents,
-        refundedCents,
-        chargedCents: 0n,
-        refundIds,
-        feePaymentId: null,
-      };
-    }
-    throw err;
-  }
+  const usableCard = resolvedCard.card;
 
   const pspRes = await deps.provider.createPayment({
     idempotencyKey: chargeIdempotencyKey,

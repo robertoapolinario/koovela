@@ -11,8 +11,9 @@ import { up as upTenant0005 } from '../../migrations/0005_relax_split_part_check
 import { up as upTenant0006 } from '../../migrations/0006_checkout_tenant.ts';
 import { up as upPlatform0007 } from '../../migrations/0007_saved_cards_and_attempts.ts';
 import { up as upTenant0008 } from '../../migrations/0008_relax_checkout_checks.ts';
+import { money } from '@koovela/platform-money';
 import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
-import { refundAppointmentDepositOnCancel } from '../refunds/policy-refund.ts';
+import { executePolicyRefund, refundAppointmentDepositOnCancel } from '../refunds/policy-refund.ts';
 import { buildAndPersistSplit } from '../split/build.ts';
 import { handlePolicyFeeChanged } from './execute.ts';
 
@@ -516,6 +517,389 @@ describe('US5 — Execução de multa e devolução proporcional conforme polít
       .where('id', '=', first.refundIds[0]!)
       .execute();
     expect(refundRows).toHaveLength(1);
+
+    await assertLedgerBalanced();
+  });
+
+  it('conservação telescópica do split em devoluções parciais em 2 e 3 etapas até 100% (T041)', async () => {
+    const provider = new FakePaymentProvider();
+
+    // Case A: 2-step partial + remaining (51 + 49 on gross=100, pspFee=3, net=97)
+    const apt2 = makeId('apt');
+    const seeded2 = await seedDepositWithSplit({
+      appointmentId: apt2,
+      consumerId: randomUUID(),
+      grossCents: 100n,
+      pspFeeCents: 3n,
+      takeRateBps: 1031, // 10 koovela_take, 87 business
+    });
+
+    const r2a = await executePolicyRefund(
+      { tenantDb, provider },
+      {
+        tenantId: TENANT_ID,
+        paymentId: seeded2.paymentId,
+        refundGrossCents: money(51n),
+        origin: 'policy',
+        idempotencyKey: `tel2a:${seeded2.paymentId}`,
+        reason: 'partial_1',
+        correlationId: randomUUID(),
+        appointmentId: apt2,
+      },
+    );
+    const r2b = await executePolicyRefund(
+      { tenantDb, provider },
+      {
+        tenantId: TENANT_ID,
+        paymentId: seeded2.paymentId,
+        refundGrossCents: money(49n),
+        origin: 'dispute',
+        idempotencyKey: `tel2b:${seeded2.paymentId}`,
+        reason: 'partial_2',
+        correlationId: randomUUID(),
+        appointmentId: apt2,
+      },
+    );
+
+    const journals2 = await tenantDb
+      .selectFrom('payments_journal')
+      .select(['id'])
+      .where('reference_id', 'in', [seeded2.paymentId, r2a.refundId, r2b.refundId])
+      .execute();
+    const postings2 = await tenantDb
+      .selectFrom('payments_posting')
+      .select(['account_code', 'amount_cents'])
+      .where(
+        'journal_id',
+        'in',
+        journals2.map((j) => String(j.id)),
+      )
+      .execute();
+    const netByAccount2 = new Map<string, bigint>();
+    for (const p of postings2) {
+      const code = String(p.account_code);
+      netByAccount2.set(code, (netByAccount2.get(code) ?? 0n) + BigInt(p.amount_cents));
+    }
+    expect(netByAccount2.get('psp_receivable')).toBe(0n);
+    expect(netByAccount2.get('koovela_fee_revenue')).toBe(0n);
+    expect(netByAccount2.get('merchant_payable')).toBe(0n);
+
+    // Case B: 3-step partial refunds (34 + 34 + 32 on gross=100, pspFee=3, net=97)
+    const apt3 = makeId('apt');
+    const seeded3 = await seedDepositWithSplit({
+      appointmentId: apt3,
+      consumerId: randomUUID(),
+      grossCents: 100n,
+      pspFeeCents: 3n,
+      takeRateBps: 1031,
+    });
+
+    const r3a = await executePolicyRefund(
+      { tenantDb, provider },
+      {
+        tenantId: TENANT_ID,
+        paymentId: seeded3.paymentId,
+        refundGrossCents: money(34n),
+        origin: 'policy',
+        idempotencyKey: `tel3a:${seeded3.paymentId}`,
+        reason: 'step_1',
+        correlationId: randomUUID(),
+        appointmentId: apt3,
+      },
+    );
+    const r3b = await executePolicyRefund(
+      { tenantDb, provider },
+      {
+        tenantId: TENANT_ID,
+        paymentId: seeded3.paymentId,
+        refundGrossCents: money(34n),
+        origin: 'policy',
+        idempotencyKey: `tel3b:${seeded3.paymentId}`,
+        reason: 'step_2',
+        correlationId: randomUUID(),
+        appointmentId: apt3,
+      },
+    );
+    const r3c = await executePolicyRefund(
+      { tenantDb, provider },
+      {
+        tenantId: TENANT_ID,
+        paymentId: seeded3.paymentId,
+        refundGrossCents: money(32n),
+        origin: 'dispute',
+        idempotencyKey: `tel3c:${seeded3.paymentId}`,
+        reason: 'step_3',
+        correlationId: randomUUID(),
+        appointmentId: apt3,
+      },
+    );
+
+    const journals3 = await tenantDb
+      .selectFrom('payments_journal')
+      .select(['id'])
+      .where('reference_id', 'in', [seeded3.paymentId, r3a.refundId, r3b.refundId, r3c.refundId])
+      .execute();
+    const postings3 = await tenantDb
+      .selectFrom('payments_posting')
+      .select(['account_code', 'amount_cents'])
+      .where(
+        'journal_id',
+        'in',
+        journals3.map((j) => String(j.id)),
+      )
+      .execute();
+    const netByAccount3 = new Map<string, bigint>();
+    for (const p of postings3) {
+      const code = String(p.account_code);
+      netByAccount3.set(code, (netByAccount3.get(code) ?? 0n) + BigInt(p.amount_cents));
+    }
+    expect(netByAccount3.get('psp_receivable')).toBe(0n);
+    expect(netByAccount3.get('koovela_fee_revenue')).toBe(0n);
+    expect(netByAccount3.get('merchant_payable')).toBe(0n);
+
+    await assertLedgerBalanced();
+  });
+
+  it('persiste payments_refund (failed) e outbox payments.refund.failed.v1 quando PSP falha, e trata pending idempotentemente (T041)', async () => {
+    const failingProvider = new FakePaymentProvider();
+    vi.spyOn(failingProvider, 'refundPayment').mockRejectedValueOnce(new Error('psp_timeout'));
+
+    const aptFail = makeId('apt');
+    const seededFail = await seedDepositWithSplit({
+      appointmentId: aptFail,
+      consumerId: randomUUID(),
+      grossCents: 5000n,
+      pspFeeCents: 100n,
+    });
+
+    const failKey = `fail_ref:${seededFail.paymentId}`;
+    await expect(
+      executePolicyRefund(
+        { tenantDb, provider: failingProvider },
+        {
+          tenantId: TENANT_ID,
+          paymentId: seededFail.paymentId,
+          refundGrossCents: money(5000n),
+          origin: 'policy',
+          idempotencyKey: failKey,
+          reason: 'business_cancel',
+          correlationId: randomUUID(),
+          appointmentId: aptFail,
+        },
+      ),
+    ).rejects.toThrow('psp_timeout');
+
+    const failedRow = await tenantDb
+      .selectFrom('payments_refund')
+      .select(['id', 'state'])
+      .where('idempotency_key', '=', failKey)
+      .executeTakeFirstOrThrow();
+    expect(failedRow.state).toBe('failed');
+
+    const failedOutbox = await tenantDb
+      .selectFrom('payments_outbox')
+      .select(['event_type', 'payload'])
+      .where('event_type', '=', 'payments.refund.failed.v1')
+      .orderBy('created_at', 'desc')
+      .limit(1)
+      .executeTakeFirstOrThrow();
+    const failPayload =
+      typeof failedOutbox.payload === 'string'
+        ? JSON.parse(failedOutbox.payload)
+        : failedOutbox.payload;
+    expect(failPayload.data.refund_id).toBe(failedRow.id);
+    expect(failPayload.data.payment_id).toBe(seededFail.paymentId);
+
+    // Pending PSP response must not settle ledger or payment state and must be idempotent on retry
+    const pendingProvider = new FakePaymentProvider();
+    const pendingSpy = vi
+      .spyOn(pendingProvider, 'refundPayment')
+      .mockResolvedValue({ pspRefundRef: 'ref_pend_1', status: 'pending' });
+
+    const aptPend = makeId('apt');
+    const seededPend = await seedDepositWithSplit({
+      appointmentId: aptPend,
+      consumerId: randomUUID(),
+      grossCents: 4000n,
+      pspFeeCents: 0n,
+    });
+    const pendKey = `pend_ref:${seededPend.paymentId}`;
+
+    const p1 = await executePolicyRefund(
+      { tenantDb, provider: pendingProvider },
+      {
+        tenantId: TENANT_ID,
+        paymentId: seededPend.paymentId,
+        refundGrossCents: money(2000n),
+        origin: 'policy',
+        idempotencyKey: pendKey,
+        reason: 'async_refund',
+        correlationId: randomUUID(),
+        appointmentId: aptPend,
+      },
+    );
+    expect(p1.refundState).toBe('pending');
+    expect(p1.paymentState).toBe('approved');
+    expect(p1.journalId).toBeNull();
+    expect(p1.alreadyRefunded).toBe(false);
+
+    const p2 = await executePolicyRefund(
+      { tenantDb, provider: pendingProvider },
+      {
+        tenantId: TENANT_ID,
+        paymentId: seededPend.paymentId,
+        refundGrossCents: money(2000n),
+        origin: 'policy',
+        idempotencyKey: pendKey,
+        reason: 'async_refund',
+        correlationId: randomUUID(),
+        appointmentId: aptPend,
+      },
+    );
+    expect(p2.refundState).toBe('pending');
+    expect(p2.alreadyRefunded).toBe(true);
+    expect(pendingSpy).toHaveBeenCalledTimes(1);
+
+    await assertLedgerBalanced();
+  });
+
+  it('fallback para outro cartão com consent_fee_at, replay com deposit_refund sem retainedCents negativo, e replay de card_charge_refused (T040)', async () => {
+    const provider = new FakePaymentProvider();
+    const consumerId = makeId('con');
+    const cardNoConsentId = makeId('crd');
+    const cardWithConsentId = makeId('crd');
+
+    await platformDb
+      .insertInto('payments_saved_card')
+      .values([
+        {
+          id: cardNoConsentId,
+          consumer_id: consumerId,
+          psp_card_token: 'tok_card_a_no_consent',
+          brand: 'mastercard',
+          last4: '1111',
+          exp_month: 12,
+          exp_year: 2032,
+          consent_purchase_at: new Date(),
+          consent_fee_at: null,
+        },
+        {
+          id: cardWithConsentId,
+          consumer_id: consumerId,
+          psp_card_token: 'tok_card_b_with_consent',
+          brand: 'visa',
+          last4: '4242',
+          exp_month: 12,
+          exp_year: 2032,
+          consent_purchase_at: new Date(),
+          consent_fee_at: new Date(),
+        },
+      ])
+      .execute();
+
+    // Seed deposit paid with cardNoConsentId (consent_fee_at: null)
+    const aptFallback = makeId('apt');
+    const depId = makeId('pay');
+    await tenantDb
+      .insertInto('payments_payment')
+      .values({
+        id: depId,
+        appointment_id: aptFallback,
+        consumer_id: consumerId,
+        saved_card_id: cardNoConsentId,
+        kind: 'deposit',
+        method: 'card',
+        state: 'approved',
+        amount_cents: '3000',
+        psp_fee_cents: '0',
+        idempotency_key: `seed_${depId}`,
+        psp_payment_ref: `psp_${depId}`,
+        last_psp_event_at: new Date(),
+      })
+      .execute();
+
+    const fallbackRes = await handlePolicyFeeChanged(
+      { tenantDb, platformDb, provider },
+      {
+        event_id: randomUUID(),
+        event_type: 'scheduling.policy_fee.changed.v1',
+        tenant_id: TENANT_ID,
+        data: {
+          fee_id: makeId('fee'),
+          appointment_id: aptFallback,
+          kind: 'no_show',
+          state: 'applied',
+          amount: { amount_cents: 5000, currency: 'BRL' },
+          form: 'retain_deposit_and_charge_card',
+        },
+      },
+    );
+    expect(fallbackRes.action).toBe('charged_saved_card');
+    expect(fallbackRes.chargedCents).toBe(2000n);
+
+    // Duplicate applied event with explicit deposit_refund must not yield negative retainedCents
+    const aptDup = makeId('apt');
+    await seedDepositWithSplit({
+      appointmentId: aptDup,
+      consumerId: randomUUID(),
+      grossCents: 10000n,
+      pspFeeCents: 0n,
+    });
+    const dupEvent = {
+      event_id: randomUUID(),
+      event_type: 'scheduling.policy_fee.changed.v1' as const,
+      tenant_id: TENANT_ID,
+      data: {
+        fee_id: makeId('fee'),
+        appointment_id: aptDup,
+        kind: 'late_cancel' as const,
+        state: 'applied' as const,
+        amount: { amount_cents: 4000, currency: 'BRL' },
+        form: 'retain_deposit' as const,
+        deposit_refund: { amount_cents: 6000, currency: 'BRL' },
+      },
+    };
+    const firstDup = await handlePolicyFeeChanged({ tenantDb, platformDb, provider }, dupEvent);
+    expect(firstDup.retainedCents).toBe(4000n);
+    expect(firstDup.refundedCents).toBe(6000n);
+
+    const secondDup = await handlePolicyFeeChanged({ tenantDb, platformDb, provider }, dupEvent);
+    expect(secondDup.retainedCents).toBe(4000n);
+    expect(secondDup.refundedCents).toBe(0n);
+
+    // card_charge_refused replay must stay card_charge_refused (not already_charged)
+    const refusedProvider = new FakePaymentProvider();
+    vi.spyOn(refusedProvider, 'createPayment').mockResolvedValue({
+      pspPaymentRef: 'psp_refused_1',
+      status: 'refused',
+    });
+    const aptRefused = makeId('apt');
+    const refusedEvent = {
+      event_id: randomUUID(),
+      event_type: 'scheduling.policy_fee.changed.v1' as const,
+      tenant_id: TENANT_ID,
+      data: {
+        fee_id: makeId('fee'),
+        appointment_id: aptRefused,
+        consumer_id: consumerId,
+        saved_card_id: cardWithConsentId,
+        kind: 'no_show' as const,
+        state: 'applied' as const,
+        amount: { amount_cents: 5000, currency: 'BRL' },
+        form: 'retain_deposit_and_charge_card' as const,
+      },
+    };
+    const ref1 = await handlePolicyFeeChanged(
+      { tenantDb, platformDb, provider: refusedProvider },
+      refusedEvent,
+    );
+    expect(ref1.action).toBe('card_charge_refused');
+    const ref2 = await handlePolicyFeeChanged(
+      { tenantDb, platformDb, provider: refusedProvider },
+      refusedEvent,
+    );
+    expect(ref2.action).toBe('card_charge_refused');
+    expect(ref2.chargedCents).toBe(0n);
 
     await assertLedgerBalanced();
   });
