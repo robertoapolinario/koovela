@@ -202,6 +202,14 @@
     [
       "color.logo.wordmark",
       "color.surface.page"
+    ],
+    [
+      "color.surface.nav",
+      "color.surface.card"
+    ],
+    [
+      "color.feedback.error.DEFAULT",
+      "color.surface.card"
     ]
   ]
 }
