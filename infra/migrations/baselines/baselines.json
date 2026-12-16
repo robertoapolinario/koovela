@@ -86,6 +86,63 @@
     "checksum": "87d8665337e4778460e717596cea06e25cb2976357fc193787ef28e22f75fb6e"
   },
   {
+    "domain": "payments",
+    "version": 4,
+    "phase": "expand",
+    "migrations": [
+      {
+        "version": 1,
+        "name": "0001_tenant",
+        "phase": "expand",
+        "checksum": "67b416caebc1922b595957280eaa9fadba009af6209e48188b8fdc5b3ca3a7fa"
+      },
+      {
+        "version": 4,
+        "name": "0004_outbox_columns",
+        "phase": "expand",
+        "checksum": "6b2c0de56c7695f04f016e0d7c52d3c0bedfb1c42f76932337cda5b036cfe280"
+      }
+    ],
+    "appendOnly": [],
+    "tables": [
+      "payments_audit_outbox",
+      "payments_balance_account",
+      "payments_balance_entry",
+      "payments_chargeback",
+      "payments_idempotency",
+      "payments_journal",
+      "payments_outbox",
+      "payments_payee",
+      "payments_payment",
+      "payments_posting",
+      "payments_psp_event",
+      "payments_reconciliation_issue",
+      "payments_reconciliation_run",
+      "payments_refund",
+      "payments_split",
+      "payments_split_part"
+    ],
+    "statements": [
+      "CREATE TABLE `payments_audit_outbox` (\n  `id` char(26) NOT NULL,\n  `payload` json NOT NULL,\n  `published_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_balance_account` (\n  `id` char(26) NOT NULL,\n  `consumer_id` char(26) NOT NULL,\n  `service_id` char(26) NOT NULL,\n  `balance` int NOT NULL,\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uq_balance_consumer_service` (`consumer_id`,`service_id`),\n  CONSTRAINT `payments_balance_account_chk_1` CHECK ((`balance` >= 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_balance_entry` (\n  `id` char(26) NOT NULL,\n  `account_id` char(26) NOT NULL,\n  `delta` int NOT NULL,\n  `reference_id` char(26) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_chargeback` (\n  `id` char(26) NOT NULL,\n  `payment_id` char(26) NOT NULL,\n  `state` varchar(20) NOT NULL,\n  `amount_cents` bigint NOT NULL,\n  `evidence_package_ref` varchar(255) DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  CONSTRAINT `payments_chargeback_chk_1` CHECK ((`state` in (_utf8mb4'opened',_utf8mb4'evidence_submitted',_utf8mb4'won',_utf8mb4'lost'))),\n  CONSTRAINT `payments_chargeback_chk_2` CHECK ((`amount_cents` > 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_idempotency` (\n  `idempotency_key` varchar(128) NOT NULL,\n  `request_hash` char(64) NOT NULL,\n  `response_status` int NOT NULL,\n  `response_body` json NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`idempotency_key`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_journal` (\n  `id` char(26) NOT NULL,\n  `kind` varchar(32) NOT NULL,\n  `reference_id` char(26) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_outbox` (\n  `id` char(26) NOT NULL,\n  `event_type` varchar(64) NOT NULL,\n  `payload` json NOT NULL,\n  `published_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `event_id` char(36) DEFAULT NULL,\n  `exchange` varchar(128) NOT NULL DEFAULT '',\n  `routing_key` varchar(128) NOT NULL DEFAULT '',\n  `headers` json DEFAULT NULL,\n  `attempts` int NOT NULL DEFAULT '0',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `payments_outbox_event_id_uq` (`event_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_payee` (\n  `id` char(26) NOT NULL,\n  `level` varchar(20) NOT NULL,\n  `owner_ref` char(26) NOT NULL,\n  `state` varchar(20) NOT NULL,\n  `reject_reason` varchar(255) DEFAULT NULL,\n  `psp_recipient_ref` varchar(128) DEFAULT NULL,\n  `holder_document` varbinary(255) NOT NULL,\n  `bank_account` varbinary(512) NOT NULL,\n  `verified_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  CONSTRAINT `payments_payee_chk_1` CHECK ((`level` in (_utf8mb4'business',_utf8mb4'branch',_utf8mb4'professional'))),\n  CONSTRAINT `payments_payee_chk_2` CHECK ((`state` in (_utf8mb4'under_review',_utf8mb4'active',_utf8mb4'rejected',_utf8mb4'blocked')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_payment` (\n  `id` char(26) NOT NULL,\n  `appointment_id` char(26) NOT NULL,\n  `kind` varchar(20) NOT NULL,\n  `method` varchar(20) NOT NULL,\n  `state` varchar(20) NOT NULL,\n  `amount_cents` bigint NOT NULL,\n  `idempotency_key` varchar(128) NOT NULL,\n  `psp_payment_ref` varchar(128) DEFAULT NULL,\n  `last_psp_event_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `idempotency_key` (`idempotency_key`),\n  CONSTRAINT `payments_payment_chk_1` CHECK ((`kind` in (_utf8mb4'deposit',_utf8mb4'full',_utf8mb4'fine',_utf8mb4'onsite'))),\n  CONSTRAINT `payments_payment_chk_2` CHECK ((`method` in (_utf8mb4'pix',_utf8mb4'credit_card',_utf8mb4'debit_card',_utf8mb4'cash',_utf8mb4'pos'))),\n  CONSTRAINT `payments_payment_chk_3` CHECK ((`state` in (_utf8mb4'pending',_utf8mb4'approved',_utf8mb4'refused',_utf8mb4'refunded',_utf8mb4'expired',_utf8mb4'voided'))),\n  CONSTRAINT `payments_payment_chk_4` CHECK ((`amount_cents` > 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_posting` (\n  `id` char(26) NOT NULL,\n  `journal_id` char(26) NOT NULL,\n  `account_code` varchar(40) NOT NULL,\n  `payee_id` char(26) DEFAULT NULL,\n  `amount_cents` bigint NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_psp_event` (\n  `id` char(26) NOT NULL,\n  `psp_event_id` varchar(128) NOT NULL,\n  `event_type` varchar(64) NOT NULL,\n  `occurred_at` timestamp(3) NOT NULL,\n  `processed_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `psp_event_id` (`psp_event_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_reconciliation_issue` (\n  `id` char(26) NOT NULL,\n  `run_id` char(26) NOT NULL,\n  `payment_id` char(26) DEFAULT NULL,\n  `kind` varchar(40) NOT NULL,\n  `state` varchar(20) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_reconciliation_run` (\n  `id` char(26) NOT NULL,\n  `run_date` date NOT NULL,\n  `status` varchar(20) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `run_date` (`run_date`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_refund` (\n  `id` char(26) NOT NULL,\n  `payment_id` char(26) NOT NULL,\n  `origin` varchar(20) NOT NULL,\n  `state` varchar(20) NOT NULL,\n  `amount_cents` bigint NOT NULL,\n  `psp_refund_ref` varchar(128) DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  CONSTRAINT `payments_refund_chk_1` CHECK ((`origin` in (_utf8mb4'policy',_utf8mb4'manual',_utf8mb4'chargeback'))),\n  CONSTRAINT `payments_refund_chk_2` CHECK ((`state` in (_utf8mb4'pending',_utf8mb4'settled',_utf8mb4'failed'))),\n  CONSTRAINT `payments_refund_chk_3` CHECK ((`amount_cents` > 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_split` (\n  `id` char(26) NOT NULL,\n  `payment_id` char(26) NOT NULL,\n  `fee_config_version_id` char(26) NOT NULL,\n  `commission_version_id` char(26) DEFAULT NULL,\n  `net_cents` bigint NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `payment_id` (`payment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_split_part` (\n  `id` char(26) NOT NULL,\n  `split_id` char(26) NOT NULL,\n  `party` varchar(20) NOT NULL,\n  `payee_id` char(26) DEFAULT NULL,\n  `amount_cents` bigint NOT NULL,\n  `status` varchar(20) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  CONSTRAINT `payments_split_part_chk_1` CHECK ((`party` in (_utf8mb4'koovela',_utf8mb4'merchant',_utf8mb4'professional'))),\n  CONSTRAINT `payments_split_part_chk_2` CHECK ((`amount_cents` >= 0)),\n  CONSTRAINT `payments_split_part_chk_3` CHECK ((`status` in (_utf8mb4'settled',_utf8mb4'pending_payee',_utf8mb4'voided')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ],
+    "checksum": "85dbe65a687ad7b974134074c59e38c18767861583fe86e655dbda374631eca3"
+  },
+  {
     "domain": "scheduling",
     "version": 6,
     "phase": "expand",

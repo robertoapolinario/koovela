@@ -1731,6 +1731,180 @@ export const matrix: Matrix = {
       "scope": "public",
       "description": "REQ-NOT-060 — Webhook assinado de provedores de notificação",
       "cells": {}
+    },
+    "consumer.payment.create": {
+      "spec": "012",
+      "scope": "self",
+      "audit_category": "financial",
+      "description": "Iniciar checkout Pix ou cartão (C10/C11/W13)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.card.list": {
+      "spec": "012",
+      "scope": "self",
+      "description": "Listar cartões salvos do consumidor",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.card.remove": {
+      "spec": "012",
+      "scope": "self",
+      "audit_category": "financial",
+      "description": "Remover cartão salvo do consumidor",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.balance.list": {
+      "spec": "012",
+      "scope": "self",
+      "description": "Listar saldos de sessões do consumidor",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.payment_request.read": {
+      "spec": "012",
+      "scope": "self",
+      "description": "Ler pedido de pagamento do consumidor",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "payments.payee.register": {
+      "spec": "012",
+      "scope": "network",
+      "audit_category": "financial",
+      "sensitive": true,
+      "description": "Cadastrar recebedor (O05)",
+      "cells": {
+        "owner": "allow",
+        "professional": "allow_scoped"
+      }
+    },
+    "payments.payee.change_bank_account": {
+      "spec": "012",
+      "scope": "network",
+      "audit_category": "financial",
+      "sensitive": true,
+      "description": "Trocar conta bancária do recebedor (O05)",
+      "cells": {
+        "owner": "allow",
+        "professional": "allow_scoped"
+      }
+    },
+    "payments.on_site.record": {
+      "spec": "012",
+      "scope": "branch",
+      "audit_category": "financial",
+      "description": "Registrar pagamento no local (KD2)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "professional": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "payments.on_site.void": {
+      "spec": "012",
+      "scope": "branch",
+      "audit_category": "financial",
+      "description": "Anulação de pagamento no local (até 24h equipe; >24h proprietário)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "professional": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "payments.payment_request.create": {
+      "spec": "012",
+      "scope": "branch",
+      "audit_category": "financial",
+      "description": "Criar pedido de pagamento presencial",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "professional": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "payments.finance.read": {
+      "spec": "012",
+      "scope": "branch",
+      "audit_category": "financial",
+      "description": "Painel financeiro do estabelecimento (P21)",
+      "cells": {
+        "owner": "allow",
+        "manager": {
+          "allow_if_granted": "manager.billing.view"
+        }
+      }
+    },
+    "payments.refund.manual": {
+      "spec": "012",
+      "scope": "network",
+      "audit_category": "financial",
+      "sensitive": true,
+      "justification_required": true,
+      "description": "Estorno manual pelo estabelecimento ou gestão",
+      "cells": {
+        "owner": "allow",
+        "finance_ops": "allow"
+      }
+    },
+    "payments.fee_config.update": {
+      "spec": "012",
+      "scope": "platform",
+      "audit_category": "financial",
+      "sensitive": true,
+      "justification_required": true,
+      "description": "Configuração versionada de taxas da Koovela (dupla aprovação)",
+      "cells": {
+        "finance_ops": "allow",
+        "sre": "allow"
+      }
+    },
+    "payments.reconciliation.read": {
+      "spec": "012",
+      "scope": "platform",
+      "description": "Listar divergências de conciliação (G08)",
+      "cells": {
+        "finance_ops": "allow"
+      }
+    },
+    "payments.reconciliation.close": {
+      "spec": "012",
+      "scope": "platform",
+      "audit_category": "financial",
+      "sensitive": true,
+      "justification_required": true,
+      "description": "Encerrar divergência de conciliação (G08)",
+      "cells": {
+        "finance_ops": "allow"
+      }
+    },
+    "internal.payments.balance.write": {
+      "spec": "012",
+      "scope": "internal",
+      "audit_category": "financial",
+      "description": "Operação interna de saldo de sessões",
+      "cells": {}
+    },
+    "internal.payments.metrics.read": {
+      "spec": "012",
+      "scope": "internal",
+      "description": "Métricas mensais de pagamentos",
+      "cells": {}
+    },
+    "public.payments.psp_webhook": {
+      "spec": "012",
+      "scope": "public",
+      "description": "Webhook do PSP autenticado por assinatura",
+      "cells": {}
     }
   }
 };
@@ -1930,4 +2104,22 @@ export type ActionId =
   | 'notification.usage.read'
   | 'notification.template.update'
   | 'notification.channel_policy.update'
-  | 'public.notification.provider_webhook';
+  | 'public.notification.provider_webhook'
+  | 'consumer.payment.create'
+  | 'consumer.card.list'
+  | 'consumer.card.remove'
+  | 'consumer.balance.list'
+  | 'consumer.payment_request.read'
+  | 'payments.payee.register'
+  | 'payments.payee.change_bank_account'
+  | 'payments.on_site.record'
+  | 'payments.on_site.void'
+  | 'payments.payment_request.create'
+  | 'payments.finance.read'
+  | 'payments.refund.manual'
+  | 'payments.fee_config.update'
+  | 'payments.reconciliation.read'
+  | 'payments.reconciliation.close'
+  | 'internal.payments.balance.write'
+  | 'internal.payments.metrics.read'
+  | 'public.payments.psp_webhook';
