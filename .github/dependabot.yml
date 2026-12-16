@@ -16,8 +16,20 @@ updates:
       npm-prod-minor:
         dependency-type: production
         update-types: [minor]
+  # Imagens base: o compose e todas as pastas com Dockerfile, para a correção de CVE da base chegar sozinha.
   - package-ecosystem: docker
-    directory: /infra/compose
+    directories:
+      - /infra/compose
+      - /apps/admin-web
+      - /apps/bi-placeholder
+      - /apps/consumer-web
+      - /apps/tenant-web
+      - /infra/host/restore
+      - /infra/migrations
+      - /runtimes/core
+      - /runtimes/workers
+      - /services/gateway
+      - /tools/dev
     schedule: { interval: weekly }
     groups:
       all-docker: { patterns: ["*"] }
