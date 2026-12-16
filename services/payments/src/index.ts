@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 import { registerAdminFeeRoutes } from './http/admin-fees.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
+import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
 import { registerWebhookRoutes } from './http/webhooks.ts';
 import { sharedSpaces } from './tenant-db.ts';
@@ -57,6 +58,11 @@ export const paymentsPlugin = fp(
         gatewayToken,
       });
 
+      registerOnSiteRoutes(app, {
+        tenantDb,
+        gatewayToken,
+      });
+
       if (platformDb) {
         registerCheckoutRoutes(app, {
           tenantDb,
@@ -91,4 +97,7 @@ export * from './checkout/cards.ts';
 export * from './checkout/attempt-limit.ts';
 export * from './http/checkout.ts';
 export * from './http/webhooks.ts';
+export * from './on-site/on-site.ts';
+export * from './checkout/payment-request.ts';
+export * from './http/on-site.ts';
 export { spacesFrom, sharedSpaces, type PaymentsSpaces } from './tenant-db.ts';
