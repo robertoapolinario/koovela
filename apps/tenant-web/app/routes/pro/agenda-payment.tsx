@@ -34,11 +34,10 @@ export default function ProAgendaPaymentPage() {
         {METHOD_LABELS.map((item) => (
           <Chip
             key={item.key}
+            label={item.label}
             selected={method === item.key}
             onClick={() => setMethod(item.key)}
-          >
-            {item.label}
-          </Chip>
+          />
         ))}
       </div>
 
