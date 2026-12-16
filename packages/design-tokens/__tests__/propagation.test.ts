@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  */
 const pkg = fileURLToPath(new URL('../', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const OLD = '#B5532F';
+const OLD = '#A74824';
 const NEW = '#0A7F6E';
 const SHELLS = ['apps/consumer-web', 'apps/tenant-web', 'apps/admin-web', 'apps/consumer-mobile', 'apps/pro-mobile'];
 const UI = ['packages/ui-web', 'packages/ui-native'];
