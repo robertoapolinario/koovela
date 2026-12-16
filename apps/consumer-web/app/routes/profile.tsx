@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { t } from '@koovela/i18n';
 import { Button, OtpField } from '@koovela/ui-web';
 import { getConsumerProfile, listMySessions, requestAccountDeletion, requestDeletionOtp, revokeMySession, type ConsumerProfile, type ListMySessions200 } from '@koovela/sdk/identity';
@@ -90,6 +90,17 @@ export default function Profile() {
             </div>
           </dl>
           {me.profile_stage === 1 ? <a href={`/perfil/etapa-2?volta=${encodeURIComponent('/profile')}`}>{t('auth.stage2.title')}</a> : null}
+        </div>
+      ) : null}
+      {me ? (
+        <div className="kv-panel kv-stack">
+          <h2>{t('payments.saved_cards_title')}</h2>
+          <p className="kv-muted">{t('payments.saved_cards_subtitle')}</p>
+          <p>
+            <Link to="/perfil/pagamentos" className="kv-auth-link" data-testid="profile-payments-link">
+              {t('payments.profile_link')}
+            </Link>
+          </p>
         </div>
       ) : null}
       {me ? (

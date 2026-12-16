@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Button, Field } from '@koovela/ui-web';
 
 /**
- * Configuração versionada de taxas da Koovela com aprovação dupla (Spec 012 T013).
+ * Configuração versionada de taxas da Koovela com aprovação dupla (Spec 012 T013, REQ-PAG-044).
+ * Protótipo: Figma uHnkbY8CjhyvGU31WrpKN0 (Gestão — configuração de taxas de pagamento).
  */
 export function meta() {
   return [{ title: 'Taxas de pagamento · Back-office Koovela' }];

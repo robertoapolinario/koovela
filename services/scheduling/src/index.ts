@@ -4,6 +4,7 @@ import { sweepPendingRecordsForTenant } from './agenda/pending-records.ts';
 import { expireAppointmentDrafts } from './appointments/expire.ts';
 import { blockConflictConsumer } from './appointments/hooks.ts';
 import { consumerDeactivatedConsumer } from './appointments/on-consumer-deactivated.ts';
+import { paymentApprovedConsumer } from './appointments/on-payment-approved.ts';
 import { redisFreeTimeCache } from './cache/free-time-cache.ts';
 import { schedulingInvalidationConsumers } from './cache/invalidate.ts';
 import { DOMAIN } from './domain.ts';
@@ -35,6 +36,7 @@ export const domainModule: DomainModule = {
     affectedTenancyConsumer(sharedSpaces),
     consumerDeactivatedConsumer(sharedSpaces, getCache),
     blockConflictConsumer(sharedSpaces),
+    paymentApprovedConsumer(sharedSpaces, getCache),
   ],
   jobs: [
     {

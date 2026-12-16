@@ -147,4 +147,18 @@ export default defineConfig({
     input: { target: '../contracts/openapi/appointments.openapi.yaml', parserOptions },
     output: { target: 'src/generated/appointments/zod.ts', client: 'zod', mode: 'single' },
   },
+  paymentsClient: {
+    input: { target: '../contracts/openapi/payments.openapi.yaml', parserOptions, filters: { tags: ['client'] } },
+    output: {
+      target: 'src/generated/payments/client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  paymentsZod: {
+    input: { target: '../contracts/openapi/payments.openapi.yaml', parserOptions },
+    output: { target: 'src/generated/payments/zod.ts', client: 'zod', mode: 'single' },
+  },
 });

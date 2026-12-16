@@ -14,6 +14,11 @@ import * as m_payments_0001_tenant from '../../../services/payments/migrations/0
 import * as m_payments_0002_saved_card from '../../../services/payments/migrations/0002_saved_card.ts';
 import * as m_payments_0003_platform from '../../../services/payments/migrations/0003_platform.ts';
 import * as m_payments_0004_outbox_columns from '../../../services/payments/migrations/0004_outbox_columns.ts';
+import * as m_payments_0005_relax_split_part_checks from '../../../services/payments/migrations/0005_relax_split_part_checks.ts';
+import * as m_payments_0006_checkout_tenant from '../../../services/payments/migrations/0006_checkout_tenant.ts';
+import * as m_payments_0007_saved_cards_and_attempts from '../../../services/payments/migrations/0007_saved_cards_and_attempts.ts';
+import * as m_payments_0008_relax_checkout_checks from '../../../services/payments/migrations/0008_relax_checkout_checks.ts';
+import * as m_payments_0009_on_site_and_payment_requests from '../../../services/payments/migrations/0009_on_site_and_payment_requests.ts';
 import * as m_platform_0001_pings_and_outbox from '../../../services/platform/migrations/0001_pings_and_outbox.ts';
 import * as m_platform_0002_incidents from '../../../services/platform/migrations/0002_incidents.ts';
 import * as m_scheduling_0001_occupancy from '../../../services/scheduling/migrations/0001_occupancy.ts';
@@ -47,6 +52,11 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'payments', fileName: '0002_saved_card.ts', path: 'services/payments/migrations/0002_saved_card.ts', checksum: '9e05f44fa4dc4212d9d7368746c1d1b754d828352484905d845ec49ab213e6b3', mod: m_payments_0002_saved_card },
   { domain: 'payments', fileName: '0003_platform.ts', path: 'services/payments/migrations/0003_platform.ts', checksum: 'fd2b51e8249cd72336de1d1086b78e6b7ec8ddcc3b66817596755c106477b12c', mod: m_payments_0003_platform },
   { domain: 'payments', fileName: '0004_outbox_columns.ts', path: 'services/payments/migrations/0004_outbox_columns.ts', checksum: '6b2c0de56c7695f04f016e0d7c52d3c0bedfb1c42f76932337cda5b036cfe280', mod: m_payments_0004_outbox_columns },
+  { domain: 'payments', fileName: '0005_relax_split_part_checks.ts', path: 'services/payments/migrations/0005_relax_split_part_checks.ts', checksum: 'a46e71671c9fa86d83f14ea3e8eca19adc5cb425dd607a7a2727c382e7f8fa34', mod: m_payments_0005_relax_split_part_checks },
+  { domain: 'payments', fileName: '0006_checkout_tenant.ts', path: 'services/payments/migrations/0006_checkout_tenant.ts', checksum: '8f7c081df4dbb7dc59c1cdca7780fc5843ad8d199b181fcf9645a1696b05b539', mod: m_payments_0006_checkout_tenant },
+  { domain: 'payments', fileName: '0007_saved_cards_and_attempts.ts', path: 'services/payments/migrations/0007_saved_cards_and_attempts.ts', checksum: '4967754222fd38cfabd4b9b0a99b4f38907f59eb6c8d9c6bad578d5ecaa9966f', mod: m_payments_0007_saved_cards_and_attempts },
+  { domain: 'payments', fileName: '0008_relax_checkout_checks.ts', path: 'services/payments/migrations/0008_relax_checkout_checks.ts', checksum: '751b2fee65ac3a3befad8e6b6ab03818b398b27e8587df3f919898fb026230f1', mod: m_payments_0008_relax_checkout_checks },
+  { domain: 'payments', fileName: '0009_on_site_and_payment_requests.ts', path: 'services/payments/migrations/0009_on_site_and_payment_requests.ts', checksum: '5b151b5302eaa570a59ffdb547e734c23a748d74f0e692dc371bce47e513320c', mod: m_payments_0009_on_site_and_payment_requests },
   { domain: 'platform', fileName: '0001_pings_and_outbox.ts', path: 'services/platform/migrations/0001_pings_and_outbox.ts', checksum: '63601065eabe3a2fa734780126fa2ed15faf3d03c79d7ef885fca5dbd157b1f1', mod: m_platform_0001_pings_and_outbox },
   { domain: 'platform', fileName: '0002_incidents.ts', path: 'services/platform/migrations/0002_incidents.ts', checksum: '65dfe12399c92d8386e215aaff60d99f7e88ab5f3301e53e95439cc65dcf61ad', mod: m_platform_0002_incidents },
   { domain: 'scheduling', fileName: '0001_occupancy.ts', path: 'services/scheduling/migrations/0001_occupancy.ts', checksum: 'd929e305cd8eadad3840e2e05edd12a2ccc4521b0835dd6da7db9095349fdcbf', mod: m_scheduling_0001_occupancy },

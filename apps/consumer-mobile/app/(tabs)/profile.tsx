@@ -61,6 +61,7 @@ export default function Profile() {
         <Text style={s.section}>{t('profile.account')}</Text>
         <View style={s.card}>
           <Row icon={user} label={t('profile.personal')} onPress={() => router.push({ pathname: '/perfil/etapa-2', params: { returnTo: '/profile' } })} testID="row-personal" />
+          <Row icon={user} label={t('payments.profile_link')} onPress={() => router.push('/perfil/pagamentos' as Href)} testID="row-payment-methods" />
           <Row icon={user} label={t('profile.devices')} onPress={() => router.push('/perfil/aparelhos' as Href)} testID="row-devices" />
         </View>
         <Text style={s.section}>{t('profile.privacy')}</Text>

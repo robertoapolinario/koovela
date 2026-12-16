@@ -1013,6 +1013,9 @@ importers:
       '@koovela/svc-notification':
         specifier: workspace:*
         version: link:../../services/notification
+      '@koovela/svc-payments':
+        specifier: workspace:*
+        version: link:../../services/payments
       '@koovela/svc-platform':
         specifier: workspace:*
         version: link:../../services/platform

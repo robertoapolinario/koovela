@@ -1,0 +1,143 @@
+import { randomUUID } from 'node:crypto';
+import { record } from '@koovela/platform-audit';
+import { AppError } from '@koovela/platform-errors';
+import type { Kysely } from 'kysely';
+import type { OnSiteActor } from '../on-site/on-site.ts';
+
+export type PaymentRequestKind = 'remainder' | 'difference';
+
+function generateId(prefix: string): string {
+  const hex = randomUUID().replace(/-/g, '');
+  // 26 chars (CHAR(26)), segmented with '_' so max consecutive digits <= 7 (avoids audit PII digit heuristic).
+  return `${prefix}_${hex.slice(0, 6)}_${hex.slice(6, 13)}_${hex.slice(13, 20)}`;
+}
+
+export interface CreatePaymentRequestInput {
+  readonly tenantId: string;
+  readonly appointmentId: string;
+  readonly consumerId?: string | null;
+  readonly kind: PaymentRequestKind;
+  readonly amountCents: bigint;
+  readonly actor: OnSiteActor;
+  readonly now?: Date;
+}
+
+export interface PaymentRequestResult {
+  readonly request_id: string;
+  readonly appointment_id: string;
+  readonly kind: PaymentRequestKind;
+  readonly state: 'pending' | 'paid' | 'cancelled';
+  readonly amount: {
+    readonly amount_cents: ReturnType<typeof Number>;
+    readonly currency: 'BRL';
+  };
+  readonly pay_path: string;
+}
+
+/**
+ * Creates a remainder or "starting from" price difference payment request
+ * and enqueues an outbox notification event for Spec 011 delivery (REQ-PAG-026).
+ */
+export async function createPaymentRequest(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: Kysely<any>,
+  input: CreatePaymentRequestInput,
+): Promise<PaymentRequestResult> {
+  if (input.amountCents <= 0n) {
+    throw new AppError('payments.invalid_amount', 422);
+  }
+  if (input.kind !== 'remainder' && input.kind !== 'difference') {
+    throw new AppError('payments.invalid_kind', 422);
+  }
+
+  const now = input.now ?? new Date();
+  const requestId = generateId('req');
+  const payPath = `/pagamento-pedido/${requestId}`;
+
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto('payments_payment_request')
+      .values({
+        id: requestId,
+        appointment_id: input.appointmentId,
+        consumer_id: input.consumerId ?? null,
+        kind: input.kind,
+        amount_cents: input.amountCents.toString(),
+        currency: 'BRL',
+        state: 'pending',
+        created_by: input.actor.id,
+        created_at: now,
+      })
+      .execute();
+
+    await record(trx as never, 'payments', {
+      category: 'tenant_admin',
+      action: 'payments.payment_request.create',
+      result: 'allowed',
+      actor: { id: input.actor.id, profile: input.actor.profile },
+      target: { type: 'payments_payment_request', id: requestId },
+      justification: `Pedido de pagamento (${input.kind})`,
+      ip: input.actor.ip,
+      requestId: input.actor.requestId,
+      correlationId: input.actor.correlationId,
+    });
+
+    await trx
+      .insertInto('payments_outbox')
+      .values({
+        event_id: randomUUID(),
+        event_type: 'payments.payment_request.created.v1',
+        exchange: 'koovela.events',
+        routing_key: 'payments.payment_request.created.v1',
+        payload: JSON.stringify({
+          event_type: 'payments.payment_request.created.v1',
+          tenant_id: input.tenantId,
+          request_id: requestId,
+          appointment_id: input.appointmentId,
+          kind: input.kind,
+          amount_cents: Number(input.amountCents),
+          pay_path: payPath,
+          occurred_at: now.toISOString(),
+        }),
+        headers: JSON.stringify({ 'x-tenant-id': input.tenantId }),
+      })
+      .execute();
+  });
+
+  return {
+    request_id: requestId,
+    appointment_id: input.appointmentId,
+    kind: input.kind,
+    state: 'pending',
+    amount: { amount_cents: Number(input.amountCents), currency: 'BRL' },
+    pay_path: payPath,
+  };
+}
+
+export async function getPaymentRequest(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: Kysely<any>,
+  input: { readonly requestId: string; readonly consumerId?: string },
+): Promise<PaymentRequestResult> {
+  const row = await db
+    .selectFrom('payments_payment_request')
+    .select(['id', 'appointment_id', 'consumer_id', 'kind', 'state', 'amount_cents'])
+    .where('id', '=', input.requestId)
+    .executeTakeFirst();
+
+  if (!row) {
+    throw new AppError('payments.not_found', 404);
+  }
+  if (row.consumer_id && input.consumerId && row.consumer_id !== input.consumerId) {
+    throw new AppError('payments.not_found', 404);
+  }
+
+  return {
+    request_id: String(row.id),
+    appointment_id: String(row.appointment_id),
+    kind: row.kind as PaymentRequestKind,
+    state: row.state as 'pending' | 'paid' | 'cancelled',
+    amount: { amount_cents: Number(row.amount_cents), currency: 'BRL' },
+    pay_path: `/pagamento-pedido/${String(row.id)}`,
+  };
+}
