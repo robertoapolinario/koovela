@@ -74,6 +74,10 @@ export default function ConsumerMobileBookScreen() {
       { headers: { 'Idempotency-Key': String(Date.now()) } },
     );
     if (r.status === 200) {
+      if (r.data.state === 'PENDENTE_PAGAMENTO') {
+        router.replace(`/booking/payment?appointment_id=${encodeURIComponent(r.data.appointment_id)}&slug=${encodeURIComponent(String(slug ?? ''))}`);
+        return;
+      }
       router.replace(`/appointments/${r.data.appointment_id}`);
     } else {
       setErr('Não foi possível confirmar.');
