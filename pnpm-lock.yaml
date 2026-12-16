@@ -2017,6 +2017,8 @@ importers:
 
   tools/spec-lint: {}
 
+  tools/wiring-check: {}
+
 packages:
 
   2g@1.0.1:
