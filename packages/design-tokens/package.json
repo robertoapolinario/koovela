@@ -6,11 +6,12 @@
   "exports": {
     ".": "./dist/tokens.ts",
     "./tokens.css": "./dist/tokens.css",
-    "./src/*": "./src/*"
+    "./src/*": "./src/*",
+    "./brand": "./dist/brand.ts"
   },
   "scripts": {
-    "build": "node style-dictionary.config.ts",
-    "prepare": "node style-dictionary.config.ts",
+    "build": "node style-dictionary.config.ts && node brand/build.ts",
+    "prepare": "node style-dictionary.config.ts && node brand/build.ts",
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

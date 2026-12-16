@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { AuthCard, StepView, type Step } from '@koovela/ui-web';
 import { confirmStaffSignup } from '@koovela/sdk/identity';
-import logo from '../assets/logo.png';
 
 /**
  * Confirmação do e-mail do cadastro (spec 003, correção de 2026-11-29, T101; REQ-IDN-082): o link do
@@ -25,9 +24,9 @@ export default function ConfirmarConta() {
       r.status === 200 ? setStep({ kind: 'enroll', challengeId: r.data.mfa_challenge_id }) : setError((r.data as { detail?: string } | undefined)?.detail ?? t('staff.signup.invalid')),
     );
   }, [token]);
-  if (step) return <StepView step={step} setStep={setStep} surface="tenant_web" logo={logo} code="O01-account" />;
+  if (step) return <StepView step={step} setStep={setStep} surface="tenant_web" code="O01-account" />;
   return (
-    <AuthCard code="O01-account" logo={logo} title={t('staff.signup.confirm_title')}>
+    <AuthCard code="O01-account" title={t('staff.signup.confirm_title')}>
       {error ? (
         <>
           <p role="alert">{error}</p>

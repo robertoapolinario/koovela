@@ -215,3 +215,14 @@ a { color: var(--color-text-brand); }
 .kv-map { width: 100%; height: 260px; border-radius: var(--radius-lg); background: var(--color-surface-muted); }
 .kv-public-unavailable { max-width: 640px; margin: var(--space-8) auto; text-align: center; }
 @media (max-width: 900px) { .kv-public-body { grid-template-columns: 1fr; margin-top: 0; } }
+
+/* Logo e símbolo (D56, REQ-FND-066; Figma 01 · Marca). Cores só pelos tokens color.logo.*; a largura segue a proporção do desenho. */
+.kv-logo, .kv-logo-symbol { display: block; width: auto; height: var(--space-5); }
+.kv-logo .kv-logo-wordmark { fill: var(--color-logo-wordmark); }
+.kv-logo .kv-logo-ring-a, .kv-logo-symbol .kv-logo-ring-a { fill: var(--color-logo-ring-a); }
+.kv-logo .kv-logo-ring-b, .kv-logo-symbol .kv-logo-ring-b { fill: var(--color-logo-ring-b); }
+.kv-logo[data-variant='negative'] .kv-logo-wordmark, .kv-logo[data-variant='negative'] .kv-logo-ring-a,
+.kv-logo-symbol[data-variant='negative'] .kv-logo-ring-a { fill: var(--color-logo-on-dark); }
+.kv-logo[data-variant='negative'] .kv-logo-ring-b, .kv-logo-symbol[data-variant='negative'] .kv-logo-ring-b { fill: var(--color-logo-ring-b-on-dark); }
+.kv-logo[data-variant='mono-dark'] path { fill: var(--color-logo-wordmark); }
+.kv-logo[data-variant='mono-light'] path { fill: var(--color-text-on-brand); }
