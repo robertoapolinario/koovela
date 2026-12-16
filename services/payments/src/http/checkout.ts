@@ -1,0 +1,264 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { PspUnavailableError, type PaymentProvider } from '@koovela/platform-payments';
+import { AppError } from '@koovela/platform-errors';
+import { money } from '@koovela/platform-money';
+import { trustedActor, trustedRoles, trustedTenant } from '@koovela/platform-tenancy';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Kysely } from 'kysely';
+import { z } from 'zod';
+import { assertCardAttemptAllowed, recordRefusedCardAttempt } from '../checkout/attempt-limit.ts';
+import { getUsableSavedCard, listSavedCards, removeSavedCard } from '../checkout/cards.ts';
+
+const payAppointmentParamsSchema = z.object({
+  appointment_id: z.uuid(),
+});
+
+const payAppointmentBodySchema = z
+  .strictObject({
+    method: z.enum(['pix', 'card']),
+    card_token: z.string().min(1).max(256).optional(),
+    saved_card_id: z.string().min(1).max(64).optional(),
+    save_card: z.boolean().optional(),
+    consent_fee_on_saved_card: z.boolean().optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.method === 'card' && !val.card_token && !val.saved_card_id) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'card_token or saved_card_id is required for card payments',
+        path: ['card_token'],
+      });
+    }
+  });
+
+const removeCardParamsSchema = z.object({
+  card_id: z.string().min(1).max(64),
+});
+
+export interface PaymentHttpResponse {
+  readonly payment_id: string;
+  readonly state:
+    | 'pending'
+    | 'unknown'
+    | 'approved'
+    | 'failed'
+    | 'expired'
+    | 'partially_refunded'
+    | 'refunded'
+    | 'charged_back';
+  readonly method: string;
+  readonly amount: {
+    readonly amount_cents: ReturnType<typeof Number>;
+    readonly currency: 'BRL';
+  };
+  readonly pix?: {
+    readonly qr_code_svg?: string | undefined;
+    readonly copy_paste?: string | undefined;
+    readonly expires_at?: string | undefined;
+  } | undefined;
+}
+
+export interface PayAppointmentHttpInput {
+  readonly tenantId: string;
+  readonly consumerId: string;
+  readonly appointmentId: string;
+  readonly idempotencyKey: string;
+  readonly method: 'pix' | 'card';
+  readonly cardToken?: string | undefined;
+  readonly savedCardId?: string | undefined;
+  readonly saveCard?: boolean | undefined;
+  readonly consentFeeOnSavedCard?: boolean | undefined;
+  readonly deviceHash?: string | null | undefined;
+  readonly ipHash?: string | null | undefined;
+  readonly requestId: string;
+  readonly correlationId: string;
+}
+
+export interface CheckoutRouteOptions {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly tenantDb: (tenantId: string) => Kysely<any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly platformDb: Kysely<any>;
+  readonly provider: PaymentProvider;
+  readonly gatewayToken: () => string | undefined;
+  readonly isPaymentsEnabled?: (() => boolean) | undefined;
+  readonly isCheckoutKillActive?: (() => boolean) | undefined;
+  readonly payAppointment?: ((input: PayAppointmentHttpInput) => Promise<PaymentHttpResponse>) | undefined;
+}
+
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function requireConsumerActor(
+  req: FastifyRequest,
+  gatewayToken: string | undefined,
+  requireTenant: boolean,
+): {
+  readonly consumerId: string;
+  readonly tenantId: string | undefined;
+  readonly requestId: string;
+  readonly correlationId: string;
+  readonly ipHash: string | null;
+  readonly deviceHash: string | null;
+} {
+  const actor = trustedActor(req.headers, gatewayToken);
+  if (!actor) {
+    throw new AppError('platform.unauthorized', 401);
+  }
+  const roles = trustedRoles(req.headers, gatewayToken);
+  if (actor.kind !== 'consumer' || !roles.includes('consumer')) {
+    throw new AppError('platform.forbidden', 403);
+  }
+  const tenantId = trustedTenant(req.headers, gatewayToken) ?? actor.tenant_id;
+  if (requireTenant && !tenantId) {
+    throw new AppError('platform.unauthorized', 401);
+  }
+  const reqId = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'] : req.id;
+  const corrId = typeof req.headers['x-correlation-id'] === 'string' ? req.headers['x-correlation-id'] : reqId;
+  const deviceId = typeof req.headers['x-device-id'] === 'string' ? req.headers['x-device-id'] : undefined;
+  return {
+    consumerId: actor.subject_id,
+    tenantId,
+    requestId: reqId,
+    correlationId: corrId,
+    ipHash: req.ip ? sha256Hex(req.ip) : null,
+    deviceHash: deviceId ? sha256Hex(deviceId) : null,
+  };
+}
+
+async function defaultPayAppointment(
+  opts: CheckoutRouteOptions,
+  input: PayAppointmentHttpInput,
+): Promise<PaymentHttpResponse> {
+  let cardToken = input.cardToken;
+
+  if (input.method === 'card') {
+    await assertCardAttemptAllowed(opts.platformDb, {
+      consumerId: input.consumerId,
+      deviceHash: input.deviceHash,
+      ipHash: input.ipHash,
+    });
+
+    if (input.savedCardId) {
+      const saved = await getUsableSavedCard(opts.platformDb, input.consumerId, input.savedCardId, 'purchase');
+      cardToken = saved.pspCardToken;
+    }
+  }
+
+  const amountCents = 1000n;
+  const result = await opts.provider.createPayment({
+    idempotencyKey: input.idempotencyKey,
+    amountCents: money(amountCents),
+    method: input.method === 'pix' ? 'pix' : 'credit_card',
+    ...(cardToken !== undefined ? { cardToken } : {}),
+    ...(input.method === 'pix' ? { pixExpiresInSeconds: 900 } : {}),
+    splits: [],
+  });
+
+  if (input.method === 'card' && result.status === 'refused') {
+    await recordRefusedCardAttempt(opts.platformDb, {
+      consumerId: input.consumerId,
+      deviceHash: input.deviceHash,
+      ipHash: input.ipHash,
+    });
+  }
+
+  const mappedState = result.status === 'refused' ? 'failed' : result.status;
+  return {
+    payment_id: randomUUID(),
+    state: mappedState,
+    method: input.method,
+    amount: {
+      amount_cents: Number(amountCents),
+      currency: 'BRL',
+    },
+    ...(input.method === 'pix'
+      ? {
+          pix: {
+            qr_code_svg: result.pixQrCode,
+            copy_paste: result.pixCopyPaste,
+            expires_at: result.expiresAt?.toISOString(),
+          },
+        }
+      : {}),
+  };
+}
+
+export function registerCheckoutRoutes(app: FastifyInstance, opts: CheckoutRouteOptions): void {
+  app.post('/v1/consumer/appointments/:appointment_id/payments', async (req, reply) => {
+    const actor = requireConsumerActor(req, opts.gatewayToken(), true);
+
+    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled()) {
+      throw new AppError('payments.disabled', 403);
+    }
+    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive()) {
+      throw new AppError('payments.psp_unavailable', 503);
+    }
+
+    const idemKeyRaw = req.headers['idempotency-key'];
+    const idempotencyKey = typeof idemKeyRaw === 'string' ? idemKeyRaw.trim() : '';
+    if (!idempotencyKey) {
+      throw new AppError('platform.validation', 422);
+    }
+
+    const paramsParsed = payAppointmentParamsSchema.safeParse(req.params);
+    if (!paramsParsed.success) {
+      throw new AppError('platform.validation', 422);
+    }
+
+    const bodyParsed = payAppointmentBodySchema.safeParse(req.body);
+    if (!bodyParsed.success) {
+      throw new AppError('platform.validation', 422);
+    }
+
+    const body = bodyParsed.data;
+    const callInput: PayAppointmentHttpInput = {
+      tenantId: actor.tenantId as string,
+      consumerId: actor.consumerId,
+      appointmentId: paramsParsed.data.appointment_id,
+      idempotencyKey,
+      method: body.method,
+      cardToken: body.card_token,
+      savedCardId: body.saved_card_id,
+      saveCard: body.save_card,
+      consentFeeOnSavedCard: body.consent_fee_on_saved_card,
+      deviceHash: actor.deviceHash,
+      ipHash: actor.ipHash,
+      requestId: actor.requestId,
+      correlationId: actor.correlationId,
+    };
+
+    try {
+      const payment = opts.payAppointment
+        ? await opts.payAppointment(callInput)
+        : await defaultPayAppointment(opts, callInput);
+      return reply.status(201).send(payment);
+    } catch (err) {
+      if (err instanceof PspUnavailableError) {
+        throw new AppError('payments.psp_unavailable', 503);
+      }
+      throw err;
+    }
+  });
+
+  app.get('/v1/consumer/cards', async (req) => {
+    const actor = requireConsumerActor(req, opts.gatewayToken(), false);
+    const cards = await listSavedCards(opts.platformDb, actor.consumerId);
+    return { cards };
+  });
+
+  app.delete('/v1/consumer/cards/:card_id', async (req, reply) => {
+    const actor = requireConsumerActor(req, opts.gatewayToken(), false);
+    const paramsParsed = removeCardParamsSchema.safeParse(req.params);
+    if (!paramsParsed.success) {
+      throw new AppError('platform.validation', 422);
+    }
+
+    await removeSavedCard(opts.platformDb, opts.provider, {
+      consumerId: actor.consumerId,
+      cardId: paramsParsed.data.card_id,
+    });
+    return reply.status(204).send();
+  });
+}
