@@ -72,6 +72,6 @@ const s = StyleSheet.create({
   input: { borderWidth: 1, borderColor: c.border.default, borderRadius: 10, padding: 10, color: c.text.primary },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   consent: { flex: 1, fontSize: 13, color: c.text.secondary },
-  btn: { backgroundColor: c.brand.terracota.DEFAULT, borderRadius: 10, padding: 12, alignItems: 'center' },
+  btn: { backgroundColor: c.surface.brand, borderRadius: 10, padding: 12, alignItems: 'center' },
   btnText: { fontSize: 15, fontWeight: '600', color: c.text.primary },
 });

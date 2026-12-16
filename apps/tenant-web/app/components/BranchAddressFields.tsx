@@ -102,7 +102,7 @@ export function BranchAddressFields({
             zoom: 14,
             attributionControl: { compact: true },
           });
-          const markerColor = getComputedStyle(document.documentElement).getPropertyValue('--color-brand-terracota').trim();
+          const markerColor = getComputedStyle(document.documentElement).getPropertyValue('--color-surface-brand').trim();
           const marker = new ml.Marker(markerColor ? { color: markerColor } : undefined);
           if (latestRef.current.geoPoint) {
             marker.setLngLat([latestRef.current.geoPoint.lng, latestRef.current.geoPoint.lat]).addTo(m);

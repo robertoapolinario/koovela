@@ -7,7 +7,7 @@ import StyleDictionary from 'style-dictionary';
 const SRC = process.env.TOKENS_SRC ?? 'src';
 const OUT = `${process.env.TOKENS_OUT ?? 'dist'}/`;
 const sd = new StyleDictionary({
-  source: [`${SRC}/color.json`, `${SRC}/state.json`, `${SRC}/typography.json`],
+  source: [`${SRC}/color.json`, `${SRC}/state.json`, `${SRC}/typography.json`, `${SRC}/effect.json`],
   usesDtcg: true,
   log: { verbosity: 'silent', warnings: 'disabled' },
   platforms: {

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { data, useNavigate, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
-import { Button, Field, OtpField, Turnstile as TurnstileWidget } from '@koovela/ui-web';
+import { Button, Field, OtpField, Turnstile as TurnstileWidget, Logo } from '@koovela/ui-web';
 import { getOtpDelivery, requestOtp, verifyOtp } from '@koovela/sdk/identity';
 import { formatCountdown, hidePhone, maskPhone, RESEND_SECONDS, SUPPORT_POLL_MS, toE164 } from '@koovela/sdk/otp';
-import logo from '../assets/logo.png';
 import { isAppHost, safeBackTarget } from '../host.ts';
 import type { Route } from './+types/entrar';
 
@@ -119,7 +118,7 @@ export default function Entrar() {
     <div className="kv-auth" data-screen-code="W05">
       <header className="kv-auth-nav">
         <a href="/">
-          <img src={logo} alt={t('shell.brand')} />
+          <Logo />
         </a>
       </header>
       <main id="conteudo" className="kv-auth-main">

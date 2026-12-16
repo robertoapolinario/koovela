@@ -6,28 +6,28 @@
 .g03-sub { font: var(--font-small); color: var(--color-text-secondary); margin: 0; }
 .g03-error { font: var(--font-small); color: var(--color-text-primary); background: var(--color-feedback-error-bg); padding: var(--space-3); border-radius: var(--radius-sm); margin: 0; }
 
-.g03-run { background: var(--color-brand-oliveira); color: var(--color-brand-creme); border-radius: var(--radius-lg); padding: var(--space-5); display: grid; gap: var(--space-3); }
+.g03-run { background: var(--color-surface-nav); color: var(--color-text-on-brand); border-radius: var(--radius-lg); padding: var(--space-5); display: grid; gap: var(--space-3); }
 .g03-run-head { display: flex; align-items: center; gap: var(--space-3); }
 .g03-run-title { flex: 1; display: flex; align-items: center; gap: var(--space-2); font: var(--font-title-3); margin: 0; }
-.g03-progress { block-size: 12px; background: var(--color-brand-oliveira-700); border-radius: var(--radius-pill); overflow: hidden; }
-.g03-progress-bar { block-size: 100%; background: var(--color-brand-terracota); border-radius: var(--radius-pill); }
+.g03-progress { block-size: 12px; background: var(--state-hover-nav); border-radius: var(--radius-pill); overflow: hidden; }
+.g03-progress-bar { block-size: 100%; background: var(--color-surface-brand); border-radius: var(--radius-pill); }
 .g03-run-stats { display: flex; flex-wrap: wrap; gap: var(--space-6); margin: 0; }
 .g03-run-stats div { display: grid; gap: 2px; }
-.g03-run-stats dt { font: var(--font-caption); color: var(--color-brand-oliveira-100); }
+.g03-run-stats dt { font: var(--font-caption); color: var(--color-text-on-dark-muted); }
 .g03-run-stats dd { font: var(--font-body-strong); margin: 0; }
 .g03-failures { font: var(--font-small); }
 .g03-failures summary { cursor: pointer; font: var(--font-body-strong); }
 .g03-failures ul { margin: var(--space-2) 0 0; padding-inline-start: var(--space-4); display: grid; gap: var(--space-1); }
 .g03-failures code { font: var(--font-number); }
-.g03-detail { color: var(--color-brand-oliveira-100); }
+.g03-detail { color: var(--color-text-on-dark-muted); }
 
 .g03-body { display: grid; grid-template-columns: 1fr 340px; gap: var(--space-4); align-items: start; }
 .g03-table-card, .g03-provision-card { background: var(--color-surface-card); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); overflow: hidden; }
 .g03-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 .g03-filters .kv-field { min-inline-size: 140px; }
-.g03-table { inline-size: 100%; border-collapse: collapse; font: var(--font-small); color: var(--color-neutral-700); }
+.g03-table { inline-size: 100%; border-collapse: collapse; font: var(--font-small); color: var(--color-text-secondary); }
 .g03-table thead th { background: var(--color-surface-page); font: var(--font-caption); color: var(--color-text-secondary); text-align: start; padding: var(--space-3) var(--space-4); }
-.g03-table td, .g03-table tbody th { padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--color-neutral-100); text-align: start; vertical-align: middle; }
+.g03-table td, .g03-table tbody th { padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--color-surface-muted); text-align: start; vertical-align: middle; }
 .g03-table tbody th { font: var(--font-body-strong); color: var(--color-text-primary); word-break: break-all; }
 .g03-row-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
@@ -45,7 +45,7 @@
 .g03-provision-card { padding: var(--space-4); display: grid; gap: var(--space-3); }
 .g03-provision-card h2 { font: var(--font-title-3); margin: 0; color: var(--color-text-primary); }
 .g03-provision-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
-.g03-provision-card li { display: flex; align-items: center; gap: var(--space-2); font: var(--font-small); color: var(--color-neutral-700); }
+.g03-provision-card li { display: flex; align-items: center; gap: var(--space-2); font: var(--font-small); color: var(--color-text-secondary); }
 .g03-target { background: var(--color-feedback-success-bg); color: var(--color-text-primary); box-shadow: inset 3px 0 0 var(--color-feedback-success); font: var(--font-caption); padding: var(--space-3); border-radius: var(--radius-md); margin: 0; }
 
 .g03-dialog { border: 0; border-radius: var(--radius-lg); padding: var(--space-5); inline-size: min(520px, 90vw); background: var(--color-surface-card); color: var(--color-text-primary); }

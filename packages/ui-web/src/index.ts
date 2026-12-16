@@ -8,3 +8,4 @@ export { OtpField } from './components/OtpField.tsx';
 export { Turnstile } from './components/Turnstile.tsx';
 export { AuthCard, passkeyLogin, StepView, useFinish, type FlowProps, type Step, type StaffSurface } from './auth/StaffAuth.tsx';
 export { ExampleBanner, sdkFlagsFetcher, WebFlags } from './flags.tsx';
+export { Logo, LogoSymbol, type LogoProps, type LogoSymbolProps } from './components/Logo.tsx';
