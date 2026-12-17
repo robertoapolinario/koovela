@@ -4,7 +4,7 @@ import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import { SCHEDULING_EXCHANGE } from '../domain.ts';
-import { listTenantIdsFromSchemata } from '../events.ts';
+import { listTenantIdsFromSchemata, requestUuid } from '../events.ts';
 import { sharedRedis } from '../redis.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { listSeriesNeedingMaterialization, materializeSeries } from './materializer.ts';
@@ -33,7 +33,7 @@ export function seriesMaterializeJob(spaces: () => SchedulingSpaces, ports: () =
         for (const seriesId of ids) {
           const r = await materializeSeries(
             { tenant, projections: sp.projections, ports: ports(), getRedis: () => sharedRedis().catch(() => null), cache: getCache() },
-            { tenantId, seriesId, correlationId: `series-job:${tenantId}:${seriesId}` },
+            { tenantId, seriesId, correlationId: requestUuid(`series-job:${tenantId}:${seriesId}`) },
           );
           total += r.materialized + r.inConflict;
         }
