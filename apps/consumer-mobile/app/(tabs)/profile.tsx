@@ -61,6 +61,7 @@ export default function Profile() {
         <Text style={s.section}>{t('profile.account')}</Text>
         <View style={s.card}>
           <Row icon={user} label={t('profile.personal')} onPress={() => router.push({ pathname: '/perfil/etapa-2', params: { returnTo: '/profile' } })} testID="row-personal" />
+          <Row icon={user} label={t('payments.profile_link')} onPress={() => router.push('/perfil/pagamentos' as Href)} testID="row-payment-methods" />
           <Row icon={user} label={t('profile.devices')} onPress={() => router.push('/perfil/aparelhos' as Href)} testID="row-devices" />
         </View>
         <Text style={s.section}>{t('profile.privacy')}</Text>
@@ -74,10 +75,10 @@ export default function Profile() {
 
 const caption = { fontSize: 12, fontWeight: '500' as const, lineHeight: 17, letterSpacing: 0.2 };
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: c.brand.creme['50'] },
+  page: { flex: 1, backgroundColor: c.surface.page },
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.brand.terracota['100'], alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.surface['brand-subtle'], alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 18, fontWeight: '600', color: c.text.brand },
   flex: { flex: 1 },
   flexGap: { gap: 12 },

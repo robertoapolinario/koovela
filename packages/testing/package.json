@@ -8,6 +8,7 @@
     "./containers": "./src/containers.ts",
     "./seed": "./src/seed.ts",
     "./a11y": "./src/a11y.ts",
+    "./screens": "./src/screens.ts",
     "./with-flag": "./src/with-flag.ts"
   },
   "scripts": {

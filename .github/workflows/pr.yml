@@ -42,6 +42,8 @@ jobs:
         run: pnpm flags:check --base "origin/${{ github.base_ref }}"
       - name: domínios, rotas e telas ligados; testes que testam comportamento
         run: pnpm wiring:check
+      - name: trava de interface (estilo inline, valor literal, UI de fora da ui-web, id de rota do Figma)
+        run: pnpm ui:check
       - name: chaves de configuração × .env.example
         run: pnpm env:check
       - name: versões fixadas (imagens por digest, dependências exatas, actions por SHA)
@@ -63,10 +65,17 @@ jobs:
       - run: sh tools/ci/tree-guard.test.sh
       - run: sh tools/ci/tree-guard.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" 50
 
-  integration:
-    name: integração (Testcontainers)
+  integration-shard:
+    # A suíte de integração roda em série dentro de cada arquivo (fileParallelism: false) e passou de
+    # 19 min num job só. Dividida em 4 partes por arquivo, em runners separados, cada parte tem o
+    # próprio Docker e os mesmos testes rodam, sem alteração.
+    name: integração (Testcontainers) ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -74,8 +83,22 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: portão de concorrência (zero reserva dupla, serviço/combo/recurso; T027)
+        if: matrix.shard == 1
         run: pnpm test:concurrency --filter=@koovela/svc-scheduling
-      - run: pnpm exec vitest run --config vitest.integration.config.ts
+      - run: pnpm exec vitest run --config vitest.integration.config.ts --shard=${{ matrix.shard }}/4
+
+  integration:
+    # Nome exigido pela regra da main: só fica verde quando as 4 partes passam.
+    name: integração (Testcontainers)
+    needs: integration-shard
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: todas as partes verdes
+        env:
+          RESULT: ${{ needs.integration-shard.result }}
+        run: test "$RESULT" = success
 
   migration-gate:
     # Portão de merge das migrações (spec 002, T048; REQ-TEN-039): toda migração de schema de tenant
@@ -152,6 +175,14 @@ jobs:
       - run: pnpm --filter @koovela/consumer-web exec playwright install --with-deps chromium
       - name: shells web (Playwright + axe, WCAG 2.1 AA)
         run: pnpm test:a11y
+      - name: capturas de cada rota a 1440 e 390 px
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: telas
+          path: apps/*/screenshots/
+          if-no-files-found: warn
+          retention-days: 14
       - name: shells nativos (Jest + RNTL)
         run: pnpm --filter @koovela/consumer-mobile --filter @koovela/pro-mobile test
 

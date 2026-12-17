@@ -56,7 +56,7 @@ const s = StyleSheet.create({
   content: { padding: 20, gap: 12 },
   title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
   name: { fontSize: 17, fontWeight: '600', color: c.text.primary },
-  council: { fontSize: 13, fontWeight: '600', color: c.brand.terracota.DEFAULT },
+  council: { fontSize: 13, fontWeight: '600', color: c.text.brand },
   bio: { fontSize: 14, color: c.text.primary },
   muted: { fontSize: 14, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 16, padding: 14, gap: 4 },

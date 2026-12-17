@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { data, useNavigate, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
-import { Button, Field } from '@koovela/ui-web';
+import { Button, Field, Logo } from '@koovela/ui-web';
 import { getConsumerProfile, updateConsumerProfile } from '@koovela/sdk/identity';
 import arrowLeft from '../assets/arrow-left.svg';
 import lock from '../assets/lock.svg';
-import logo from '../assets/logo.png';
 import { isAppHost, safeBackTarget } from '../host.ts';
 import type { Route } from './+types/etapa-2';
 
@@ -85,7 +84,7 @@ export default function Etapa2() {
     <div className="kv-auth" data-screen-code="W12">
       <header className="kv-auth-nav">
         <a href="/">
-          <img src={logo} alt={t('shell.brand')} />
+          <Logo />
         </a>
       </header>
       <main id="conteudo" className="kv-stage2">

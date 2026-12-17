@@ -86,7 +86,7 @@ function BranchMap({ branches }: { readonly branches: PublicBusiness['branches']
       if (!ref.current) return;
       const first = points[0]!.public_geo_point!;
       const m = new ml.Map({ container: ref.current, style: 'https://tiles.openfreemap.org/styles/liberty', center: [first.lng, first.lat], zoom: 14, attributionControl: { compact: true } });
-      const markerColor = getComputedStyle(document.documentElement).getPropertyValue('--color-brand-terracota').trim();
+      const markerColor = getComputedStyle(document.documentElement).getPropertyValue('--color-surface-brand').trim();
       for (const b of points) new ml.Marker(markerColor ? { color: markerColor } : undefined).setLngLat([b.public_geo_point!.lng, b.public_geo_point!.lat]).addTo(m);
       map = m;
     });

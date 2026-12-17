@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { AuthCard, Button, Field, StepView, type Step } from '@koovela/ui-web';
 import { activatePlatformAdmin } from '@koovela/sdk/identity';
-import logo from '../assets/logo.png';
 
 /** Ativação da conta da Gestão (spec 003, T067): senha forte e, em seguida, o cadastro do segundo fator. */
 export const meta = () => [{ title: `${t('admin.activate.title')} · Koovela` }];
@@ -15,7 +14,7 @@ export default function Ativar() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  if (step) return <StepView step={step} setStep={setStep} surface="admin_web" logo={logo} code="G-admin" />;
+  if (step) return <StepView step={step} setStep={setStep} surface="admin_web" code="G-admin" />;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -29,7 +28,7 @@ export default function Ativar() {
     }
   }
   return (
-    <AuthCard code="G-admin-activate" logo={logo} title={t('admin.activate.title')} subtitle={t('admin.activate.subtitle')}>
+    <AuthCard code="G-admin-activate" title={t('admin.activate.title')} subtitle={t('admin.activate.subtitle')}>
       <form className="kv-stack" onSubmit={submit} noValidate>
         <Field label={t('staff.invite.password')} name="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby="pw-hint" />
         <p id="pw-hint" className="kv-auth-terms">

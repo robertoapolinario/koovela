@@ -36,7 +36,7 @@ export default function TenantNotificationUsagePage() {
   }, []);
 
   return (
-    <main data-screen-code="P26-usage" className="mx-auto max-w-2xl px-4 py-6 space-y-4">
+    <main data-screen-code="P26b" className="mx-auto max-w-2xl px-4 py-6 space-y-4">
       <header>
         <h1 className="text-2xl font-bold">Consumo de avisos do mês</h1>
         <p className="text-sm text-neutral-600">

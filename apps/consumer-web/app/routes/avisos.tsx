@@ -77,7 +77,7 @@ export default function ConsumerInboxWeb() {
   };
 
   return (
-    <main data-screen-code="W-avisos" className="mx-auto max-w-2xl px-4 py-6 space-y-4">
+    <main data-screen-code="W21" className="mx-auto max-w-2xl px-4 py-6 space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Central de avisos</h1>

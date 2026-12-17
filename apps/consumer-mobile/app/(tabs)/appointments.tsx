@@ -84,7 +84,7 @@ const s = StyleSheet.create({
   title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
   tabs: { flexDirection: 'row', gap: 8 },
   tab: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: c.border.default },
-  tabActive: { backgroundColor: c.brand.terracota.DEFAULT, borderColor: c.brand.terracota.DEFAULT },
+  tabActive: { backgroundColor: c.surface.brand, borderColor: c.surface.brand },
   tabText: { color: c.text.primary, fontWeight: '600' },
   tabActiveText: { color: c.surface.card, fontWeight: '600' },
   card: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, gap: 4 },

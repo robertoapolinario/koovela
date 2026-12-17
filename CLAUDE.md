@@ -14,6 +14,11 @@ Regras rápidas (detalhe na constituição):
 - Código em inglês com o vocabulário do glossário; especificação e interface em pt-BR.
 - Dinheiro em centavos, isolamento de tenant, zero reserva dupla, sem PII em log.
 - Telas citam o código do protótipo (Figma `uHnkbY8CjhyvGU31WrpKN0`).
+- Identidade visual v2 (D56, constituição 3.2.0, princípio XI), obrigatória daqui pra frente:
+  - Tokens com os mesmos nomes no Figma e no código (`packages/design-tokens/src/*.json`). Interface nova usa só tokens semânticos (`color.text.*`, `color.surface.*`, `color.border.*`, `color.feedback.*`, `state.*`, `font.*`, `space.*`, `radius.*`, `size.*`, `shadow.*`); primitivos (`color.brand.<cor>.<passo>`, `color.neutral.<passo>`) só dentro de `packages/design-tokens`.
+  - Token ou par texto/fundo novo: primeiro no Figma (coleção Tokens · Semânticos) com decisão no DF; depois no JSON e em `pairs.json` (teste de contraste AA).
+  - Logo, símbolo, ícones e favicon só a partir de `packages/design-tokens/brand/`; nunca redesenhar, recolorir nem usar PNG antigo. Guia: Figma página 01 · Marca.
+  - Figma organizado por app e jornada: M1 App Consumidor, M2 App Colaborador, M3 Painel e Back-office no celular, D1 Web Consumidor, D2 Painel do negócio, D3 Colaborador desktop, D4 Back-office, BI e Parceiros. Tela sem frame no Figma: parar e pedir o desenho (`[NEEDS CLARIFICATION]`), nunca inventar layout.
 - Domínio: koovela.com (subdomínios canônicos na seção 3 da constituição).
 - Commit e push só pelo git do host (a `dev-ws-01` quando estiver no ar; até lá, o Mac), com os hooks do lefthook ativos (commitlint, gitleaks, spec-lint; instale com `sh tools/dev/install-hooks.sh`). Nunca pelo git do contêiner (`tools/dev/kn git …`) e nunca `--no-verify`: se um hook falhar, corrija a causa.
 

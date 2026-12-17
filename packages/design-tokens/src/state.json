@@ -1,5 +1,5 @@
 {
-  "$description": "Estados de componente (REQ-FND-060), derivados das cores. Conferir com get_design_context no Figma (Botão, Campo, Chip).",
+  "$description": "Estados, raios, espaços e tamanhos (REQ-FND-060). Mesmos nomes e valores do Figma (D56): raios 8/14/20 do protótipo.",
   "state": {
     "hover": {
       "$type": "color",
@@ -49,13 +49,13 @@
   "radius": {
     "$type": "dimension",
     "sm": {
-      "$value": "6px"
+      "$value": "8px"
     },
     "md": {
-      "$value": "10px"
+      "$value": "14px"
     },
     "lg": {
-      "$value": "16px"
+      "$value": "20px"
     },
     "pill": {
       "$value": "999px"
@@ -83,6 +83,9 @@
     },
     "7": {
       "$value": "48px"
+    },
+    "8": {
+      "$value": "64px"
     }
   },
   "size": {
@@ -95,6 +98,16 @@
     },
     "topbar": {
       "$value": "64px"
+    },
+    "control": {
+      "md": {
+        "$value": "40px",
+        "$description": "Altura do botão médio"
+      },
+      "lg": {
+        "$value": "52px",
+        "$description": "Altura do botão grande"
+      }
     }
   }
 }
