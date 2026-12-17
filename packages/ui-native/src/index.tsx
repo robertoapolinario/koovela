@@ -1,5 +1,6 @@
 import navigation from '@koovela/contracts/ui/shell-navigation.json';
 import { tokens } from '@koovela/design-tokens';
+import type { IconName } from '@koovela/design-tokens/icons';
 import { t } from '@koovela/i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -28,18 +29,29 @@ export interface NativeTab {
   readonly label: string;
   readonly screen: string;
   readonly flag?: string;
+  /** Ícone da aba (Figma 4:114 e 4:199), desenhado por `Icon` de `@koovela/ui-native/icon`. */
+  readonly icon?: IconName;
 }
 
 /** Abas do app a partir do contrato de UI (REQ-FND-063). */
 export function nativeTabs(shell: 'consumer-mobile' | 'pro-mobile'): NativeTab[] {
-  const raw = (navigation.shells as unknown as Record<string, { items: { key: string; label_i18n: string; screen: string; flag?: string }[] }>)[shell];
+  const raw = (navigation.shells as unknown as Record<string, { items: { key: string; label_i18n: string; screen: string; flag?: string; icon?: IconName }[] }>)[shell];
   if (!raw) throw new Error(`shell desconhecido: ${shell}`);
-  return raw.items.map((i) => ({ key: i.key.replace(/_/g, '-'), label: t(i.label_i18n), screen: i.screen, ...(i.flag ? { flag: i.flag } : {}) }));
+  return raw.items.map((i) => ({
+    key: i.key.replace(/_/g, '-'),
+    label: t(i.label_i18n),
+    screen: i.screen,
+    ...(i.flag ? { flag: i.flag } : {}),
+    ...(i.icon ? { icon: i.icon } : {}),
+  }));
 }
 
+const caption = tokens.font.caption as unknown as Typo;
+/** Barra de abas (Figma 4:114 e 4:199): ativo em text.brand, inativo em text.secondary, rótulo em legenda. */
 export const tabBarTheme = {
   tabBarActiveTintColor: c.text.brand,
   tabBarInactiveTintColor: c.text.secondary,
+  tabBarLabelStyle: type(caption),
   tabBarStyle: { backgroundColor: c.surface.card, borderTopColor: c.border.default },
   tabBarItemStyle: { minHeight: TOUCH_TARGET },
   headerStyle: { backgroundColor: c.surface.card },

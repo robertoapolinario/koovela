@@ -8,11 +8,6 @@ route_id admin-web:G-notifications-limits 1 rota sem frame de tela no Figma (ent
 route_id admin-web:G-payments-fee-config 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id admin-web:admin-login 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id admin-web:admin-activate 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
-inline_style apps/admin-web/app/routes/flags.tsx 1 estilo inline anterior à trava
-inline_style apps/admin-web/app/routes/payments-fee-config.tsx 3 estilo inline anterior à trava
-inline_style apps/admin-web/app/routes/schemas/route.tsx 1 estilo inline anterior à trava
-raw_value apps/admin-web/app/routes/schemas/schemas.css 16 medidas em px anteriores aos tokens (G03)
-inline_style apps/consumer-mobile/app/turnstile.tsx 1 estilo inline anterior à trava
 route_id consumer-web:W-manage-link 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id tenant-web:staff-login 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id tenant-web:staff-invite 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
@@ -20,6 +15,3 @@ route_id tenant-web:P-terms 1 rota sem frame de tela no Figma (entrada, convite 
 route_id tenant-web:staff-signup 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id tenant-web:staff-signup-confirm 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id tenant-web:onboarding 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
-inline_style apps/tenant-web/app/routes/onboarding-payee.tsx 3 estilo inline anterior à trava
-inline_style apps/tenant-web/app/routes/pro/agenda-payment.tsx 5 estilo inline anterior à trava
-inline_style apps/tenant-web/app/routes/pro/profile-payee.tsx 3 estilo inline anterior à trava

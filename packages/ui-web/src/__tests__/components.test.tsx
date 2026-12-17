@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ICON_PATHS } from '@koovela/design-tokens/icons';
-import { Alert, Avatar, Button, EmptyState, Field, Icon, initials, Skeleton, StatusBadge, Switch } from '../index.ts';
+import { Alert, Avatar, Button, EmptyState, Field, Icon, initials, ProgressBar, Skeleton, StatusBadge, Switch } from '../index.ts';
 
 /** Componentes da página 02 do Figma (prompt A): comportamento, papel acessível e axe sem violação. */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -199,5 +199,24 @@ describe('Button e Field (alinhados ao Figma 3:19 e 3:33)', () => {
     expect(input?.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(input?.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Campo obrigatório');
     expect(await violations(el)).toEqual([]);
+  });
+});
+
+describe('ProgressBar', () => {
+  it('papel progressbar com valores e preenchimento proporcional, limitado a 0–100%', async () => {
+    const el = mount(<ProgressBar value={3} max={4} label="Execução" size="block" track="nav" />);
+    const bar = el.querySelector('[role="progressbar"]')!;
+    expect(bar.getAttribute('aria-label')).toBe('Execução');
+    expect(bar.getAttribute('aria-valuenow')).toBe('3');
+    expect(bar.getAttribute('aria-valuemax')).toBe('4');
+    expect((bar.firstElementChild as HTMLElement).style.inlineSize).toBe('75%');
+    expect(await violations(el)).toEqual([]);
+  });
+
+  it('sem total conta como concluída; acima do máximo não passa de 100%', () => {
+    expect((mount(<ProgressBar value={0} max={0} label="Vazia" />).querySelector('.kv-progress-fill') as HTMLElement).style.inlineSize).toBe('100%');
+    act(() => root?.unmount());
+    host?.remove();
+    expect((mount(<ProgressBar value={150} label="Acima" />).querySelector('.kv-progress-fill') as HTMLElement).style.inlineSize).toBe('100%');
   });
 });
