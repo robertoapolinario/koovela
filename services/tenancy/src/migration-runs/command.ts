@@ -26,6 +26,8 @@ export const SERVICES_DIR = fileURLToPath(new URL('../../../', import.meta.url))
 
 export interface MigrateRequest {
   readonly domain?: string | undefined;
+  /** Deixa a `contract` bloqueada para a execução seguinte (passo de release antes da troca). */
+  readonly deferBlockedContracts?: boolean | undefined;
   /** Id técnico de quem iniciou (nunca e-mail; data-model.md `migration_run.started_by`). */
   readonly operator: string;
   /** Só em local/test: força a falha de um tenant (quickstart §3). */
@@ -109,7 +111,7 @@ export async function openMigrationRunner(overrides: Partial<MigrationDeps> = {}
   return {
     globals,
     plan: (r) => planMigrations(deps(r), { domain: r.domain }),
-    apply: (r) => runMigrations(deps(r), { domain: r.domain }),
+    apply: (r) => runMigrations(deps(r), { domain: r.domain, deferBlockedContracts: r.deferBlockedContracts }),
     reprocess: (runId, r) => reprocessRun(deps(r), runId),
     rollback: (runId, r) => rollbackRun(deps(r), runId),
     close: () => tenancy.destroy(),

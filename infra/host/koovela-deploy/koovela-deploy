@@ -182,13 +182,32 @@ migrate() {
   # Fica dentro de `started` (data-model da 001 §1.2: started → verifying_health → succeeded | failed).
   echo "• migrações de $VERSION"
   set +e
-  task "$IMAGES_ENV" migrate --operator "deploy:$VERSION"
+  task "$IMAGES_ENV" migrate --operator "deploy:$VERSION" --defer-blocked-contracts
   rc=$?
   set -e
   case "$rc" in
     0) ;;
     3) alert "migração de $VERSION terminou com tenants em migration_pending; release segue (reprocessar: pnpm koovela migrate --reprocess <run_id>)" ;;
     *) record failed; metric 0; alert "migração de $VERSION falhou (saída $rc); processos seguem em ${CURRENT:-nenhuma versão}"; die "migração falhou; release parado antes da troca de versão" ;;
+  esac
+}
+
+# Contract adiada (REQ-TEN-036): a execução antes da troca deixou de fora a `contract` cuja `expand`
+# anterior vinha no mesmo release. Com a versão nova no ar e 100% dos tenants nela, a execução
+# completa roda a `contract` (o portão confere de novo). Falha aqui não volta o release: o código
+# novo funciona com a versão anterior do domínio; fica o alerta para rodar `pnpm koovela migrate`.
+migrate_deferred() {
+  [ "$MIGRATE" = 1 ] || return 0
+  [ "$KIND" = rollback ] && return 0
+  echo "• migrações adiadas de $VERSION (contract)"
+  set +e
+  task "$IMAGES_ENV" migrate --operator "deploy-contract:$VERSION"
+  rc=$?
+  set -e
+  case "$rc" in
+    0) ;;
+    3) alert "migração adiada de $VERSION terminou com tenants em migration_pending (reprocessar: pnpm koovela migrate --reprocess <run_id>)" ;;
+    *) alert "migração adiada de $VERSION falhou (saída $rc); $VERSION segue no ar; rodar pnpm koovela migrate" ;;
   esac
 }
 
@@ -219,7 +238,8 @@ data_up() {
     || { record failed; metric 0; alert "serviços de dados não subiram para $VERSION"; die "serviços de dados não subiram"; }
 }
 
-# 2. Migrações (globais → canário → demais) com a imagem nova, antes da troca de versão.
+# 2. Migrações (globais → canário → demais) com a imagem nova, antes da troca de versão; a contract
+#    que o portão bloquearia fica para depois da troca (migrate_deferred).
 data_up
 migrate
 
@@ -239,6 +259,7 @@ if healthy; then
   fi
   record succeeded
   metric 1
+  migrate_deferred
   seed_dev
   echo "✔ $ENVIRONMENT em $VERSION ($KIND)"
 else

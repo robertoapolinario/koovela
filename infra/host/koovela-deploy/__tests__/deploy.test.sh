@@ -160,3 +160,33 @@ STUB
   [ "$status" -eq 0 ]
   grep -qx "PRIVATE_IP=192.168.0.79" "$STATE_DIR/docker.env"
 }
+
+# --- contract adiada para depois da troca de versão (REQ-TEN-036) ---
+
+@test "contract bloqueada fica para depois da troca: expand antes, execução completa depois" {
+  HEALTH_CMD=true run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
+  [ "$status" -eq 0 ]
+  first_up=$(grep -n " up -d " "$STATE_DIR/docker.calls" | head -1 | cut -d: -f1)
+  last_up=$(grep -n " up -d " "$STATE_DIR/docker.calls" | tail -1 | cut -d: -f1)
+  before=$(grep -n "migrate migrate --operator deploy:2026.11.27-aaaaaaa --defer-blocked-contracts" "$STATE_DIR/docker.calls" | cut -d: -f1)
+  after=$(grep -n "migrate migrate --operator deploy-contract:2026.11.27-aaaaaaa" "$STATE_DIR/docker.calls" | cut -d: -f1)
+  [ -n "$before" ] && [ "$before" -lt "$first_up" ]
+  [ -n "$after" ] && [ "$after" -gt "$last_up" ]
+}
+
+@test "falha na execução depois da troca alerta e mantém a versão nova" {
+  CONTRACT_RC=1 HEALTH_CMD=true run "$BIN" --env dev --manifest "$BATS_TEST_TMPDIR/v1.json"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"migração adiada de 2026.11.27-aaaaaaa falhou (saída 1)"* ]]
+  [ "$(cat "$STATE_DIR/current")" = 2026.11.27-aaaaaaa ]
+  [ "$(tail -1 "$STATE_DIR/deploys.jsonl" | jq -r .status)" = succeeded ]
+}
+
+@test "--rollback não roda a execução depois da troca" {
+  HEALTH_CMD=true "$BIN" --env production --manifest "$BATS_TEST_TMPDIR/v1.json" --kind promotion --approved-by sre-a
+  HEALTH_CMD=true "$BIN" --env production --manifest "$BATS_TEST_TMPDIR/v2.json" --kind promotion --approved-by sre-a
+  : > "$STATE_DIR/docker.calls"
+  HEALTH_CMD=true run "$BIN" --env production --rollback
+  [ "$status" -eq 0 ]
+  ! grep -q "deploy-contract" "$STATE_DIR/docker.calls"
+}
