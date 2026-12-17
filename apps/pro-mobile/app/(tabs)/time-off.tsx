@@ -13,6 +13,7 @@ import {
   type ShiftSwapItem,
   type TimeOffItem,
 } from '@koovela/sdk/workforce';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 
@@ -109,13 +110,13 @@ export default function TimeOffScreen() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 20, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
-  section: { fontSize: 18, fontWeight: '600', color: c.text.primary, marginTop: 8 },
-  rowTitle: { fontSize: 15, fontWeight: '600', color: c.text.primary },
-  muted: { fontSize: 13, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
+  section: { fontFamily: fontFamilyFor(600), fontSize: 18, color: c.text.primary, marginTop: 8 },
+  rowTitle: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text.primary },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 14, padding: 14, gap: 8 },
   input: { borderWidth: 1, borderColor: c.border.default, borderRadius: 10, padding: 10, color: c.text.primary },
   btn: { backgroundColor: c.surface.brand, borderRadius: 10, padding: 12, alignItems: 'center' },
   btnSecondary: { borderWidth: 1, borderColor: c.border.default, borderRadius: 10, padding: 10, alignItems: 'center' },
-  btnText: { fontSize: 15, fontWeight: '600', color: c.text.primary },
+  btnText: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text.primary },
 });

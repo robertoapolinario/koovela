@@ -4,6 +4,7 @@ import { apiBaseFromHost } from '@koovela/sdk';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 
@@ -135,8 +136,8 @@ export default function ConsumerNotificationPreferencesMobile() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 16, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
-  subtitle: { fontSize: 14, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
+  subtitle: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary },
   card: {
     backgroundColor: c.surface.card,
     borderRadius: 12,
@@ -145,15 +146,15 @@ const s = StyleSheet.create({
     borderColor: c.border.default,
     gap: 8,
   },
-  groupTitle: { fontSize: 15, fontWeight: '600', color: c.text.primary },
+  groupTitle: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text.primary },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  channelLabel: { fontSize: 14, color: c.text.primary },
-  saved: { fontSize: 14, color: c.text.brand, fontWeight: '600' },
+  channelLabel: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.primary },
+  saved: { fontFamily: fontFamilyFor(600), fontSize: 14, color: c.text.brand },
   saveBtn: {
     backgroundColor: c.surface.brand,
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
   },
-  saveBtnText: { color: c.text['on-brand'], fontWeight: '600', fontSize: 14 },
+  saveBtnText: { fontFamily: fontFamilyFor(600), color: c.text['on-brand'], fontSize: 14 },
 });

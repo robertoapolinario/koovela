@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { getMyProProfile, updateMyProProfile, type SelfProProfile } from '@koovela/sdk/workforce';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 
@@ -65,13 +66,13 @@ export default function ProfileScreen() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 20, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
-  label: { fontSize: 14, fontWeight: '600', color: c.text.primary },
-  muted: { fontSize: 14, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
+  label: { fontFamily: fontFamilyFor(600), fontSize: 14, color: c.text.primary },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 14, padding: 14, gap: 10 },
   input: { borderWidth: 1, borderColor: c.border.default, borderRadius: 10, padding: 10, color: c.text.primary },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  consent: { flex: 1, fontSize: 13, color: c.text.secondary },
+  consent: { fontFamily: fontFamilyFor(400), flex: 1, fontSize: 13, color: c.text.secondary },
   btn: { backgroundColor: c.surface.brand, borderRadius: 10, padding: 12, alignItems: 'center' },
-  btnText: { fontSize: 15, fontWeight: '600', color: c.text.primary },
+  btnText: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text.primary },
 });
