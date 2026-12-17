@@ -9,7 +9,7 @@ export function meta() {
 
 /**
  * T037 (spec 011, REQ-NOT-030): Telas do back-office para edição de modelos e política de canais.
- * Protótipo: Figma uHnkbY8CjhyvGU31WrpKN0 (Gestão — modelos e política de canais).
+ * Protótipo: Figma uHnkbY8CjhyvGU31WrpKN0, frames G20 (modelos) e G21 (política de canais).
  */
 export default function AdminNotificationsPage() {
   const [templateCode, setTemplateCode] = useState('appointment_confirmed');
@@ -70,7 +70,7 @@ export default function AdminNotificationsPage() {
   };
 
   return (
-    <main data-screen-code="G-notifications" className="mx-auto max-w-3xl px-4 py-6 space-y-6">
+    <main data-screen-code="G20" className="mx-auto max-w-3xl px-4 py-6 space-y-6">
       <header>
         <h1 className="text-2xl font-bold">Modelos e política de canais</h1>
         <p className="text-sm text-neutral-600">

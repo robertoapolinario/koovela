@@ -17,7 +17,7 @@ export default function Entrar() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const finish = useFinish(setStep);
-  if (step) return <StepView step={step} setStep={setStep} surface="admin_web" code="G-admin" />;
+  if (step) return <StepView step={step} setStep={setStep} surface="admin_web" code="G00" />;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -33,7 +33,7 @@ export default function Entrar() {
   }
 
   return (
-    <AuthCard code="G-admin-login" title={t('admin.login.title')} subtitle={t('admin.login.subtitle')}>
+    <AuthCard code="G00-login" title={t('admin.login.title')} subtitle={t('admin.login.subtitle')}>
       <form className="kv-stack" onSubmit={submit} noValidate>
         <Field label={t('staff.login.email')} name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label={t('staff.login.password')} name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
