@@ -67,6 +67,8 @@ export interface RunSummary {
   readonly succeeded: number;
   readonly failed: number;
   readonly pending: number;
+  /** `contract` deixadas para a execução seguinte (`deferBlockedContracts`). */
+  readonly deferredContracts?: readonly ContractBlock[];
 }
 
 export interface TenantRow {
@@ -307,15 +309,40 @@ export async function planMigrations(deps: MigrationDeps, opts: { readonly domai
   return { target, canary: canary.map((t) => t.tenantId), rest: rest.length, behind, contractBlocks: await contractBlocks(deps.db, ids, migrations) };
 }
 
-/** `pnpm koovela migrate [--domain X]`: globais → canário → demais. */
-export async function runMigrations(deps: MigrationDeps, opts: { readonly domain?: string | undefined } = {}): Promise<RunSummary> {
-  const migrations = selectMigrations(deps.migrations, opts.domain);
+/**
+ * Corta, em cada domínio com `contract` bloqueada pelo portão, a própria `contract` e o que vem
+ * depois dela: o que sobra são as `expand`/`migrate` que levam os tenants à versão que a `contract`
+ * exige. A ordem das versões de cada domínio é mantida.
+ */
+export function withoutBlockedContracts(migrations: readonly LoadedMigration[], blocks: readonly ContractBlock[]): LoadedMigration[] {
+  const cut = new Map<string, number>();
+  for (const b of blocks) cut.set(b.domain, Math.min(cut.get(b.domain) ?? Infinity, b.version));
+  return migrations.filter((m) => m.version < (cut.get(m.domain) ?? Infinity));
+}
+
+export interface RunOptions {
+  readonly domain?: string | undefined;
+  /**
+   * Passo de release antes da troca de versão (`--defer-blocked-contracts`): em vez de recusar a
+   * execução, deixa de fora a `contract` que o portão bloquearia (e o que vem depois dela no mesmo
+   * domínio). O deploy roda a execução completa depois da troca, quando 100% dos tenants já estão
+   * na versão nova (REQ-TEN-036): o portão continua igual e decide nas duas execuções.
+   */
+  readonly deferBlockedContracts?: boolean | undefined;
+}
+
+/** `pnpm koovela migrate [--domain X] [--defer-blocked-contracts]`: globais → canário → demais. */
+export async function runMigrations(deps: MigrationDeps, opts: RunOptions = {}): Promise<RunSummary> {
+  const all = selectMigrations(deps.migrations, opts.domain);
   await deps.globals?.();
   return withRunLock(deps, async (exec) => {
     const tenants = await targetTenants(deps.db);
-    assertContractGate(await contractBlocks(deps.db, tenants.map((t) => uuidToBin(t.tenantId)), migrations));
+    const ids = tenants.map((t) => uuidToBin(t.tenantId));
+    const deferred = opts.deferBlockedContracts ? await contractBlocks(deps.db, ids, all) : [];
+    const migrations = withoutBlockedContracts(all, deferred);
+    assertContractGate(await contractBlocks(deps.db, ids, migrations));
     const { canary, rest } = splitCanary(tenants, deps.canaryPercent);
-    return executeRun(deps, {
+    const summary = await executeRun(deps, {
       kind: 'apply',
       target: targetOf(migrations),
       canary,
@@ -323,5 +350,6 @@ export async function runMigrations(deps: MigrationDeps, opts: { readonly domain
       attempt: (t) => applyToTenant(deps, exec, migrations, t),
       checkLag: true,
     });
+    return deferred.length > 0 ? { ...summary, deferredContracts: deferred } : summary;
   });
 }
