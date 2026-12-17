@@ -8,11 +8,12 @@ import { fileURLToPath } from 'node:url';
  *   - orphan_domain: serviço de domínio (services/<d>, sem Dockerfile próprio) fora dos registries dos runtimes;
  *   - orphan_routes: função register…Routes que nenhum arquivo de produção do pacote importa;
  *   - orphan_screen: tela em apps/<app>/app/routes/ fora do routes.ts e não importada por outra tela;
- *   - hollow_test: arquivo de teste em que toda asserção só confere existência (typeof, toBeDefined).
+ *   - hollow_test: arquivo de teste em que toda asserção só confere existência (typeof, toBeDefined);
+ *   - unrun_test: arquivo .test.ts(x) num app sem script `test` (o turbo nunca o roda; o KD2 da 012 passou assim).
  * Exceções revisadas em tools/wiring-check/allow.txt (`<regra> <caminho> <motivo>`); exceção que deixou
  * de valer também falha, para a lista só diminuir.
  */
-export type Rule = 'orphan_domain' | 'orphan_routes' | 'orphan_screen' | 'hollow_test';
+export type Rule = 'orphan_domain' | 'orphan_routes' | 'orphan_screen' | 'hollow_test' | 'unrun_test';
 export interface Finding {
   readonly rule: Rule | 'stale_allow';
   readonly path: string;
@@ -86,6 +87,16 @@ export function check(files: ReadonlyMap<string, string>, allow: readonly string
     if (asserts.length > 0 && asserts.every((l) => EXISTENCE_ONLY.test(l))) {
       findings.push({ rule: 'hollow_test', path: p, detail: `as ${asserts.length} asserções só conferem existência (typeof/toBeDefined)` });
     }
+  }
+
+  // unrun_test (apps/): o pacote dono é o package.json mais próximo acima do arquivo. Serviços e pacotes nascem
+  // do template com o script `test`; os apps web nasceram só com test:a11y.
+  const manifests = paths.filter((p) => p.startsWith('apps/') && p.endsWith('/package.json')).map((p) => p.slice(0, -'package.json'.length));
+  for (const p of paths.filter((x) => /\.test\.tsx?$/.test(x) && !x.includes('/e2e/'))) {
+    const owner = manifests.filter((m) => p.startsWith(m)).sort((a, b) => b.length - a.length)[0];
+    if (!owner) continue;
+    const scripts = (JSON.parse(files.get(`${owner}package.json`)!) as { scripts?: Record<string, string> }).scripts ?? {};
+    if (!scripts.test) findings.push({ rule: 'unrun_test', path: p, detail: `${owner}package.json não tem script "test": o teste nunca roda` });
   }
 
   const entries = allow
