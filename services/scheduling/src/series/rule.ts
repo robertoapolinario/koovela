@@ -27,11 +27,22 @@ export function ruleOf(row: RuleVersionRow): RecurrenceRule {
   };
 }
 
-/** Versão vigente para a sequência: a de maior `valid_from_sequence` que não passa dela. */
+/**
+ * Versão vigente para a sequência: a de maior `valid_from_sequence` que não passa dela; entre versões da
+ * mesma sequência (mudança repetida a partir do mesmo ponto), a gravada por último.
+ */
 export function versionFor(versions: readonly RuleVersionRow[], sequence: number): RuleVersionRow | undefined {
   let best: RuleVersionRow | undefined;
   for (const v of versions) {
-    if (v.valid_from_sequence <= sequence && (!best || v.valid_from_sequence > best.valid_from_sequence)) best = v;
+    if (v.valid_from_sequence > sequence) continue;
+    if (!best || v.valid_from_sequence > best.valid_from_sequence || (v.valid_from_sequence === best.valid_from_sequence && newer(v, best))) best = v;
   }
   return best;
+}
+
+function newer(a: RuleVersionRow, b: RuleVersionRow): boolean {
+  const ta = new Date(a.created_at).getTime();
+  const tb = new Date(b.created_at).getTime();
+  if (ta !== tb) return ta > tb;
+  return Buffer.compare(a.rule_version_id, b.rule_version_id) > 0;
 }
