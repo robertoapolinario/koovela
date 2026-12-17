@@ -38,6 +38,26 @@ export type AffectedCause = 'schedule' | 'time_off' | 'block' | 'swap' | 'branch
 export type AffectedResolution = 'rescheduled' | 'professional_changed' | 'cancelled' | 'kept';
 export type PendingResolution = 'checked_in_late' | 'no_show' | 'cancelled';
 
+/** Séries recorrentes (spec 013, data-model.md). */
+export type SeriesState = 'active' | 'paused' | 'paused_for_no_shows' | 'awaiting_payment' | 'ended';
+export type SeriesPaymentMode = 'deposit_per_occurrence' | 'package' | 'on_site';
+export type SeriesEndReason = 'finished' | 'manual' | 'professional_left' | 'consumer_deleted';
+export type SeriesFrequency = 'weekly' | 'every_2_weeks' | 'every_3_weeks' | 'every_4_weeks' | 'monthly_by_weekday_position';
+export type SeriesOccurrenceState = 'planned' | 'materialized' | 'in_conflict' | 'skipped';
+export type SeriesScope = 'this' | 'this_and_following' | 'whole_series';
+export type SeriesChangeKind =
+  | 'create'
+  | 'reschedule'
+  | 'cancel'
+  | 'pause'
+  | 'resume'
+  | 'transfer_professional'
+  | 'end'
+  | 'change_payment'
+  | 'choose_alternative'
+  | 'pause_for_no_shows'
+  | 'await_payment';
+
 export interface SchedulingGlobalDb {
   scheduling_outbox: {
     event_id: Buffer;
@@ -339,5 +359,73 @@ export interface SchedulingTenantDb {
     response: string | null;
     decided_by: Buffer | null;
     decided_at: Date | null;
+  };
+  scheduling_series: {
+    series_id: Buffer;
+    business_id: Buffer;
+    branch_id: Buffer;
+    consumer_id: Buffer;
+    origin_appointment_id: Buffer;
+    payment_mode: SeriesPaymentMode;
+    package_account_id: Buffer | null;
+    card_authorization_ref: string | null;
+    state: SeriesState;
+    paused_from: Date | null;
+    paused_until: Date | null;
+    consecutive_no_shows: number;
+    end_reason: SeriesEndReason | null;
+    created_by: Buffer;
+    created_by_kind: 'consumer' | 'staff';
+    created_at: Date;
+    updated_at: Date;
+  };
+  scheduling_series_rule_version: {
+    rule_version_id: Buffer;
+    series_id: Buffer;
+    valid_from_sequence: number;
+    item_kind: 'service' | 'combo';
+    item_id: Buffer;
+    professional_id: Buffer | null;
+    anchor_date: string;
+    local_time: string;
+    weekday: number;
+    frequency: SeriesFrequency;
+    month_position: '1' | '2' | '3' | '4' | 'last' | null;
+    ends: 'after_n' | 'on_date' | 'never';
+    end_value: string | null;
+    timezone: string;
+    created_at: Date;
+  };
+  scheduling_series_occurrence: {
+    series_id: Buffer;
+    sequence: number;
+    rule_version_id: Buffer;
+    planned_start: Date;
+    state: SeriesOccurrenceState;
+    appointment_id: Buffer | null;
+    has_own_time: boolean;
+    conflict_alternatives: string | null;
+    conflict_deadline: Date | null;
+    skip_reason: 'pause' | 'conflict_unresolved' | 'no_show_pause' | null;
+    updated_at: Date;
+  };
+  scheduling_series_change: {
+    change_id: Buffer;
+    series_id: Buffer;
+    actor: Buffer | null;
+    actor_kind: 'consumer' | 'staff' | 'system';
+    scope: SeriesScope | null;
+    from_sequence: number | null;
+    previous_rule_version_id: Buffer | null;
+    new_rule_version_id: Buffer | null;
+    kind: SeriesChangeKind;
+    at: Date;
+  };
+  scheduling_series_settings: {
+    business_id: Buffer;
+    consumer_create_allowed: boolean;
+    no_show_pause_threshold: number;
+    updated_by: Buffer | null;
+    updated_at: Date;
   };
 }

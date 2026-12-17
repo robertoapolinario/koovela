@@ -1690,6 +1690,9 @@ importers:
       '@koovela/domain-policy':
         specifier: workspace:*
         version: link:../../packages/domain/policy
+      '@koovela/domain-recurrence':
+        specifier: workspace:*
+        version: link:../../packages/domain/recurrence
       '@koovela/domain-time-grid':
         specifier: workspace:*
         version: link:../../packages/domain/time-grid
