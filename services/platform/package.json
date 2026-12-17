@@ -15,7 +15,7 @@
   "dependencies": {
     "@koovela/platform-outbox": "workspace:*",
     "@koovela/platform-tenant-context": "workspace:*",
-    "fastify": "5.12.8",
+    "fastify": "5.12.9",
     "fastify-plugin": "6.0.1",
     "kysely": "0.29.9",
     "@koovela/platform-runtime": "workspace:*",
@@ -25,8 +25,8 @@
   },
   "devDependencies": {
     "@koovela/migrations": "workspace:*",
-    "mysql2": "3.24.6",
-    "amqplib": "2.4.2",
+    "mysql2": "3.26.6",
+    "amqplib": "2.4.4",
     "@types/amqplib": "2.2.1"
   }
 }
