@@ -87,8 +87,8 @@
   },
   {
     "domain": "payments",
-    "version": 11,
-    "phase": "contract",
+    "version": 12,
+    "phase": "expand",
     "migrations": [
       {
         "version": 1,
@@ -137,11 +137,21 @@
         "name": "0011_drop_unused_balance_tables",
         "phase": "contract",
         "checksum": "bc78d1e0b2518c34f6f283f13c2046635333afa30ded88f5da5bdc93d8423fbd"
+      },
+      {
+        "version": 12,
+        "name": "0012_balance_ledger",
+        "phase": "expand",
+        "checksum": "36752e49eb75f19629f6f23b4a6168dba2d52ba7c9071bdd0633b61077f5f473"
       }
     ],
-    "appendOnly": [],
+    "appendOnly": [
+      "payments_balance_entry"
+    ],
     "tables": [
       "payments_audit_outbox",
+      "payments_balance_account",
+      "payments_balance_entry",
       "payments_chargeback",
       "payments_idempotency",
       "payments_journal",
@@ -160,6 +170,8 @@
     ],
     "statements": [
       "CREATE TABLE `payments_audit_outbox` (\n  `id` char(26) NOT NULL,\n  `payload` json NOT NULL,\n  `published_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_balance_account` (\n  `account_id` char(36) NOT NULL,\n  `consumer_id` char(36) NOT NULL,\n  `business_id` char(36) NOT NULL,\n  `product_kind` varchar(32) NOT NULL,\n  `package_version_id` char(36) NOT NULL,\n  `scope_branch_id` char(36) DEFAULT NULL,\n  `purchase_payment_id` varchar(64) DEFAULT NULL,\n  `expires_at` timestamp(3) NULL DEFAULT NULL,\n  `balance` int NOT NULL DEFAULT '0',\n  `reserved` int NOT NULL DEFAULT '0',\n  `expiring_notified_for` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`account_id`),\n  UNIQUE KEY `ux_balance_purchase` (`purchase_payment_id`),\n  KEY `idx_balance_consumer` (`consumer_id`),\n  KEY `idx_balance_expires` (`expires_at`),\n  CONSTRAINT `chk_balance_non_negative` CHECK (((`balance` >= 0) and (`reserved` >= 0) and (`reserved` <= `balance`))),\n  CONSTRAINT `chk_balance_product` CHECK ((`product_kind` = _utf8mb4'session_package'))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_balance_entry` (\n  `entry_id` char(36) NOT NULL,\n  `account_id` char(36) NOT NULL,\n  `type` varchar(16) NOT NULL,\n  `quantity` int NOT NULL,\n  `appointment_id` char(36) DEFAULT NULL,\n  `occurred_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `reason` varchar(64) DEFAULT NULL,\n  PRIMARY KEY (`entry_id`),\n  UNIQUE KEY `ux_balance_entry_op` (`account_id`,`type`,`appointment_id`),\n  KEY `idx_balance_entry_account` (`account_id`,`occurred_at`),\n  CONSTRAINT `fk_balance_entry_account` FOREIGN KEY (`account_id`) REFERENCES `payments_balance_account` (`account_id`),\n  CONSTRAINT `chk_balance_entry_quantity` CHECK ((`quantity` > 0)),\n  CONSTRAINT `chk_balance_entry_type` CHECK ((`type` in (_utf8mb4'credit',_utf8mb4'reserve',_utf8mb4'consume',_utf8mb4'release',_utf8mb4'expire',_utf8mb4'refund',_utf8mb4'adjust')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_chargeback` (\n  `id` char(26) NOT NULL,\n  `payment_id` char(26) NOT NULL,\n  `state` varchar(20) NOT NULL,\n  `amount_cents` bigint NOT NULL,\n  `evidence_package_ref` varchar(255) DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),\n  `psp_chargeback_ref` varchar(128) DEFAULT NULL,\n  `reason_code` varchar(64) DEFAULT NULL,\n  `due_at` timestamp(3) NULL DEFAULT NULL,\n  `evidence` json DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `ux_chargeback_psp_ref` (`psp_chargeback_ref`),\n  KEY `idx_chargeback_payment` (`payment_id`),\n  CONSTRAINT `payments_chargeback_chk_1` CHECK ((`state` in (_utf8mb4'opened',_utf8mb4'evidence_submitted',_utf8mb4'won',_utf8mb4'lost'))),\n  CONSTRAINT `payments_chargeback_chk_2` CHECK ((`amount_cents` > 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_idempotency` (\n  `idempotency_key` varchar(128) NOT NULL,\n  `request_hash` char(64) NOT NULL,\n  `response_status` int NOT NULL,\n  `response_body` json NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`idempotency_key`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_journal` (\n  `id` char(26) NOT NULL,\n  `kind` varchar(32) NOT NULL,\n  `reference_id` char(26) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
@@ -176,7 +188,7 @@
       "CREATE TABLE `payments_split` (\n  `id` char(26) NOT NULL,\n  `payment_id` char(26) NOT NULL,\n  `fee_config_version_id` char(26) NOT NULL,\n  `commission_version_id` char(26) DEFAULT NULL,\n  `net_cents` bigint NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `payment_id` (`payment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_split_part` (\n  `id` char(26) NOT NULL,\n  `split_id` char(26) NOT NULL,\n  `party` varchar(20) NOT NULL,\n  `payee_id` char(26) DEFAULT NULL,\n  `amount_cents` bigint NOT NULL,\n  `status` varchar(20) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  CONSTRAINT `payments_split_part_chk_2` CHECK ((`amount_cents` >= 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
     ],
-    "checksum": "78106f45072d01df3b92b454353aa0e2a57452a4706e7393e149a43e652069c4"
+    "checksum": "13336de257af8a76a5ed0fbb3c0290e0d7144fc931523c6fcddeb23cd11bfbd5"
   },
   {
     "domain": "scheduling",

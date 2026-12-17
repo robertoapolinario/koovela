@@ -684,6 +684,30 @@
       "psp_timeout": {
         "title": "Tempo esgotado no provedor",
         "detail": "O processador de pagamentos demorou para responder. Tente novamente com a mesma chave de idempotência."
+      },
+      "insufficient_balance": {
+        "title": "Sem sessões disponíveis",
+        "detail": "O pacote não tem sessão livre para este agendamento."
+      },
+      "balance_not_found": {
+        "title": "Pacote não encontrado",
+        "detail": "Não encontramos este saldo de sessões."
+      },
+      "balance_expired": {
+        "title": "Pacote vencido",
+        "detail": "As sessões deste pacote venceram e não podem ser usadas."
+      },
+      "balance_wrong_branch": {
+        "title": "Pacote de outra filial",
+        "detail": "Este pacote só vale na filial onde foi comprado."
+      },
+      "balance_not_reserved": {
+        "title": "Sessão não reservada",
+        "detail": "Esta sessão não está reservada para este agendamento."
+      },
+      "balance_invalid": {
+        "title": "Pacote inválido",
+        "detail": "A quantidade de sessões do pacote é inválida."
       }
     }
   },

@@ -195,6 +195,7 @@ paths:
               required: [appointment_id]
               properties:
                 appointment_id: { type: string, format: uuid }
+                branch_id: { type: string, format: uuid, description: 'Filial do agendamento: pacote de uma filial só reserva nela (REQ-PAG-062)' }
       responses:
         '200': { description: Lançamento aplicado }
         '409': { description: payments.insufficient_balance }

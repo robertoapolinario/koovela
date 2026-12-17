@@ -5,6 +5,8 @@ import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
 import { sql, type Kysely } from 'kysely';
 import { registerAdminFeeRoutes } from './http/admin-fees.ts';
+import { registerBalanceRoutes } from './http/balances.ts';
+import { balancesDailyJob } from './balances/expiring-soon-job.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
@@ -22,6 +24,8 @@ export interface PaymentsPluginOptions {
   readonly platformDb?: Kysely<any> | undefined;
   readonly provider?: PaymentProvider | undefined;
   readonly gatewayToken?: (() => string | undefined) | undefined;
+  /** Credencial da API interna `/v1/internal/payments` (saldos de sessões para a 009). */
+  readonly serviceToken?: (() => string | undefined) | undefined;
   readonly isPaymentsEnabled?: (() => boolean) | undefined;
   readonly isCheckoutKillActive?: (() => boolean) | undefined;
   readonly payAppointment?: CheckoutRouteOptions['payAppointment'] | undefined;
@@ -222,6 +226,12 @@ export const paymentsPlugin = fp(
         gatewayToken,
       });
 
+      registerBalanceRoutes(app, {
+        tenantDb,
+        gatewayToken,
+        serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+      });
+
       if (platformDb) {
         registerCheckoutRoutes(app, {
           tenantDb,
@@ -243,6 +253,7 @@ export const domainModule: DomainModule = {
   database: 'koovela_platform',
   plugin: paymentsPlugin,
   hasOutbox: false,
+  jobs: [balancesDailyJob()],
 };
 
 export * from './ledger/journal.js';
@@ -258,6 +269,8 @@ export * from './http/checkout.ts';
 export * from './http/webhooks.ts';
 export * from './on-site/on-site.ts';
 export * from './checkout/payment-request.ts';
+export * from './balances/ledger.ts';
+export * from './http/balances.ts';
 export * from './http/on-site.ts';
 export * from './fees/execute.ts';
 export * from './refunds/policy-refund.ts';
