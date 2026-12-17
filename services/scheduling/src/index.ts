@@ -15,6 +15,7 @@ import { expireOverdueHolds } from './occupancy/expire-holds.ts';
 import { productionPorts, schedulingPlugin as plugin } from './plugin.ts';
 import { consumerIndexAppointmentsConsumer, consumerIndexTenancyConsumer } from './projections/consumer-index.ts';
 import { sharedRedis } from './redis.ts';
+import { seriesConflictDeadlineJob } from './series/conflict-deadline.ts';
 import { seriesMaterializeJob, seriesRenewalConsumer } from './series/runtime.ts';
 import { sharedSpaces } from './tenant-db.ts';
 
@@ -44,6 +45,7 @@ export const domainModule: DomainModule = {
   ],
   jobs: [
     seriesMaterializeJob(sharedSpaces, getPorts, getCache),
+    seriesConflictDeadlineJob(sharedSpaces),
     {
       name: 'expire-holds',
       everyMs: 30_000,

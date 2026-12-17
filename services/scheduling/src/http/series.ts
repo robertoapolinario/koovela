@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import { resolveConsumerAppointmentTenant } from '../projections/consumer-index.ts';
+import { chooseAlternative, type OccurrenceActor } from '../series/choose-alternative.ts';
 import { createSeries, type CreateSeriesInput } from '../series/create.ts';
 import type { MaterializerDeps } from '../series/materializer.ts';
 import { listBranchSeries, listConsumerSeries, type SeriesView } from '../series/view.ts';
@@ -36,6 +37,15 @@ export const seriesInputSchema = z
 
 const staffCreateSchema = z.object({ appointment_id: uuid }).passthrough();
 
+const occurrenceBody = z.object({
+  scope: z.enum(['this', 'this_and_following', 'whole_series']),
+  start: z.iso.datetime({ offset: true }).optional(),
+  professional_id: uuid.optional(),
+  alternative_index: z.number().int().min(0).max(2).optional(),
+  keep_own_time_occurrences: z.boolean().optional(),
+  fees_ack: z.boolean().optional(),
+});
+
 const branchQuery = z.strictObject({
   branch_id: uuid,
   state: z.enum(['active', 'paused', 'paused_for_no_shows', 'awaiting_payment', 'ended']).optional(),
@@ -49,6 +59,9 @@ export interface SeriesOps {
   listMine(consumerId: string): Promise<readonly SeriesView[]>;
   listBranch(tenantId: string, q: { branchId: string; state?: SeriesView['state'] | undefined; professionalId?: string | undefined; inConflict?: boolean | undefined }): Promise<readonly SeriesView[]>;
   resolveAppointmentTenant(consumerId: string, appointmentId: string): Promise<string | null>;
+  /** Tenant da série do consumidor (projeção dos agendamentos da série). */
+  resolveSeriesTenant(consumerId: string, seriesId: string): Promise<string | null>;
+  chooseAlternative(tenantId: string, input: { seriesId: string; sequence: number; alternativeIndex: number; actor: OccurrenceActor; correlationId: string }): Promise<SeriesView>;
 }
 
 export interface SeriesRoutesOptions {
@@ -71,19 +84,20 @@ export function defaultSeriesOps(opts: SeriesRoutesOptions): SeriesOps {
     cache: opts.cache,
     now: opts.now,
   });
+  const consumerTenants = async (consumerId: string): Promise<string[]> => {
+    const rows = await opts.spaces.projections
+      .selectFrom('scheduling_consumer_appointments_index')
+      .select('tenant_id')
+      .distinct()
+      .where('consumer_id', '=', uuidToBin(consumerId))
+      .execute();
+    return rows.flatMap((r) => (r.tenant_id ? [binToUuid(r.tenant_id)] : []));
+  };
   return {
     create: (tenantId, input) => createSeries(deps(tenantId), input),
     async listMine(consumerId) {
-      const tenants = await opts.spaces.projections
-        .selectFrom('scheduling_consumer_appointments_index')
-        .select('tenant_id')
-        .distinct()
-        .where('consumer_id', '=', uuidToBin(consumerId))
-        .execute();
       const out: SeriesView[] = [];
-      for (const t of tenants) {
-        if (!t.tenant_id) continue;
-        const tenantId = binToUuid(t.tenant_id);
+      for (const tenantId of await consumerTenants(consumerId)) {
         if (!opts.releaseSeriesOn({ tenantId })) continue;
         out.push(...(await listConsumerSeries(opts.spaces.tenant(tenantId), consumerId)));
       }
@@ -93,6 +107,21 @@ export function defaultSeriesOps(opts: SeriesRoutesOptions): SeriesOps {
     async resolveAppointmentTenant(consumerId, appointmentId) {
       return (await resolveConsumerAppointmentTenant(opts.spaces.projections, consumerId, appointmentId))?.tenant_id ?? null;
     },
+    async resolveSeriesTenant(consumerId, seriesId) {
+      for (const tenantId of await consumerTenants(consumerId)) {
+        const row = await opts.spaces
+          .tenant(tenantId)
+          .selectFrom('scheduling_series')
+          .select('series_id')
+          .where('series_id', '=', uuidToBin(seriesId))
+          .where('consumer_id', '=', uuidToBin(consumerId))
+          .executeTakeFirst()
+          .catch(() => undefined);
+        if (row) return tenantId;
+      }
+      return null;
+    },
+    chooseAlternative: (tenantId, input) => chooseAlternative(deps(tenantId), { tenantId, ...input }),
   };
 }
 
@@ -165,5 +194,38 @@ export function registerSeriesRoutes(app: FastifyInstance, opts: SeriesRoutesOpt
       correlationId: caller.correlationId,
     });
     return reply.status(201).send(series);
+  });
+
+  /** `changeOccurrence`: nesta história só `choose-alternative` (US2, T021); remarcar e cancelar vêm na US3. */
+  app.post<{ Params: { series_id: string; sequence: string; action: string } }>('/v1/series/:series_id/occurrences/:sequence/:action', async (req, reply) => {
+    const seriesId = parseWith(uuid, req.params.series_id, '/params/series_id');
+    const sequence = parseWith(z.coerce.number().int().min(1), req.params.sequence, '/params/sequence');
+    const action = parseWith(z.enum(['reschedule', 'cancel', 'choose-alternative']), req.params.action, '/params/action');
+    const idem = parseWith(idemHeader, req.headers['idempotency-key'], '/headers/idempotency-key');
+    const body = parseWith(occurrenceBody, req.body, '/body');
+    if (action !== 'choose-alternative') throw new AppError('platform.not_found', 404);
+    if (body.scope !== 'this') throw new AppError('series.scope_required', 409);
+    if (body.alternative_index === undefined) throw new AppError('series.alternative_not_found', 422);
+
+    const actor = trustedActor(req.headers, opts.gatewayToken());
+    if (!actor) throw new AppError('platform.unauthorized', 401);
+    if (actor.kind === 'consumer') {
+      const tenantId = await ops.resolveSeriesTenant(actor.subject_id, seriesId);
+      if (!tenantId) throw new AppError('series.not_found', 404);
+      assertFlag(tenantId);
+      const alternativeIndex = body.alternative_index;
+      const out = await idemStore.withIdempotency(actor.subject_id, `occ_${seriesId}_${sequence}`, idem, 200, () =>
+        ops.chooseAlternative(tenantId, { seriesId, sequence, alternativeIndex, actor: { kind: 'consumer', consumerId: actor.subject_id }, correlationId: correlation(req) }),
+      );
+      return reply.status(out.status).send(out.body);
+    }
+    const caller = tenantCaller(req, opts.gatewayToken());
+    assertRoles(caller, ['receptionist', 'manager', 'owner', 'support']);
+    assertFlag(caller.tenantId);
+    const alternativeIndex = body.alternative_index;
+    const out = await idemStore.withIdempotency(caller.accountId, `occ_${seriesId}_${sequence}`, idem, 200, () =>
+      ops.chooseAlternative(caller.tenantId, { seriesId, sequence, alternativeIndex, actor: { kind: 'staff', caller }, correlationId: caller.correlationId }),
+    );
+    return reply.status(out.status).send(out.body);
   });
 }
