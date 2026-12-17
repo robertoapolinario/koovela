@@ -82,6 +82,19 @@ export interface RefundPaymentResult {
   readonly status: 'pending' | 'refunded';
 }
 
+export type RefundWebhookEventType = 'refund.settled' | 'refund.failed';
+
+export interface RefundWebhookPayload {
+  readonly tenantId?: string;
+  readonly tenant_id?: string;
+  readonly pspRefundRef?: string;
+  readonly psp_refund_ref?: string;
+  readonly refundId?: string;
+  readonly refund_id?: string;
+  readonly reason?: string;
+  readonly correlationId?: string;
+}
+
 export interface WebhookEvent {
   readonly pspEventId: string;
   readonly type: string;

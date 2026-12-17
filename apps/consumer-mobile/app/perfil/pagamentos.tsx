@@ -5,6 +5,7 @@ import { LinkButton } from '@koovela/ui-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 
@@ -122,11 +123,11 @@ export default function ConsumerSavedCardsMobile() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 14 },
-  title: { fontSize: 24, fontWeight: '600', lineHeight: 29, color: c.text.primary },
-  small: { fontSize: 13, lineHeight: 19, color: c.text.secondary },
-  error: { fontSize: 13, fontWeight: '600', color: c.feedback.error.DEFAULT },
+  title: { fontFamily: fontFamilyFor(600), fontSize: 24, lineHeight: 29, color: c.text.primary },
+  small: { fontFamily: fontFamilyFor(400), fontSize: 13, lineHeight: 19, color: c.text.secondary },
+  error: { fontFamily: fontFamilyFor(600), fontSize: 13, color: c.feedback.error.DEFAULT },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 18, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   flex: { flex: 1, gap: 4 },
-  rowText: { fontSize: 15, lineHeight: 22, color: c.text.primary },
+  rowText: { fontFamily: fontFamilyFor(400), fontSize: 15, lineHeight: 22, color: c.text.primary },
 });

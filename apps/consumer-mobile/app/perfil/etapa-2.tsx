@@ -8,6 +8,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { arrowLeft, lock } from '../../assets/auth/svg';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 /**
  * C09 · Cadastro etapa 2 (Figma 6:456; spec 003 US2): e-mail, CPF e data de nascimento quando a ação
@@ -133,7 +134,7 @@ export default function Etapa2() {
   );
 }
 
-const caption = { fontSize: 12, fontWeight: '500' as const, lineHeight: 17, letterSpacing: 0.2 };
+const caption = { fontFamily: fontFamilyFor(500), fontSize: 12, lineHeight: 17, letterSpacing: 0.2 };
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 16 },
@@ -144,10 +145,10 @@ const s = StyleSheet.create({
   progress: { flexDirection: 'row', gap: 6 },
   bar: { flex: 1, height: 6, borderRadius: 4, backgroundColor: c.border.default },
   barOn: { backgroundColor: c.surface.brand },
-  title: { fontSize: 32, fontWeight: '700', lineHeight: 37, letterSpacing: -1, color: c.text.primary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 32, lineHeight: 37, letterSpacing: -1, color: c.text.primary },
   info: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 16, backgroundColor: c.feedback.info.bg },
-  infoText: { flex: 1, fontSize: 13, lineHeight: 19, color: c.feedback.info.DEFAULT },
-  notice: { fontSize: 13, lineHeight: 19, color: c.text.secondary },
-  error: { fontSize: 13, color: c.feedback.error.DEFAULT },
+  infoText: { fontFamily: fontFamilyFor(400), flex: 1, fontSize: 13, lineHeight: 19, color: c.feedback.info.DEFAULT },
+  notice: { fontFamily: fontFamilyFor(400), fontSize: 13, lineHeight: 19, color: c.text.secondary },
+  error: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.feedback.error.DEFAULT },
   footer: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: c.border.default, backgroundColor: c.surface.card },
 });

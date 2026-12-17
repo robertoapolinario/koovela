@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Koovela Payments — eventos (spec 012)
-  version: 1.0.0
+  version: 2.0.0
   description: >
     Outbox do payments → payments.events. Sem PII nem dado de cartão.
     Consome scheduling.appointment.* (009), scheduling.policy_fee.* (010), webhooks do PSP (internos).
@@ -46,11 +46,39 @@ components:
     RefundChanged:
       name: payments.refund.changed
       summary: event_type ∈ payments.refund.{succeeded,failed}.v1
-      payload: { type: object, properties: { tenant_id: { type: string, format: uuid }, data: { type: object, properties: { refund_id: { type: string, format: uuid }, payment_id: { type: string, format: uuid }, amount_cents: { type: integer }, origin: { type: string } } } } }
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            properties:
+              refund_id: { type: string, format: uuid }
+              payment_id: { type: string, format: uuid }
+              appointment_id: { type: [string, 'null'], format: uuid }
+              amount_cents: { type: integer }
+              currency: { type: string }
+              origin: { type: string }
+              psp_refund_ref: { type: [string, 'null'] }
+              reason: { type: string }
     ChargebackChanged:
       name: payments.chargeback.changed
       summary: event_type ∈ payments.chargeback.{opened,won,lost}.v1 — consumido pela 021
-      payload: { type: object, properties: { tenant_id: { type: string, format: uuid }, data: { type: object, properties: { chargeback_id: { type: string, format: uuid }, payment_id: { type: string, format: uuid }, due_at: { type: string, format: date-time } } } } }
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            properties:
+              chargeback_id: { type: string, format: uuid }
+              payment_id: { type: string, format: uuid }
+              appointment_id: { type: string, format: uuid }
+              amount_cents: { type: integer }
+              state: { type: string }
+              psp_chargeback_ref: { type: [string, 'null'] }
+              reason_code: { type: [string, 'null'] }
+              due_at: { type: [string, 'null'], format: date-time }
     PayeeChanged:
       name: payments.payee.changed
       summary: event_type ∈ payments.payee.{under_review,active,rejected,blocked}.v1 — prontidão (005) e estado do colaborador (007)

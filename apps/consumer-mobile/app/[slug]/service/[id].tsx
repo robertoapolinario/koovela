@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 /**
  * C05 · Detalhe de serviço, combo ou pacote no app do consumidor (Figma C05; spec 006, T049):
@@ -109,10 +110,10 @@ export default function ServiceDetailScreen() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 20, gap: 12 },
-  title: { fontSize: 24, fontWeight: '700', color: c.text.primary },
-  rowText: { fontSize: 16, color: c.text.primary },
-  small: { fontSize: 14, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 24, color: c.text.primary },
+  rowText: { fontFamily: fontFamilyFor(400), fontSize: 16, color: c.text.primary },
+  small: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 18, padding: 16, gap: 6 },
   bookBtn: { backgroundColor: c.surface.brand, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  bookBtnText: { color: c.surface.card, fontSize: 16, fontWeight: '600' },
+  bookBtnText: { fontFamily: fontFamilyFor(600), color: c.surface.card, fontSize: 16 },
 });

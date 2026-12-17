@@ -1887,6 +1887,14 @@ export const matrix: Matrix = {
         "finance_ops": "allow"
       }
     },
+    "payments.chargebacks.read": {
+      "spec": "012",
+      "scope": "platform",
+      "description": "Listar chargebacks por tenant (G08)",
+      "cells": {
+        "finance_ops": "allow"
+      }
+    },
     "internal.payments.balance.write": {
       "spec": "012",
       "scope": "internal",
@@ -2194,6 +2202,7 @@ export type ActionId =
   | 'payments.fee_config.update'
   | 'payments.reconciliation.read'
   | 'payments.reconciliation.close'
+  | 'payments.chargebacks.read'
   | 'internal.payments.balance.write'
   | 'internal.payments.metrics.read'
   | 'public.payments.psp_webhook'
