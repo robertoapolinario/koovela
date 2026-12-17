@@ -70,7 +70,6 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn('timezone', 'varchar(64)', (c) => c.notNull())
     .addColumn('created_at', dt, (c) => c.notNull().defaultTo(now))
     .addForeignKeyConstraint('sched_series_rv_series_fk', ['series_id'], 'scheduling_series', ['series_id'])
-    .addUniqueConstraint('sched_series_rv_from_uq', ['series_id', 'valid_from_sequence'])
     .addCheckConstraint('chk_series_rv_item', sql`item_kind IN ('service', 'combo')`)
     .addCheckConstraint('chk_series_rv_weekday', sql`weekday BETWEEN 1 AND 7`)
     .addCheckConstraint(
@@ -109,6 +108,9 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addCheckConstraint('chk_series_occ_appt', sql`state <> 'materialized' OR appointment_id IS NOT NULL`)
     .addCheckConstraint('chk_series_occ_seq', sql`sequence >= 1`)
     .execute();
+  // Sem unicidade por sequência: mudar de novo a partir da mesma sequência grava outra versão (append-only),
+  // e vale a mais nova (`versionFor`).
+  await db.schema.createIndex('sched_series_rv_from_idx').on('scheduling_series_rule_version').columns(['series_id', 'valid_from_sequence', 'created_at']).execute();
   await db.schema.createIndex('sched_series_occ_start_idx').on('scheduling_series_occurrence').columns(['state', 'planned_start']).execute();
 
   await db.schema
