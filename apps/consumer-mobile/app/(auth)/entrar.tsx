@@ -11,6 +11,7 @@ import { SvgXml } from 'react-native-svg';
 import { arrowLeft } from '../../assets/auth/svg';
 import { saveSession } from '../session';
 import { Turnstile } from '../turnstile';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 /**
  * C02 · Login e cadastro etapa 1 (OTP) (Figma 5:41; spec 003 US1): nome (só no cadastro) e celular,
@@ -179,7 +180,7 @@ export default function Entrar() {
   );
 }
 
-const caption = { fontSize: 12, fontWeight: '500' as const, lineHeight: 17, letterSpacing: 0.2 };
+const caption = { fontFamily: fontFamilyFor(500), fontSize: 12, lineHeight: 17, letterSpacing: 0.2 };
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 20 },
@@ -190,11 +191,11 @@ const s = StyleSheet.create({
   progress: { flexDirection: 'row', gap: 6 },
   bar: { flex: 1, height: 6, borderRadius: 4, backgroundColor: c.border.default },
   barOn: { backgroundColor: c.surface.brand },
-  title: { fontSize: 32, fontWeight: '700', lineHeight: 37, letterSpacing: -1, color: c.text.primary },
-  subtitle: { fontSize: 15, lineHeight: 22, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 32, lineHeight: 37, letterSpacing: -1, color: c.text.primary },
+  subtitle: { fontFamily: fontFamilyFor(400), fontSize: 15, lineHeight: 22, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderRadius: 20, padding: 16, gap: 12, shadowColor: c.text.primary, shadowOpacity: 0.07, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  small: { fontSize: 13, lineHeight: 19, color: c.text.secondary },
+  small: { fontFamily: fontFamilyFor(400), fontSize: 13, lineHeight: 19, color: c.text.secondary },
   row: { flexDirection: 'row', alignItems: 'center' },
-  error: { fontSize: 13, color: c.feedback.error.DEFAULT },
+  error: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.feedback.error.DEFAULT },
   center: { textAlign: 'center' },
 });

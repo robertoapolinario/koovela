@@ -4,6 +4,7 @@ import { apiBaseFromHost } from '@koovela/sdk';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 
@@ -99,9 +100,9 @@ export default function ConsumerInboxTab() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 16, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
-  subtitle: { fontSize: 14, color: c.text.secondary, marginBottom: 4 },
-  muted: { fontSize: 14, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
+  subtitle: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary, marginBottom: 4 },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary },
   card: {
     backgroundColor: c.surface.card,
     borderRadius: 12,
@@ -112,17 +113,17 @@ const s = StyleSheet.create({
   },
   unreadCard: { borderColor: c.surface.brand },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  itemTitle: { fontSize: 15, fontWeight: '600', color: c.text.primary, flex: 1 },
+  itemTitle: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text.primary, flex: 1 },
   badge: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fontFamilyFor(700),
     color: c.text.brand,
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  itemBody: { fontSize: 14, color: c.text.primary },
-  itemDate: { fontSize: 12, color: c.text.secondary },
-  errorText: { fontSize: 14, color: c.text.brand },
+  itemBody: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.primary },
+  itemDate: { fontFamily: fontFamilyFor(400), fontSize: 12, color: c.text.secondary },
+  errorText: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.brand },
   retryBtn: {
     alignSelf: 'flex-start',
     paddingHorizontal: 12,
@@ -130,5 +131,5 @@ const s = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: c.surface.brand,
   },
-  retryText: { color: c.text['on-brand'], fontWeight: '600', fontSize: 13 },
+  retryText: { fontFamily: fontFamilyFor(600), color: c.text['on-brand'], fontSize: 13 },
 });
