@@ -40,7 +40,8 @@
     "audit:generate": "node packages/platform/audit/src/generator/coverage-generator.ts",
     "flags:generate": "node packages/platform/flags/src/generator/generate.ts",
     "flags:check": "node tools/flags-check/src/check.ts",
-    "wiring:check": "node tools/wiring-check/src/check.ts"
+    "wiring:check": "node tools/wiring-check/src/check.ts",
+    "ui:check": "node tools/ui-lock/src/check.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
