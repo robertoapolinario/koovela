@@ -1032,6 +1032,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "payments.fee_config.update"
   },
   {
+    "method": "GET",
+    "path": "/v1/admin/payments/chargebacks",
+    "action": "payments.chargebacks.read"
+  },
+  {
     "method": "POST",
     "path": "/v1/webhooks/psp/{provider}",
     "action": "public.payments.psp_webhook"

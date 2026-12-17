@@ -7,6 +7,7 @@ import { registerAdminFeeRoutes } from './http/admin-fees.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
+import { registerRefundRoutes } from './http/refunds.ts';
 import { registerWebhookRoutes } from './http/webhooks.ts';
 import { sharedSpaces } from './tenant-db.ts';
 import type { WebhookEventStore } from './webhooks/receiver.ts';
@@ -63,6 +64,12 @@ export const paymentsPlugin = fp(
         gatewayToken,
       });
 
+      registerRefundRoutes(app, {
+        tenantDb,
+        provider,
+        gatewayToken,
+      });
+
       if (platformDb) {
         registerCheckoutRoutes(app, {
           tenantDb,
@@ -102,4 +109,7 @@ export * from './checkout/payment-request.ts';
 export * from './http/on-site.ts';
 export * from './fees/execute.ts';
 export * from './refunds/policy-refund.ts';
+export * from './refunds/manual.ts';
+export * from './chargebacks/chargebacks.ts';
+export * from './http/refunds.ts';
 export { spacesFrom, sharedSpaces, type PaymentsSpaces } from './tenant-db.ts';

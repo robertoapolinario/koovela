@@ -5,6 +5,10 @@ import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { handlePaymentApproved, type OnApprovedDeps, type SplitContextInput } from '../checkout/on-approved.ts';
+import {
+  handleChargebackWebhookEvent,
+  type ChargebackWebhookEventType,
+} from '../chargebacks/chargebacks.ts';
 import { applyPayeeWebhookState, type PayeeState } from '../payees/payees.ts';
 import { InvalidWebhookSignatureError, receivePspWebhook, type WebhookEventStore } from '../webhooks/receiver.ts';
 
@@ -106,6 +110,27 @@ export function createPaymentWebhookEventHandler(
       if (pspPaymentRef) {
         await applyTerminalNonApprovedState(deps.tenantDb, pspPaymentRef, 'expired', event.occurredAt);
       }
+      return;
+    }
+
+    if (
+      event.type === 'chargeback.opened' ||
+      event.type === 'chargeback.won' ||
+      event.type === 'chargeback.lost'
+    ) {
+      await handleChargebackWebhookEvent(
+        {
+          tenantDb: deps.tenantDb,
+          ...(deps.persistJournalEntry ? { persistJournalEntry: deps.persistJournalEntry } : {}),
+        },
+        {
+          tenantId,
+          eventType: event.type as ChargebackWebhookEventType,
+          occurredAt: event.occurredAt,
+          correlationId,
+          payload: event.payload,
+        },
+      );
       return;
     }
 

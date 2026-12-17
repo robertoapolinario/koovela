@@ -125,6 +125,7 @@ paths:
   /v1/tenant/payments/{payment_id}/refunds:
     post:
       operationId: manualRefund
+      tags: [client]
       x-koovela-action: payments.refund.manual
       parameters:
         - { name: payment_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -137,10 +138,15 @@ paths:
               type: object
               required: [amount, reason]
               properties:
+                tenant_id: { type: string, format: uuid }
                 amount: { $ref: '#/components/schemas/Money' }
                 reason: { type: string, minLength: 5 }
       responses:
-        '201': { description: 'Estorno (step-up, auditado); desfaz o split na proporção' }
+        '201':
+          description: 'Estorno (step-up, auditado); desfaz o split na proporção'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManualRefundResponse' }
         '422': { description: payments.refund_exceeds_refundable }
   /v1/tenant/payment-requests:
     post:
@@ -222,6 +228,21 @@ paths:
       x-koovela-action: payments.fee_config.update
       responses:
         '200': { description: Nova versão de take rate e taxas (sem valor fixo no código) }
+  /v1/admin/payments/chargebacks:
+    get:
+      operationId: listChargebacks
+      tags: [client]
+      x-koovela-action: payments.chargebacks.read
+      parameters:
+        - { name: tenant_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: state, in: query, schema: { type: string, enum: [opened, evidence_submitted, won, lost] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Lista de chargebacks do tenant (G08)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChargebackList' }
   /v1/webhooks/psp/{provider}:
     post:
       operationId: pspWebhook
@@ -269,3 +290,49 @@ components:
         cards:
           type: array
           items: { $ref: '#/components/schemas/SavedCard' }
+    ReversedSplitPart:
+      type: object
+      required: [party, payee_id, amount_cents, status]
+      properties:
+        party: { type: string, enum: [business, professional, koovela_take, koovela_booking_fee, koovela_idle_fee] }
+        payee_id: { type: string, nullable: true }
+        amount_cents: { type: integer, minimum: 0 }
+        status: { type: string, enum: [settled, pending_payee, retained_for_threshold] }
+    ManualRefundResponse:
+      type: object
+      required: [refund_id, payment_id, state, amount, reason, psp_refund_ref, reversed_parts, payout_debt_created, already_refunded]
+      properties:
+        refund_id: { type: string }
+        payment_id: { type: string }
+        state: { type: string, enum: [settled, pending] }
+        amount: { $ref: '#/components/schemas/Money' }
+        reason: { type: string }
+        psp_refund_ref: { type: string }
+        reversed_parts:
+          type: array
+          items: { $ref: '#/components/schemas/ReversedSplitPart' }
+        payout_debt_created: { type: boolean }
+        already_refunded: { type: boolean }
+    ChargebackItem:
+      type: object
+      required: [id, payment_id, state, amount_cents, psp_chargeback_ref, reason_code, due_at, evidence, created_at]
+      properties:
+        id: { type: string }
+        payment_id: { type: string }
+        state: { type: string, enum: [opened, evidence_submitted, won, lost] }
+        amount_cents: { type: integer, minimum: 0 }
+        psp_chargeback_ref: { type: string, nullable: true }
+        reason_code: { type: string, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
+        evidence:
+          type: object
+          nullable: true
+          additionalProperties: true
+        created_at: { type: string, format: date-time, nullable: true }
+    ChargebackList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ChargebackItem' }
