@@ -135,7 +135,7 @@ export default function Etapa2() {
 
 const caption = { fontSize: 12, fontWeight: '500' as const, lineHeight: 17, letterSpacing: 0.2 };
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: c.brand.creme['50'] },
+  page: { flex: 1, backgroundColor: c.surface.page },
   content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 16 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, alignItems: 'center', justifyContent: 'center' },

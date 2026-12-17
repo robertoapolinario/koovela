@@ -22,7 +22,10 @@
     "./scheduling": "./src/generated/scheduling/client.ts",
     "./zod/scheduling": "./src/generated/scheduling/zod.ts",
     "./appointments": "./src/generated/appointments/client.ts",
-    "./zod/appointments": "./src/generated/appointments/zod.ts"
+    "./zod/appointments": "./src/generated/appointments/zod.ts",
+    "./payments": "./src/generated/payments/client.ts",
+    "./zod/payments": "./src/generated/payments/zod.ts",
+    "./policy": "./src/generated/policy/client.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

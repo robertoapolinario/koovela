@@ -74,6 +74,10 @@ export default function ConsumerMobileBookScreen() {
       { headers: { 'Idempotency-Key': String(Date.now()) } },
     );
     if (r.status === 200) {
+      if (r.data.state === 'PENDENTE_PAGAMENTO') {
+        router.replace(`/booking/payment?appointment_id=${encodeURIComponent(r.data.appointment_id)}&slug=${encodeURIComponent(String(slug ?? ''))}`);
+        return;
+      }
       router.replace(`/appointments/${r.data.appointment_id}`);
     } else {
       setErr('Não foi possível confirmar.');
@@ -130,7 +134,7 @@ const s = StyleSheet.create({
   card: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, gap: 10 },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotBtn: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card },
-  primaryBtn: { padding: 14, borderRadius: 8, backgroundColor: c.brand.terracota.DEFAULT, alignItems: 'center' },
+  primaryBtn: { padding: 14, borderRadius: 8, backgroundColor: c.surface.brand, alignItems: 'center' },
   primaryBtnText: { color: c.surface.card, fontWeight: '600' },
   rowText: { fontSize: 15, fontWeight: '600', color: c.text.primary },
   muted: { fontSize: 13, color: c.text.secondary },

@@ -115,7 +115,7 @@ const s = StyleSheet.create({
   muted: { fontSize: 13, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 14, padding: 14, gap: 8 },
   input: { borderWidth: 1, borderColor: c.border.default, borderRadius: 10, padding: 10, color: c.text.primary },
-  btn: { backgroundColor: c.brand.terracota.DEFAULT, borderRadius: 10, padding: 12, alignItems: 'center' },
+  btn: { backgroundColor: c.surface.brand, borderRadius: 10, padding: 12, alignItems: 'center' },
   btnSecondary: { borderWidth: 1, borderColor: c.border.default, borderRadius: 10, padding: 10, alignItems: 'center' },
   btnText: { fontSize: 15, fontWeight: '600', color: c.text.primary },
 });

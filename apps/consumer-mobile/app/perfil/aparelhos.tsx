@@ -59,7 +59,7 @@ export default function Aparelhos() {
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: c.brand.creme['50'] },
+  page: { flex: 1, backgroundColor: c.surface.page },
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 14 },
   title: { fontSize: 24, fontWeight: '600', lineHeight: 29, color: c.text.primary },
   small: { fontSize: 13, lineHeight: 19, color: c.text.secondary },

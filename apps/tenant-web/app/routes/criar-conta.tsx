@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react';
 import { t } from '@koovela/i18n';
 import { AuthCard, Button, Field, Turnstile } from '@koovela/ui-web';
 import { signupStaff } from '@koovela/sdk/identity';
-import logo from '../assets/logo.png';
 
 /**
  * Criar a própria conta de equipe (spec 003, correção de 2026-11-29, T101; REQ-IDN-082): nome e e-mail
@@ -43,13 +42,13 @@ export default function CriarConta() {
 
   if (sent) {
     return (
-      <AuthCard code="O01-account" logo={logo} title={t('staff.signup.sent_title')}>
+      <AuthCard code="O01-account" title={t('staff.signup.sent_title')}>
         <p role="status">{t('staff.signup.sent', { email: email.trim() })}</p>
       </AuthCard>
     );
   }
   return (
-    <AuthCard code="O01-account" logo={logo} title={t('staff.signup.title')} subtitle={t('staff.signup.subtitle')}>
+    <AuthCard code="O01-account" title={t('staff.signup.title')} subtitle={t('staff.signup.subtitle')}>
       <form className="kv-stack" onSubmit={submit} noValidate>
         <Field label={t('staff.signup.name')} name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         <Field label={t('staff.signup.email')} name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { t } from '@koovela/i18n';
 import { AuthCard, Button, Field, passkeyLogin, StepView, useFinish, type Step } from '@koovela/ui-web';
 import { staffLogin } from '@koovela/sdk/identity';
-import logo from '../assets/logo.png';
 
 /**
  * Entrar no painel (spec 003, T056; REQ-IDN-020/021): e-mail e senha, depois o segundo fator
@@ -18,7 +17,7 @@ export default function Entrar() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const finish = useFinish(setStep, '/', '/onboarding/o01');
-  if (step) return <StepView step={step} setStep={setStep} surface="tenant_web" logo={logo} code="W05-staff" />;
+  if (step) return <StepView step={step} setStep={setStep} surface="tenant_web" code="W05-staff" />;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,7 +33,7 @@ export default function Entrar() {
   }
 
   return (
-    <AuthCard code="W05-staff-login" logo={logo} title={t('staff.login.title')} subtitle={t('staff.login.subtitle')}>
+    <AuthCard code="W05-staff-login" title={t('staff.login.title')} subtitle={t('staff.login.subtitle')}>
       <form className="kv-stack" onSubmit={submit} noValidate>
         <Field label={t('staff.login.email')} name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label={t('staff.login.password')} name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />

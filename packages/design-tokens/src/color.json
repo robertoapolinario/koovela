@@ -1,39 +1,99 @@
 {
-  "$description": "Cores (data-model §3.1; Figma 01 · Fundamentos e Componentes — PEN-01 ASSUMIDO). Trocar valor não muda nome.",
+  "$description": "Cores v2 (D56, 2026-12-15). Escalas OKLCH 50–950; o passo 600 passa AA para texto sobre creme. Mesmos nomes do Figma (uHnkbY8CjhyvGU31WrpKN0, página 02 · Fundamentos e componentes, coleções Tokens · Primitivos e Tokens · Semânticos).",
   "color": {
     "$type": "color",
     "brand": {
       "terracota": {
-        "DEFAULT": {
-          "$value": "#B5532F"
-        },
-        "700": {
-          "$value": "#93421F"
+        "50": {
+          "$value": "#FFF4F0"
         },
         "100": {
-          "$value": "#F6E3D9"
+          "$value": "#FAE9E2"
         },
-        "50": {
-          "$value": "#FBF1EB"
+        "200": {
+          "$value": "#F0D6CD"
+        },
+        "300": {
+          "$value": "#F0B4A0"
+        },
+        "400": {
+          "$value": "#DD9075"
+        },
+        "500": {
+          "$value": "#C96C4A"
+        },
+        "600": {
+          "$value": "#A74824"
+        },
+        "700": {
+          "$value": "#893A1C"
+        },
+        "800": {
+          "$value": "#6E2D15"
+        },
+        "900": {
+          "$value": "#4C1E0D"
+        },
+        "950": {
+          "$value": "#331308"
+        },
+        "DEFAULT": {
+          "$value": "{color.brand.terracota.600}",
+          "$description": "Terracota da marca (logo e ações)."
         }
       },
       "oliveira": {
-        "DEFAULT": {
-          "$value": "#3F4A2E"
-        },
-        "700": {
-          "$value": "#5A6646"
+        "50": {
+          "$value": "#F5F8F1"
         },
         "100": {
-          "$value": "#E6E9DD"
+          "$value": "#EBEEE6"
+        },
+        "200": {
+          "$value": "#DADED4"
+        },
+        "300": {
+          "$value": "#BFC8B2"
+        },
+        "400": {
+          "$value": "#A0AB8F"
+        },
+        "500": {
+          "$value": "#828F6F"
+        },
+        "600": {
+          "$value": "#616F4E"
+        },
+        "700": {
+          "$value": "#4F5A3E"
+        },
+        "800": {
+          "$value": "#3E4830"
+        },
+        "900": {
+          "$value": "#2A311F"
+        },
+        "950": {
+          "$value": "#1B2013"
+        },
+        "DEFAULT": {
+          "$value": "{color.brand.oliveira.800}",
+          "$description": "Oliveira da marca (logo, navegação)."
         }
       },
       "creme": {
-        "DEFAULT": {
-          "$value": "#F7EEDC"
-        },
         "50": {
           "$value": "#FBF7EE"
+        },
+        "100": {
+          "$value": "#F7EEDC"
+        },
+        "200": {
+          "$value": "#EFE1C4"
+        },
+        "DEFAULT": {
+          "$value": "{color.brand.creme.100}",
+          "$description": "Creme da marca."
         }
       }
     },
@@ -42,62 +102,226 @@
         "$value": "#FFFFFF"
       },
       "50": {
-        "$value": "#FAF7F2"
+        "$value": "#F8F6F3"
       },
       "100": {
-        "$value": "#F2EDE4"
+        "$value": "#EFECE9"
       },
       "200": {
-        "$value": "#E5DED2"
+        "$value": "#DEDCD7"
       },
       "300": {
-        "$value": "#CFC6B7"
+        "$value": "#C8C3BA"
+      },
+      "400": {
+        "$value": "#ABA59B"
       },
       "500": {
-        "$value": "#8C8476"
+        "$value": "#8F887C"
+      },
+      "600": {
+        "$value": "#6F685C"
       },
       "700": {
-        "$value": "#4F4A41"
+        "$value": "#5A544A"
+      },
+      "800": {
+        "$value": "#48433A"
       },
       "900": {
-        "$value": "#22201B"
+        "$value": "#312D26"
+      },
+      "950": {
+        "$value": "#211E18"
       }
     },
     "feedback": {
       "success": {
+        "50": {
+          "$value": "#F1F9F3"
+        },
+        "100": {
+          "$value": "#E5F0E7"
+        },
+        "200": {
+          "$value": "#D0E2D4"
+        },
+        "300": {
+          "$value": "#A8D0B2"
+        },
+        "400": {
+          "$value": "#80B58F"
+        },
+        "500": {
+          "$value": "#589A6D"
+        },
+        "600": {
+          "$value": "#327A4C"
+        },
+        "700": {
+          "$value": "#27633D"
+        },
+        "800": {
+          "$value": "#1D4F2F"
+        },
+        "900": {
+          "$value": "#12361F"
+        },
+        "950": {
+          "$value": "#0B2414"
+        },
         "DEFAULT": {
-          "$value": "#2F7A4B",
-          "$description": "Ícone e borda de aviso (≥ 3:1 sobre o fundo do aviso). O texto do aviso usa color.text.primary."
+          "$value": "{color.feedback.success.600}",
+          "$description": "Ícone e borda do aviso (≥ 3:1 sobre o fundo)."
         },
         "bg": {
-          "$value": "#E3F1E7"
+          "$value": "{color.feedback.success.100}",
+          "$description": "Fundo do aviso."
+        },
+        "fg": {
+          "$value": "{color.feedback.success.700}",
+          "$description": "Texto colorido do aviso (≥ 4,5:1 sobre bg e sobre card)."
         }
       },
       "warning": {
+        "50": {
+          "$value": "#FCF6EE"
+        },
+        "100": {
+          "$value": "#F5EBE0"
+        },
+        "200": {
+          "$value": "#E8DAC9"
+        },
+        "300": {
+          "$value": "#DEBE97"
+        },
+        "400": {
+          "$value": "#C89E69"
+        },
+        "500": {
+          "$value": "#B07E39"
+        },
+        "600": {
+          "$value": "#905C00"
+        },
+        "700": {
+          "$value": "#764B00"
+        },
+        "800": {
+          "$value": "#5E3B00"
+        },
+        "900": {
+          "$value": "#412801"
+        },
+        "950": {
+          "$value": "#2C1A02"
+        },
         "DEFAULT": {
-          "$value": "#9A6412",
-          "$description": "Ícone e borda de aviso (≥ 3:1 sobre o fundo do aviso). O texto do aviso usa color.text.primary."
+          "$value": "{color.feedback.warning.600}",
+          "$description": "Ícone e borda do aviso (≥ 3:1 sobre o fundo)."
         },
         "bg": {
-          "$value": "#FBF0D9"
+          "$value": "{color.feedback.warning.100}",
+          "$description": "Fundo do aviso."
+        },
+        "fg": {
+          "$value": "{color.feedback.warning.700}",
+          "$description": "Texto colorido do aviso (≥ 4,5:1 sobre bg e sobre card)."
         }
       },
       "error": {
+        "50": {
+          "$value": "#FFF4F2"
+        },
+        "100": {
+          "$value": "#FDE7E4"
+        },
+        "200": {
+          "$value": "#F5D4CF"
+        },
+        "300": {
+          "$value": "#F9AEA4"
+        },
+        "400": {
+          "$value": "#E9877A"
+        },
+        "500": {
+          "$value": "#D65E52"
+        },
+        "600": {
+          "$value": "#B4372E"
+        },
+        "700": {
+          "$value": "#942B24"
+        },
+        "800": {
+          "$value": "#77221C"
+        },
+        "900": {
+          "$value": "#521612"
+        },
+        "950": {
+          "$value": "#370F0C"
+        },
         "DEFAULT": {
-          "$value": "#A8201A",
-          "$description": "Ícone e borda de aviso (≥ 3:1 sobre o fundo do aviso). O texto do aviso usa color.text.primary."
+          "$value": "{color.feedback.error.600}",
+          "$description": "Ícone e borda do aviso (≥ 3:1 sobre o fundo)."
         },
         "bg": {
-          "$value": "#F9E1DE"
+          "$value": "{color.feedback.error.100}",
+          "$description": "Fundo do aviso."
+        },
+        "fg": {
+          "$value": "{color.feedback.error.700}",
+          "$description": "Texto colorido do aviso (≥ 4,5:1 sobre bg e sobre card)."
         }
       },
       "info": {
+        "50": {
+          "$value": "#F0F8FD"
+        },
+        "100": {
+          "$value": "#E4EFF5"
+        },
+        "200": {
+          "$value": "#D0DFE8"
+        },
+        "300": {
+          "$value": "#A7CADE"
+        },
+        "400": {
+          "$value": "#80ADC7"
+        },
+        "500": {
+          "$value": "#5991B0"
+        },
+        "600": {
+          "$value": "#347090"
+        },
+        "700": {
+          "$value": "#285B76"
+        },
+        "800": {
+          "$value": "#1E495F"
+        },
+        "900": {
+          "$value": "#133242"
+        },
+        "950": {
+          "$value": "#0B212C"
+        },
         "DEFAULT": {
-          "$value": "#2C6A8A",
-          "$description": "Ícone e borda de aviso (≥ 3:1 sobre o fundo do aviso). O texto do aviso usa color.text.primary."
+          "$value": "{color.feedback.info.600}",
+          "$description": "Ícone e borda do aviso (≥ 3:1 sobre o fundo)."
         },
         "bg": {
-          "$value": "#E1EEF5"
+          "$value": "{color.feedback.info.100}",
+          "$description": "Fundo do aviso."
+        },
+        "fg": {
+          "$value": "{color.feedback.info.700}",
+          "$description": "Texto colorido do aviso (≥ 4,5:1 sobre bg e sobre card)."
         }
       }
     },
@@ -114,6 +338,10 @@
       "brand": {
         "$value": "{color.brand.terracota.700}"
       },
+      "heading": {
+        "$value": "{color.brand.oliveira.800}",
+        "$description": "Títulos e destaques em oliveira (D56)."
+      },
       "disabled": {
         "$value": "{color.neutral.500}"
       },
@@ -123,10 +351,14 @@
     },
     "surface": {
       "page": {
-        "$value": "{color.neutral.50}"
+        "$value": "{color.brand.creme.50}",
+        "$description": "Fundo das páginas: creme claro do protótipo (D56)."
       },
       "card": {
         "$value": "{color.neutral.0}"
+      },
+      "subtle": {
+        "$value": "{color.neutral.50}"
       },
       "muted": {
         "$value": "{color.neutral.100}"
@@ -137,18 +369,14 @@
       "brand-subtle": {
         "$value": "{color.brand.terracota.50}"
       },
+      "selected": {
+        "$value": "{color.brand.oliveira.100}"
+      },
       "nav": {
         "$value": "{color.brand.oliveira.DEFAULT}"
       },
       "warm": {
         "$value": "{color.brand.creme.DEFAULT}"
-      },
-      "nav-dark": {
-        "$value": "{color.neutral.900}",
-        "$description": "Barra lateral do back-office (tema escuro)"
-      },
-      "nav-dark-hover": {
-        "$value": "{color.neutral.700}"
       }
     },
     "border": {
@@ -162,6 +390,27 @@
       "input": {
         "$value": "{color.neutral.500}",
         "$description": "Borda de campo: ≥ 3:1 contra o fundo (WCAG 1.4.11)"
+      },
+      "brand": {
+        "$value": "{color.brand.terracota.600}",
+        "$description": "Borda do botão secundário."
+      }
+    },
+    "logo": {
+      "wordmark": {
+        "$value": "{color.brand.oliveira.800}"
+      },
+      "ring-a": {
+        "$value": "{color.brand.oliveira.800}"
+      },
+      "ring-b": {
+        "$value": "{color.brand.terracota.600}"
+      },
+      "on-dark": {
+        "$value": "{color.brand.creme.100}"
+      },
+      "ring-b-on-dark": {
+        "$value": "{color.brand.terracota.400}"
       }
     }
   }

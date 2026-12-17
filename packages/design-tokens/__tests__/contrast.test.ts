@@ -34,9 +34,9 @@ describe('contraste AA', () => {
   it.each(pairs.nonText)('não texto %s sobre %s ≥ 3:1', (fg, bg) => {
     expect(contrast(resolve(fg), resolve(bg))).toBeGreaterThanOrEqual(3);
   });
-  it('as cores de marca são as do protótipo', () => {
-    expect(resolve('color.brand.terracota')).toBe('#B5532F');
-    expect(resolve('color.brand.oliveira')).toBe('#3F4A2E');
+  it('as cores de marca são as da D56 (identidade visual v2)', () => {
+    expect(resolve('color.brand.terracota')).toBe('#A74824');
+    expect(resolve('color.brand.oliveira')).toBe('#3E4830');
     expect(resolve('color.brand.creme')).toBe('#F7EEDC');
   });
 });

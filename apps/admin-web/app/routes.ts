@@ -27,6 +27,8 @@ export default [
     // T037 & T051 (spec 011): Modelos, política de canais, limites e custos.
     route('notifications', 'routes/notifications/index.tsx', { id: 'G-notifications' }),
     route('notifications/limits', 'routes/notifications/limits.tsx', { id: 'G-notifications-limits' }),
+    // T013 (spec 012, REQ-PAG-044): Configuração versionada de taxas da Koovela com aprovação dupla.
+    route('payments/fee-config', 'routes/payments-fee-config.tsx', { id: 'G-payments-fee-config' }),
   ]),
   // Entrada e ativação da conta da Gestão (spec 003, T067): fora do menu.
   route('entrar', 'routes/entrar.tsx', { id: 'admin-login' }),

@@ -283,4 +283,65 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
       })),
     };
   });
+
+  app.get<{ Params: { appointment_id: string } }>(
+    '/v1/internal/scheduling/appointments/:appointment_id/payment-context',
+    async (req) => {
+      const tenantId = requireServiceTenant(req);
+      const appointmentId = parseWith(uuid, req.params.appointment_id, '/params/appointment_id');
+      const { binToUuid, uuidToBin } = await import('@koovela/platform-tenancy');
+      const { parseFrozen } = await import('../appointments/transition.ts');
+
+      const tenant = opts.spaces.tenant(tenantId);
+      const row = await tenant
+        .selectFrom('scheduling_appointment')
+        .select([
+          'appointment_id',
+          'business_id',
+          'branch_id',
+          'consumer_id',
+          'professional_id',
+          'state',
+          'occupancy_id',
+          'price_snapshot_cents',
+          'final_amount_cents',
+          'currency',
+          'frozen',
+        ])
+        .where('appointment_id', '=', uuidToBin(appointmentId))
+        .executeTakeFirst();
+
+      if (!row) {
+        throw new AppError('scheduling.appointment_not_found', 404);
+      }
+
+      let holdExpiresAt: string | null = null;
+      if (row.occupancy_id) {
+        const occ = await tenant
+          .selectFrom('scheduling_occupancy')
+          .select(['expires_at'])
+          .where('occupancy_id', '=', row.occupancy_id)
+          .executeTakeFirst();
+        if (occ?.expires_at) {
+          holdExpiresAt = new Date(occ.expires_at).toISOString();
+        }
+      }
+
+      const amountCents =
+        row.final_amount_cents !== null ? Number(row.final_amount_cents) : Number(row.price_snapshot_cents);
+
+      return {
+        appointment_id: binToUuid(row.appointment_id),
+        business_id: binToUuid(row.business_id),
+        branch_id: binToUuid(row.branch_id),
+        consumer_id: binToUuid(row.consumer_id),
+        professional_id: binToUuid(row.professional_id),
+        state: row.state,
+        amount_cents: amountCents,
+        currency: row.currency,
+        hold_expires_at: holdExpiresAt,
+        frozen: parseFrozen(row.frozen),
+      };
+    },
+  );
 }

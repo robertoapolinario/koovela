@@ -66,7 +66,7 @@ const s = StyleSheet.create({
   inputError: { borderColor: c.feedback.error.DEFAULT },
   error: { ...caption, color: c.feedback.error.DEFAULT },
   boxes: { flexDirection: 'row', gap: px(tokens.space['2']) },
-  box: { flex: 1, height: 52, borderRadius: px(tokens.radius.md), borderWidth: 1, borderColor: c.border.default, backgroundColor: c.brand.creme['50'], alignItems: 'center', justifyContent: 'center' },
+  box: { flex: 1, height: 52, borderRadius: px(tokens.radius.md), borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.page, alignItems: 'center', justifyContent: 'center' },
   boxActive: { borderWidth: 2, borderColor: c.surface.brand },
   digit: { fontSize: 24, fontWeight: '600', color: c.text.primary },
   hidden: { position: 'absolute', opacity: 0, width: 1, height: 1 },

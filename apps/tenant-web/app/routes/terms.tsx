@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router';
 import { t } from '@koovela/i18n';
 import { AuthCard, Button } from '@koovela/ui-web';
 import { acceptTerms, getCurrentTerms } from '@koovela/sdk/business';
-import logo from '../assets/logo.png';
 import { problemDetail } from '../business.ts';
 
 /**
@@ -39,7 +38,7 @@ export default function Terms() {
     }
   }
   return (
-    <AuthCard code="P-terms" logo={logo} title={t('business.terms.title')} subtitle={t('business.terms.subtitle')}>
+    <AuthCard code="P-terms" title={t('business.terms.title')} subtitle={t('business.terms.subtitle')}>
       <p>{t('business.terms.intermediary')}</p>
       <ul className="kv-plain kv-stack">
         {items.map((i) => (

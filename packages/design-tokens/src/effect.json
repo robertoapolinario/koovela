@@ -1,0 +1,24 @@
+{
+  "$description": "Sombras (D56). Mesmos nomes dos estilos de efeito do Figma (shadow/card, shadow/floating).",
+  "shadow": {
+    "$type": "shadow",
+    "card": {
+      "$value": {
+        "color": "#40331A12",
+        "offsetX": "0px",
+        "offsetY": "6px",
+        "blur": "20px",
+        "spread": "-4px"
+      }
+    },
+    "floating": {
+      "$value": {
+        "color": "#40331A24",
+        "offsetX": "0px",
+        "offsetY": "12px",
+        "blur": "32px",
+        "spread": "-6px"
+      }
+    }
+  }
+}

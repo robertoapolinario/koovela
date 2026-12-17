@@ -113,6 +113,6 @@ const s = StyleSheet.create({
   rowText: { fontSize: 16, color: c.text.primary },
   small: { fontSize: 14, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 18, padding: 16, gap: 6 },
-  bookBtn: { backgroundColor: c.brand.terracota.DEFAULT, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
+  bookBtn: { backgroundColor: c.surface.brand, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   bookBtnText: { color: c.surface.card, fontSize: 16, fontWeight: '600' },
 });

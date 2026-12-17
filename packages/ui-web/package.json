@@ -9,9 +9,11 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
     "@koovela/contracts": "workspace:*",
     "@koovela/design-tokens": "workspace:*",
     "@koovela/i18n": "workspace:*",
@@ -33,6 +35,8 @@
     "@types/qrcode": "1.5.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
+    "jsdom": "26.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router": "7.18.7",

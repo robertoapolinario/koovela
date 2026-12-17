@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Button, Field } from '@koovela/ui-web';
 
 /**
- * Configuração versionada de taxas da Koovela com aprovação dupla (Spec 012 T013).
+ * Configuração versionada de taxas da Koovela com aprovação dupla (Spec 012 T013, REQ-PAG-044).
+ * Protótipo: Figma uHnkbY8CjhyvGU31WrpKN0 (Gestão — configuração de taxas de pagamento).
  */
 export function meta() {
   return [{ title: 'Taxas de pagamento · Back-office Koovela' }];
@@ -16,10 +17,10 @@ export default function PaymentsFeeConfigPage() {
   const [saved, setSaved] = useState(false);
 
   return (
-    <main style={{ padding: 24, maxWidth: 480 }}>
+    <section className="kv-form-page">
       <h1>Configuração de taxas de pagamento (T013)</h1>
       <h2>Nova versão de taxas (aprovação dupla)</h2>
-      <div style={{ display: 'grid', gap: 12 }}>
+      <div className="kv-form-fields">
         <Field
           label="Take rate (bps)"
           type="number"
@@ -44,10 +45,10 @@ export default function PaymentsFeeConfigPage() {
           onChange={(e) => setIdleFeeBps(Number(e.target.value))}
         />
       </div>
-      <div style={{ marginTop: 16 }}>
+      <div className="kv-form-actions">
         <Button onClick={() => setSaved(true)}>Publicar versão</Button>
         {saved ? <p role="status">Versão registrada para aprovação dupla.</p> : null}
       </div>
-    </main>
+    </section>
   );
 }

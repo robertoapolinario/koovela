@@ -20,6 +20,8 @@ export default tseslint.config(
     plugins: { koovela },
     rules: {
       'koovela/no-number-money': 'error',
+      // Só tokens semânticos na interface (D56, princípio XI); primitivos só em packages/design-tokens.
+      'koovela/no-primitive-token': 'error',
       // Isolamento de tenant por construção (spec 002, REQ-TEN-040/043); exceção só para packages/platform e o executor.
       'koovela/no-raw-db-connection': 'error',
       'koovela/no-schema-literal': 'error',

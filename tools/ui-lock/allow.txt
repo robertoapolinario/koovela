@@ -1,0 +1,17 @@
+# Exceções revisadas do pnpm ui:check: <regra> <caminho ou app:id> <teto> <motivo>.
+# Dívida que já existia quando a trava entrou (16/12/2026). Quem corrigir baixa o teto ou remove a linha:
+# exceção que mudou falha o portão, então esta lista só diminui.
+route_id admin-web:G-contas 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id admin-web:G-catalog-suggestions 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id admin-web:G-notifications 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id admin-web:G-notifications-limits 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id admin-web:G-payments-fee-config 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id admin-web:admin-login 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id admin-web:admin-activate 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id consumer-web:W-manage-link 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id tenant-web:staff-login 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id tenant-web:staff-invite 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id tenant-web:P-terms 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id tenant-web:staff-signup 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id tenant-web:staff-signup-confirm 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
+route_id tenant-web:onboarding 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)

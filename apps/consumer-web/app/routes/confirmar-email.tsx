@@ -1,8 +1,8 @@
+import { Logo } from '@koovela/ui-web';
 import { useEffect, useState } from 'react';
 import { data, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { confirmEmail } from '@koovela/sdk/identity';
-import logo from '../assets/logo.png';
 import { isAppHost } from '../host.ts';
 import type { Route } from './+types/confirmar-email';
 
@@ -27,7 +27,7 @@ export default function ConfirmarEmail() {
     <div className="kv-auth" data-screen-code="W12-confirm">
       <header className="kv-auth-nav">
         <a href="/">
-          <img src={logo} alt={t('shell.brand')} />
+          <Logo />
         </a>
       </header>
       <main id="conteudo" className="kv-auth-main">

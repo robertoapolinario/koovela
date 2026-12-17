@@ -1,28 +1,56 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import type {
-  CreatePaymentInput,
-  CreatePaymentResult,
-  CreateRecipientInput,
-  CreateRecipientResult,
-  PaymentProvider,
-  RefundPaymentInput,
-  RefundPaymentResult,
-  WebhookEvent,
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { Money } from '@koovela/platform-money';
+import {
+  PspTimeoutError,
+  PspUnavailableError,
+  type CreatePaymentInput,
+  type CreatePaymentResult,
+  type CreateRecipientInput,
+  type CreateRecipientResult,
+  type GetPaymentStatusResult,
+  type PaymentProvider,
+  type PaymentStatus,
+  type RefundPaymentInput,
+  type RefundPaymentResult,
+  type WebhookEvent,
 } from './provider.js';
+
+export type FakePaymentBehavior = 'normal' | 'timeout' | 'unavailable' | 'refused';
 
 /**
  * Deterministic fake PaymentProvider for tests and local/dev without a commercial PSP (R2).
  */
 export class FakePaymentProvider implements PaymentProvider {
   public readonly name = 'fake';
+  private readonly instanceId = randomUUID().slice(0, 8);
   private seq = 0;
+  private nextPaymentBehavior: FakePaymentBehavior = 'normal';
   private readonly payments = new Map<string, CreatePaymentResult>();
+  private readonly paymentsByRef = new Map<string, GetPaymentStatusResult>();
   private readonly refunds = new Map<string, RefundPaymentResult>();
+  private readonly deletedCardTokens = new Set<string>();
+
+  setNextPaymentBehavior(behavior: FakePaymentBehavior): void {
+    this.nextPaymentBehavior = behavior;
+  }
+
+  setPaymentStatus(pspPaymentRef: string, status: PaymentStatus, pspFeeCents?: Money): void {
+    this.paymentsByRef.set(pspPaymentRef, {
+      pspPaymentRef,
+      status,
+      ...(pspFeeCents !== undefined ? { pspFeeCents } : {}),
+      occurredAt: new Date(),
+    });
+  }
+
+  isCardTokenDeleted(pspToken: string): boolean {
+    return this.deletedCardTokens.has(pspToken);
+  }
 
   async createRecipient(input: CreateRecipientInput): Promise<CreateRecipientResult> {
     this.seq += 1;
     return {
-      pspRecipientRef: `fake_rcpt_${input.externalRef}_${this.seq}`,
+      pspRecipientRef: `fake_rcpt_${input.externalRef}_${this.instanceId}_${this.seq}`,
       status: 'active',
     };
   }
@@ -31,24 +59,59 @@ export class FakePaymentProvider implements PaymentProvider {
     const existing = this.payments.get(input.idempotencyKey);
     if (existing) return existing;
 
+    const behavior = this.nextPaymentBehavior;
+    this.nextPaymentBehavior = 'normal';
+
+    if (behavior === 'timeout') {
+      throw new PspTimeoutError();
+    }
+    if (behavior === 'unavailable') {
+      throw new PspUnavailableError();
+    }
+
     this.seq += 1;
-    const ref = `fake_pay_${this.seq}`;
+    const ref = `fake_pay_${this.instanceId}_${this.seq}`;
+
     const result: CreatePaymentResult =
-      input.method === 'pix'
+      behavior === 'refused' || input.cardToken === 'tok_refuse'
         ? {
             pspPaymentRef: ref,
-            status: 'pending',
-            pixQrCode: `fake-qr-${ref}`,
-            pixCopyPaste: `00020126360014br.gov.bcb.pix0114${ref}`,
-            expiresAt: new Date(Date.now() + (input.pixExpiresInSeconds ?? 900) * 1000),
+            status: 'refused',
+            refusalReason: 'insufficient_funds',
           }
-        : {
-            pspPaymentRef: ref,
-            status: 'approved',
-          };
+        : input.method === 'pix'
+          ? {
+              pspPaymentRef: ref,
+              status: 'pending',
+              pixQrCode: `fake-qr-${ref}`,
+              pixCopyPaste: `00020126360014br.gov.bcb.pix0114${ref}`,
+              expiresAt: new Date(Date.now() + (input.pixExpiresInSeconds ?? 900) * 1000),
+            }
+          : {
+              pspPaymentRef: ref,
+              status: 'approved',
+            };
 
     this.payments.set(input.idempotencyKey, result);
+    this.paymentsByRef.set(ref, {
+      pspPaymentRef: ref,
+      status: result.status,
+      ...(result.pspFeeCents !== undefined ? { pspFeeCents: result.pspFeeCents } : {}),
+      occurredAt: new Date(),
+    });
     return result;
+  }
+
+  async getPaymentStatus(pspPaymentRef: string): Promise<GetPaymentStatusResult> {
+    const found = this.paymentsByRef.get(pspPaymentRef);
+    if (!found) {
+      throw new Error(`FakePaymentProvider: payment not found (${pspPaymentRef})`);
+    }
+    return found;
+  }
+
+  async deleteCardToken(pspToken: string): Promise<void> {
+    this.deletedCardTokens.add(pspToken);
   }
 
   async refundPayment(input: RefundPaymentInput): Promise<RefundPaymentResult> {
@@ -57,7 +120,7 @@ export class FakePaymentProvider implements PaymentProvider {
 
     this.seq += 1;
     const result: RefundPaymentResult = {
-      pspRefundRef: `fake_ref_${this.seq}`,
+      pspRefundRef: `fake_ref_${this.instanceId}_${this.seq}`,
       status: 'refunded',
     };
     this.refunds.set(input.idempotencyKey, result);

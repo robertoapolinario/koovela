@@ -2,9 +2,27 @@ import type { Money } from '@koovela/platform-money';
 
 export type PaymentMethod = 'pix' | 'credit_card' | 'debit_card';
 
-export type PaymentStatus = 'pending' | 'approved' | 'refused' | 'refunded' | 'expired';
+export type PaymentStatus = 'pending' | 'unknown' | 'approved' | 'refused' | 'refunded' | 'expired';
 
 export type PayeeStatus = 'under_review' | 'active' | 'rejected' | 'blocked';
+
+export class PspTimeoutError extends Error {
+  public readonly code = 'payments.psp_timeout';
+
+  constructor(message = 'PSP request timed out') {
+    super(message);
+    this.name = 'PspTimeoutError';
+  }
+}
+
+export class PspUnavailableError extends Error {
+  public readonly code = 'payments.psp_unavailable';
+
+  constructor(message = 'PSP is temporarily unavailable') {
+    super(message);
+    this.name = 'PspUnavailableError';
+  }
+}
 
 export interface CreateRecipientInput {
   readonly externalRef: string;
@@ -39,9 +57,18 @@ export interface CreatePaymentInput {
 export interface CreatePaymentResult {
   readonly pspPaymentRef: string;
   readonly status: PaymentStatus;
+  readonly pspFeeCents?: Money;
+  readonly refusalReason?: string;
   readonly pixQrCode?: string;
   readonly pixCopyPaste?: string;
   readonly expiresAt?: Date;
+}
+
+export interface GetPaymentStatusResult {
+  readonly pspPaymentRef: string;
+  readonly status: PaymentStatus;
+  readonly pspFeeCents?: Money;
+  readonly occurredAt: Date;
 }
 
 export interface RefundPaymentInput {
@@ -66,6 +93,8 @@ export interface PaymentProvider {
   readonly name: string;
   createRecipient(input: CreateRecipientInput): Promise<CreateRecipientResult>;
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
+  getPaymentStatus(pspPaymentRef: string): Promise<GetPaymentStatusResult>;
+  deleteCardToken(pspToken: string): Promise<void>;
   refundPayment(input: RefundPaymentInput): Promise<RefundPaymentResult>;
   verifyWebhookSignature(rawBody: string | Buffer, signature: string, secret: string): boolean;
   parseWebhookEvent(rawBody: string | Buffer): WebhookEvent;

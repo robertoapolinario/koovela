@@ -154,7 +154,7 @@ const s = StyleSheet.create({
   muted: { fontSize: 13, color: c.text.secondary },
   offline: { fontSize: 13, fontWeight: '600', color: c.feedback.warning.DEFAULT, backgroundColor: c.feedback.warning.bg, padding: 8, borderRadius: 6 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
-  primaryBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, backgroundColor: c.brand.terracota.DEFAULT },
+  primaryBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, backgroundColor: c.surface.brand },
   primaryText: { color: c.surface.card, fontWeight: '600' },
   secBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: c.border.default },
 });

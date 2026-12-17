@@ -182,7 +182,7 @@ export default function Entrar() {
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: c.brand.creme['50'] },
+  page: { flex: 1, backgroundColor: c.surface.page },
   content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 24, gap: 16 },
   title: { fontSize: 32, fontWeight: '700', lineHeight: 37, letterSpacing: -1, color: c.text.primary },
   subtitle: { fontSize: 15, lineHeight: 22, color: c.text.secondary },
