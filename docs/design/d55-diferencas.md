@@ -52,9 +52,9 @@ Os pares de contraste usados (texto da marca sobre brand-subtle, heading sobre w
 
 | # | Protótipo | Implementação | Motivo / destino |
 |---|---|---|---|
-| 12 | Largura da barra lateral 248 px | 264 px (`size.sidebar`) | Valor do token da spec 001. Ajustar o token exige decisão de design; fica para o prompt A. |
+| 12 | Largura da barra lateral 248 px | 248 px (`size.sidebar`) | Resolvido em 2026-12-17 (estrutura nova dos shells). |
 | 13 | Altura do item de navegação 40 px, raio 12 | 44 px (`size.touch-target`), raio 8 (`radius.sm`) | 44 px é o alvo de toque mínimo da constituição; raio 12 não existe na escala 8/14/20. |
-| 14 | Logo, seletor (tenant/filial ou ambiente), seções em caixa alta, ícones por item, bloco do usuário com avatar | Nome do produto em texto, lista simples; seletor de filial no cabeçalho (`BranchSelector`) | Estrutura nova do shell: componentes Ícone, Avatar e seções entram no prompt A (`000-ui-web-componentes`). |
+| 14 | Logo, seletor (tenant/filial ou ambiente), seções em caixa alta, ícones por item, bloco do usuário com avatar | Igual ao protótipo desde 2026-12-17: seções e ícones vêm do contrato `shell-navigation.json`; seletor de filial e de ambiente na barra lateral; conta em uso no back-office (`/v1/admin/me`) | O painel e o modo /pro ainda não têm o bloco da conta: falta uma operação que devolva o nome e o papel do colaborador. |
 | 15 | Barra superior web: trilha, busca em pílula e sino, altura 72 px, sem borda | Marca + navegação, altura 64 px (`size.topbar`), borda inferior | Busca e notificações não têm requisito nas specs entregues; altura segue o token. Prompt A. |
 | 16 | Botão Médio 40 px e Grande 52 px, sempre em pílula; tipos Fantasma e Escuro | Altura 44 px, raio `md` (pílula só no cartão de autenticação); tipos primário e secundário | Tokens `size.control.md|lg` já existem (D56). Variantes e tamanhos entram no prompt A. |
 | 17 | Campo: altura 48, raio 14, rótulo em legenda, foco com borda de 2 px | Altura 44, raio 8, rótulo em corpo forte, foco pelo anel global | Prompt A (Campo). |
