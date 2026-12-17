@@ -14,7 +14,7 @@
     "test:isolation": "vitest run --config ../../vitest.isolation.config.ts services/workforce"
   },
   "dependencies": {
-    "@fastify/multipart": "10.1.9",
+    "@fastify/multipart": "10.1.10",
     "@koovela/domain-commission": "workspace:*",
     "@koovela/i18n": "workspace:*",
     "@koovela/migrations": "workspace:*",
@@ -31,7 +31,7 @@
     "@koovela/platform-tenancy": "workspace:*",
     "@koovela/platform-tenant-context": "workspace:*",
     "@opentelemetry/api": "1.10.0",
-    "fastify": "5.12.8",
+    "fastify": "5.12.9",
     "fastify-plugin": "6.0.1",
     "ioredis": "6.1.0",
     "kysely": "0.29.9",

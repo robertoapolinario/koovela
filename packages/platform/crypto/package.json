@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "kysely": "0.29.9",
-    "libphonenumber-js": "1.13.17"
+    "libphonenumber-js": "1.13.18"
   },
   "devDependencies": {
     "fast-check": "4.11.0"

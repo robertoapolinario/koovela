@@ -22,6 +22,6 @@
     "@koovela/testing-tenants": "workspace:*",
     "ioredis": "6.1.0",
     "kysely": "0.29.9",
-    "libphonenumber-js": "1.13.17"
+    "libphonenumber-js": "1.13.18"
   }
 }
