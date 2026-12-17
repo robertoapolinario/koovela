@@ -31,6 +31,8 @@ export interface ChangeScopeInput {
   readonly keepOwnTime?: boolean | undefined;
   /** Ciente do total de multas mostrado antes (REQ-SER-032). */
   readonly feesAck?: boolean | undefined;
+  /** Troca de profissional a partir de uma vez (REQ-SER-042): grava `transfer_professional` e o evento próprio. */
+  readonly transfer?: boolean | undefined;
   readonly actor: OccurrenceActor;
   readonly correlationId: string;
 }
@@ -90,7 +92,7 @@ export async function changeOccurrences(deps: MaterializerDeps, input: ChangeSco
 
 type SeriesRow = SchedulingTenantDb['scheduling_series'];
 
-interface Target {
+export interface Target {
   readonly sequence: number;
   readonly planned_start: Date;
   readonly state: 'planned' | 'materialized' | 'in_conflict' | 'skipped';
@@ -98,7 +100,7 @@ interface Target {
   readonly rule_version_id: Buffer;
 }
 
-interface Ctx {
+export interface Ctx {
   readonly series: SeriesRow;
   readonly targets: readonly Target[];
   readonly plan: { readonly fromSequence: number };
@@ -142,7 +144,7 @@ export async function cancelFeesCents(deps: MaterializerDeps, appointmentIds: re
   return total;
 }
 
-async function cancelScope(deps: MaterializerDeps, input: ChangeScopeInput, ctx: Ctx): Promise<void> {
+export async function cancelScope(deps: MaterializerDeps, input: ChangeScopeInput, ctx: Ctx): Promise<void> {
   const appointments = ctx.targets.filter((t) => t.state === 'materialized' && t.appointment_id).map((t) => t.appointment_id!);
   // Cancelamento pelo estabelecimento não gera multa ao consumidor (009/010).
   if (input.actor.kind === 'consumer' && input.feesAck !== true) {
@@ -238,7 +240,7 @@ async function rescheduleScope(deps: MaterializerDeps, input: ChangeScopeInput, 
     await trx.insertInto('scheduling_series_rule_version').values(newVersion).execute();
     await recordSeriesChange(trx, ctx.actor, {
       seriesId: input.seriesId,
-      kind: 'reschedule',
+      kind: input.transfer ? 'transfer_professional' : 'reschedule',
       scope: input.scope,
       fromSequence: ctx.plan.fromSequence,
       previousRuleVersionId: binToUuid(base.rule_version_id),
@@ -247,7 +249,7 @@ async function rescheduleScope(deps: MaterializerDeps, input: ChangeScopeInput, 
     });
     await publishSeriesEvent(
       trx,
-      'scheduling.series.rule_changed.v1',
+      input.transfer ? 'scheduling.series.professional_transferred.v1' : 'scheduling.series.rule_changed.v1',
       { seriesId: input.seriesId, consumerId: binToUuid(ctx.series.consumer_id), state: ctx.series.state, scope: input.scope, ruleVersionId: newVersionId },
       { tenantId: input.tenantId, correlationId: input.correlationId, actor: ctx.actor },
     );
@@ -369,7 +371,7 @@ async function markConflict(
     .execute();
 }
 
-async function currentVersion(db: Kysely<SchedulingTenantDb> | Transaction<SchedulingTenantDb>, seriesBin: Buffer): Promise<RuleVersionRow> {
+export async function currentVersion(db: Kysely<SchedulingTenantDb> | Transaction<SchedulingTenantDb>, seriesBin: Buffer): Promise<RuleVersionRow> {
   return (await db
     .selectFrom('scheduling_series_rule_version')
     .selectAll()
@@ -379,7 +381,7 @@ async function currentVersion(db: Kysely<SchedulingTenantDb> | Transaction<Sched
     .executeTakeFirstOrThrow()) as RuleVersionRow;
 }
 
-const cancelDeps = (deps: MaterializerDeps) => ({
+export const cancelDeps = (deps: MaterializerDeps) => ({
   tenantFor: () => deps.tenant,
   projections: deps.projections,
   ports: deps.ports,

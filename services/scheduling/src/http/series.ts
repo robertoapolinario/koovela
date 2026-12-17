@@ -10,6 +10,7 @@ import { resolveConsumerAppointmentTenant } from '../projections/consumer-index.
 import { chooseAlternative, type OccurrenceActor } from '../series/choose-alternative.ts';
 import { createSeries, type CreateSeriesInput } from '../series/create.ts';
 import { changeOccurrences, type ChangeScopeInput } from '../series/scope.ts';
+import { endSeries, pauseSeries, resumeSeries, transferProfessional } from '../series/lifecycle.ts';
 import type { MaterializerDeps } from '../series/materializer.ts';
 import { listBranchSeries, listConsumerSeries, type SeriesView } from '../series/view.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
@@ -38,6 +39,15 @@ export const seriesInputSchema = z
 
 const staffCreateSchema = z.object({ appointment_id: uuid }).passthrough();
 
+const commandBody = z
+  .object({
+    until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    professional_id: uuid.optional(),
+    from_sequence: z.number().int().min(1).optional(),
+    fees_ack: z.boolean().optional(),
+  })
+  .strict();
+
 const occurrenceBody = z.object({
   scope: z.enum(['this', 'this_and_following', 'whole_series']),
   start: z.iso.datetime({ offset: true }).optional(),
@@ -64,6 +74,18 @@ export interface SeriesOps {
   resolveSeriesTenant(consumerId: string, seriesId: string): Promise<string | null>;
   chooseAlternative(tenantId: string, input: { seriesId: string; sequence: number; alternativeIndex: number; actor: OccurrenceActor; correlationId: string }): Promise<SeriesView>;
   changeOccurrences(tenantId: string, input: Omit<ChangeScopeInput, 'tenantId'>): Promise<SeriesView>;
+  command(tenantId: string, input: SeriesCommandInput): Promise<SeriesView>;
+}
+
+export interface SeriesCommandInput {
+  readonly seriesId: string;
+  readonly command: 'pause' | 'resume' | 'end' | 'transfer-professional';
+  readonly until?: string | undefined;
+  readonly professionalId?: string | undefined;
+  readonly fromSequence?: number | undefined;
+  readonly feesAck?: boolean | undefined;
+  readonly actor: OccurrenceActor;
+  readonly correlationId: string;
 }
 
 export interface SeriesRoutesOptions {
@@ -125,6 +147,20 @@ export function defaultSeriesOps(opts: SeriesRoutesOptions): SeriesOps {
     },
     chooseAlternative: (tenantId, input) => chooseAlternative(deps(tenantId), { tenantId, ...input }),
     changeOccurrences: (tenantId, input) => changeOccurrences(deps(tenantId), { tenantId, ...input }),
+    command: (tenantId, input) => {
+      const d = deps(tenantId);
+      const base = { tenantId, seriesId: input.seriesId, actor: input.actor, correlationId: input.correlationId };
+      switch (input.command) {
+        case 'pause':
+          return pauseSeries(d, { ...base, until: input.until! });
+        case 'resume':
+          return resumeSeries(d, base);
+        case 'end':
+          return endSeries(d, { ...base, feesAck: input.feesAck });
+        case 'transfer-professional':
+          return transferProfessional(d, { ...base, professionalId: input.professionalId!, fromSequence: input.fromSequence! });
+      }
+    },
   };
 }
 
@@ -254,6 +290,57 @@ export function registerSeriesRoutes(app: FastifyInstance, opts: SeriesRoutesOpt
             correlationId,
           });
     const out = await idemStore.withIdempotency(scopeKey, `occ_${action}_${seriesId}_${sequence}`, idem, 200, run);
+    return reply.status(out.status).send(out.body);
+  });
+
+  /**
+   * `seriesCommand` (spec 013 US4, T030; REQ-SER-040 a 042): pausar até uma data (≤ 90 dias), retomar,
+   * encerrar e passar a outro profissional (só a equipe). `change-payment` entra com o consentimento da 012.
+   */
+  app.post<{ Params: { series_id: string; command: string } }>('/v1/series/:series_id/:command', async (req, reply) => {
+    const seriesId = parseWith(uuid, req.params.series_id, '/params/series_id');
+    const command = parseWith(z.enum(['pause', 'resume', 'end', 'transfer-professional']), req.params.command, '/params/command');
+    const idem = parseWith(idemHeader, req.headers['idempotency-key'], '/headers/idempotency-key');
+    const body = parseWith(commandBody, req.body ?? {}, '/body');
+    if (command === 'pause' && !body.until) throw new AppError('series.pause_invalid', 422);
+    if (command === 'transfer-professional' && (!body.professional_id || body.from_sequence === undefined)) throw new AppError('validation.failed', 400);
+
+    const actor = trustedActor(req.headers, opts.gatewayToken());
+    if (!actor) throw new AppError('platform.unauthorized', 401);
+    let tenantId: string;
+    let who: OccurrenceActor;
+    let scopeKey: string;
+    let correlationId: string;
+    if (actor.kind === 'consumer') {
+      if (command === 'transfer-professional') throw new AppError('authz.forbidden', 403);
+      const resolved = await ops.resolveSeriesTenant(actor.subject_id, seriesId);
+      if (!resolved) throw new AppError('series.not_found', 404);
+      tenantId = resolved;
+      who = { kind: 'consumer', consumerId: actor.subject_id };
+      scopeKey = actor.subject_id;
+      correlationId = correlation(req);
+    } else {
+      const caller = tenantCaller(req, opts.gatewayToken());
+      assertRoles(caller, ['receptionist', 'manager', 'owner', 'support']);
+      tenantId = caller.tenantId;
+      who = { kind: 'staff', caller };
+      scopeKey = caller.accountId;
+      correlationId = caller.correlationId;
+    }
+    assertFlag(tenantId);
+
+    const out = await idemStore.withIdempotency(scopeKey, `series_${command}_${seriesId}`, idem, 200, () =>
+      ops.command(tenantId, {
+        seriesId,
+        command,
+        until: body.until,
+        professionalId: body.professional_id,
+        fromSequence: body.from_sequence,
+        feesAck: body.fees_ack,
+        actor: who,
+        correlationId,
+      }),
+    );
     return reply.status(out.status).send(out.body);
   });
 }

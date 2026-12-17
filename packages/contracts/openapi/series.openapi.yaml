@@ -102,6 +102,7 @@ paths:
                 from_sequence: { type: integer }
                 payment_mode: { type: string, enum: [deposit_per_occurrence, package, on_site] }
                 package_account_id: { type: string, format: uuid }
+                fees_ack: { type: boolean, description: 'end pelo consumidor: ciente do total de multas (REQ-SER-032)' }
       responses:
         '200': { description: Comando aplicado e registrado }
 components:

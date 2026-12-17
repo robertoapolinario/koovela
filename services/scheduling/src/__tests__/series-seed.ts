@@ -34,6 +34,8 @@ export async function seed(env: SchedulingEnv, opts: {
   readonly frequency?: SeriesFrequency;
   readonly excludeWork?: readonly string[];
   readonly state?: 'active' | 'ended';
+  /** Série com fim depois de N vezes (padrão: sem fim). */
+  readonly afterN?: number;
   readonly sameAs?: Seeded | undefined;
 }): Promise<Seeded> {
   const tenantId = opts.sameAs?.tenantId ?? (await env.provision());
@@ -126,8 +128,8 @@ export async function seed(env: SchedulingEnv, opts: {
       weekday: 1,
       frequency: opts.frequency ?? 'weekly',
       month_position: null,
-      ends: 'never',
-      end_value: null,
+      ends: opts.afterN ? 'after_n' : 'never',
+      end_value: opts.afterN ? String(opts.afterN) : null,
       timezone: TZ,
       created_at: NOW,
     })
