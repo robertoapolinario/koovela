@@ -1,9 +1,8 @@
 import { expand } from '@koovela/domain-recurrence';
-import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { Redis } from 'ioredis';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { freezeAppointmentVersions } from '../appointments/freeze.ts';
 import { eventPayloadFromRow, type AppointmentRow } from '../appointments/transition.ts';
 import { resolveDisplayMeta } from '../appointments/view.ts';
@@ -11,17 +10,14 @@ import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { actorUuid, enqueueSchedulingEvent, requestUuid } from '../events.ts';
-import { SlotTakenError, type SlotAlternativeDto } from '../http/problem.ts';
 import { createOccupancy } from '../occupancy/write.ts';
 import { upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts';
+import { alternativesOf, isConflict, recordConflict, type StoredAlternative } from './conflicts.ts';
 import { publishOccurrenceEvent, type SeriesEventContext } from './events.ts';
 import { ruleOf, versionFor, type RuleVersionRow } from './rule.ts';
 
 /** Sempre 4 ocorrências futuras materializadas para série ativa (PEN-12; REQ-SER-010). */
 export const FUTURE_OCCURRENCES = 4;
-/** Prazo para escolher alternativa: 24 h antes do horário original (REQ-SER-022). */
-export const CONFLICT_DEADLINE_MS = 24 * 3600_000;
-const MAX_ALTERNATIVES = 3;
 
 export interface MaterializerDeps {
   readonly tenant: Kysely<SchedulingTenantDb>;
@@ -103,10 +99,6 @@ export async function materializeSeries(
 
 type Outcome = 'materialized' | 'in_conflict' | 'duplicate' | 'skipped';
 
-function isConflict(err: unknown): err is AppError {
-  if (err instanceof SlotTakenError) return true;
-  return err instanceof AppError && err.status === 409 && String(err.code).startsWith('scheduling.') && err.code !== 'scheduling.tenant_inactive';
-}
 
 async function materializeOne(
   deps: MaterializerDeps,
@@ -123,13 +115,9 @@ async function materializeOne(
   const { series, version, sequence, plannedStart, now } = input;
   const seriesId = binToUuid(series.series_id);
   const consumerId = binToUuid(series.consumer_id);
-  const branchId = binToUuid(series.branch_id);
-  const businessId = binToUuid(series.business_id);
-  const itemId = binToUuid(version.item_id);
   const professionalId = version.professional_id ? binToUuid(version.professional_id) : null;
-  const ctx: SeriesEventContext = { tenantId: input.tenantId, correlationId: input.correlationId, actor: { kind: 'system' } };
 
-  let alternatives: readonly SlotAlternativeDto[] = [];
+  let alternatives: readonly StoredAlternative[] = [];
   try {
     const done = await deps.tenant.transaction().execute(async (trx) => {
       const ins = await trx
@@ -151,131 +139,16 @@ async function materializeOne(
         .executeTakeFirst();
       if (Number(ins.numInsertedOrUpdatedRows ?? 0n) === 0) return null;
 
-      const appointmentId = newId();
-      const apptBin = uuidToBin(appointmentId);
-      const occ = await createOccupancy(
-        { tenant: deps.tenant, trx, projections: deps.projections, ports: deps.ports, getRedis: deps.getRedis, cache: deps.cache, now: deps.now },
-        {
-          tenantId: input.tenantId,
-          branch_id: branchId,
-          item_kind: version.item_kind,
-          item_id: itemId,
-          professional_id: professionalId,
-          start: plannedStart.toISOString(),
-          origin: 'series',
-          consumer_id: consumerId,
-          kind: 'definitive',
-          appointment_id: appointmentId,
-          correlationId: input.correlationId,
-        },
-      );
-
-      const frozen = await freezeAppointmentVersions(deps.ports, {
+      return bookOccurrence(deps, trx, {
         tenantId: input.tenantId,
-        businessId,
-        branchId,
-        itemKind: version.item_kind,
-        itemId,
-        professionalId: occ.professional_id,
-        at: plannedStart,
-        requirePublicVisibility: false,
-      });
-
-      await trx
-        .insertInto('scheduling_appointment')
-        .values({
-          appointment_id: apptBin,
-          business_id: series.business_id,
-          branch_id: series.branch_id,
-          consumer_id: series.consumer_id,
-          subject_id: null,
-          professional_id: uuidToBin(occ.professional_id),
-          item_kind: version.item_kind,
-          item_id: version.item_id,
-          start_at: new Date(occ.shown_start),
-          end_at: new Date(occ.shown_end),
-          timezone: version.timezone,
-          state: 'CONFIRMADO',
-          origin_ref: `series:${seriesId}:${sequence}`,
-          origin: 'series',
-          channel: series.created_by_kind === 'staff' ? 'staff_panel' : 'consumer_app',
-          consumer_chose_professional: Boolean(professionalId),
-          note: null,
-          occupancy_id: uuidToBin(occ.occupancy_id),
-          rescheduled_from_id: null,
-          price_snapshot_cents: frozen.priceSnapshotCents,
-          currency: 'BRL',
-          gift_card_applied_cents: 0n,
-          gift_card_id: null,
-          campaign_discount_cents: 0n,
-          campaign_id: null,
-          loyalty_discount_cents: 0n,
-          loyalty_redemption_id: null,
-          final_amount_cents: null,
-          frozen: JSON.stringify(frozen.frozen),
-          checked_in_at: null,
-          checked_out_at: null,
-          recorded_offline: false,
-          created_by: series.created_by,
-          created_at: now,
-          updated_at: now,
-        })
-        .execute();
-
-      const steps = occ.steps?.length
-        ? occ.steps
-        : [{ step_index: 1, occupancy_id: occ.occupancy_id, shown_start: occ.shown_start, shown_end: occ.shown_end }];
-      for (let i = 0; i < steps.length; i += 1) {
-        const s = steps[i]!;
-        const sv = frozen.stepVersions[i];
-        await trx
-          .insertInto('scheduling_appointment_step')
-          .values({
-            appointment_id: apptBin,
-            step_index: s.step_index,
-            service_id: uuidToBin(sv?.service_id ?? itemId),
-            service_version_id: uuidToBin(sv?.service_version_id ?? frozen.frozen.service_version_id ?? itemId),
-            start_at: new Date(s.shown_start),
-            end_at: new Date(s.shown_end),
-            occupancy_id: uuidToBin(s.occupancy_id),
-            checked_in_at: null,
-            checked_out_at: null,
-          })
-          .execute();
-      }
-
-      const row = (await trx.selectFrom('scheduling_appointment').selectAll().where('appointment_id', '=', apptBin).executeTakeFirstOrThrow()) as AppointmentRow;
-      await trx
-        .insertInto('scheduling_appointment_transition')
-        .values({
-          transition_id: uuidToBin(newId()),
-          appointment_id: apptBin,
-          from_state: null,
-          to_state: 'CONFIRMADO',
-          actor_type: 'system',
-          actor_id: uuidToBin(actorUuid('scheduling-series')),
-          origin: 'series',
-          reason: null,
-          occurred_at: now,
-          correlation_id: uuidToBin(requestUuid(input.correlationId)),
-        })
-        .execute();
-
-      await trx
-        .updateTable('scheduling_series_occurrence')
-        .set({ state: 'materialized', appointment_id: apptBin, updated_at: now })
-        .where('series_id', '=', series.series_id)
-        .where('sequence', '=', sequence)
-        .execute();
-
-      await enqueueSchedulingEvent(trx, 'scheduling.appointment.confirmed.v1', eventPayloadFromRow(row, null, 'CONFIRMADO', null), {
-        tenantId: input.tenantId,
-        actorType: 'system',
-        actorId: 'scheduling-series',
+        series,
+        version,
+        sequence,
+        start: plannedStart,
+        professionalId,
         correlationId: input.correlationId,
+        now,
       });
-      await publishOccurrenceEvent(trx, 'scheduling.series_occurrence.materialized.v1', { seriesId, sequence, appointmentId, plannedStart }, ctx);
-      return { row, appointmentId, professionalName: frozen.professionalDisplayName };
     });
 
     if (!done) return 'duplicate';
@@ -283,36 +156,186 @@ async function materializeOne(
     return 'materialized';
   } catch (err) {
     if (!isConflict(err)) throw err;
-    alternatives = err instanceof SlotTakenError ? err.alternatives : [];
+    alternatives = alternativesOf(err);
   }
 
-  // Conflito: a ocorrência não ocupa a agenda e fica com até 3 alternativas (REQ-SER-020/021).
-  const recorded = await deps.tenant.transaction().execute(async (trx) => {
-    const ins = await trx
-      .insertInto('scheduling_series_occurrence')
-      .values({
-        series_id: series.series_id,
-        sequence,
-        rule_version_id: version.rule_version_id,
-        planned_start: plannedStart,
-        state: 'in_conflict',
-        appointment_id: null,
-        has_own_time: false,
-        conflict_alternatives: JSON.stringify(alternatives.slice(0, MAX_ALTERNATIVES).map((a) => ({ start: a.start, professional_id: a.professional_id }))),
-        conflict_deadline: new Date(plannedStart.getTime() - CONFLICT_DEADLINE_MS),
-        skip_reason: null,
-        updated_at: now,
-      })
-      .ignore()
-      .executeTakeFirst();
-    if (Number(ins.numInsertedOrUpdatedRows ?? 0n) === 0) return false;
-    await publishOccurrenceEvent(trx, 'scheduling.series_occurrence.in_conflict.v1', { seriesId, sequence, appointmentId: null, plannedStart, reason: 'slot_unavailable' }, ctx);
-    return true;
+  const recorded = await recordConflict(deps.tenant, {
+    tenantId: input.tenantId,
+    seriesId,
+    seriesBin: series.series_id,
+    ruleVersionId: version.rule_version_id,
+    sequence,
+    plannedStart,
+    alternatives,
+    correlationId: input.correlationId,
+    now,
   });
   return recorded ? 'in_conflict' : 'duplicate';
 }
 
-async function projectAppointment(
+export interface BookOccurrenceInput {
+  readonly tenantId: string;
+  readonly series: SeriesRow;
+  readonly version: RuleVersionRow;
+  readonly sequence: number;
+  readonly start: Date;
+  readonly professionalId: string | null;
+  readonly correlationId: string;
+  readonly now: Date;
+  /** Horário escolhido fora da regra (alternativa ou "só esta"): preservado em mudanças maiores (REQ-SER-033). */
+  readonly hasOwnTime?: boolean | undefined;
+  readonly eventType?: 'scheduling.series_occurrence.materialized.v1' | 'scheduling.series_occurrence.alternative_chosen.v1' | undefined;
+  readonly actor?: SeriesEventContext['actor'] | undefined;
+}
+
+export interface BookedOccurrence {
+  readonly row: AppointmentRow;
+  readonly appointmentId: string;
+  readonly professionalName: string | undefined;
+}
+
+/**
+ * Reserva a ocorrência na transação do chamador: ocupação protegida da 008 (combo: todas as etapas ou
+ * nenhuma), agendamento CONFIRMADO da 009 com `origin = series`, transição, ocorrência `materialized` e
+ * eventos. Lança o conflito da 008 (`SlotTakenError`) sem gravar nada.
+ */
+export async function bookOccurrence(deps: MaterializerDeps, trx: Transaction<SchedulingTenantDb>, input: BookOccurrenceInput): Promise<BookedOccurrence> {
+  const { series, version, sequence, now } = input;
+  const seriesId = binToUuid(series.series_id);
+  const consumerId = binToUuid(series.consumer_id);
+  const branchId = binToUuid(series.branch_id);
+  const businessId = binToUuid(series.business_id);
+  const itemId = binToUuid(version.item_id);
+  const professionalId = input.professionalId;
+  const ctx: SeriesEventContext = { tenantId: input.tenantId, correlationId: input.correlationId, actor: input.actor ?? { kind: 'system' } };
+  const appointmentId = newId();
+  const apptBin = uuidToBin(appointmentId);
+  const occ = await createOccupancy(
+    { tenant: deps.tenant, trx, projections: deps.projections, ports: deps.ports, getRedis: deps.getRedis, cache: deps.cache, now: deps.now },
+    {
+      tenantId: input.tenantId,
+      branch_id: branchId,
+      item_kind: version.item_kind,
+      item_id: itemId,
+      professional_id: professionalId,
+      start: input.start.toISOString(),
+      origin: 'series',
+      consumer_id: consumerId,
+      kind: 'definitive',
+      appointment_id: appointmentId,
+      correlationId: input.correlationId,
+    },
+  );
+
+  const frozen = await freezeAppointmentVersions(deps.ports, {
+    tenantId: input.tenantId,
+    businessId,
+    branchId,
+    itemKind: version.item_kind,
+    itemId,
+    professionalId: occ.professional_id,
+    at: input.start,
+    requirePublicVisibility: false,
+  });
+
+  await trx
+    .insertInto('scheduling_appointment')
+    .values({
+      appointment_id: apptBin,
+      business_id: series.business_id,
+      branch_id: series.branch_id,
+      consumer_id: series.consumer_id,
+      subject_id: null,
+      professional_id: uuidToBin(occ.professional_id),
+      item_kind: version.item_kind,
+      item_id: version.item_id,
+      start_at: new Date(occ.shown_start),
+      end_at: new Date(occ.shown_end),
+      timezone: version.timezone,
+      state: 'CONFIRMADO',
+      origin_ref: `series:${seriesId}:${sequence}`,
+      origin: 'series',
+      channel: series.created_by_kind === 'staff' ? 'staff_panel' : 'consumer_app',
+      consumer_chose_professional: Boolean(professionalId),
+      note: null,
+      occupancy_id: uuidToBin(occ.occupancy_id),
+      rescheduled_from_id: null,
+      price_snapshot_cents: frozen.priceSnapshotCents,
+      currency: 'BRL',
+      gift_card_applied_cents: 0n,
+      gift_card_id: null,
+      campaign_discount_cents: 0n,
+      campaign_id: null,
+      loyalty_discount_cents: 0n,
+      loyalty_redemption_id: null,
+      final_amount_cents: null,
+      frozen: JSON.stringify(frozen.frozen),
+      checked_in_at: null,
+      checked_out_at: null,
+      recorded_offline: false,
+      created_by: series.created_by,
+      created_at: now,
+      updated_at: now,
+    })
+    .execute();
+
+  const steps = occ.steps?.length
+    ? occ.steps
+    : [{ step_index: 1, occupancy_id: occ.occupancy_id, shown_start: occ.shown_start, shown_end: occ.shown_end }];
+  for (let i = 0; i < steps.length; i += 1) {
+    const s = steps[i]!;
+    const sv = frozen.stepVersions[i];
+    await trx
+      .insertInto('scheduling_appointment_step')
+      .values({
+        appointment_id: apptBin,
+        step_index: s.step_index,
+        service_id: uuidToBin(sv?.service_id ?? itemId),
+        service_version_id: uuidToBin(sv?.service_version_id ?? frozen.frozen.service_version_id ?? itemId),
+        start_at: new Date(s.shown_start),
+        end_at: new Date(s.shown_end),
+        occupancy_id: uuidToBin(s.occupancy_id),
+        checked_in_at: null,
+        checked_out_at: null,
+      })
+      .execute();
+  }
+
+  const row = (await trx.selectFrom('scheduling_appointment').selectAll().where('appointment_id', '=', apptBin).executeTakeFirstOrThrow()) as AppointmentRow;
+  await trx
+    .insertInto('scheduling_appointment_transition')
+    .values({
+      transition_id: uuidToBin(newId()),
+      appointment_id: apptBin,
+      from_state: null,
+      to_state: 'CONFIRMADO',
+      actor_type: 'system',
+      actor_id: uuidToBin(actorUuid('scheduling-series')),
+      origin: 'series',
+      reason: null,
+      occurred_at: now,
+      correlation_id: uuidToBin(requestUuid(input.correlationId)),
+    })
+    .execute();
+
+  await trx
+    .updateTable('scheduling_series_occurrence')
+    .set({ state: 'materialized', appointment_id: apptBin, has_own_time: input.hasOwnTime ?? false, conflict_alternatives: null, conflict_deadline: null, updated_at: now })
+    .where('series_id', '=', series.series_id)
+    .where('sequence', '=', sequence)
+    .execute();
+
+  await enqueueSchedulingEvent(trx, 'scheduling.appointment.confirmed.v1', eventPayloadFromRow(row, null, 'CONFIRMADO', null), {
+    tenantId: input.tenantId,
+    actorType: 'system',
+    actorId: 'scheduling-series',
+    correlationId: input.correlationId,
+  });
+  await publishOccurrenceEvent(trx, input.eventType ?? 'scheduling.series_occurrence.materialized.v1', { seriesId, sequence, appointmentId, plannedStart: input.start }, ctx);
+  return { row, appointmentId, professionalName: frozen.professionalDisplayName };
+}
+
+export async function projectAppointment(
   deps: MaterializerDeps,
   tenantId: string,
   consumerId: string,

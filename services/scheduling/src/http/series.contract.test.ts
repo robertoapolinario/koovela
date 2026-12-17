@@ -68,6 +68,7 @@ function staffHeaders(role: string, branchScope?: string) {
 
 function build(released = true) {
   const calls: { tenantId: string; input: CreateSeriesInput }[] = [];
+  const chosen: { tenantId: string; sequence: number; alternativeIndex: number; actor: { kind: string } }[] = [];
   const ops: SeriesOps = {
     async create(tenantId, input) {
       calls.push({ tenantId, input });
@@ -76,6 +77,11 @@ function build(released = true) {
     listMine: async () => [view],
     listBranch: async (_t, q) => (q.branchId === BRANCH ? [view] : []),
     resolveAppointmentTenant: async (consumerId, appointmentId) => (consumerId === CONSUMER && appointmentId === APPT ? TENANT : null),
+    resolveSeriesTenant: async (consumerId, seriesId) => (consumerId === CONSUMER && seriesId === SERIES ? TENANT : null),
+    async chooseAlternative(tenantId, input) {
+      chosen.push({ tenantId, ...input });
+      return view;
+    },
   };
   const app: FastifyInstance = Fastify();
   problemHandler(app);
@@ -87,7 +93,7 @@ function build(released = true) {
     releaseSeriesOn: () => released,
     ops,
   });
-  return { app, calls };
+  return { app, calls, chosen };
 }
 
 const body = { frequency: 'weekly', ends: 'after_n', after_n: 10, payment_mode: 'on_site' };
@@ -149,6 +155,33 @@ describe('contrato series.openapi.yaml (T010)', () => {
     expect((await app.inject({ method: 'POST', url: '/v1/tenant/series', headers: staffHeaders('support'), payload: { ...body, appointment_id: APPT } })).statusCode).toBe(403);
   });
 
+  it('changeOccurrence choose-alternative: consumidor dono e Recepção escolhem; alcance, chave e papel validados', async () => {
+    const { app, chosen } = build();
+    const url = `/v1/series/${SERIES}/occurrences/3/choose-alternative`;
+    const payload = { scope: 'this', alternative_index: 1 };
+    const ok = await app.inject({ method: 'POST', url, headers: { ...consumerHeaders(), 'idempotency-key': 'a-1' }, payload });
+    expect(ok.statusCode).toBe(200);
+    expect(CreateSeriesFromAppointmentResponse.safeParse(ok.json()).success).toBe(true);
+    expect(chosen[0]).toMatchObject({ tenantId: TENANT, sequence: 3, alternativeIndex: 1, actor: { kind: 'consumer' } });
+
+    const staff = await app.inject({ method: 'POST', url, headers: { ...staffHeaders('receptionist'), 'idempotency-key': 'a-2' }, payload });
+    expect(staff.statusCode).toBe(200);
+    expect(chosen[1]?.actor.kind).toBe('staff');
+
+    expect((await app.inject({ method: 'POST', url, headers: consumerHeaders(), payload })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url, headers: { ...consumerHeaders(), 'idempotency-key': 'a-3' }, payload: { scope: 'whole_series', alternative_index: 0 } })).statusCode).toBe(409);
+    expect((await app.inject({ method: 'POST', url, headers: { ...consumerHeaders(), 'idempotency-key': 'a-4' }, payload: { scope: 'this', alternative_index: 3 } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url, headers: { ...staffHeaders('professional'), 'idempotency-key': 'a-5' }, payload })).statusCode).toBe(403);
+    const other = await app.inject({
+      method: 'POST',
+      url: `/v1/series/01900000-0000-7000-8000-000000000078/occurrences/3/choose-alternative`,
+      headers: { ...consumerHeaders(), 'idempotency-key': 'a-6' },
+      payload,
+    });
+    expect(other.statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url, headers: { [GATEWAY_TOKEN_HEADER]: GW, 'idempotency-key': 'a-7' }, payload })).statusCode).toBe(401);
+    expect(chosen).toHaveLength(2);
+  });
 });
 
 withFlag('scheduling.series', [true, false], (on, flags) => {
