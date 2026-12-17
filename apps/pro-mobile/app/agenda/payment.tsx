@@ -1,7 +1,8 @@
 /* eslint-disable i18next/no-literal-string */
 import { tokens } from '@koovela/design-tokens';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '@koovela/ui-native/text';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;

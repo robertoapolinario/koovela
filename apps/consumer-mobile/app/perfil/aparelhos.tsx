@@ -3,7 +3,8 @@ import { t } from '@koovela/i18n';
 import { LinkButton } from '@koovela/ui-native';
 import { listMySessions, revokeMySession, type ListMySessions200 } from '@koovela/sdk/identity';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
