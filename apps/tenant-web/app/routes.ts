@@ -48,8 +48,8 @@ export default [
   ...prefix('pro', [
     layout('routes/pro-layout.tsx', [
       index('routes/pro/agenda.tsx', { id: 'KD1' }),
-      // T038 (spec 012): KD2 — Pagamento no local e pedido do restante.
-      route('agenda/payment', 'routes/pro/agenda-payment.tsx', { id: 'KD2' }),
+      // T038 (spec 012): KD8 — Pagamento no local e pedido do restante.
+      route('agenda/payment', 'routes/pro/agenda-payment.tsx', { id: 'KD8' }),
       route('commissions', 'routes/pro/commissions.tsx', { id: 'KD3' }),
       route('time-off', 'routes/pro/time-off.tsx', { id: 'KD4' }),
       route('profile', 'routes/pro/profile.tsx', { id: 'KD5' }),
