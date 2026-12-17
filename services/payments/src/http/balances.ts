@@ -67,7 +67,7 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
     return reply.status(200).send(state);
   });
 
-  app.get('/v1/consumer/balances', async (req, reply) => {
+  app.get('/v1/consumer/businesses/:slug/balances', async (req, reply) => {
     const gw = opts.gatewayToken();
     const actor = trustedActor(req.headers, gw);
     const tenantId = trustedTenant(req.headers, gw);

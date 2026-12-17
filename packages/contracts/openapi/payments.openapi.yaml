@@ -57,12 +57,34 @@ paths:
       parameters: [ { name: card_id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses:
         '204': { description: Removido (token apagado no PSP) }
-  /v1/consumer/balances:
+  /v1/consumer/businesses/{slug}/balances:
     get:
       operationId: listMyBalances
+      tags: [client]
       x-koovela-action: consumer.balance.list
+      description: 'Saldos de sessões do consumidor neste estabelecimento, na página do estabelecimento (decisão do Roberto de 2026-12-17; a visão de todos os estabelecimentos no perfil fica para depois)'
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
       responses:
-        '200': { description: 'Saldos de sessões por estabelecimento, validade (tela nova)' }
+        '200':
+          description: Saldos e validade
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, balance, reserved, available, expires_at]
+                      properties:
+                        account_id: { type: string, format: uuid }
+                        balance: { type: integer, minimum: 0 }
+                        reserved: { type: integer, minimum: 0 }
+                        available: { type: integer, minimum: 0 }
+                        expires_at: { type: string, format: date-time, nullable: true }
   /v1/consumer/payment-requests/{request_id}:
     get:
       operationId: getPaymentRequest

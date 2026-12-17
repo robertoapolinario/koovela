@@ -1997,7 +1997,11 @@
       "forbidden": "Você não tem permissão para registrar estornos manuais.",
       "feature_disabled": "Pagamentos online e estornos estão temporariamente desabilitados.",
       "error_generic": "Não foi possível registrar o estorno. Tente novamente."
-    }
+    },
+    "balances_title": "Seus pacotes aqui",
+    "balances_available": "{{available}} de {{balance}} sessões disponíveis",
+    "balances_expires": "Vencem em {{date}}",
+    "balances_no_expiry": "Sem validade"
   },
   "ui": {
     "loading": "Carregando…",

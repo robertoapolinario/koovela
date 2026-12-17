@@ -3,6 +3,7 @@ import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER } from '@
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import type { BalanceOpInput, BalanceState } from '../balances/ledger.ts';
+import { ListMyBalancesResponse } from '@koovela/sdk/zod/payments';
 import { registerBalanceRoutes, registerRecurringConsentRoute } from './balances.ts';
 
 const GW = 'gw-secret';
@@ -11,6 +12,7 @@ const TENANT = '01900000-0000-7000-8000-000000000001';
 const ACCOUNT = '01900000-0000-7000-8000-000000000050';
 const APPT = '01900000-0000-7000-8000-000000000060';
 const CONSUMER = '01900000-0000-7000-8000-000000000020';
+const SLUG = 'studio-ana';
 
 function build() {
   const applied: (BalanceOpInput & { tenantId: string })[] = [];
@@ -78,10 +80,11 @@ describe('saldos (T054): balanceOperation e listMyBalances', () => {
       [ACTOR_HEADER]: encodeActor({ kind: 'consumer', subject_id: CONSUMER, session_id: CONSUMER, auth_time: 0, tenant_id: TENANT } as never),
       [ROLES_HEADER]: 'consumer',
     };
-    const r = await app.inject({ method: 'GET', url: '/v1/consumer/balances', headers });
+    const r = await app.inject({ method: 'GET', url: `/v1/consumer/businesses/${SLUG}/balances`, headers });
     expect(r.statusCode).toBe(200);
+    expect(ListMyBalancesResponse.safeParse(r.json()).success).toBe(true);
     expect(r.json()).toEqual({ items: [{ account_id: ACCOUNT, balance: 5, reserved: 1, available: 4, expires_at: '2027-06-30T03:00:00.000Z' }] });
-    expect((await app.inject({ method: 'GET', url: '/v1/consumer/balances', headers: { ...headers, [GATEWAY_TOKEN_HEADER]: 'wrong' } })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: `/v1/consumer/businesses/${SLUG}/balances`, headers: { ...headers, [GATEWAY_TOKEN_HEADER]: 'wrong' } })).statusCode).toBe(401);
   });
 });
 

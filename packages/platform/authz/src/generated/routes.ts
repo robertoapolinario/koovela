@@ -963,7 +963,7 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
-    "path": "/v1/consumer/balances",
+    "path": "/v1/consumer/businesses/{slug}/balances",
     "action": "consumer.balance.list"
   },
   {
