@@ -66,7 +66,7 @@ export async function passkeyLogin(surface: StaffSurface): Promise<{ ok: true; d
 
 export interface FlowProps {
   readonly surface: StaffSurface;
-  /** Prefixo do código das telas (ex.: `W05-staff`, `G-admin`). */
+  /** Prefixo do código das telas (ex.: `W05-staff`, `G00`). */
   readonly code: string;
 }
 
