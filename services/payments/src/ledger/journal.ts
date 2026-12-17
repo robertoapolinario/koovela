@@ -18,6 +18,8 @@ export type AccountCode =
   | 'koovela_fee_revenue'
   | 'refund_payable'
   | 'chargeback_reserve'
+  | 'chargeback_loss'
+  | 'payee_payout_debt'
   | 'onsite_cash';
 
 export interface PostingInput {
