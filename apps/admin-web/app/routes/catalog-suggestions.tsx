@@ -45,7 +45,7 @@ export default function CatalogSuggestions() {
   }
 
   return (
-    <section className="kv-stack" data-screen-code="G-catalog-suggestions">
+    <section className="kv-stack" data-screen-code="G25">
       <h1>{t('catalog.admin_suggestions_title')}</h1>
       <div className="kv-row">
         <Field label={t('catalog.admin_filter_vertical')} name="filter_vertical" value={vertical} onChange={(e) => setVertical(e.target.value)} />

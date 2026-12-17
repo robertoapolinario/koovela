@@ -3,7 +3,7 @@ import { index, layout, prefix, route, type RouteConfig } from '@react-router/de
 /** painel.koovela.com: menu lateral P01…P26 com seletor de filial; /pro (KD1…KD7); onboarding O01–O05 fora do menu. */
 const tenant: [string, string][] = [
   ['clients', 'P11'], ['loyalty', 'P20'],
-  ['idle-slots', 'P08'], ['reviews', 'P24'], ['finance', 'P21'], ['invoices', 'P23'],
+  ['idle-slots', 'P08'], ['reviews', 'P24'], ['invoices', 'P23'],
 ];
 
 export default [
@@ -14,6 +14,8 @@ export default [
     route('agenda/new', 'routes/manual-booking.tsx', { id: 'P05' }),
     route('agenda/affected', 'routes/agenda-affected.tsx', { id: 'P03-affected' }),
     route('agenda/pending', 'routes/agenda-pending.tsx', { id: 'P03-pending' }),
+    // P21 · Financeiro: recebimentos, split e estorno manual (spec 012 US6, T046; Figma 14:2693).
+    route('finance', 'routes/finance.tsx', { id: 'P21' }),
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
     // Spec 006: P12 (serviços e grupos), P13 (combos), P14 (pacotes).
     route('catalog', 'routes/catalog.tsx', { id: 'P12' }),
@@ -38,13 +40,13 @@ export default [
     route('settings/notifications/usage', 'routes/settings-notifications-usage.tsx', { id: 'P26b' }),
   ]),
   // Entrada da equipe (spec 003, T056): fora do menu lateral.
-  route('entrar', 'routes/entrar.tsx', { id: 'staff-login' }),
-  route('convite', 'routes/convite.tsx', { id: 'staff-invite' }),
+  route('entrar', 'routes/entrar.tsx', { id: 'W05-staff-login' }),
+  route('convite', 'routes/convite.tsx', { id: 'W05-staff-invite' }),
   // Aceite dos termos (spec 005, T065): o painel fica bloqueado até aceitar.
-  route('terms', 'routes/terms.tsx', { id: 'P-terms' }),
+  route('terms', 'routes/terms.tsx', { id: 'P38' }),
   // Conta de equipe criada pela própria pessoa (spec 003, correção de 2026-11-29; O01, parte da conta).
-  route('criar-conta', 'routes/criar-conta.tsx', { id: 'staff-signup' }),
-  route('confirmar-conta', 'routes/confirmar-conta.tsx', { id: 'staff-signup-confirm' }),
+  route('criar-conta', 'routes/criar-conta.tsx', { id: 'O01-account' }),
+  route('confirmar-conta', 'routes/confirmar-conta.tsx', { id: 'O01-account-confirm' }),
   ...prefix('pro', [
     layout('routes/pro-layout.tsx', [
       index('routes/pro/agenda.tsx', { id: 'KD1' }),
@@ -62,7 +64,7 @@ export default [
   ...prefix('onboarding', [
     // O01–O05 (spec 005, T028): um fluxo só, passo pela URL.
     layout('routes/onboarding-layout.tsx', [
-      route(':step', 'routes/onboarding.tsx', { id: 'onboarding' }),
+      route(':step', 'routes/onboarding.tsx', { id: 'O01-step' }),
       route('payee', 'routes/onboarding-payee.tsx', { id: 'O05-payee' }),
     ]),
   ]),

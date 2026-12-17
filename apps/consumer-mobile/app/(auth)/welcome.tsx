@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { elo } from '../../assets/auth/svg';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 /** C01 · Abertura e instalação (Figma 5:2): entrada para o cadastro (Começar) ou login (Já tenho conta). */
 const c = tokens.color;
@@ -42,9 +43,9 @@ const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.nav },
   art: { alignItems: 'center', marginTop: 43 },
   content: { flex: 1, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24, gap: 14 },
-  title: { fontSize: 32, fontWeight: '700', lineHeight: 37, letterSpacing: -1, color: c.text['on-brand'] },
-  subtitle: { fontSize: 15, lineHeight: 22, color: c.text['on-dark-muted'] },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 32, lineHeight: 37, letterSpacing: -1, color: c.text['on-brand'] },
+  subtitle: { fontFamily: fontFamilyFor(400), fontSize: 15, lineHeight: 22, color: c.text['on-dark-muted'] },
   flex: { flex: 1 },
   secondary: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
-  secondaryText: { fontSize: 15, fontWeight: '600', color: c.text['on-brand'] },
+  secondaryText: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text['on-brand'] },
 });
