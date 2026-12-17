@@ -60,7 +60,7 @@ test('T027: confirmar presença sem OTP, remarcar e cancelar com OTP e axe AA', 
   await mockManageLinkApi(page);
   await page.goto('/a/tok123');
 
-  await expect(page.locator('[data-screen-code="W-manage-link"]')).toBeVisible();
+  await expect(page.locator('[data-screen-code="W30"]')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Corte Masculino' })).toBeVisible();
   await expectNoA11yViolations(page);
 
