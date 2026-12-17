@@ -377,13 +377,6 @@
       },
       "warm": {
         "$value": "{color.brand.creme.DEFAULT}"
-      },
-      "nav-dark": {
-        "$value": "{color.neutral.900}",
-        "$description": "Barra lateral do back-office (tema escuro)"
-      },
-      "nav-dark-hover": {
-        "$value": "{color.neutral.700}"
       }
     },
     "border": {
