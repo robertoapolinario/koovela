@@ -27,7 +27,7 @@ export default [
     route('perfil/pagamentos', 'routes/perfil.pagamentos.tsx', { id: 'W23' }),
   ]),
   // T031 (spec 011): Link de gestão sem login.
-  route('a/:token', 'routes/a.$token.tsx', { id: 'W-manage-link' }),
+  route('a/:token', 'routes/a.$token.tsx', { id: 'W30' }),
   route(':slug/agendar/pagamento', 'routes/book-payment.tsx', { id: 'W13' }),
   route(':slug/agendar', 'routes/book.tsx', { id: 'W10' }),
   route(':slug/servico/:id', 'routes/public-service.tsx', { id: 'W08' }),
