@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { AppError } from '@koovela/platform-errors';
 import { trustedActor, trustedRoles, trustedTenant, TENANT_HEADER } from '@koovela/platform-tenancy';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { applyBalanceOp, listConsumerBalances, type BalanceOpInput, type BalanceState } from '../balances/ledger.ts';
@@ -67,7 +67,7 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
     return reply.status(200).send(state);
   });
 
-  app.get('/v1/consumer/businesses/:slug/balances', async (req, reply) => {
+  const listMine = async (req: FastifyRequest, reply: FastifyReply) => {
     const gw = opts.gatewayToken();
     const actor = trustedActor(req.headers, gw);
     const tenantId = trustedTenant(req.headers, gw);
@@ -75,7 +75,10 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
     if (actor.kind !== 'consumer' && !trustedRoles(req.headers, gw).includes('consumer')) throw new AppError('platform.forbidden', 403);
     const items = await ops.listMine(tenantId, actor.subject_id);
     return reply.status(200).send({ items });
-  });
+  };
+  app.get('/v1/consumer/businesses/:slug/balances', listMine);
+  // Obsoleta no contrato (listMyBalancesLegacy); mantida até a remoção com nova versão.
+  app.get('/v1/consumer/balances', listMine);
 }
 
 /**

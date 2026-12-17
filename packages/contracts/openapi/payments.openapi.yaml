@@ -57,6 +57,14 @@ paths:
       parameters: [ { name: card_id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses:
         '204': { description: Removido (token apagado no PSP) }
+  /v1/consumer/balances:
+    get:
+      operationId: listMyBalancesLegacy
+      deprecated: true
+      x-koovela-action: consumer.balance.list
+      description: 'Substituída por /v1/consumer/businesses/{slug}/balances: sem o estabelecimento no caminho, a borda não define o tenant. Responde como a nova quando o tenant chega.'
+      responses:
+        '200': { description: 'Saldos de sessões (obsoleta)' }
   /v1/consumer/businesses/{slug}/balances:
     get:
       operationId: listMyBalances
