@@ -15,7 +15,8 @@ export const MAX_ACTIVE_SERIES = 3;
 
 export interface SeriesRuleInput {
   readonly frequency: Frequency;
-  readonly month_position?: MonthPosition | undefined;
+  /** 1–4 ou `last`; validada pelo schema do contrato e pela regra pura. */
+  readonly month_position?: number | 'last' | undefined;
   readonly ends: 'after_n' | 'on_date' | 'never';
   readonly after_n?: number | undefined;
   readonly on_date?: string | undefined;
@@ -104,7 +105,7 @@ export async function createSeries(deps: MaterializerDeps, input: CreateSeriesIn
   const anchorDate = `${lp.year}-${pad(lp.month)}-${pad(lp.day)}`;
   const localTime = `${pad(lp.hour)}:${pad(lp.minute)}`;
   const monthPosition =
-    input.rule.frequency === 'monthly_by_weekday_position' ? (input.rule.month_position ?? monthPositionOf(anchorDate)) : null;
+    input.rule.frequency === 'monthly_by_weekday_position' ? ((input.rule.month_position as MonthPosition | undefined) ?? monthPositionOf(anchorDate)) : null;
   const rule: RecurrenceRule = { anchorDate, localTime, frequency: input.rule.frequency, monthPosition, ends: endsOf(input.rule), timeZone: appt.timezone };
   try {
     validateRule(rule);

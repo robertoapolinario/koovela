@@ -11,6 +11,7 @@ import { consumerAppointmentRoutes } from './http/consumer.ts';
 import { problemHandler } from './http/problem.ts';
 import { proAppointmentRoutes } from './http/pro.ts';
 import { schedulingRoutes } from './http/routes.ts';
+import { registerSeriesRoutes } from './http/series.ts';
 import { staffAppointmentRoutes } from './http/staff-appointments.ts';
 import { sharedRedis } from './redis.ts';
 import { releaseAppointmentsFromSnapshot, releaseFromSnapshot } from './release-flag.ts';
@@ -27,6 +28,8 @@ export interface SchedulingPluginOptions {
   readonly serviceToken?: string | undefined;
   readonly releaseOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   readonly releaseAppointmentsOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
+  /** Liberação das séries (spec 013); sem flag própria, segue a dos agendamentos. */
+  readonly releaseSeriesOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   readonly now?: (() => Date) | undefined;
   readonly failAfterStepIndex?: number | undefined;
 }
@@ -120,6 +123,15 @@ export const schedulingPlugin = fp(
         getNoteCrypto,
         gatewayToken,
         releaseAppointmentsOn,
+        now: opts.now,
+      });
+      registerSeriesRoutes(sub, {
+        spaces,
+        ports,
+        getRedis,
+        cache,
+        gatewayToken,
+        releaseSeriesOn: opts.releaseSeriesOn ?? releaseAppointmentsOn,
         now: opts.now,
       });
     });
