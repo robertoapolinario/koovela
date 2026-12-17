@@ -54,7 +54,7 @@ test('SRE: cria conta de Suporte N2 e desativa outra', async ({ page }) => {
   const state = { created: [] as unknown[], deactivated: [] as string[] };
   await mockApi(page, 'sre', state);
   await page.goto('/contas');
-  await expect(page.locator('[data-screen-code="G-contas"]')).toBeVisible();
+  await expect(page.locator('[data-screen-code="G27"]')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Contas da Gestão' })).toBeVisible();
   await page.getByLabel('E-mail').fill('nova@sintetico.test');
   await page.getByLabel('Perfil').selectOption('support');

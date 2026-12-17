@@ -14,7 +14,7 @@ export const SCREEN_ACTION: Readonly<Record<string, string>> = {
   G08: 'payment.refund',
   G09: 'feature_flag.read',
   G10: 'audit.search',
-  'G-contas': 'platform_admin.list',
+  G27: 'platform_admin.list',
   G25: 'admin.catalog.suggestions.manage',
 };
 

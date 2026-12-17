@@ -1,4 +1,3 @@
 # Exceções revisadas do pnpm ui:check: <regra> <caminho ou app:id> <teto> <motivo>.
 # Dívida que já existia quando a trava entrou (16/12/2026). Quem corrigir baixa o teto ou remove a linha:
 # exceção que mudou falha o portão, então esta lista só diminui.
-route_id admin-web:G-contas 1 frame G27 no Figma; a troca muda a asserção do e2e admin-accounts e espera o ok do Roberto
