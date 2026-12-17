@@ -2162,6 +2162,13 @@
     "scope_this_and_following": "Esta e as próximas",
     "scope_whole_series": "A série inteira",
     "keep_own_time": "Manter as vezes que já têm horário próprio",
-    "fees_ack": "Estou ciente das multas mostradas"
+    "fees_ack": "Estou ciente das multas mostradas",
+    "pause": "Pausar",
+    "pause_until": "Pausar até (no máximo 90 dias)",
+    "resume": "Retomar",
+    "end": "Encerrar série",
+    "end_confirm": "Encerrar mesmo assim",
+    "ended_invite": "Esta série terminou. Para continuar, abra um agendamento e toque em \"Repetir\".",
+    "pause_weeks": "Pausar {{n}} semanas"
   }
 }

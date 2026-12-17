@@ -1,6 +1,6 @@
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
-import { changeOccurrence, listMySeries, type Series } from '@koovela/sdk/series';
+import { changeOccurrence, listMySeries, seriesCommand, type Series } from '@koovela/sdk/series';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -11,10 +11,25 @@ const c = tokens.color;
 type SeriesItem = Series & { readonly local_time?: string };
 
 const fmt = (iso: string) => new Date(iso).toLocaleString('pt-BR');
+const FEES_ACK_CODE = 'series.fees_ack_required';
+/** Corpo sem chaves indefinidas (`exactOptionalPropertyTypes`). */
+const clean = (b: { until?: string | undefined; fees_ack?: boolean | undefined }) => ({
+  ...(b.until ? { until: b.until } : {}),
+  ...(b.fees_ack !== undefined ? { fees_ack: b.fees_ack } : {}),
+});
+const PAUSED_STATES: readonly string[] = ['paused', 'paused_for_no_shows'];
+/** Pausas rápidas no app (até 90 dias; REQ-SER-040). */
+const PAUSE_WEEKS = [2, 4, 8] as const;
+const DAY_MS = 86_400_000;
+const untilInWeeks = (weeks: number) => new Date(Date.now() + weeks * 7 * DAY_MS).toISOString().slice(0, 10);
 
-/** C14 · Minhas séries (Spec 013, T016): regra, estado, próximas vezes e conflitos, com a escolha de outro horário (US2). */
+/**
+ * C14 · Minhas séries (Spec 013, T016): regra, estado, próximas vezes e conflitos, com a escolha de outro
+ * horário (US2); pausar por 2, 4 ou 8 semanas, retomar e encerrar com o total de multas antes (US4, T030).
+ */
 export default function ConsumerMobileSeries() {
   const [items, setItems] = useState<readonly SeriesItem[] | null>(null);
+  const [feesFor, setFeesFor] = useState<{ seriesId: string; detail: string } | null>(null);
 
   const load = useCallback(() => {
     void listMySeries().then((r) => {
@@ -26,6 +41,14 @@ export default function ConsumerMobileSeries() {
 
   async function choose(seriesId: string, sequence: number, index: number) {
     await changeOccurrence(seriesId, sequence, 'choose-alternative', { scope: 'this', alternative_index: index }, { headers: { 'Idempotency-Key': `${seriesId}-${sequence}-${index}` } });
+    load();
+  }
+
+  async function command(seriesId: string, cmd: 'pause' | 'resume' | 'end', body: { until?: string | undefined; fees_ack?: boolean | undefined } = {}) {
+    const r = await seriesCommand(seriesId, cmd, clean(body), { headers: { 'Idempotency-Key': `${seriesId}-${cmd}-${body.until ?? ''}-${body.fees_ack === true}` } });
+    const problem = r.data as unknown as { code?: string; detail?: string } | undefined;
+    if (r.status === 200) setFeesFor(null);
+    else if (problem?.code === FEES_ACK_CODE) setFeesFor({ seriesId, detail: problem.detail ?? '' });
     load();
   }
 
@@ -51,6 +74,36 @@ export default function ConsumerMobileSeries() {
                 })}
               </Text>
               <Text style={s.muted}>{t(`series.state_${it.state}`)}</Text>
+              {it.state === 'ended' ? <Text style={s.muted}>{t('series.ended_invite')}</Text> : null}
+              {it.state === 'active'
+                ? PAUSE_WEEKS.map((w) => (
+                    <Pressable key={w} accessibilityRole="button" style={s.option} onPress={() => void command(it.series_id, 'pause', { until: untilInWeeks(w) })} testID="c14-pause">
+                      <Text style={s.rowText}>{t('series.pause_weeks', { n: w })}</Text>
+                    </Pressable>
+                  ))
+                : null}
+              {PAUSED_STATES.includes(it.state) ? (
+                <Pressable accessibilityRole="button" style={s.option} onPress={() => void command(it.series_id, 'resume')} testID="c14-resume">
+                  <Text style={s.rowText}>{t('series.resume')}</Text>
+                </Pressable>
+              ) : null}
+              {it.state !== 'ended' ? (
+                <View style={s.occurrence}>
+                  {feesFor?.seriesId === it.series_id ? (
+                    <Text accessibilityRole="alert" style={s.conflict} testID="c14-fees">
+                      {feesFor.detail}
+                    </Text>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    style={s.option}
+                    onPress={() => void command(it.series_id, 'end', { fees_ack: feesFor?.seriesId === it.series_id })}
+                    testID="c14-end"
+                  >
+                    <Text style={s.rowText}>{feesFor?.seriesId === it.series_id ? t('series.end_confirm') : t('series.end')}</Text>
+                  </Pressable>
+                </View>
+              ) : null}
               {it.occurrences
                 .filter((o) => o.planned_start && new Date(o.planned_start).getTime() > Date.now())
                 .map((o) => (
