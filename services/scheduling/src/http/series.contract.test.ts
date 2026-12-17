@@ -69,6 +69,7 @@ function staffHeaders(role: string, branchScope?: string) {
 function build(released = true) {
   const calls: { tenantId: string; input: CreateSeriesInput }[] = [];
   const chosen: { tenantId: string; sequence: number; alternativeIndex: number; actor: { kind: string } }[] = [];
+  const changed: { tenantId: string; sequence: number; action: string; scope: string; start?: string | undefined; feesAck?: boolean | undefined; actor: { kind: string } }[] = [];
   const ops: SeriesOps = {
     async create(tenantId, input) {
       calls.push({ tenantId, input });
@@ -82,6 +83,10 @@ function build(released = true) {
       chosen.push({ tenantId, ...input });
       return view;
     },
+    async changeOccurrences(tenantId, input) {
+      changed.push({ tenantId, ...input });
+      return view;
+    },
   };
   const app: FastifyInstance = Fastify();
   problemHandler(app);
@@ -93,7 +98,7 @@ function build(released = true) {
     releaseSeriesOn: () => released,
     ops,
   });
-  return { app, calls, chosen };
+  return { app, calls, chosen, changed };
 }
 
 const body = { frequency: 'weekly', ends: 'after_n', after_n: 10, payment_mode: 'on_site' };
@@ -184,6 +189,24 @@ describe('contrato series.openapi.yaml (T010)', () => {
   });
 });
 
+  it('changeOccurrence reschedule e cancel: alcance explícito obrigatório, novo horário ao remarcar, ciência das multas repassada', async () => {
+    const { app, changed } = build();
+    const base = `/v1/series/${SERIES}/occurrences/4`;
+    const start = '2030-09-02T14:00:00.000Z';
+    const r1 = await app.inject({ method: 'POST', url: `${base}/reschedule`, headers: { ...consumerHeaders(), 'idempotency-key': 'r-1' }, payload: { scope: 'this_and_following', start } });
+    expect(r1.statusCode).toBe(200);
+    expect(CreateSeriesFromAppointmentResponse.safeParse(r1.json()).success).toBe(true);
+    expect(changed[0]).toMatchObject({ tenantId: TENANT, sequence: 4, action: 'reschedule', scope: 'this_and_following', start, actor: { kind: 'consumer' } });
+
+    const c1 = await app.inject({ method: 'POST', url: `${base}/cancel`, headers: { ...staffHeaders('manager'), 'idempotency-key': 'c-1' }, payload: { scope: 'whole_series', fees_ack: true } });
+    expect(c1.statusCode).toBe(200);
+    expect(changed[1]).toMatchObject({ action: 'cancel', scope: 'whole_series', feesAck: true, actor: { kind: 'staff' } });
+
+    expect((await app.inject({ method: 'POST', url: `${base}/cancel`, headers: { ...consumerHeaders(), 'idempotency-key': 'c-2' }, payload: {} })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: `${base}/reschedule`, headers: { ...consumerHeaders(), 'idempotency-key': 'r-2' }, payload: { scope: 'this' } })).statusCode).toBe(422);
+    expect((await app.inject({ method: 'POST', url: `${base}/move`, headers: { ...consumerHeaders(), 'idempotency-key': 'm-1' }, payload: { scope: 'this' } })).statusCode).toBe(400);
+    expect(changed).toHaveLength(2);
+  });
 withFlag('scheduling.series', [true, false], (on, flags) => {
   it(on ? 'scheduling.series ligada: as rotas das séries respondem' : 'scheduling.series desligada: as rotas das séries respondem 404', async () => {
     const { app } = build(Boolean(flags['scheduling.series']));

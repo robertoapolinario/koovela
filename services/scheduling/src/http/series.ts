@@ -9,6 +9,7 @@ import type { SchedulingPorts } from '../clients/index.ts';
 import { resolveConsumerAppointmentTenant } from '../projections/consumer-index.ts';
 import { chooseAlternative, type OccurrenceActor } from '../series/choose-alternative.ts';
 import { createSeries, type CreateSeriesInput } from '../series/create.ts';
+import { changeOccurrences, type ChangeScopeInput } from '../series/scope.ts';
 import type { MaterializerDeps } from '../series/materializer.ts';
 import { listBranchSeries, listConsumerSeries, type SeriesView } from '../series/view.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
@@ -62,6 +63,7 @@ export interface SeriesOps {
   /** Tenant da série do consumidor (projeção dos agendamentos da série). */
   resolveSeriesTenant(consumerId: string, seriesId: string): Promise<string | null>;
   chooseAlternative(tenantId: string, input: { seriesId: string; sequence: number; alternativeIndex: number; actor: OccurrenceActor; correlationId: string }): Promise<SeriesView>;
+  changeOccurrences(tenantId: string, input: Omit<ChangeScopeInput, 'tenantId'>): Promise<SeriesView>;
 }
 
 export interface SeriesRoutesOptions {
@@ -122,6 +124,7 @@ export function defaultSeriesOps(opts: SeriesRoutesOptions): SeriesOps {
       return null;
     },
     chooseAlternative: (tenantId, input) => chooseAlternative(deps(tenantId), { tenantId, ...input }),
+    changeOccurrences: (tenantId, input) => changeOccurrences(deps(tenantId), { tenantId, ...input }),
   };
 }
 
@@ -196,36 +199,61 @@ export function registerSeriesRoutes(app: FastifyInstance, opts: SeriesRoutesOpt
     return reply.status(201).send(series);
   });
 
-  /** `changeOccurrence`: nesta história só `choose-alternative` (US2, T021); remarcar e cancelar vêm na US3. */
+  /**
+   * `changeOccurrence` (US2 e US3): escolher alternativa, remarcar ou cancelar com alcance explícito
+   * (REQ-SER-030). Consumidor dono da série ou equipe da filial (Recepção e acima).
+   */
   app.post<{ Params: { series_id: string; sequence: string; action: string } }>('/v1/series/:series_id/occurrences/:sequence/:action', async (req, reply) => {
     const seriesId = parseWith(uuid, req.params.series_id, '/params/series_id');
     const sequence = parseWith(z.coerce.number().int().min(1), req.params.sequence, '/params/sequence');
     const action = parseWith(z.enum(['reschedule', 'cancel', 'choose-alternative']), req.params.action, '/params/action');
     const idem = parseWith(idemHeader, req.headers['idempotency-key'], '/headers/idempotency-key');
     const body = parseWith(occurrenceBody, req.body, '/body');
-    if (action !== 'choose-alternative') throw new AppError('platform.not_found', 404);
-    if (body.scope !== 'this') throw new AppError('series.scope_required', 409);
-    if (body.alternative_index === undefined) throw new AppError('series.alternative_not_found', 422);
+    if (action === 'choose-alternative') {
+      if (body.scope !== 'this') throw new AppError('series.scope_required', 409);
+      if (body.alternative_index === undefined) throw new AppError('series.alternative_not_found', 422);
+    }
+    if (action === 'reschedule' && !body.start) throw new AppError('series.start_required', 422);
 
     const actor = trustedActor(req.headers, opts.gatewayToken());
     if (!actor) throw new AppError('platform.unauthorized', 401);
+    let tenantId: string;
+    let who: OccurrenceActor;
+    let scopeKey: string;
+    let correlationId: string;
     if (actor.kind === 'consumer') {
-      const tenantId = await ops.resolveSeriesTenant(actor.subject_id, seriesId);
-      if (!tenantId) throw new AppError('series.not_found', 404);
-      assertFlag(tenantId);
-      const alternativeIndex = body.alternative_index;
-      const out = await idemStore.withIdempotency(actor.subject_id, `occ_${seriesId}_${sequence}`, idem, 200, () =>
-        ops.chooseAlternative(tenantId, { seriesId, sequence, alternativeIndex, actor: { kind: 'consumer', consumerId: actor.subject_id }, correlationId: correlation(req) }),
-      );
-      return reply.status(out.status).send(out.body);
+      const resolved = await ops.resolveSeriesTenant(actor.subject_id, seriesId);
+      if (!resolved) throw new AppError('series.not_found', 404);
+      tenantId = resolved;
+      who = { kind: 'consumer', consumerId: actor.subject_id };
+      scopeKey = actor.subject_id;
+      correlationId = correlation(req);
+    } else {
+      const caller = tenantCaller(req, opts.gatewayToken());
+      assertRoles(caller, ['receptionist', 'manager', 'owner', 'support']);
+      tenantId = caller.tenantId;
+      who = { kind: 'staff', caller };
+      scopeKey = caller.accountId;
+      correlationId = caller.correlationId;
     }
-    const caller = tenantCaller(req, opts.gatewayToken());
-    assertRoles(caller, ['receptionist', 'manager', 'owner', 'support']);
-    assertFlag(caller.tenantId);
-    const alternativeIndex = body.alternative_index;
-    const out = await idemStore.withIdempotency(caller.accountId, `occ_${seriesId}_${sequence}`, idem, 200, () =>
-      ops.chooseAlternative(caller.tenantId, { seriesId, sequence, alternativeIndex, actor: { kind: 'staff', caller }, correlationId: caller.correlationId }),
-    );
+    assertFlag(tenantId);
+
+    const run = () =>
+      action === 'choose-alternative'
+        ? ops.chooseAlternative(tenantId, { seriesId, sequence, alternativeIndex: body.alternative_index!, actor: who, correlationId })
+        : ops.changeOccurrences(tenantId, {
+            seriesId,
+            sequence,
+            action,
+            scope: body.scope,
+            start: body.start,
+            professionalId: body.professional_id,
+            keepOwnTime: body.keep_own_time_occurrences,
+            feesAck: body.fees_ack,
+            actor: who,
+            correlationId,
+          });
+    const out = await idemStore.withIdempotency(scopeKey, `occ_${action}_${seriesId}_${sequence}`, idem, 200, run);
     return reply.status(out.status).send(out.body);
   });
 }
