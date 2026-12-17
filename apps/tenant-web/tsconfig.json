@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.web.json",
-  "include": ["app", ".react-router/types/**/*", "e2e", "__tests__", "vite.config.ts", "react-router.config.ts", "playwright.config.ts"],
+  "include": ["app", ".react-router/types/**/*", "e2e", "__tests__", "vite.config.ts", "vitest.config.ts", "react-router.config.ts", "playwright.config.ts"],
   "compilerOptions": { "rootDirs": [".", "./.react-router/types"] }
 }

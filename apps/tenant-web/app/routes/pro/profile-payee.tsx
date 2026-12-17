@@ -17,19 +17,19 @@ export default function ProProfilePayeePage() {
   const [saved, setSaved] = useState(false);
 
   return (
-    <main style={{ padding: 24, maxWidth: 480 }}>
+    <section className="kv-form-page">
       <h1>Dados bancários do colaborador</h1>
       <h2>Recebedor para comissão via split</h2>
-      <div style={{ display: 'grid', gap: 12 }}>
+      <div className="kv-form-fields">
         <Field label="CPF ou CNPJ" value={holderDocument} onChange={(e) => setHolderDocument(e.target.value)} />
         <Field label="Banco (código)" value={bankCode} onChange={(e) => setBankCode(e.target.value)} />
         <Field label="Agência" value={branch} onChange={(e) => setBranch(e.target.value)} />
         <Field label="Conta" value={account} onChange={(e) => setAccount(e.target.value)} />
       </div>
-      <div style={{ marginTop: 16 }}>
+      <div className="kv-form-actions">
         <Button onClick={() => setSaved(true)}>Salvar recebedor</Button>
         {saved ? <p role="status">Recebedor enviado para verificação.</p> : null}
       </div>
-    </main>
+    </section>
   );
 }

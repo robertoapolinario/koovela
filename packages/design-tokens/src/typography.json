@@ -5,6 +5,7 @@
       "$type": "fontFamily",
       "base": {
         "$value": [
+          "DM Sans Variable",
           "DM Sans",
           "system-ui",
           "-apple-system",

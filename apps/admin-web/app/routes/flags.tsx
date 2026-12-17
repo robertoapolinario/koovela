@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '@koovela/i18n';
-import { Button, Chip, Field } from '@koovela/ui-web';
+import { Button, Chip, Field, ProgressBar } from '@koovela/ui-web';
 import { changeFlag, listFlags, listFlagVersions, revertFlag, type Flag, type FlagVersion } from '@koovela/sdk/backoffice';
 
 /**
@@ -147,10 +147,8 @@ export default function Flags() {
                 </td>
                 <td>{e?.config.kill_switch_off ? t('admin.flags.kill_off') : e?.config.include?.length ? t('admin.flags.scope_tenants', { count: e.config.include.length }) : e?.config.verticals?.length ? e.config.verticals.join(', ') : e?.config.default ? t('admin.flags.scope_all') : t('admin.flags.scope_none')}</td>
                 <td>
-                  <span className="kv-rollout" aria-label={t('admin.flags.rollout_label', { pct, count: e?.affected_tenants ?? 0 })}>
-                    <span className="kv-rollout-bar">
-                      <span style={{ width: `${pct}%` }} />
-                    </span>
+                  <span className="kv-rollout">
+                    <ProgressBar value={pct} label={t('admin.flags.rollout_label', { pct, count: e?.affected_tenants ?? 0 })} />
                     <small>{t('admin.flags.rollout_short', { pct, count: e?.affected_tenants ?? 0 })}</small>
                   </span>
                 </td>
