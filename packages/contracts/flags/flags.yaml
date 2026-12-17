@@ -73,6 +73,14 @@ flags:
     client: true
     remove_by: '2027-09-30'
     spec: '010'
+  scheduling.series:
+    description: Séries recorrentes (spec 013); desligada até a liberação gradual
+    owner: sre
+    type: release
+    safe_value: false
+    client: true
+    remove_by: '2027-09-30'
+    spec: '013'
   notification.enabled:
     description: Notificações multicanal (spec 011); desligada até a liberação gradual
     owner: sre

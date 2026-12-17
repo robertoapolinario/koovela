@@ -1,7 +1,7 @@
 // Gerado por `pnpm flags:generate` de packages/contracts/flags/flags.yaml. Não edite.
 import type { FlagDefinition } from '../types.ts';
 
-export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","notification.enabled","notification.whatsapp","payments.checkout_kill","payments.enabled","platform.example_banner","scheduling.appointments","scheduling.engine","scheduling.policy","tenancy.business_onboarding","workforce.enabled"] as const;
+export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","notification.enabled","notification.whatsapp","payments.checkout_kill","payments.enabled","platform.example_banner","scheduling.appointments","scheduling.engine","scheduling.policy","scheduling.series","tenancy.business_onboarding","workforce.enabled"] as const;
 export type FlagKey = (typeof FLAG_KEYS)[number];
 export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
   "catalog.enabled": {
@@ -92,6 +92,15 @@ export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
     "safe_value": false,
     "remove_by": "2027-09-30",
     "spec": "010"
+  },
+  "scheduling.series": {
+    "client": true,
+    "description": "Séries recorrentes (spec 013); desligada até a liberação gradual",
+    "owner": "sre",
+    "type": "release",
+    "safe_value": false,
+    "remove_by": "2027-09-30",
+    "spec": "013"
   },
   "tenancy.business_onboarding": {
     "client": true,
