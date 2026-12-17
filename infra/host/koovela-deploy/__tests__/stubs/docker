@@ -1,9 +1,11 @@
 #!/bin/sh
 # stub: registra as chamadas; `compose … run … migrate <comando>` sai com $MIGRATE_RC (migrate) ou
-# $SEED_RC (tenant seed), padrão 0.
+# $SEED_RC (tenant seed), padrão 0; a execução depois da troca (deploy-contract) sai com $CONTRACT_RC,
+# padrão $MIGRATE_RC.
 echo "docker $*" >> "$STATE_DIR/docker.calls"
 case " $* " in
   *" run "*" migrate tenant seed "*) exit "${SEED_RC:-0}" ;;
+  *" run "*" migrate migrate --operator deploy-contract:"*) exit "${CONTRACT_RC:-${MIGRATE_RC:-0}}" ;;
   *" run "*" migrate migrate "*) exit "${MIGRATE_RC:-0}" ;;
 esac
 exit 0
