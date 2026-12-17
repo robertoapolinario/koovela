@@ -21,7 +21,7 @@ export default [
     // G10 · Trilha de auditoria (spec 004, T048; Figma 18:1472).
     route('audit', 'routes/audit.tsx', { id: 'G10' }),
     // Contas da Gestão (spec 003, T067).
-    route('contas', 'routes/contas.tsx', { id: 'G-contas' }),
+    route('contas', 'routes/contas.tsx', { id: 'G27' }),
     // Sugestões de catálogo por vertical (spec 006, T018).
     route('catalog-suggestions', 'routes/catalog-suggestions.tsx', { id: 'G25' }),
     // T037 & T051 (spec 011): Modelos, política de canais, limites e custos.
