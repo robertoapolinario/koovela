@@ -20,6 +20,8 @@ export interface SchedulingIsolationSeed {
   readonly occupancyId: string;
   readonly appointmentId: string;
   readonly consumerId: string;
+  /** Série recorrente com a vez 1 no agendamento acima (spec 013, T037). */
+  readonly seriesId: string;
 }
 
 export interface SchedulingIsolationDeps {
