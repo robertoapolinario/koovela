@@ -322,7 +322,7 @@ test('W13 trata 429 (limite de tentativas), 503/kill-switch com fallback presenc
   await expectNoA11yViolations(page);
 });
 
-test('W20-pagamentos lista cartões salvos, exibe aviso de vencimento e remove cartão com axe AA', async ({ page }) => {
+test('W23 lista cartões salvos, exibe aviso de vencimento e remove cartão com axe AA', async ({ page }) => {
   let cards = [
     {
       card_id: '01950000-0000-7000-8000-000000000701',
@@ -365,7 +365,7 @@ test('W20-pagamentos lista cartões salvos, exibe aviso de vencimento e remove c
   });
 
   await page.goto('http://app.koovela.localhost:4170/perfil/pagamentos');
-  await expect(page.locator('[data-screen-code="W20-pagamentos"]')).toBeVisible();
+  await expect(page.locator('[data-screen-code="W23"]')).toBeVisible();
   await expect(page.getByTestId('saved-card-item')).toHaveCount(2);
   await expect(page.getByTestId('saved-card-expired-badge')).toBeVisible();
   await expectNoA11yViolations(page);

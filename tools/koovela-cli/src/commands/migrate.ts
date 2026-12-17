@@ -10,6 +10,8 @@ export const MIGRATE_HELP = `uso: pnpm koovela migrate [opções]
 
   --globals                      só os espaços globais (koovela_platform, koovela_identity, koovela_projections)
   --domain <domínio>             só as migrações de um domínio
+  --defer-blocked-contracts      deixa de fora a contract que o portão bloquearia (e o que vem
+                                 depois dela no domínio); o deploy usa antes da troca de versão
   --plan                         mostra o que seria aplicado, sem aplicar
   --reprocess <run_id>           reprocessa só os tenants pendentes de uma execução
   --rollback <run_id>            reverte uma execução em todos os tenants, em ordem inversa
@@ -20,7 +22,7 @@ Sem opções: aplica tudo, na ordem globais → canário → demais.
 Saída 0: completed. Saída 3: completed_with_failures (falha isolada; tenants em migration_pending).
 Saída 1: canary_failed, failed ou recusa (trava, portão de contract, opção inválida).`;
 
-const FLAGS = new Set(['globals', 'domain', 'plan', 'reprocess', 'rollback', 'inject-failure-tenant', 'operator', 'help']);
+const FLAGS = new Set(['globals', 'domain', 'defer-blocked-contracts', 'plan', 'reprocess', 'rollback', 'inject-failure-tenant', 'operator', 'help']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type OpenRunner = () => Promise<MigrationRunner>;
@@ -36,6 +38,7 @@ interface Summary {
   failed: number;
   pending: number;
   target: Readonly<Record<string, number>>;
+  deferredContracts?: readonly { domain: string; name: string; behind: number }[];
 }
 
 const versions = (t: Readonly<Record<string, number>>) => Object.entries(t).map(([d, v]) => `${d}@${v}`).join(', ') || 'nenhum domínio';
@@ -46,6 +49,7 @@ function report(s: Summary): number {
   if (ok) console.log(line);
   else console.error(line);
   if (s.failed > 0) console.error(`  reprocessar: pnpm koovela migrate --reprocess ${s.run_id}`);
+  for (const d of s.deferredContracts ?? []) console.log(`⏸ contract ${d.domain}/${d.name} adiada: ${d.behind} tenant(s) abaixo da versão anterior; roda na execução seguinte`);
   return ok ? 0 : s.status === 'completed_with_failures' ? 3 : 1;
 }
 
@@ -67,6 +71,10 @@ export async function migrateCommand(argv: readonly string[], open: OpenRunner =
     }
   }
   const actions = (['globals', 'plan', 'reprocess', 'rollback'] as const).filter((f) => flags[f] !== undefined);
+  if (flags['defer-blocked-contracts'] !== undefined && (flags['defer-blocked-contracts'] !== true || actions.length > 0)) {
+    console.error('✖ --defer-blocked-contracts não leva valor e só vale para aplicar (sem --globals, --plan, --reprocess ou --rollback)');
+    return 1;
+  }
   if (actions.length > 1) {
     console.error(`✖ use só uma de --globals, --plan, --reprocess e --rollback`);
     return 1;
@@ -86,6 +94,7 @@ export async function migrateCommand(argv: readonly string[], open: OpenRunner =
   const req: MigrateRequest = {
     operator,
     domain: typeof flags.domain === 'string' ? flags.domain : undefined,
+    deferBlockedContracts: flags['defer-blocked-contracts'] === true ? true : undefined,
     injectFailureTenant: typeof flags['inject-failure-tenant'] === 'string' ? flags['inject-failure-tenant'] : undefined,
   };
 

@@ -5,16 +5,18 @@ export interface LogoProps {
   /** positive: fundos claros (uso principal); negative: oliveira e fundos escuros; mono-dark/mono-light: uma cor. */
   readonly variant?: LogoVariant;
   readonly className?: string;
+  /** Nome acessível; padrão "Koovela". Nos shells leva o nome do produto (Koovela Painel, Koovela Gestão). */
+  readonly label?: string;
 }
 
 /**
  * Logo Koovela (Figma 01 · Marca; D56, REQ-FND-066). O desenho vem só de packages/design-tokens/brand/ e cada
  * parte é pintada pelos tokens color.logo.* no styles.css: nunca redesenhar, recolorir nem usar PNG.
  */
-export function Logo({ variant = 'positive', className }: LogoProps) {
+export function Logo({ variant = 'positive', className, label }: LogoProps) {
   const { viewBox, wordmark, ringA, ringB } = brand.logo;
   return (
-    <svg className={className ? `kv-logo ${className}` : 'kv-logo'} data-variant={variant} viewBox={viewBox} role="img" aria-label={t('shell.brand')} focusable="false">
+    <svg className={className ? `kv-logo ${className}` : 'kv-logo'} data-variant={variant} viewBox={viewBox} role="img" aria-label={label ?? t('shell.brand')} focusable="false">
       <path className="kv-logo-wordmark" d={wordmark.d} />
       <path className="kv-logo-ring-a" d={ringA.d} fillRule="evenodd" clipRule="evenodd" />
       <path className="kv-logo-ring-b" d={ringB.d} fillRule="evenodd" clipRule="evenodd" />

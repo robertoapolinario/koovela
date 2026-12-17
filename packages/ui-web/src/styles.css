@@ -1,5 +1,7 @@
 /* Estilos base dos shells web. Só tokens (var(--…)); nenhum valor de design literal (REQ-FND-061). */
 @import '@koovela/design-tokens/tokens.css';
+/* DM Sans servida pelo próprio app (OFL-1.1), sem CDN de terceiros: o token font.family.base a nomeia primeiro. */
+@import '@fontsource-variable/dm-sans/wght.css';
 
 *, *::before, *::after { box-sizing: border-box; }
 html { font: var(--font-body); color: var(--color-text-primary); background: var(--color-surface-page); }
@@ -40,12 +42,34 @@ a { color: var(--color-text-brand); }
 
 .kv-sidebar-layout { display: grid; grid-template-columns: var(--size-sidebar) 1fr; min-height: 100vh; }
 /* Figma 4:217 (Barra lateral · Painel do Cliente) e 4:200 (Item de navegação, tema Claro). */
-.kv-sidebar { background: var(--color-surface-card); color: var(--color-text-secondary); border-right: 1px solid var(--color-border-default); padding: var(--space-5) var(--space-4); display: grid; align-content: start; gap: var(--space-4); }
+.kv-sidebar { background: var(--color-surface-card); color: var(--color-text-secondary); border-right: 1px solid var(--color-border-default); padding: var(--space-5) var(--space-4);
+  display: flex; flex-direction: column; gap: var(--space-1); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 /* Figma 4:312 (Barra lateral · Back-office) e 4:208 (Item de navegação, tema Escuro). */
 .kv-sidebar[data-theme='dark'] { background: var(--color-surface-nav); color: var(--color-text-on-brand); border-right: 0; }
-.kv-sidebar .kv-brand { font: var(--font-title-3); color: var(--color-text-heading); padding: 0 var(--space-3); margin: 0; }
+.kv-sidebar .kv-brand { font: var(--font-title-3); color: var(--color-text-heading); margin: 0 0 var(--space-4); }
 .kv-sidebar[data-theme='dark'] .kv-brand { color: inherit; }
 .kv-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+/* Seletor de contexto (Figma 4:221 claro e 4:316 escuro): filial do painel ou ambiente do back-office. */
+.kv-sidebar-context { display: grid; gap: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-page); margin-bottom: var(--space-3); }
+.kv-sidebar-context-title { font: var(--font-body-strong); color: var(--color-text-primary); margin: 0; }
+.kv-sidebar-context-sub { font: var(--font-caption); color: var(--color-text-secondary); margin: 0; }
+.kv-sidebar-context .kv-select { min-height: var(--size-touch-target); width: 100%; font: var(--font-caption); color: var(--color-text-secondary); background: transparent; border-color: transparent; padding: 0; }
+.kv-sidebar[data-theme='dark'] .kv-sidebar-context { background: var(--state-hover-nav); }
+.kv-sidebar[data-theme='dark'] .kv-sidebar-context-title { color: var(--color-text-on-brand); }
+.kv-sidebar[data-theme='dark'] .kv-sidebar-context-sub { color: var(--color-text-on-dark-muted); }
+/* Seções da barra lateral (Figma: rótulo em legenda, caixa alta, 12/4 acima e abaixo). */
+.kv-nav-group { display: grid; gap: var(--space-1); }
+.kv-nav-section { font: var(--font-caption); text-transform: uppercase; color: var(--color-text-secondary); margin: 0; padding: var(--space-3) 0 var(--space-1) var(--space-3); }
+.kv-sidebar[data-theme='dark'] .kv-nav-section { color: var(--color-text-on-dark-muted); }
+.kv-nav { display: grid; gap: var(--space-1); }
+.kv-nav a { gap: var(--space-3); }
+/* Conta em uso (Figma 4:306 e 4:402): avatar de 40 px, nome em texto pequeno e papel em legenda. */
+.kv-sidebar-user { margin-top: auto; padding: var(--space-4) 0 0 var(--space-2); display: flex; align-items: center; gap: var(--space-2); }
+.kv-sidebar-user p { margin: 0; display: grid; min-width: 0; }
+.kv-sidebar-user-name { font: var(--font-small); color: var(--color-text-primary); }
+.kv-sidebar-user-detail { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-sidebar[data-theme='dark'] .kv-sidebar-user-name { color: var(--color-text-on-brand); }
+.kv-sidebar[data-theme='dark'] .kv-sidebar-user-detail { color: var(--color-text-on-dark-muted); }
 .kv-nav a { display: flex; align-items: center; min-height: var(--size-touch-target); padding: 0 var(--space-3); border-radius: var(--radius-sm);
   color: inherit; text-decoration: none; font: var(--font-body-strong); }
 .kv-sidebar .kv-nav a { font: var(--font-body); }
@@ -55,6 +79,7 @@ a { color: var(--color-text-brand); }
 .kv-sidebar[data-theme='dark'] .kv-nav a[aria-current='page'] { background: var(--color-surface-warm); color: var(--color-text-heading); }
 .kv-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--size-topbar);
   padding: 0 var(--space-5); background: var(--color-surface-card); border-bottom: 1px solid var(--color-border-default); }
+.kv-header-trail { font: var(--font-small); color: var(--color-text-secondary); margin: 0; }
 .kv-main { padding: var(--space-6) var(--space-5); }
 .kv-select { min-height: var(--size-touch-target); padding: 0 var(--space-3); font: var(--font-body); border-radius: var(--radius-sm);
   border: 1px solid var(--color-border-input); background: var(--color-surface-card); color: var(--color-text-primary); }
@@ -193,8 +218,6 @@ a { color: var(--color-text-brand); }
 .kv-check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--size-touch-target); font: var(--font-body); }
 /* G09 · Feature flags (spec 004; Figma 18:1236). */
 .kv-rollout { display: inline-flex; align-items: center; gap: var(--space-2); }
-.kv-rollout-bar { display: inline-block; width: 64px; height: 6px; border-radius: var(--radius-pill); background: var(--color-surface-muted); overflow: hidden; }
-.kv-rollout-bar > span { display: block; height: 100%; background: var(--color-surface-brand); }
 /* Spec 005 · onboarding (O01–O05), configurações (P18, P25, P26) e página pública (W04/W07). */
 .kv-onboarding { display: grid; grid-template-columns: minmax(240px, 300px) 1fr; min-height: 100vh; }
 .kv-onboarding-side { background: var(--color-surface-nav); color: var(--color-text-on-brand); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
@@ -305,3 +328,27 @@ a { color: var(--color-text-brand); }
 .kv-empty-state h2 { font: var(--font-title-2); color: var(--color-text-heading); margin: 0; }
 .kv-empty-state-text { font: var(--font-body); max-width: 42ch; }
 .kv-empty-state-text > p { margin: 0; }
+
+/* Barra de progresso (ProgressBar): compacta em tabela, cheia em execuções longas. */
+.kv-progress { display: inline-block; vertical-align: middle; border-radius: var(--radius-pill); background: var(--color-surface-muted); overflow: hidden; inline-size: var(--space-8); block-size: calc(var(--space-1) + var(--space-1) / 2); }
+.kv-progress[data-size='block'] { display: block; inline-size: 100%; block-size: var(--space-3); }
+.kv-progress[data-track='nav'] { background: var(--state-hover-nav); }
+.kv-progress-fill { display: block; block-size: 100%; background: var(--color-surface-brand); border-radius: var(--radius-pill); }
+/* Página de formulário curto (cadastro do recebedor, pagamento no local): coluna estreita com respiro. */
+.kv-form-page { padding: var(--space-5); max-inline-size: calc(var(--space-8) * 7.5); display: grid; gap: var(--space-4); align-content: start; }
+.kv-form-page[data-width='wide'] { max-inline-size: calc(var(--space-8) * 8 + var(--space-2)); }
+.kv-form-page > h1, .kv-form-page > p { margin: 0; }
+.kv-form-fields { display: grid; gap: var(--space-3); }
+.kv-form-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.kv-chip-group { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* Link com cara de botão: sem sublinhado e, numa pilha, na largura do conteúdo (P01 sem negócio). */
+a.kv-button { text-decoration: none; }
+.kv-stack > .kv-button { justify-self: start; }
+
+/* Link de gestão sem login (W30): coluna central, cabeçalho do cartão com selo à direita, ações lado a lado. */
+.kv-manage-link { margin-inline: auto; }
+.kv-manage-link .kv-panel { max-width: none; }
+.kv-manage-link p { margin: 0; }
+.kv-manage-link-head { justify-content: space-between; }
+.kv-manage-link-actions > .kv-button { flex: 1; }

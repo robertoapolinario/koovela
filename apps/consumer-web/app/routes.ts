@@ -24,10 +24,10 @@ export default [
     // T041 (spec 011): W20 — Preferências de avisos do consumidor.
     route('perfil/notificacoes', 'routes/perfil.notificacoes.tsx', { id: 'W20-notificacoes' }),
     // T032 (spec 012): W20 — Meios de pagamento (cartões salvos).
-    route('perfil/pagamentos', 'routes/perfil.pagamentos.tsx', { id: 'W20-pagamentos' }),
+    route('perfil/pagamentos', 'routes/perfil.pagamentos.tsx', { id: 'W23' }),
   ]),
   // T031 (spec 011): Link de gestão sem login.
-  route('a/:token', 'routes/a.$token.tsx', { id: 'W-manage-link' }),
+  route('a/:token', 'routes/a.$token.tsx', { id: 'W30' }),
   route(':slug/agendar/pagamento', 'routes/book-payment.tsx', { id: 'W13' }),
   route(':slug/agendar', 'routes/book.tsx', { id: 'W10' }),
   route(':slug/servico/:id', 'routes/public-service.tsx', { id: 'W08' }),

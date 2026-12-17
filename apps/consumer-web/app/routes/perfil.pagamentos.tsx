@@ -8,7 +8,7 @@ export function meta() {
 }
 
 /**
- * W20-pagamentos · Meios de pagamento do consumidor (Spec 012, REQ-PAG-024, T032):
+ * W23 · Meios de pagamento do consumidor (Spec 012, REQ-PAG-024, T032):
  * lista cartões salvos com bandeira, últimos 4 dígitos, aviso de vencimento, consentimentos
  * registrados e opção de remoção.
  */
@@ -53,7 +53,7 @@ export default function ConsumerSavedCardsWeb() {
   }
 
   return (
-    <section className="kv-stack" data-screen-code="W20-pagamentos">
+    <section className="kv-stack" data-screen-code="W23">
       <div className="kv-panel kv-stack">
         <h1>{t('payments.saved_cards_title')}</h1>
         <p className="kv-muted">{t('payments.saved_cards_subtitle')}</p>

@@ -56,3 +56,16 @@ describe('wiring-check', () => {
     expect(out.errors.map((e) => [e.rule, e.path])).toEqual([['stale_allow', 'services/x/src/foo.test.ts']]);
   });
 });
+
+describe('unrun_test', () => {
+  it('teste num pacote sem script "test" falha; com o script, passa', () => {
+    const files = base({
+      'apps/web/package.json': '{ "name": "@koovela/web", "scripts": { "lint": "eslint app" } }',
+      'apps/web/app/routes/a.test.tsx': 'expect(html).toContain("P19");',
+      'apps/web/e2e/a.spec.ts': 'expect(page).toBeTruthy();',
+    });
+    expect(check(files).errors.map((e) => [e.rule, e.path])).toEqual([['unrun_test', 'apps/web/app/routes/a.test.tsx']]);
+    files.set('apps/web/package.json', '{ "name": "@koovela/web", "scripts": { "test": "vitest run" } }');
+    expect(check(files).errors).toEqual([]);
+  });
+});

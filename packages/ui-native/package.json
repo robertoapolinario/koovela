@@ -6,7 +6,8 @@
   "main": "./src/index.tsx",
   "exports": {
     ".": "./src/index.tsx",
-    "./logo": "./src/logo.tsx"
+    "./logo": "./src/logo.tsx",
+    "./icon": "./src/icon.tsx"
   },
   "scripts": {
     "lint": "eslint src"

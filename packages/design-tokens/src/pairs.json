@@ -2,6 +2,14 @@
   "$description": "Pares texto/fundo usados nos componentes (D56). Texto ≥ 4,5:1; não texto (ícone, borda de campo, anel de foco, logo) ≥ 3:1.",
   "text": [
     [
+      "color.text.on-dark-muted",
+      "color.surface.nav"
+    ],
+    [
+      "color.text.on-dark-muted",
+      "state.hover.nav"
+    ],
+    [
       "color.text.primary",
       "color.surface.page"
     ],
@@ -72,18 +80,6 @@
     [
       "color.text.primary",
       "color.feedback.info.bg"
-    ],
-    [
-      "color.text.on-brand",
-      "color.surface.nav-dark"
-    ],
-    [
-      "color.text.on-brand",
-      "color.surface.nav-dark-hover"
-    ],
-    [
-      "color.text.on-dark-muted",
-      "color.surface.nav-dark"
     ],
     [
       "color.text.primary",
@@ -182,10 +178,6 @@
     [
       "color.feedback.info.DEFAULT",
       "color.feedback.info.bg"
-    ],
-    [
-      "color.text.on-brand",
-      "color.surface.nav-dark"
     ],
     [
       "color.border.brand",

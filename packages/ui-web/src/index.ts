@@ -1,7 +1,7 @@
 export { Button, type ButtonProps } from './components/Button.tsx';
 export { Chip, type ChipProps } from './components/Chip.tsx';
 export { Field, type FieldProps } from './components/Field.tsx';
-export { EmptyScreen, SidebarLayout, SkipLink, TopBarLayout } from './components/Shell.tsx';
+export { currentItem, EmptyScreen, groupBySection, SidebarLayout, SkipLink, TopBarLayout, type ShellUser } from './components/Shell.tsx';
 export { navItems, navigation, type NavItem, type ShellKey } from './nav.ts';
 export { ApiStatus, SdkProvider } from './components/ApiStatus.tsx';
 export { OtpField } from './components/OtpField.tsx';
@@ -16,3 +16,4 @@ export { Switch, type SwitchProps } from './components/Switch.tsx';
 export { Alert, type AlertProps, type AlertTone } from './components/Alert.tsx';
 export { Skeleton, type SkeletonProps, type SkeletonShape } from './components/Skeleton.tsx';
 export { EmptyState, type EmptyStateProps } from './components/EmptyState.tsx';
+export { ProgressBar, type ProgressBarProps } from './components/ProgressBar.tsx';

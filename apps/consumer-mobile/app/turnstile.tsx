@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 /**
@@ -20,7 +21,10 @@ export function Turnstile({ onToken }: { readonly onToken: (token: string) => vo
       originWhitelist={['https://*']}
       source={{ html: html(SITE_KEY), baseUrl: 'https://koovela.com' }}
       onMessage={(e) => onToken(e.nativeEvent.data)}
-      style={{ height: 70, backgroundColor: 'transparent' }}
+      style={styles.widget}
     />
   );
 }
+
+/** Altura do widget do Turnstile (65 px no modo normal, mais a margem do iframe); fundo da tela por baixo. */
+const styles = StyleSheet.create({ widget: { height: 70, backgroundColor: 'transparent' } });
