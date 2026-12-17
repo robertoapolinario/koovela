@@ -10,12 +10,14 @@ paths:
   /v1/tenant/policy:
     get:
       operationId: getPolicy
+      tags: [client]
       x-koovela-action: policy.read
       parameters: [ { name: business_id, in: query, required: true, schema: { type: string, format: uuid } } ]
       responses:
-        '200': { description: Versão vigente, agendadas e formas de multa permitidas pelo back-office }
+        '200': { description: 'Versão vigente, agendadas e formas de multa permitidas pelo back-office' }
     put:
       operationId: savePolicy
+      tags: [client]
       x-koovela-action: policy.update
       requestBody:
         required: true
@@ -27,6 +29,7 @@ paths:
   /v1/tenant/policy/preview:
     post:
       operationId: previewPolicy
+      tags: [client]
       x-koovela-action: policy.read
       requestBody:
         content:
