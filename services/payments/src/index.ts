@@ -1,14 +1,15 @@
 import type { DomainModule } from '@koovela/platform-runtime';
 import { FakePaymentProvider, type PaymentProvider, type WebhookEvent } from '@koovela/platform-payments';
+import { parseSchemaName } from '@koovela/platform-tenancy';
 import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import { registerAdminFeeRoutes } from './http/admin-fees.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
 import { registerRefundRoutes } from './http/refunds.ts';
-import { registerWebhookRoutes } from './http/webhooks.ts';
+import { createPaymentWebhookEventHandler, registerWebhookRoutes } from './http/webhooks.ts';
 import { sharedSpaces } from './tenant-db.ts';
 import type { WebhookEventStore } from './webhooks/receiver.ts';
 
@@ -26,6 +27,124 @@ export interface PaymentsPluginOptions {
   readonly payAppointment?: CheckoutRouteOptions['payAppointment'] | undefined;
   readonly webhookStore?: WebhookEventStore | undefined;
   readonly webhookSecret?: (() => string) | undefined;
+  readonly onEvent?: ((event: WebhookEvent) => Promise<void>) | undefined;
+}
+
+function readPayloadStr(payload: Record<string, unknown>, ...keys: string[]): string | undefined {
+  for (const key of keys) {
+    const v = payload[key];
+    if (typeof v === 'string' && v.trim().length > 0) {
+      return v.trim();
+    }
+  }
+  return undefined;
+}
+
+async function resolveTenantIdFromSchemas(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  schemaLookupDb: Kysely<any>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  tenantDbFor: (tenantId: string) => Kysely<any>,
+  payload: Record<string, unknown>,
+): Promise<string | undefined> {
+  const paymentId = readPayloadStr(payload, 'paymentId', 'payment_id');
+  const pspPaymentRef = readPayloadStr(payload, 'pspPaymentRef', 'psp_payment_ref');
+  const refundId = readPayloadStr(payload, 'refundId', 'refund_id');
+  const pspRefundRef = readPayloadStr(payload, 'pspRefundRef', 'psp_refund_ref');
+  const pspChargebackRef = readPayloadStr(payload, 'pspChargebackRef', 'psp_chargeback_ref');
+  const pspRecipientRef = readPayloadStr(payload, 'pspRecipientRef', 'psp_recipient_ref');
+
+  if (
+    !paymentId &&
+    !pspPaymentRef &&
+    !refundId &&
+    !pspRefundRef &&
+    !pspChargebackRef &&
+    !pspRecipientRef
+  ) {
+    return undefined;
+  }
+
+  let schemaRows: Array<{ schema_name?: unknown; SCHEMA_NAME?: unknown }>;
+  try {
+    const res = await sql<{ schema_name: string }>`
+      SELECT SCHEMA_NAME AS schema_name
+      FROM INFORMATION_SCHEMA.SCHEMATA
+      WHERE SCHEMA_NAME LIKE 't\\_%'
+    `.execute(schemaLookupDb);
+    schemaRows = res.rows;
+  } catch {
+    return undefined;
+  }
+
+  for (const row of schemaRows) {
+    const rawName = row.schema_name ?? row.SCHEMA_NAME;
+    if (typeof rawName !== 'string') continue;
+    const tenantId = parseSchemaName(rawName);
+    if (!tenantId) continue;
+
+    const db = tenantDbFor(tenantId);
+    try {
+      if (paymentId) {
+        const found = await db
+          .selectFrom('payments_payment')
+          .select(['id'])
+          .where('id', '=', paymentId)
+          .limit(1)
+          .executeTakeFirst();
+        if (found) return tenantId;
+      }
+      if (pspPaymentRef) {
+        const found = await db
+          .selectFrom('payments_payment')
+          .select(['id'])
+          .where('psp_payment_ref', '=', pspPaymentRef)
+          .limit(1)
+          .executeTakeFirst();
+        if (found) return tenantId;
+      }
+      if (refundId) {
+        const found = await db
+          .selectFrom('payments_refund')
+          .select(['id'])
+          .where('id', '=', refundId)
+          .limit(1)
+          .executeTakeFirst();
+        if (found) return tenantId;
+      }
+      if (pspRefundRef) {
+        const found = await db
+          .selectFrom('payments_refund')
+          .select(['id'])
+          .where('psp_refund_ref', '=', pspRefundRef)
+          .limit(1)
+          .executeTakeFirst();
+        if (found) return tenantId;
+      }
+      if (pspChargebackRef) {
+        const found = await db
+          .selectFrom('payments_chargeback')
+          .select(['id'])
+          .where('psp_chargeback_ref', '=', pspChargebackRef)
+          .limit(1)
+          .executeTakeFirst();
+        if (found) return tenantId;
+      }
+      if (pspRecipientRef) {
+        const found = await db
+          .selectFrom('payments_payee')
+          .select(['id'])
+          .where('psp_recipient_ref', '=', pspRecipientRef)
+          .limit(1)
+          .executeTakeFirst();
+        if (found) return tenantId;
+      }
+    } catch {
+      // Schema may not have payments tables yet; continue scanning remaining schemas.
+    }
+  }
+
+  return undefined;
 }
 
 export const paymentsPlugin = fp(
@@ -46,10 +165,43 @@ export const paymentsPlugin = fp(
     };
     const webhookSecret = opts.webhookSecret ?? (() => process.env.PSP_WEBHOOK_SECRET ?? '');
 
+    const schemaLookupDb = opts.db ?? platformDb;
+    const defaultOnEvent = tenantDb
+      ? async (event: WebhookEvent): Promise<void> => {
+          const rawTenantId = event.payload.tenantId ?? event.payload.tenant_id;
+          let resolvedTenantId =
+            typeof rawTenantId === 'string' && rawTenantId.trim().length > 0
+              ? rawTenantId.trim()
+              : undefined;
+
+          if (!resolvedTenantId && schemaLookupDb) {
+            resolvedTenantId = await resolveTenantIdFromSchemas(
+              schemaLookupDb,
+              tenantDb,
+              event.payload,
+            );
+          }
+
+          if (!resolvedTenantId) {
+            return;
+          }
+
+          const handler = createPaymentWebhookEventHandler({
+            tenantDb: tenantDb(resolvedTenantId),
+            provider,
+            resolveTenantId: () => resolvedTenantId,
+          });
+          await handler(event);
+        }
+      : undefined;
+
+    const onEvent = opts.onEvent ?? defaultOnEvent;
+
     registerWebhookRoutes(app, {
       provider,
       store: webhookStore,
       webhookSecret,
+      ...(onEvent ? { onEvent } : {}),
     });
 
     if (tenantDb) {
@@ -109,6 +261,7 @@ export * from './checkout/payment-request.ts';
 export * from './http/on-site.ts';
 export * from './fees/execute.ts';
 export * from './refunds/policy-refund.ts';
+export * from './refunds/settle.ts';
 export * from './refunds/manual.ts';
 export * from './chargebacks/chargebacks.ts';
 export * from './http/refunds.ts';

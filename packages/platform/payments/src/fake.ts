@@ -12,10 +12,32 @@ import {
   type PaymentStatus,
   type RefundPaymentInput,
   type RefundPaymentResult,
+  type RefundWebhookEventType,
+  type RefundWebhookPayload,
   type WebhookEvent,
 } from './provider.js';
 
 export type FakePaymentBehavior = 'normal' | 'timeout' | 'unavailable' | 'refused';
+export type FakeRefundBehavior = 'normal' | 'pending' | 'timeout' | 'unavailable';
+
+export function buildRefundWebhookEvent(params: {
+  readonly id?: string;
+  readonly type: RefundWebhookEventType;
+  readonly occurredAt?: Date;
+  readonly payload: RefundWebhookPayload;
+}): {
+  readonly id: string;
+  readonly type: RefundWebhookEventType;
+  readonly occurredAt: string;
+  readonly payload: RefundWebhookPayload;
+} {
+  return {
+    id: params.id ?? `evt_${randomUUID()}`,
+    type: params.type,
+    occurredAt: (params.occurredAt ?? new Date()).toISOString(),
+    payload: params.payload,
+  };
+}
 
 /**
  * Deterministic fake PaymentProvider for tests and local/dev without a commercial PSP (R2).
@@ -25,6 +47,7 @@ export class FakePaymentProvider implements PaymentProvider {
   private readonly instanceId = randomUUID().slice(0, 8);
   private seq = 0;
   private nextPaymentBehavior: FakePaymentBehavior = 'normal';
+  private nextRefundBehavior: FakeRefundBehavior = 'normal';
   private readonly payments = new Map<string, CreatePaymentResult>();
   private readonly paymentsByRef = new Map<string, GetPaymentStatusResult>();
   private readonly refunds = new Map<string, RefundPaymentResult>();
@@ -32,6 +55,10 @@ export class FakePaymentProvider implements PaymentProvider {
 
   setNextPaymentBehavior(behavior: FakePaymentBehavior): void {
     this.nextPaymentBehavior = behavior;
+  }
+
+  setNextRefundBehavior(behavior: FakeRefundBehavior): void {
+    this.nextRefundBehavior = behavior;
   }
 
   setPaymentStatus(pspPaymentRef: string, status: PaymentStatus, pspFeeCents?: Money): void {
@@ -118,13 +145,27 @@ export class FakePaymentProvider implements PaymentProvider {
     const existing = this.refunds.get(input.idempotencyKey);
     if (existing) return existing;
 
+    const behavior = this.nextRefundBehavior;
+    this.nextRefundBehavior = 'normal';
+
+    if (behavior === 'timeout') {
+      throw new PspTimeoutError();
+    }
+    if (behavior === 'unavailable') {
+      throw new PspUnavailableError();
+    }
+
     this.seq += 1;
     const result: RefundPaymentResult = {
       pspRefundRef: `fake_ref_${this.instanceId}_${this.seq}`,
-      status: 'refunded',
+      status: behavior === 'pending' ? 'pending' : 'refunded',
     };
     this.refunds.set(input.idempotencyKey, result);
     return result;
+  }
+
+  signWebhookPayload(rawBody: string | Buffer, secret: string): string {
+    return createHmac('sha256', secret).update(rawBody).digest('hex');
   }
 
   verifyWebhookSignature(rawBody: string | Buffer, signature: string, secret: string): boolean {

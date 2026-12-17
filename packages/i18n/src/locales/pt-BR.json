@@ -659,6 +659,32 @@
         "title": "Agendamento concluído",
         "detail": "Um agendamento concluído nunca pode ser excluído."
       }
+    },
+    "payments": {
+      "not_found": {
+        "title": "Pagamento não encontrado",
+        "detail": "Não foi possível localizar o pagamento informado neste estabelecimento."
+      },
+      "not_refundable": {
+        "title": "Pagamento não estornável",
+        "detail": "Este pagamento não pode ser estornado no estado ou meio atual."
+      },
+      "refund_exceeds_refundable": {
+        "title": "Valor acima do saldo estornável",
+        "detail": "O valor solicitado excede o saldo ainda disponível para estorno."
+      },
+      "idempotency_conflict": {
+        "title": "Conflito de idempotência",
+        "detail": "A chave de idempotência já foi utilizada para outro pagamento ou valor."
+      },
+      "psp_unavailable": {
+        "title": "Provedor de pagamento indisponível",
+        "detail": "Não foi possível comunicar com o processador de pagamentos agora. Tente em instantes."
+      },
+      "psp_timeout": {
+        "title": "Tempo esgotado no provedor",
+        "detail": "O processador de pagamentos demorou para responder. Tente novamente com a mesma chave de idempotência."
+      }
     }
   },
   "nav": {
@@ -1228,6 +1254,43 @@
       "range_max": "Máximo (R$)",
       "save_range": "Salvar nova faixa",
       "range_saved": "Nova faixa salva."
+    },
+    "antifraud": {
+      "title": "Antifraude, estornos e chargebacks",
+      "subtitle": "Registro de estorno manual pela Gestão e acompanhamento de contestações (chargebacks).",
+      "refund_section": "Estorno manual (Gestão)",
+      "chargebacks_section": "Chargebacks por tenant",
+      "risk_alerts_title": "Alertas de risco e retenções",
+      "risk_alerts_desc": "Alertas automáticos de fraude e retenção de repasses serão habilitados na especificação 021.",
+      "tenant_id": "ID do tenant (UUID)",
+      "state_filter": "Situação",
+      "state_all": "Todos",
+      "state_opened": "Aberto",
+      "state_evidence_submitted": "Evidência enviada",
+      "state_won": "Ganho",
+      "state_lost": "Perdido",
+      "load_chargebacks": "Carregar chargebacks",
+      "empty_chargebacks": "Nenhum chargeback encontrado para este tenant.",
+      "select_tenant_hint": "Informe o UUID do tenant para consultar os chargebacks.",
+      "col_id": "ID",
+      "col_payment": "Pagamento",
+      "col_amount": "Valor",
+      "col_reason": "Motivo",
+      "col_due_at": "Prazo",
+      "col_state": "Situação",
+      "col_evidence": "Evidências",
+      "evidence_present": "Anexada",
+      "evidence_none": "Sem evidências"
+    }
+  },
+  "tenant": {
+    "finance": {
+      "title": "Financeiro: recebimentos e split",
+      "subtitle": "Estornos manuais com auditoria e rastreamento de repasses.",
+      "us7_pending_title": "Resumo financeiro e exportação em breve",
+      "us7_pending_desc": "O extrato completo de recebimentos, taxas e exportação para planilha chega na próxima etapa.",
+      "refund_section": "Estorno manual",
+      "support_session_blocked": "Estorno manual bloqueado durante sessão de suporte."
     }
   },
   "profile": {
@@ -1884,7 +1947,29 @@
     "on_site_fallback_notice": "Este estabelecimento aceita pagamento presencial no dia do atendimento.",
     "on_site_fallback_btn": "Confirmar para pagar no local",
     "retry_btn": "Tentar novamente",
-    "back_to_booking_btn": "Voltar ao agendamento"
+    "back_to_booking_btn": "Voltar ao agendamento",
+    "refund": {
+      "payment_id": "ID do pagamento",
+      "amount_brl": "Valor do estorno (R$)",
+      "reason": "Motivo do estorno",
+      "submit": "Confirmar estorno",
+      "submitting": "Registrando estorno…",
+      "step_up_title": "Confirmação em duas etapas",
+      "step_up_hint": "Esta operação financeira exige reautenticação recente. Informe o código do seu autenticador.",
+      "step_up_code": "Código do autenticador",
+      "step_up_submit": "Validar e estornar",
+      "success_title": "Estorno registrado",
+      "success_detail": "Estorno {{refund_id}} ({{state}}) · Referência PSP: {{psp_refund_ref}}",
+      "payout_debt_notice": "Como parte do repasse já havia sido liquidada, foi registrado um débito de repasse para compensação futura.",
+      "reversed_parts_title": "Partes do split estornadas",
+      "already_refunded_notice": "Este estorno já havia sido processado anteriormente (idempotência).",
+      "validation_amount": "Informe um valor em reais maior que zero.",
+      "validation_exceeds": "O valor informado excede o saldo disponível para estorno.",
+      "validation_reason": "Informe um motivo entre 5 e 500 caracteres.",
+      "forbidden": "Você não tem permissão para registrar estornos manuais.",
+      "feature_disabled": "Pagamentos online e estornos estão temporariamente desabilitados.",
+      "error_generic": "Não foi possível registrar o estorno. Tente novamente."
+    }
   },
   "ui": {
     "loading": "Carregando…",

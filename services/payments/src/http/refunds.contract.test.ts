@@ -5,6 +5,11 @@ import {
   ROLES_HEADER,
 } from '@koovela/platform-tenancy';
 import { FakePaymentProvider } from '@koovela/platform-payments';
+import {
+  AdminManualRefundResponse,
+  ListChargebacksResponse,
+  ManualRefundResponse,
+} from '@koovela/sdk/zod/payments';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { registerRefundRoutes } from './refunds.ts';
@@ -18,7 +23,7 @@ const STAFF_ID = '01900000-0000-7000-8000-000000000013';
 const CONSUMER_ID = '01900000-0000-7000-8000-000000000020';
 const SUPPORT_ID = '01900000-0000-7000-8000-000000000030';
 const SESSION_ID = '01900000-0000-7000-8000-000000000011';
-const PAYMENT_ID = 'pay_000001_0000001_0000001';
+const PAYMENT_ID = 'pmt_000001_0000001_0000001'; // 26-char CHAR(26) non-UUID ID
 const APPT_ID = 'apt_000001_0000001_0000001';
 const NOW = new Date('2026-12-17T12:00:00.000Z');
 const NOW_SEC = Math.floor(NOW.getTime() / 1000);
@@ -29,20 +34,24 @@ function makeHeaders(opts: {
   readonly roles: string;
   readonly tenantId?: string | undefined;
   readonly headerTenantId?: string | undefined;
-  readonly authTime?: number;
+  readonly authTime?: number | undefined;
+  readonly omitAuthTime?: boolean;
   readonly supportSessionId?: string | undefined;
   readonly gatewayToken?: string | undefined;
 }) {
-  const actor = encodeActor({
+  const actorPayload: Record<string, unknown> = {
     kind: opts.kind,
     subject_id: opts.subjectId,
     session_id: SESSION_ID,
-    auth_time: opts.authTime ?? NOW_SEC,
+    ...(opts.omitAuthTime ? {} : { auth_time: opts.authTime ?? NOW_SEC }),
     ...(opts.tenantId ? { tenant_id: opts.tenantId } : {}),
     ...(opts.supportSessionId ? { support_session_id: opts.supportSessionId } : {}),
-  });
+  };
+  const actor = encodeActor(actorPayload as never);
   return {
-    ...(opts.gatewayToken !== undefined ? { [GATEWAY_TOKEN_HEADER]: opts.gatewayToken } : { [GATEWAY_TOKEN_HEADER]: GW }),
+    ...(opts.gatewayToken !== undefined
+      ? { [GATEWAY_TOKEN_HEADER]: opts.gatewayToken }
+      : { [GATEWAY_TOKEN_HEADER]: GW }),
     ...(opts.headerTenantId ? { 'x-tenant-id': opts.headerTenantId } : {}),
     [ACTOR_HEADER]: actor,
     [ROLES_HEADER]: opts.roles,
@@ -59,7 +68,7 @@ const OWNER_HEADERS = makeHeaders({
   headerTenantId: TENANT_ID,
 });
 
-const FINANCE_OPS_HEADERS_NO_TENANT = makeHeaders({
+const FINANCE_OPS_HEADERS = makeHeaders({
   kind: 'platform_admin',
   subjectId: FINANCE_OPS_ID,
   roles: 'finance_ops',
@@ -115,10 +124,14 @@ function makeFakeDb(initial?: Partial<FakeState>) {
     }
   };
 
-  const matches = (row: Record<string, unknown>, filters: Array<{ col: string; op: string; val: unknown }>) =>
+  const matches = (
+    row: Record<string, unknown>,
+    filters: Array<{ col: string; op: string; val: unknown }>,
+  ) =>
     filters.every((f) => {
       const v = row[f.col];
       if (f.op === '=') return v === f.val;
+      if (f.op === '!=') return v !== f.val;
       if (f.op === 'in' && Array.isArray(f.val)) return f.val.includes(v);
       if (f.op === 'is' && f.val === null) return v === null || v === undefined;
       if (f.op === 'is not' && f.val === null) return v !== null && v !== undefined;
@@ -196,7 +209,10 @@ function makeFakeDb(initial?: Partial<FakeState>) {
   return db;
 }
 
-function makeApprovedPaymentDb(overrides: Record<string, unknown> = {}, extra?: Partial<FakeState>) {
+function makeApprovedPaymentDb(
+  overrides: Record<string, unknown> = {},
+  extra?: Partial<FakeState>,
+) {
   return makeFakeDb({
     payments: [
       {
@@ -237,16 +253,37 @@ function makeApprovedPaymentDb(overrides: Record<string, unknown> = {}, extra?: 
         split_id: 'spl_000001_0000001_0000001',
         party: 'business',
         payee_id: 'pay_biz001_0000001_0000001',
-        amount_cents: '8600',
+        amount_cents: '6600',
         status: 'pending_payee',
+      },
+      {
+        id: 'spp_000003_0000001_0000001',
+        split_id: 'spl_000001_0000001_0000001',
+        party: 'professional',
+        payee_id: null,
+        amount_cents: '2000',
+        status: 'pending_professional',
       },
     ],
     ...extra,
   });
 }
 
+function expectProblem(
+  res: { statusCode: number; headers: Record<string, unknown>; json: () => Record<string, unknown> },
+  expectedStatus: number,
+  expectedCode: string,
+) {
+  expect(res.statusCode).toBe(expectedStatus);
+  expect(String(res.headers['content-type'])).toContain('application/problem+json');
+  const body = res.json();
+  expect(body.status).toBe(expectedStatus);
+  expect(body.code).toBe(expectedCode);
+  return body;
+}
+
 describe('refunds & chargebacks HTTP contract (T042)', () => {
-  it('POST /v1/tenant/payments/:payment_id/refunds: 401 sem credenciais válidas e 403 para papéis não autorizados e support_session', async () => {
+  it('POST /v1/tenant/payments/:payment_id/refunds: 401 sem credenciais válidas e 403 para não-owner, platform_admin e support_session', async () => {
     const db = makeApprovedPaymentDb();
     const app = Fastify();
     registerRefundRoutes(app, {
@@ -264,10 +301,14 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
     const rNoGw = await app.inject({
       method: 'POST',
       url: `/v1/tenant/payments/${PAYMENT_ID}/refunds`,
-      headers: { ...OWNER_HEADERS, [GATEWAY_TOKEN_HEADER]: 'wrong-gw', 'idempotency-key': 'idem-401-1' },
+      headers: {
+        ...OWNER_HEADERS,
+        [GATEWAY_TOKEN_HEADER]: 'wrong-gw',
+        'idempotency-key': 'idem-401-1',
+      },
       payload: validPayload,
     });
-    expect(rNoGw.statusCode).toBe(401);
+    expectProblem(rNoGw, 401, 'platform.unauthorized');
 
     const rMismatchTenant = await app.inject({
       method: 'POST',
@@ -284,41 +325,86 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
       },
       payload: validPayload,
     });
-    expect(rMismatchTenant.statusCode).toBe(401);
+    expectProblem(rMismatchTenant, 401, 'platform.unauthorized');
 
     const forbiddenCases = [
-      makeHeaders({ kind: 'staff', subjectId: STAFF_ID, roles: 'receptionist', tenantId: TENANT_ID, headerTenantId: TENANT_ID }),
-      makeHeaders({ kind: 'consumer', subjectId: CONSUMER_ID, roles: 'consumer', tenantId: TENANT_ID, headerTenantId: TENANT_ID }),
-      makeHeaders({
-        kind: 'support',
-        subjectId: SUPPORT_ID,
-        roles: 'support',
-        tenantId: TENANT_ID,
-        headerTenantId: TENANT_ID,
-        supportSessionId: '01900000-0000-7000-8000-000000000090',
-      }),
-      makeHeaders({
-        kind: 'staff',
-        subjectId: OWNER_ID,
-        roles: 'owner',
-        tenantId: TENANT_ID,
-        headerTenantId: TENANT_ID,
-        supportSessionId: '01900000-0000-7000-8000-000000000091',
-      }),
+      {
+        label: 'receptionist',
+        headers: makeHeaders({
+          kind: 'staff',
+          subjectId: STAFF_ID,
+          roles: 'receptionist',
+          tenantId: TENANT_ID,
+          headerTenantId: TENANT_ID,
+        }),
+      },
+      {
+        label: 'manager',
+        headers: makeHeaders({
+          kind: 'staff',
+          subjectId: STAFF_ID,
+          roles: 'manager',
+          tenantId: TENANT_ID,
+          headerTenantId: TENANT_ID,
+        }),
+      },
+      {
+        label: 'consumer',
+        headers: makeHeaders({
+          kind: 'consumer',
+          subjectId: CONSUMER_ID,
+          roles: 'consumer',
+          tenantId: TENANT_ID,
+          headerTenantId: TENANT_ID,
+        }),
+      },
+      {
+        label: 'platform_admin_on_tenant_route',
+        headers: makeHeaders({
+          kind: 'platform_admin',
+          subjectId: FINANCE_OPS_ID,
+          roles: 'finance_ops',
+          tenantId: TENANT_ID,
+          headerTenantId: TENANT_ID,
+        }),
+      },
+      {
+        label: 'support_actor',
+        headers: makeHeaders({
+          kind: 'support',
+          subjectId: SUPPORT_ID,
+          roles: 'support',
+          tenantId: TENANT_ID,
+          headerTenantId: TENANT_ID,
+          supportSessionId: '01900000-0000-7000-8000-000000000090',
+        }),
+      },
+      {
+        label: 'owner_inside_support_session',
+        headers: makeHeaders({
+          kind: 'staff',
+          subjectId: OWNER_ID,
+          roles: 'owner',
+          tenantId: TENANT_ID,
+          headerTenantId: TENANT_ID,
+          supportSessionId: '01900000-0000-7000-8000-000000000091',
+        }),
+      },
     ];
 
-    for (const [idx, headers] of forbiddenCases.entries()) {
+    for (const [idx, c] of forbiddenCases.entries()) {
       const r403 = await app.inject({
         method: 'POST',
         url: `/v1/tenant/payments/${PAYMENT_ID}/refunds`,
-        headers: { ...headers, 'idempotency-key': `idem-403-${idx}` },
+        headers: { ...c.headers, 'idempotency-key': `idem-403-${idx}` },
         payload: validPayload,
       });
-      expect(r403.statusCode, `forbidden case ${idx}: ${r403.body}`).toBe(403);
+      expect(r403.statusCode, `forbidden case ${c.label}: ${r403.body}`).toBe(403);
+      expectProblem(r403, 403, 'authz.forbidden');
     }
   });
 
-  it('POST /v1/tenant/payments/:payment_id/refunds: exige step-up MFA (actor.auth_time <= 300s)', async () => {
+  it('POST /v1/tenant/payments/:payment_id/refunds: exige step-up MFA (auth_time <= 300s) e devolve RFC 9457 identity.step_up_required', async () => {
     const db = makeApprovedPaymentDb();
     const app = Fastify();
     registerRefundRoutes(app, {
@@ -341,10 +427,52 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
       method: 'POST',
       url: `/v1/tenant/payments/${PAYMENT_ID}/refunds`,
       headers: { ...staleHeaders, 'idempotency-key': 'idem-stepup-stale' },
-      payload: { amount: { amount_cents: 2000, currency: 'BRL' }, reason: 'Cancelamento manual aprovado' },
+      payload: {
+        amount: { amount_cents: 2000, currency: 'BRL' },
+        reason: 'Cancelamento manual aprovado',
+      },
     });
-    expect(rStale.statusCode, rStale.body).toBe(403);
-    expect(rStale.json().code).toBe('identity.step_up_required');
+    expectProblem(rStale, 403, 'identity.step_up_required');
+
+    const zeroAuthTimeHeaders = makeHeaders({
+      kind: 'staff',
+      subjectId: OWNER_ID,
+      roles: 'owner',
+      tenantId: TENANT_ID,
+      headerTenantId: TENANT_ID,
+      authTime: 0,
+    });
+
+    const rZeroAuth = await app.inject({
+      method: 'POST',
+      url: `/v1/tenant/payments/${PAYMENT_ID}/refunds`,
+      headers: { ...zeroAuthTimeHeaders, 'idempotency-key': 'idem-stepup-zero' },
+      payload: {
+        amount: { amount_cents: 2000, currency: 'BRL' },
+        reason: 'Cancelamento manual aprovado',
+      },
+    });
+    expectProblem(rZeroAuth, 403, 'identity.step_up_required');
+
+    const missingAuthTimeHeaders = makeHeaders({
+      kind: 'staff',
+      subjectId: OWNER_ID,
+      roles: 'owner',
+      tenantId: TENANT_ID,
+      headerTenantId: TENANT_ID,
+      omitAuthTime: true,
+    });
+
+    const rMissing = await app.inject({
+      method: 'POST',
+      url: `/v1/tenant/payments/${PAYMENT_ID}/refunds`,
+      headers: { ...missingAuthTimeHeaders, 'idempotency-key': 'idem-stepup-missing' },
+      payload: {
+        amount: { amount_cents: 2000, currency: 'BRL' },
+        reason: 'Cancelamento manual aprovado',
+      },
+    });
+    expectProblem(rMissing, 401, 'platform.unauthorized');
 
     const freshHeaders = makeHeaders({
       kind: 'staff',
@@ -359,13 +487,16 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
       method: 'POST',
       url: `/v1/tenant/payments/${PAYMENT_ID}/refunds`,
       headers: { ...freshHeaders, 'idempotency-key': 'idem-stepup-ok' },
-      payload: { amount: { amount_cents: 2000, currency: 'BRL' }, reason: 'Cancelamento manual aprovado' },
+      payload: {
+        amount: { amount_cents: 2000, currency: 'BRL' },
+        reason: 'Cancelamento manual aprovado',
+      },
     });
     expect(rFresh.statusCode, rFresh.body).toBe(201);
     expect(rFresh.json().state).toBe('settled');
   });
 
-  it('POST /v1/tenant/payments/:payment_id/refunds: 422 sem Idempotency-Key ou com body inválido, e 404 se pagamento inexistente', async () => {
+  it('POST /v1/tenant/payments/:payment_id/refunds: 422 para tenant_id no body, reason > 500 chars, sem Idempotency-Key ou body inválido, e 404 se pagamento inexistente', async () => {
     const emptyDb = makeFakeDb();
     const app = Fastify();
     registerRefundRoutes(app, {
@@ -381,7 +512,7 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
       headers: OWNER_HEADERS,
       payload: { amount: { amount_cents: 1000, currency: 'BRL' }, reason: 'Motivo válido suficiente' },
     });
-    expect(rNoIdem.statusCode).toBe(422);
+    expectProblem(rNoIdem, 422, 'platform.validation');
 
     const rBlankIdem = await app.inject({
       method: 'POST',
@@ -389,13 +520,19 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
       headers: { ...OWNER_HEADERS, 'idempotency-key': '   ' },
       payload: { amount: { amount_cents: 1000, currency: 'BRL' }, reason: 'Motivo válido suficiente' },
     });
-    expect(rBlankIdem.statusCode).toBe(422);
+    expectProblem(rBlankIdem, 422, 'platform.validation');
 
     const invalidBodies = [
+      {
+        tenant_id: TENANT_ID,
+        amount: { amount_cents: 1000, currency: 'BRL' },
+        reason: 'Tentativa de injetar tenant_id no corpo',
+      },
       { amount: { amount_cents: 0, currency: 'BRL' }, reason: 'Motivo válido' },
       { amount: { amount_cents: -500, currency: 'BRL' }, reason: 'Motivo válido' },
       { amount: { amount_cents: 1000, currency: 'USD' }, reason: 'Motivo válido' },
       { amount: { amount_cents: 1000, currency: 'BRL' }, reason: 'curt' },
+      { amount: { amount_cents: 1000, currency: 'BRL' }, reason: 'a'.repeat(501) },
       { amount: { amount_cents: 1000, currency: 'BRL' } },
     ];
     for (const [idx, payload] of invalidBodies.entries()) {
@@ -405,7 +542,7 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
         headers: { ...OWNER_HEADERS, 'idempotency-key': `idem-invalid-${idx}` },
         payload,
       });
-      expect(r422.statusCode, `invalid body ${idx}: ${r422.body}`).toBe(422);
+      expectProblem(r422, 422, 'platform.validation');
     }
 
     const r404 = await app.inject({
@@ -414,8 +551,7 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
       headers: { ...OWNER_HEADERS, 'idempotency-key': 'idem-not-found' },
       payload: { amount: { amount_cents: 1000, currency: 'BRL' }, reason: 'Pagamento inexistente' },
     });
-    expect(r404.statusCode, r404.body).toBe(404);
-    expect(r404.json().code).toBe('payments.not_found');
+    expectProblem(r404, 404, 'payments.not_found');
   });
 
   it('POST /v1/tenant/payments/:payment_id/refunds: rejeita 422 ao exceder reembolsável, on_site, voided, zero-amount e estados não reembolsáveis', async () => {
@@ -456,11 +592,13 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
       headers: { ...OWNER_HEADERS, 'idempotency-key': 'idem-exceed' },
       payload: { amount: { amount_cents: 3001, currency: 'BRL' }, reason: 'Acima do saldo restante' },
     });
-    expect(rExceed.statusCode, rExceed.body).toBe(422);
-    expect(rExceed.json().code).toBe('payments.refund_exceeds_refundable');
+    expectProblem(rExceed, 422, 'payments.refund_exceeds_refundable');
 
     const nonRefundableFixtures: Array<{ label: string; overrides: Record<string, unknown> }> = [
-      { label: 'on_site_cash_method', overrides: { method: 'on_site_cash', on_site_method: 'on_site_cash' } },
+      {
+        label: 'on_site_cash_method',
+        overrides: { method: 'on_site_cash', on_site_method: 'on_site_cash' },
+      },
       { label: 'on_site_method_set', overrides: { method: 'pix', on_site_method: 'on_site_pix' } },
       { label: 'voided', overrides: { voided_at: new Date('2026-12-17T10:00:00.000Z') } },
       { label: 'zero_amount', overrides: { amount_cents: '0' } },
@@ -490,18 +628,26 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
         payload: { amount: { amount_cents: 1000, currency: 'BRL' }, reason: 'Tentativa inválida' },
       });
       expect(res.statusCode, `fixture ${fixture.label}: ${res.body}`).toBe(422);
+      expectProblem(res, 422, 'payments.not_refundable');
     }
   });
 
-  it('POST /v1/tenant/payments/:payment_id/refunds: 201 para owner e finance_ops (com tenant_id no body) + idempotência', async () => {
+  it('POST /v1/tenant/payments/:payment_id/refunds: 201 para owner com pmt_... (X-Tenant-Id do gateway), retorna pending_professional, replay com reversed_parts e mapeia PSP 503/504', async () => {
+    const seenTenants: string[] = [];
     const dbOwner = makeApprovedPaymentDb();
+    const provider = new FakePaymentProvider();
     const appOwner = Fastify();
     registerRefundRoutes(appOwner, {
-      tenantDb: () => dbOwner as never,
-      provider: new FakePaymentProvider(),
+      tenantDb: (tid) => {
+        seenTenants.push(tid);
+        return dbOwner as never;
+      },
+      provider,
       gatewayToken: () => GW,
       now: () => NOW,
     });
+
+    expect(PAYMENT_ID).toHaveLength(26);
 
     const r201 = await appOwner.inject({
       method: 'POST',
@@ -513,18 +659,16 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
       },
     });
     expect(r201.statusCode, r201.body).toBe(201);
-    const body = r201.json();
-    expect(typeof body.refund_id).toBe('string');
-    expect(body.refund_id.length).toBeGreaterThan(0);
+    expect(seenTenants).toEqual([TENANT_ID]);
+
+    const body = ManualRefundResponse.parse(r201.json());
     expect(body.payment_id).toBe(PAYMENT_ID);
     expect(body.state).toBe('settled');
     expect(body.amount).toEqual({ amount_cents: 5000, currency: 'BRL' });
     expect(body.reason).toBe('Acordo comercial com cliente');
     expect(body.psp_refund_ref).toMatch(/^fake_ref_/);
-    expect(Array.isArray(body.reversed_parts)).toBe(true);
-    expect(body.reversed_parts.length).toBeGreaterThan(0);
-    expect(typeof body.payout_debt_created).toBe('boolean');
     expect(body.already_refunded).toBe(false);
+    expect(body.reversed_parts.some((p) => p.status === 'pending_professional')).toBe(true);
 
     const rReplay = await appOwner.inject({
       method: 'POST',
@@ -536,51 +680,168 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
       },
     });
     expect([200, 201]).toContain(rReplay.statusCode);
-    expect(rReplay.json().refund_id).toBe(body.refund_id);
-    expect(rReplay.json().already_refunded).toBe(true);
+    const replayBody = ManualRefundResponse.parse(rReplay.json());
+    expect(replayBody.refund_id).toBe(body.refund_id);
+    expect(replayBody.already_refunded).toBe(true);
+    expect(replayBody.reversed_parts.length).toBeGreaterThan(0);
+    expect(replayBody.reversed_parts).toEqual(body.reversed_parts);
 
+    provider.setNextRefundBehavior('unavailable');
+    const r503 = await appOwner.inject({
+      method: 'POST',
+      url: `/v1/tenant/payments/${PAYMENT_ID}/refunds`,
+      headers: { ...OWNER_HEADERS, 'idempotency-key': 'idem-psp-503' },
+      payload: {
+        amount: { amount_cents: 1000, currency: 'BRL' },
+        reason: 'Tentativa durante indisponibilidade do PSP',
+      },
+    });
+    expectProblem(r503, 503, 'payments.psp_unavailable');
+
+    provider.setNextRefundBehavior('timeout');
+    const r504 = await appOwner.inject({
+      method: 'POST',
+      url: `/v1/tenant/payments/${PAYMENT_ID}/refunds`,
+      headers: { ...OWNER_HEADERS, 'idempotency-key': 'idem-psp-504' },
+      payload: {
+        amount: { amount_cents: 1000, currency: 'BRL' },
+        reason: 'Tentativa com timeout no PSP',
+      },
+    });
+    expectProblem(r504, 504, 'payments.psp_timeout');
+  });
+
+  it('POST /v1/admin/payments/:payment_id/refunds?tenant_id=...: exige platform_admin + finance_ops + !support_session + step-up <= 300s + tenant_id UUID, retorna 201 ou Problem', async () => {
     const seenTenants: string[] = [];
-    const dbFin = makeApprovedPaymentDb();
-    const appFin = Fastify();
-    registerRefundRoutes(appFin, {
+    const db = makeApprovedPaymentDb();
+    const provider = new FakePaymentProvider();
+    const app = Fastify();
+    registerRefundRoutes(app, {
       tenantDb: (tid) => {
         seenTenants.push(tid);
-        return dbFin as never;
+        return db as never;
       },
-      provider: new FakePaymentProvider(),
+      provider,
       gatewayToken: () => GW,
       now: () => NOW,
     });
 
-    const rFin422 = await appFin.inject({
-      method: 'POST',
-      url: `/v1/tenant/payments/${PAYMENT_ID}/refunds`,
-      headers: { ...FINANCE_OPS_HEADERS_NO_TENANT, 'idempotency-key': 'idem-fin-missing-tid' },
-      payload: {
-        amount: { amount_cents: 3000, currency: 'BRL' },
-        reason: 'Atuação operacional financeira',
-      },
-    });
-    expect(rFin422.statusCode).toBe(422);
+    const validPayload = {
+      amount: { amount_cents: 3000, currency: 'BRL' },
+      reason: 'Atuação operacional financeira autorizada',
+    };
 
-    const rFin201 = await appFin.inject({
+    const r401 = await app.inject({
       method: 'POST',
-      url: `/v1/tenant/payments/${PAYMENT_ID}/refunds`,
-      headers: { ...FINANCE_OPS_HEADERS_NO_TENANT, 'idempotency-key': 'idem-fin-ok' },
-      payload: {
-        tenant_id: TENANT_ID,
-        amount: { amount_cents: 3000, currency: 'BRL' },
-        reason: 'Atuação operacional financeira',
-      },
+      url: `/v1/admin/payments/${PAYMENT_ID}/refunds?tenant_id=${TENANT_ID}`,
+      headers: { 'idempotency-key': 'idem-adm-401' },
+      payload: validPayload,
     });
-    expect(rFin201.statusCode, rFin201.body).toBe(201);
-    expect(seenTenants).toEqual([TENANT_ID]);
-    expect(rFin201.json().amount).toEqual({ amount_cents: 3000, currency: 'BRL' });
+    expectProblem(r401, 401, 'platform.unauthorized');
+
+    const forbiddenAdminCases = [
+      { label: 'owner_not_platform_admin', headers: OWNER_HEADERS },
+      {
+        label: 'platform_admin_sre_without_finance_ops',
+        headers: makeHeaders({ kind: 'platform_admin', subjectId: FINANCE_OPS_ID, roles: 'sre' }),
+      },
+      {
+        label: 'finance_ops_with_support_session',
+        headers: makeHeaders({
+          kind: 'platform_admin',
+          subjectId: FINANCE_OPS_ID,
+          roles: 'finance_ops',
+          supportSessionId: '01900000-0000-7000-8000-000000000092',
+        }),
+      },
+    ];
+    for (const [idx, c] of forbiddenAdminCases.entries()) {
+      const r403 = await app.inject({
+        method: 'POST',
+        url: `/v1/admin/payments/${PAYMENT_ID}/refunds?tenant_id=${TENANT_ID}`,
+        headers: { ...c.headers, 'idempotency-key': `idem-adm-403-${idx}` },
+        payload: validPayload,
+      });
+      expect(r403.statusCode, `${c.label}: ${r403.body}`).toBe(403);
+      expectProblem(r403, 403, 'authz.forbidden');
+    }
+
+    const rStale = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/payments/${PAYMENT_ID}/refunds?tenant_id=${TENANT_ID}`,
+      headers: {
+        ...makeHeaders({
+          kind: 'platform_admin',
+          subjectId: FINANCE_OPS_ID,
+          roles: 'finance_ops',
+          authTime: NOW_SEC - 301,
+        }),
+        'idempotency-key': 'idem-adm-stale',
+      },
+      payload: validPayload,
+    });
+    expectProblem(rStale, 403, 'identity.step_up_required');
+
+    const rMissingTid = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/payments/${PAYMENT_ID}/refunds`,
+      headers: { ...FINANCE_OPS_HEADERS, 'idempotency-key': 'idem-adm-no-tid' },
+      payload: validPayload,
+    });
+    expectProblem(rMissingTid, 422, 'platform.validation');
+
+    const rBadTid = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/payments/${PAYMENT_ID}/refunds?tenant_id=invalid-uuid`,
+      headers: { ...FINANCE_OPS_HEADERS, 'idempotency-key': 'idem-adm-bad-tid' },
+      payload: validPayload,
+    });
+    expectProblem(rBadTid, 422, 'platform.validation');
+
+    const r404 = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/payments/pmt_missing_0000001_0000001/refunds?tenant_id=${TENANT_ID}`,
+      headers: { ...FINANCE_OPS_HEADERS, 'idempotency-key': 'idem-adm-404' },
+      payload: validPayload,
+    });
+    expectProblem(r404, 404, 'payments.not_found');
+
+    const r201 = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/payments/${PAYMENT_ID}/refunds?tenant_id=${TENANT_ID}`,
+      headers: { ...FINANCE_OPS_HEADERS, 'idempotency-key': 'idem-adm-201' },
+      payload: validPayload,
+    });
+    expect(r201.statusCode, r201.body).toBe(201);
+    const parsed201 = AdminManualRefundResponse.parse(r201.json());
+    expect(parsed201.payment_id).toBe(PAYMENT_ID);
+    expect(parsed201.amount).toEqual({ amount_cents: 3000, currency: 'BRL' });
+    expect(parsed201.reversed_parts.some((p) => p.status === 'pending_professional')).toBe(true);
+    expect(seenTenants).toEqual([TENANT_ID, TENANT_ID]);
+
+    provider.setNextRefundBehavior('unavailable');
+    const r503 = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/payments/${PAYMENT_ID}/refunds?tenant_id=${TENANT_ID}`,
+      headers: { ...FINANCE_OPS_HEADERS, 'idempotency-key': 'idem-adm-503' },
+      payload: { amount: { amount_cents: 1000, currency: 'BRL' }, reason: 'PSP fora do ar' },
+    });
+    expectProblem(r503, 503, 'payments.psp_unavailable');
+
+    provider.setNextRefundBehavior('timeout');
+    const r504 = await app.inject({
+      method: 'POST',
+      url: `/v1/admin/payments/${PAYMENT_ID}/refunds?tenant_id=${TENANT_ID}`,
+      headers: { ...FINANCE_OPS_HEADERS, 'idempotency-key': 'idem-adm-504' },
+      payload: { amount: { amount_cents: 1000, currency: 'BRL' }, reason: 'PSP timeout' },
+    });
+    expectProblem(r504, 504, 'payments.psp_timeout');
   });
 
-  it('GET /v1/admin/payments/chargebacks: 401, 403, 422 e 200 com lista de chargebacks do tenant', async () => {
+  it('GET /v1/admin/payments/chargebacks: 401, 403 (!finance_ops / support_session), 422 e 200 com filtro por state', async () => {
     const dueAt = '2026-12-24T23:59:59.000Z';
     const evidence = {
+      appointment_id: APPT_ID,
       checkin_at: '2026-12-15T14:00:00.000Z',
       checkout_at: '2026-12-15T15:00:00.000Z',
       policy_accepted_at: '2026-12-14T10:00:00.000Z',
@@ -597,6 +858,17 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
           reason_code: 'fraudulent',
           due_at: new Date(dueAt),
           evidence,
+          created_at: NOW,
+        },
+        {
+          id: 'chb_000002_0000001_0000001',
+          payment_id: 'pmt_000002_0000001_0000001',
+          state: 'won',
+          amount_cents: '5000',
+          psp_chargeback_ref: 'psp_cb_2',
+          reason_code: 'general',
+          due_at: null,
+          evidence: { appointment_id: APPT_ID },
           created_at: NOW,
         },
       ],
@@ -617,49 +889,70 @@ describe('refunds & chargebacks HTTP contract (T042)', () => {
       method: 'GET',
       url: `/v1/admin/payments/chargebacks?tenant_id=${TENANT_ID}`,
     });
-    expect(r401.statusCode).toBe(401);
+    expectProblem(r401, 401, 'platform.unauthorized');
 
-    const r403Owner = await app.inject({
-      method: 'GET',
-      url: `/v1/admin/payments/chargebacks?tenant_id=${TENANT_ID}`,
-      headers: OWNER_HEADERS,
-    });
-    expect(r403Owner.statusCode).toBe(403);
-
-    const r403Consumer = await app.inject({
-      method: 'GET',
-      url: `/v1/admin/payments/chargebacks?tenant_id=${TENANT_ID}`,
-      headers: makeHeaders({ kind: 'consumer', subjectId: CONSUMER_ID, roles: 'consumer', tenantId: TENANT_ID, headerTenantId: TENANT_ID }),
-    });
-    expect(r403Consumer.statusCode).toBe(403);
+    const forbiddenGetCases = [
+      OWNER_HEADERS,
+      makeHeaders({
+        kind: 'consumer',
+        subjectId: CONSUMER_ID,
+        roles: 'consumer',
+        tenantId: TENANT_ID,
+        headerTenantId: TENANT_ID,
+      }),
+      makeHeaders({ kind: 'platform_admin', subjectId: FINANCE_OPS_ID, roles: 'sre' }),
+      makeHeaders({
+        kind: 'platform_admin',
+        subjectId: FINANCE_OPS_ID,
+        roles: 'finance_ops',
+        supportSessionId: '01900000-0000-7000-8000-000000000093',
+      }),
+    ];
+    for (const headers of forbiddenGetCases) {
+      const r403 = await app.inject({
+        method: 'GET',
+        url: `/v1/admin/payments/chargebacks?tenant_id=${TENANT_ID}`,
+        headers,
+      });
+      expectProblem(r403, 403, 'authz.forbidden');
+    }
 
     const r422Missing = await app.inject({
       method: 'GET',
       url: '/v1/admin/payments/chargebacks',
-      headers: FINANCE_OPS_HEADERS_NO_TENANT,
+      headers: FINANCE_OPS_HEADERS,
     });
-    expect(r422Missing.statusCode).toBe(422);
+    expectProblem(r422Missing, 422, 'platform.validation');
 
     const r422Invalid = await app.inject({
       method: 'GET',
       url: '/v1/admin/payments/chargebacks?tenant_id=not-a-uuid',
-      headers: FINANCE_OPS_HEADERS_NO_TENANT,
+      headers: FINANCE_OPS_HEADERS,
     });
-    expect(r422Invalid.statusCode).toBe(422);
+    expectProblem(r422Invalid, 422, 'platform.validation');
 
-    const r200 = await app.inject({
+    const r200All = await app.inject({
       method: 'GET',
       url: `/v1/admin/payments/chargebacks?tenant_id=${TENANT_ID}`,
-      headers: FINANCE_OPS_HEADERS_NO_TENANT,
+      headers: FINANCE_OPS_HEADERS,
     });
-    expect(r200.statusCode, r200.body).toBe(200);
+    expect(r200All.statusCode, r200All.body).toBe(200);
     expect(requestedTenants).toEqual([TENANT_ID]);
-    const items = r200.json().items;
-    expect(items).toHaveLength(1);
-    expect(items[0].payment_id).toBe(PAYMENT_ID);
-    expect(items[0].state).toBe('opened');
-    expect(items[0].reason_code).toBe('fraudulent');
-    expect(new Date(items[0].due_at).toISOString()).toBe(dueAt);
-    expect(items[0].evidence).toEqual(evidence);
+    const parsedAll = ListChargebacksResponse.parse(r200All.json());
+    expect(parsedAll.items).toHaveLength(2);
+
+    const r200Opened = await app.inject({
+      method: 'GET',
+      url: `/v1/admin/payments/chargebacks?tenant_id=${TENANT_ID}&state=opened`,
+      headers: FINANCE_OPS_HEADERS,
+    });
+    expect(r200Opened.statusCode, r200Opened.body).toBe(200);
+    const parsedOpened = ListChargebacksResponse.parse(r200Opened.json());
+    expect(parsedOpened.items).toHaveLength(1);
+    expect(parsedOpened.items[0]!.payment_id).toBe(PAYMENT_ID);
+    expect(parsedOpened.items[0]!.state).toBe('opened');
+    expect(parsedOpened.items[0]!.reason_code).toBe('fraudulent');
+    expect(new Date(parsedOpened.items[0]!.due_at!).toISOString()).toBe(dueAt);
+    expect(parsedOpened.items[0]!.evidence).toEqual(evidence);
   });
 });

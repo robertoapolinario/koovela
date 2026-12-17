@@ -24,6 +24,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   `.execute(db);
 
   await sql`
+    CREATE UNIQUE INDEX ux_chargeback_psp_ref ON payments_chargeback (psp_chargeback_ref) ALGORITHM=INPLACE LOCK=NONE
+  `.execute(db);
+
+  await sql`
     CREATE TABLE payments_payout_debt (
       id CHAR(26) PRIMARY KEY,
       payee_id CHAR(26) NOT NULL,
@@ -38,6 +42,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`DROP TABLE IF EXISTS payments_payout_debt`.execute(db);
+
+  await sql`
+    DROP INDEX ux_chargeback_psp_ref ON payments_chargeback ALGORITHM=INPLACE LOCK=NONE
+  `.execute(db);
 
   await sql`
     DROP INDEX idx_chargeback_payment ON payments_chargeback ALGORITHM=INPLACE LOCK=NONE
