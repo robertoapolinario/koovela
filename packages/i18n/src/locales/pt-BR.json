@@ -691,6 +691,18 @@
       "idle_slots": "Horários ociosos",
       "settings": "Configurações"
     },
+    "section": {
+      "overview": "Visão geral",
+      "operation": "Operação",
+      "growth": "Crescimento",
+      "money": "Dinheiro",
+      "network": "Rede",
+      "platform": "Plataforma",
+      "support": "Suporte",
+      "finance": "Financeiro",
+      "engineering": "Engenharia",
+      "data": "Dados"
+    },
     "admin": {
       "overview": "Visão geral",
       "tenants": "Clientes",
@@ -726,7 +738,14 @@
     "onboarding_title": "Cadastro do negócio",
     "pro_brand": "Koovela Pro",
     "admin_brand": "Koovela Gestão",
-    "tenant_brand": "Koovela Painel"
+    "tenant_brand": "Koovela Painel",
+    "branch_count": "{{current}} · {{count}} filiais",
+    "environment": "Ambiente: {{name}}",
+    "environment_production": "produção",
+    "environment_development": "desenvolvimento",
+    "admin_mfa_on": "MFA ativo",
+    "admin_mfa_off": "sem MFA",
+    "user_menu": "Conta em uso"
   },
   "schemas": {
     "title": "Schemas por tenant",
