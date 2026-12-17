@@ -2,27 +2,73 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { t } from '@koovela/i18n';
 import type { NavItem } from '../nav.ts';
+import { Avatar } from './Avatar.tsx';
+import { Icon } from './Icon.tsx';
+import { Logo } from './Logo.tsx';
+
+/** Itens seguidos da mesma seção viram um grupo; item sem seção fica num grupo sem título. */
+export function groupBySection(items: readonly NavItem[]): { section: string | undefined; items: NavItem[] }[] {
+  const groups: { section: string | undefined; items: NavItem[] }[] = [];
+  for (const i of items) {
+    const last = groups[groups.length - 1];
+    if (last && last.section === i.section) last.items.push(i);
+    else groups.push({ section: i.section, items: [i] });
+  }
+  return groups;
+}
+
+function NavLinks({ items, hostFor }: { items: readonly NavItem[]; hostFor?: ((external: string) => string) | undefined }) {
+  return items.map((i) => {
+    const content = (
+      <>
+        {i.icon ? <Icon name={i.icon} /> : null}
+        <span>{i.label}</span>
+      </>
+    );
+    return (
+      <li key={i.key}>
+        {i.externalHost ? (
+          <a href={`https://${hostFor ? hostFor(i.externalHost) : i.externalHost}`} rel="noopener">
+            {content}
+          </a>
+        ) : (
+          <NavLink to={i.path} end={i.path === '/' || i.path.split('/').length <= 2}>
+            {content}
+          </NavLink>
+        )}
+      </li>
+    );
+  });
+}
 
 function Nav({ items, label, hostFor }: { items: readonly NavItem[]; label: string; hostFor?: (external: string) => string }) {
+  const groups = groupBySection(items);
   return (
     <nav className="kv-nav" aria-label={label}>
-      <ul>
-        {items.map((i) => (
-          <li key={i.key}>
-            {i.externalHost ? (
-              <a href={`https://${hostFor ? hostFor(i.externalHost) : i.externalHost}`} rel="noopener">
-                {i.label}
-              </a>
-            ) : (
-              <NavLink to={i.path} end={i.path === '/' || i.path.split('/').length <= 2}>
-                {i.label}
-              </NavLink>
-            )}
-          </li>
-        ))}
-      </ul>
+      {groups.map((g, n) =>
+        g.section ? (
+          <div key={`${g.section}-${n}`} className="kv-nav-group">
+            <p className="kv-nav-section" id={`kv-nav-section-${n}`}>
+              {g.section}
+            </p>
+            <ul aria-labelledby={`kv-nav-section-${n}`}>
+              <NavLinks items={g.items} hostFor={hostFor} />
+            </ul>
+          </div>
+        ) : (
+          <ul key={`sem-secao-${n}`}>
+            <NavLinks items={g.items} hostFor={hostFor} />
+          </ul>
+        ),
+      )}
     </nav>
   );
+}
+
+/** Conta em uso no pé da barra lateral (Figma 4:306 e 4:402): avatar de 40 px, nome e papel. */
+export interface ShellUser {
+  readonly name: string;
+  readonly detail: string;
 }
 
 export function SkipLink() {
@@ -33,9 +79,15 @@ export function SkipLink() {
   );
 }
 
-/** Painel e back-office: menu lateral (Figma: Barra lateral · Painel do Cliente / Back-office). */
+/**
+ * Painel e back-office: menu lateral (Figma 4:217 Barra lateral · Painel do Cliente e 4:312 Back-office): logo,
+ * seletor de contexto (filial ou ambiente), seções com ícones e a conta em uso no pé.
+ */
 export function SidebarLayout(props: {
   readonly brand: string;
+  /** Seletor de contexto abaixo do logo (Figma 4:221 e 4:316). */
+  readonly context?: ReactNode;
+  readonly user?: ShellUser | undefined;
   readonly navLabel: string;
   readonly items: readonly NavItem[];
   readonly header?: ReactNode;
@@ -48,8 +100,20 @@ export function SidebarLayout(props: {
     <div className="kv-sidebar-layout">
       <SkipLink />
       <aside className="kv-sidebar" data-theme={props.theme ?? 'light'}>
-        <p className="kv-brand">{props.brand}</p>
+        <p className="kv-brand">
+          <Logo variant={props.theme === 'dark' ? 'negative' : 'positive'} label={props.brand} />
+        </p>
+        {props.context ? <div className="kv-sidebar-context">{props.context}</div> : null}
         <Nav items={props.items} label={props.navLabel} {...(props.hostFor ? { hostFor: props.hostFor } : {})} />
+        {props.user ? (
+          <div className="kv-sidebar-user" aria-label={t('shell.user_menu')} role="group">
+            <Avatar name={props.user.name} size={40} />
+            <p>
+              <span className="kv-sidebar-user-name">{props.user.name}</span>
+              <span className="kv-sidebar-user-detail">{props.user.detail}</span>
+            </p>
+          </div>
+        ) : null}
       </aside>
       <div>
         {props.header ? <header className="kv-header">{props.header}</header> : null}
