@@ -7,7 +7,8 @@
     ".": "./dist/tokens.ts",
     "./tokens.css": "./dist/tokens.css",
     "./src/*": "./src/*",
-    "./brand": "./dist/brand.ts"
+    "./brand": "./dist/brand.ts",
+    "./icons": "./brand/icons.ts"
   },
   "scripts": {
     "build": "node style-dictionary.config.ts && node brand/build.ts",

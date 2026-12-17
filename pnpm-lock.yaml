@@ -965,6 +965,12 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.3)
+      axe-core:
+        specifier: 4.14.1
+        version: 4.14.1
+      jsdom:
+        specifier: 26.1.0
+        version: 26.1.0
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -2022,6 +2028,8 @@ importers:
   tools/pin-check: {}
 
   tools/spec-lint: {}
+
+  tools/ui-lock: {}
 
   tools/wiring-check: {}
 

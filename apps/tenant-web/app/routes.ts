@@ -1,6 +1,6 @@
 import { index, layout, prefix, route, type RouteConfig } from '@react-router/dev/routes';
 
-/** painel.koovela.com: menu lateral P01…P26 com seletor de filial; /pro (KD1/KD3/KD4/KD5); onboarding O01–O05 fora do menu. */
+/** painel.koovela.com: menu lateral P01…P26 com seletor de filial; /pro (KD1…KD7); onboarding O01–O05 fora do menu. */
 const tenant: [string, string][] = [
   ['clients', 'P11'], ['loyalty', 'P20'],
   ['idle-slots', 'P08'], ['reviews', 'P24'], ['finance', 'P21'], ['invoices', 'P23'],
@@ -24,6 +24,8 @@ export default [
     route('settings/branches', 'routes/branches.tsx', { id: 'P25' }),
     route('settings/hours', 'routes/hours.tsx', { id: 'P18' }),
     route('settings/client-profile', 'routes/settings-client-profile.tsx', { id: 'P26-client-profile' }),
+    // P19 · Política de cancelamento e no-show (spec 010 US1/US6).
+    route('settings/policy', 'routes/policy.tsx', { id: 'P19' }),
     // P15/P16/P17 (specs 003 + 007): equipe, escalas, folgas, trocas e comissões.
     route('team', 'routes/team.tsx', { id: 'P15' }),
     route('team/schedules', 'routes/schedules.tsx', { id: 'P17' }),
@@ -32,8 +34,8 @@ export default [
     route('settings/support-sessions', 'routes/support-sessions.tsx', { id: 'P26-support' }),
     // P26 › Trilha de auditoria do próprio tenant (spec 004, T049; sem frame no protótipo).
     route('settings/audit', 'routes/settings-audit.tsx', { id: 'P26-audit' }),
-    // T051 (spec 011): P26 — Consumo do mês por canal.
-    route('settings/notifications/usage', 'routes/settings-notifications-usage.tsx', { id: 'P26-usage' }),
+    // T051 (spec 011): P26b — Consumo do mês por canal (Figma P26b).
+    route('settings/notifications/usage', 'routes/settings-notifications-usage.tsx', { id: 'P26b' }),
   ]),
   // Entrada da equipe (spec 003, T056): fora do menu lateral.
   route('entrar', 'routes/entrar.tsx', { id: 'staff-login' }),
@@ -51,10 +53,10 @@ export default [
       route('commissions', 'routes/pro/commissions.tsx', { id: 'KD3' }),
       route('time-off', 'routes/pro/time-off.tsx', { id: 'KD4' }),
       route('profile', 'routes/pro/profile.tsx', { id: 'KD5' }),
-      // T045 (spec 011): KD5 — Preferências de avisos da equipe.
-      route('profile/notifications', 'routes/pro/profile/notifications.tsx', { id: 'KD5-notifications' }),
-      // T019 (spec 012): Recebedor do colaborador.
-      route('profile/payee', 'routes/pro/profile-payee.tsx', { id: 'KD5-payee' }),
+      // T045 (spec 011): KD6 — Preferências de avisos da equipe.
+      route('profile/notifications', 'routes/pro/profile/notifications.tsx', { id: 'KD6' }),
+      // T019 (spec 012): KD7 — Recebedor do colaborador.
+      route('profile/payee', 'routes/pro/profile-payee.tsx', { id: 'KD7' }),
     ]),
   ]),
   ...prefix('onboarding', [

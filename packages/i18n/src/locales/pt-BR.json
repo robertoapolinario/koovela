@@ -1340,7 +1340,8 @@
       "tab_hours": "Funcionamento",
       "tab_branches": "Filiais",
       "tab_link": "Link e QR",
-      "tab_profile": "Dados cadastrais"
+      "tab_profile": "Dados cadastrais",
+      "tab_policy": "Política"
     },
     "branches": {
       "title": "Filiais",
@@ -1455,6 +1456,30 @@
       "agree": "Li e aceito os termos de uso e a política de privacidade",
       "accept": "Aceitar e continuar",
       "all_accepted": "Você já aceitou a versão em vigor."
+    },
+    "policy": {
+      "title": "Política de cancelamento e no-show",
+      "intro": "Vale para os novos agendamentos. Cada alteração vira uma nova versão; os agendamentos já feitos mantêm a versão da época.",
+      "free_cancel_hours": "Cancelamento gratuito até (horas antes)",
+      "free_reschedule_hours": "Remarcação gratuita até (horas antes)",
+      "late_cancel_fee_pct": "Multa de cancelamento tardio (%)",
+      "no_show_fee_pct": "Multa de não comparecimento (%)",
+      "grace_minutes": "Tolerância de atraso (minutos)",
+      "fee_form": "Como a multa é cobrada",
+      "fee_form_retain_deposit": "Retém o sinal",
+      "fee_form_retain_deposit_and_charge_card": "Retém o sinal e cobra o cartão salvo",
+      "fee_form_record_only": "Só registra (sem cobrança)",
+      "save": "Salvar nova versão",
+      "saved": "Política salva como a versão {{number}}.",
+      "preview_title": "Como o cliente vê",
+      "preview_empty": "Preencha os campos para ver o texto.",
+      "history_title": "Versões",
+      "history_active": "Versão {{number}} · vigente desde {{date}}",
+      "history_scheduled": "Versão {{number}} · começa em {{date}}",
+      "none_title": "Nenhuma política publicada",
+      "none_body": "Defina as regras abaixo e salve para publicar a primeira versão.",
+      "error": "Não foi possível salvar a política. Confira os valores e tente de novo.",
+      "no_business": "Configure o negócio antes de definir a política."
     }
   },
   "public": {
@@ -1841,5 +1866,16 @@
     "on_site_fallback_btn": "Confirmar para pagar no local",
     "retry_btn": "Tentar novamente",
     "back_to_booking_btn": "Voltar ao agendamento"
+  },
+  "ui": {
+    "loading": "Carregando…",
+    "status": {
+      "confirmed": "Confirmado",
+      "pending": "Pendente",
+      "in_service": "Em atendimento",
+      "completed": "Concluído",
+      "cancelled": "Cancelado",
+      "no_show": "No-show"
+    }
   }
 }
