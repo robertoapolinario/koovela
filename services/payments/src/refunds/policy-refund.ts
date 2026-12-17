@@ -1,40 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { computeProportionalRefundSplit, type SplitPart, type SplitParty, type SplitPartStatus } from '@koovela/domain-split';
+import type { SplitPart } from '@koovela/domain-split';
 import { money, type Money } from '@koovela/platform-money';
 import { enqueue } from '@koovela/platform-outbox';
 import type { PaymentProvider } from '@koovela/platform-payments';
 import type { Kysely, Transaction } from 'kysely';
+import type { ImmutableJournalEntry } from '../ledger/journal.ts';
+import { extractMoneyCents } from '../ledger/persist.ts';
 import {
-  buildJournalEntry,
-  type AccountCode,
-  type ImmutableJournalEntry,
-  type PostingInput,
-} from '../ledger/journal.ts';
-import { extractMoneyCents, persistJournalEntry } from '../ledger/persist.ts';
-
-const PAYMENTS_DOMAIN = 'payments';
-const PAYMENTS_EXCHANGE = 'payments.events';
-
-const asJournalMoney = (cents: bigint): Money => cents as unknown as Money;
-
-function generateId(prefix: string): string {
-  const hex = randomUUID().replace(/-/g, '');
-  // 26 chars (CHAR(26)), segmented with '_' so max consecutive digits <= 7 (never triggers audit PII digit heuristic).
-  return `${prefix}_${hex.slice(0, 6)}_${hex.slice(6, 13)}_${hex.slice(13, 20)}`;
-}
-
-function accountForSplitPart(part: SplitPart): AccountCode {
-  switch (part.party) {
-    case 'business':
-      return 'merchant_payable';
-    case 'koovela_take':
-    case 'koovela_booking_fee':
-    case 'koovela_idle_fee':
-      return 'koovela_fee_revenue';
-    case 'professional':
-      return part.status === 'settled' ? 'professional_payable' : 'professional_pending';
-  }
-}
+  generateRefundId,
+  PAYMENTS_DOMAIN,
+  PAYMENTS_EXCHANGE,
+  settleRefundInTrx,
+} from './settle.ts';
 
 export type PolicyRefundOrigin = 'policy' | 'dispute';
 
@@ -117,76 +94,6 @@ function normalizePaymentState(state: string | undefined): 'approved' | 'refunde
   return 'refunded';
 }
 
-function computeTelescopedPartReversals(
-  originalParts: readonly SplitPart[],
-  cumParts: readonly SplitPart[],
-  alreadyReversedByBucket: ReadonlyMap<string, bigint>,
-  targetStepReversalCents: bigint,
-): readonly SplitPart[] {
-  const alreadyReversedPerPart: bigint[] = [];
-  const remainingHeadroom: bigint[] = [];
-  const bucketRemaining = new Map(alreadyReversedByBucket);
-
-  for (const part of originalParts) {
-    const key = `${accountForSplitPart(part)}:${part.payeeId ?? ''}`;
-    const avail = bucketRemaining.get(key) ?? 0n;
-    const taken = avail <= part.amountCents ? avail : part.amountCents;
-    bucketRemaining.set(key, avail - taken);
-    alreadyReversedPerPart.push(taken);
-    remainingHeadroom.push(part.amountCents - taken);
-  }
-
-  const deltas: bigint[] = [];
-  let deltaSum = 0n;
-  let needsRebalance = false;
-  for (let i = 0; i < originalParts.length; i++) {
-    const targetCum = cumParts[i]?.amountCents ?? 0n;
-    const d = targetCum - alreadyReversedPerPart[i]!;
-    if (d < 0n) {
-      needsRebalance = true;
-      deltas.push(0n);
-    } else if (d > remainingHeadroom[i]!) {
-      needsRebalance = true;
-      deltas.push(remainingHeadroom[i]!);
-      deltaSum += remainingHeadroom[i]!;
-    } else {
-      deltas.push(d);
-      deltaSum += d;
-    }
-  }
-
-  if (needsRebalance || deltaSum !== targetStepReversalCents) {
-    let diff = targetStepReversalCents - deltaSum;
-    if (diff > 0n) {
-      for (let i = 0; i < originalParts.length && diff > 0n; i++) {
-        const cap = remainingHeadroom[i]! - deltas[i]!;
-        if (cap > 0n) {
-          const add = diff <= cap ? diff : cap;
-          deltas[i] = deltas[i]! + add;
-          diff -= add;
-        }
-      }
-    } else if (diff < 0n) {
-      let excess = -diff;
-      for (let i = originalParts.length - 1; i >= 0 && excess > 0n; i--) {
-        if (deltas[i]! > 0n) {
-          const sub = excess <= deltas[i]! ? excess : deltas[i]!;
-          deltas[i] = deltas[i]! - sub;
-          excess -= sub;
-        }
-      }
-    }
-  }
-
-  return originalParts.map((part, idx) =>
-    Object.freeze({
-      ...part,
-      amountCents: deltas[idx]!,
-    }),
-  );
-}
-
-
 /**
  * Executes a policy-driven proportional refund (REQ-PAG-050, REQ-PAG-051, REQ-PAG-055, T041):
  * - Idempotent via `payments_refund.idempotency_key` (for both `settled` and `pending` refunds)
@@ -194,7 +101,7 @@ function computeTelescopedPartReversals(
  * - Calls `provider.refundPayment`
  * - On PSP error, commits `payments_refund (state: 'failed')` and `payments.refund.failed.v1` outside the rolled-back tx
  * - On `pending`, persists `payments_refund (state: 'pending')` without settling ledger or payment state
- * - On `settled`, computes telescoping cumulative split reversal via `computeProportionalRefundSplit`
+ * - On `settled`, computes telescoping cumulative split reversal via shared `settleRefundInTrx` (`createPayoutDebt: false`)
  * - Records balanced `refund_settled` journal entry (`Σ postings === 0n`), never mutating balances directly
  * - Updates `payments_payment.state` (`refunded` / `partially_refunded`) and enqueues `payments.refund.succeeded.v1`
  */
@@ -234,11 +141,6 @@ export async function executePolicyRefund(
       alreadyRefunded: true,
     };
   }
-
-  const persistJournal =
-    deps.persistJournalEntry ??
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ((trx: Transaction<any>, entry: ImmutableJournalEntry) => persistJournalEntry(trx, entry));
 
   try {
     return await deps.tenantDb.transaction().execute(async (trx) => {
@@ -306,7 +208,7 @@ export async function executePolicyRefund(
         throw new PolicyRefundExceedsRefundableError(input.paymentId, refundGrossCents, refundableCents);
       }
 
-      const refundId = existing ? String(existing.id) : generateId('ref');
+      const refundId = existing ? String(existing.id) : generateRefundId('ref');
       const pspPaymentRef = String(payment.psp_payment_ref ?? payment.id);
       const appointmentIdForEvent = input.appointmentId ?? String(payment.appointment_id);
 
@@ -322,6 +224,7 @@ export async function executePolicyRefund(
       }
 
       const refundState: 'settled' | 'pending' = pspRes.status === 'refunded' ? 'settled' : 'pending';
+      const storedReason = input.reason.slice(0, 255);
 
       if (!existing) {
         await trx
@@ -334,7 +237,7 @@ export async function executePolicyRefund(
             amount_cents: refundGrossCents.toString(),
             psp_refund_ref: pspRes.pspRefundRef,
             idempotency_key: input.idempotencyKey,
-            reason: input.reason,
+            reason: storedReason,
           })
           .execute();
       } else {
@@ -343,7 +246,7 @@ export async function executePolicyRefund(
           .set({
             state: refundState,
             psp_refund_ref: pspRes.pspRefundRef,
-            reason: input.reason,
+            reason: storedReason,
           })
           .where('id', '=', refundId)
           .execute();
@@ -363,145 +266,23 @@ export async function executePolicyRefund(
         };
       }
 
-      const newTotalRefunded = alreadySettledCents + refundGrossCents;
-      const nextPaymentState: 'refunded' | 'partially_refunded' =
-        newTotalRefunded >= grossCents ? 'refunded' : 'partially_refunded';
-
-      await trx
-        .updateTable('payments_payment')
-        .set({
-          state: nextPaymentState,
-          last_psp_event_at: now,
-          unknown_since: null,
-        })
-        .where('id', '=', input.paymentId)
-        .execute();
-
-      const splitRow = await trx
-        .selectFrom('payments_split')
-        .select(['id', 'net_cents'])
-        .where('payment_id', '=', input.paymentId)
-        .executeTakeFirst();
-
-      let reversedParts: readonly SplitPart[] = [];
-      let journalId: string | null = null;
-
-      if (splitRow && BigInt(splitRow.net_cents) > 0n) {
-        const partRows = await trx
-          .selectFrom('payments_split_part')
-          .select(['party', 'payee_id', 'amount_cents', 'status'])
-          .where('split_id', '=', String(splitRow.id))
-          .orderBy('id', 'asc')
-          .execute();
-
-        const originalParts: SplitPart[] = partRows.map((row) => ({
-          party: String(row.party) as SplitParty,
-          payeeId: row.payee_id ? String(row.payee_id) : null,
-          amountCents: BigInt(row.amount_cents),
-          status: String(row.status) as SplitPartStatus,
-        }));
-
-        let actualAlreadyReversedNet = 0n;
-        const alreadyReversedByBucket = new Map<string, bigint>();
-        if (settledRefundIds.length > 0) {
-          const priorJournals = await trx
-            .selectFrom('payments_journal')
-            .select(['id'])
-            .where('kind', '=', 'refund_settled')
-            .where('reference_id', 'in', settledRefundIds)
-            .execute();
-
-          const priorJournalIds = priorJournals.map((j) => String(j.id));
-          if (priorJournalIds.length > 0) {
-            const priorPostings = await trx
-              .selectFrom('payments_posting')
-              .select(['account_code', 'payee_id', 'amount_cents'])
-              .where('journal_id', 'in', priorJournalIds)
-              .execute();
-
-            for (const posting of priorPostings) {
-              const account = String(posting.account_code);
-              const amt = BigInt(posting.amount_cents);
-              if (account === 'psp_receivable') {
-                actualAlreadyReversedNet += -amt;
-              } else {
-                const key = `${account}:${posting.payee_id ? String(posting.payee_id) : ''}`;
-                alreadyReversedByBucket.set(key, (alreadyReversedByBucket.get(key) ?? 0n) + amt);
-              }
-            }
-          }
-        }
-
-        const totalNet = BigInt(splitRow.net_cents);
-        const targetCumNet =
-          newTotalRefunded >= grossCents
-            ? totalNet
-            : (newTotalRefunded * totalNet) / grossCents;
-        const splitReversalCents =
-          targetCumNet > actualAlreadyReversedNet ? targetCumNet - actualAlreadyReversedNet : 0n;
-
-        if (splitReversalCents > 0n && originalParts.length > 0) {
-          const cumParts = computeProportionalRefundSplit(originalParts, targetCumNet);
-          reversedParts = computeTelescopedPartReversals(
-            originalParts,
-            cumParts,
-            alreadyReversedByBucket,
-            splitReversalCents,
-          );
-
-          const postings: PostingInput[] = [
-            {
-              accountCode: 'psp_receivable',
-              amountCents: asJournalMoney(-splitReversalCents),
-            },
-          ];
-
-          for (const part of reversedParts) {
-            if (part.amountCents > 0n) {
-              postings.push({
-                accountCode: accountForSplitPart(part),
-                amountCents: asJournalMoney(part.amountCents),
-                ...(part.payeeId ? { payeeId: part.payeeId } : {}),
-              });
-            }
-          }
-
-          const entry = buildJournalEntry({
-            kind: 'refund_settled',
-            referenceId: refundId,
-            postings,
-          });
-          journalId = await persistJournal(trx, entry);
-        }
-      } else if (refundGrossCents > 0n) {
-        const entry = buildJournalEntry({
-          kind: 'refund_settled',
-          referenceId: refundId,
-          postings: [
-            { accountCode: 'refund_payable', amountCents: asJournalMoney(refundGrossCents) },
-            { accountCode: 'psp_receivable', amountCents: asJournalMoney(-refundGrossCents) },
-          ],
-        });
-        journalId = await persistJournal(trx, entry);
-      }
-
-      await enqueue(trx as never, PAYMENTS_DOMAIN, PAYMENTS_EXCHANGE, {
-        event_id: randomUUID(),
-        event_type: 'payments.refund.succeeded.v1',
-        version: 1,
-        tenant_id: input.tenantId,
-        occurred_at: now.toISOString(),
+      const settled = await settleRefundInTrx(trx, {
+        tenantId: input.tenantId,
+        refundId,
+        paymentId: input.paymentId,
+        appointmentId: appointmentIdForEvent,
+        origin: input.origin,
+        amountCents: refundGrossCents,
+        grossCents,
+        alreadySettledCents,
+        settledRefundIds,
+        pspRefundRef: pspRes.pspRefundRef,
+        reason: input.reason,
+        createPayoutDebt: false,
+        occurredAt: now,
+        correlationId: input.correlationId,
         actor: { id: 'payments-policy-refund', type: 'system' },
-        correlation_id: input.correlationId,
-        data: {
-          refund_id: refundId,
-          payment_id: input.paymentId,
-          appointment_id: appointmentIdForEvent,
-          origin: input.origin,
-          amount_cents: Number(refundGrossCents),
-          currency: 'BRL',
-          psp_refund_ref: pspRes.pspRefundRef,
-        },
+        ...(deps.persistJournalEntry ? { persistJournalEntry: deps.persistJournalEntry } : {}),
       });
 
       return {
@@ -509,10 +290,10 @@ export async function executePolicyRefund(
         paymentId: input.paymentId,
         refundGrossCents,
         pspRefundRef: pspRes.pspRefundRef,
-        paymentState: nextPaymentState,
+        paymentState: settled.nextPaymentState,
         refundState: 'settled',
-        reversedParts,
-        journalId,
+        reversedParts: settled.reversedParts,
+        journalId: settled.journalId,
         alreadyRefunded: false,
       };
     });
@@ -526,6 +307,7 @@ export async function executePolicyRefund(
           .executeTakeFirst();
 
         const failedRefundId = existingFailed ? String(existingFailed.id) : err.refundId;
+        const storedReason = input.reason.slice(0, 255);
 
         if (!existingFailed) {
           await failTrx
@@ -538,13 +320,13 @@ export async function executePolicyRefund(
               amount_cents: refundGrossCents.toString(),
               psp_refund_ref: null,
               idempotency_key: input.idempotencyKey,
-              reason: input.reason,
+              reason: storedReason,
             })
             .execute();
         } else {
           await failTrx
             .updateTable('payments_refund')
-            .set({ state: 'failed', reason: input.reason })
+            .set({ state: 'failed', reason: storedReason })
             .where('id', '=', failedRefundId)
             .execute();
         }
@@ -563,6 +345,9 @@ export async function executePolicyRefund(
             appointment_id: err.appointmentId,
             origin: input.origin,
             amount_cents: Number(refundGrossCents),
+            currency: 'BRL',
+            psp_refund_ref: null,
+            reason: input.reason,
           },
         });
       });
