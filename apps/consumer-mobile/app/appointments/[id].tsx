@@ -5,7 +5,7 @@ import {
   getMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
-import { createSeriesFromAppointment, type SeriesInput } from '@koovela/sdk/series';
+import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -14,6 +14,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const c = tokens.color;
 const FREQUENCIES: readonly SeriesInput['frequency'][] = ['weekly', 'every_2_weeks', 'every_3_weeks', 'every_4_weeks', 'monthly_by_weekday_position'];
 const SERIES_TAB = '/(tabs)/series';
+const SCOPES = ['this', 'this_and_following', 'whole_series'] as const;
+type Scope = (typeof SCOPES)[number];
+const FEES_ACK_CODE = 'series.fees_ack_required';
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
 
@@ -27,11 +30,22 @@ export default function ConsumerMobileAppointmentDetail() {
   const [appt, setAppt] = useState<Appointment | null>(null);
   const [repeat, setRepeat] = useState<SeriesInput['frequency'] | null>(null);
   const [repeatError, setRepeatError] = useState<string | null>(null);
+  const [seriesRef, setSeriesRef] = useState<{ seriesId: string; sequence: number } | null>(null);
+  const [scope, setScope] = useState<Scope>('this');
+  const [feesWarning, setFeesWarning] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
     const r = await getMyAppointment(String(id));
     if (r.status === 200) setAppt(r.data);
+    const sr = await listMySeries().catch(() => null);
+    const items = ((sr?.status === 200 ? sr.data : null) as { items?: Series[] } | null)?.items ?? [];
+    let ref: { seriesId: string; sequence: number } | null = null;
+    for (const it of items) {
+      const o = it.occurrences.find((x) => x.appointment_id === String(id));
+      if (o?.sequence) ref = { seriesId: it.series_id, sequence: o.sequence };
+    }
+    setSeriesRef(ref);
   }, [id]);
 
   useEffect(() => {
@@ -40,6 +54,19 @@ export default function ConsumerMobileAppointmentDetail() {
 
   async function doCancel() {
     if (!appt) return;
+    if (seriesRef) {
+      const r = await changeOccurrence(
+        seriesRef.seriesId,
+        seriesRef.sequence,
+        'cancel',
+        { scope, fees_ack: feesWarning !== null },
+        { headers: { 'Idempotency-Key': `${appt.appointment_id}-${scope}-${feesWarning !== null}` } },
+      );
+      const problem = r.data as unknown as { code?: string; detail?: string } | undefined;
+      if (r.status === 200) router.push(SERIES_TAB);
+      else if (problem?.code === FEES_ACK_CODE) setFeesWarning(problem.detail ?? '');
+      return;
+    }
     const r = await cancelMyAppointment(
       appt.appointment_id,
       { reason: 'Cancelado pelo aplicativo' },
@@ -113,6 +140,26 @@ export default function ConsumerMobileAppointmentDetail() {
         ) : null}
         {appt.allowed_actions.includes('cancel') ? (
           <View style={s.actions}>
+            {seriesRef ? (
+              <View accessibilityRole="radiogroup" accessibilityLabel={t('series.scope')} style={s.actions} testID="c13-scope">
+                {SCOPES.map((v) => (
+                  <Pressable
+                    key={v}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: scope === v }}
+                    style={[s.option, scope === v ? s.optionOn : null]}
+                    onPress={() => setScope(v)}
+                  >
+                    <Text style={s.rowText}>{t(`series.scope_${v}`)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {feesWarning !== null ? (
+              <Text accessibilityRole="alert" style={s.cancelText} testID="c13-fees">
+                {feesWarning} {t('series.fees_ack')}
+              </Text>
+            ) : null}
             <Pressable style={s.cancelBtn} onPress={() => void doCancel()} testID="c13-cancel-btn">
               <Text style={s.cancelText}>{t('appointments.cancel_appointment')}</Text>
             </Pressable>
