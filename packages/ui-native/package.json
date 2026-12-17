@@ -17,12 +17,12 @@
     "@koovela/i18n": "workspace:*",
     "@koovela/platform-flags": "workspace:*",
     "@koovela/sdk": "workspace:*",
-    "@tanstack/react-query": "5.108.4"
+    "@tanstack/react-query": "5.108.7"
   },
   "peerDependencies": {
-    "react": "19.3.0",
-    "react-native": "0.88.1",
-    "react-native-svg": "15.16.0"
+    "react": "19.3.1",
+    "react-native": "0.89.0",
+    "react-native-svg": "15.16.2"
   },
   "peerDependenciesMeta": {
     "react-native-svg": {
@@ -31,8 +31,8 @@
   },
   "devDependencies": {
     "@types/react": "19.3.3",
-    "react": "19.3.0",
-    "react-native": "0.88.1",
-    "react-native-svg": "15.16.0"
+    "react": "19.3.1",
+    "react-native": "0.89.0",
+    "react-native-svg": "15.16.2"
   }
 }
