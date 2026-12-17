@@ -146,7 +146,9 @@ export function TopBarLayout(props: { readonly brand: string; readonly navLabel:
     <>
       <SkipLink />
       <header className="kv-topbar">
-        <p className="kv-brand">{props.brand}</p>
+        <p className="kv-brand">
+          <Logo variant="positive" label={props.brand} />
+        </p>
         <Nav items={props.items} label={props.navLabel} />
       </header>
       <main id="conteudo" className="kv-main" tabIndex={-1}>

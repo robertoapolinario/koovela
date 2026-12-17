@@ -1,5 +1,7 @@
 /* Estilos base dos shells web. Só tokens (var(--…)); nenhum valor de design literal (REQ-FND-061). */
 @import '@koovela/design-tokens/tokens.css';
+/* DM Sans servida pelo próprio app (OFL-1.1), sem CDN de terceiros: o token font.family.base a nomeia primeiro. */
+@import '@fontsource-variable/dm-sans/wght.css';
 
 *, *::before, *::after { box-sizing: border-box; }
 html { font: var(--font-body); color: var(--color-text-primary); background: var(--color-surface-page); }
@@ -339,3 +341,14 @@ a { color: var(--color-text-brand); }
 .kv-form-fields { display: grid; gap: var(--space-3); }
 .kv-form-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .kv-chip-group { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* Link com cara de botão: sem sublinhado e, numa pilha, na largura do conteúdo (P01 sem negócio). */
+a.kv-button { text-decoration: none; }
+.kv-stack > .kv-button { justify-self: start; }
+
+/* Link de gestão sem login (W30): coluna central, cabeçalho do cartão com selo à direita, ações lado a lado. */
+.kv-manage-link { margin-inline: auto; }
+.kv-manage-link .kv-panel { max-width: none; }
+.kv-manage-link p { margin: 0; }
+.kv-manage-link-head { justify-content: space-between; }
+.kv-manage-link-actions > .kv-button { flex: 1; }
