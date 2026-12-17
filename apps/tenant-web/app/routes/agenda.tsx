@@ -295,6 +295,9 @@ export default function TenantAgenda() {
                 <Button type="button" variant="secondary" onClick={() => void doCancel(selected.appointment_id)}>
                   {t('appointments.cancel')}
                 </Button>
+                <Link to={`/series/new?appointment_id=${selected.appointment_id}`} className="kv-auth-link" data-testid="agenda-repeat">
+                  {t('series.repeat')}
+                </Link>
               </>
             ) : null}
 
