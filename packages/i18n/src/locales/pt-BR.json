@@ -713,6 +713,48 @@
         "title": "Sem autorização de cobrança recorrente",
         "detail": "Nenhum cartão salvo tem autorização vigente para cobrança recorrente."
       }
+    },
+    "series": {
+      "limit_reached": {
+        "title": "Limite de séries atingido",
+        "detail": "Você já tem 3 séries ativas neste estabelecimento."
+      },
+      "overlap": {
+        "title": "Horário já usado por outra série",
+        "detail": "Você já tem uma série neste mesmo dia e horário."
+      },
+      "already_exists": {
+        "title": "Série já criada",
+        "detail": "Este agendamento já faz parte de uma série."
+      },
+      "consumer_creation_disabled": {
+        "title": "Série indisponível",
+        "detail": "Este estabelecimento não permite criar séries pelo app. Fale com a recepção."
+      },
+      "payment_required": {
+        "title": "Pagamento necessário",
+        "detail": "Este estabelecimento exige sinal. Escolha a cobrança automática no cartão ou um pacote de sessões."
+      },
+      "auto_charge_consent_required": {
+        "title": "Autorize a cobrança automática",
+        "detail": "Para repetir com sinal, autorize a cobrança automática do sinal no seu cartão salvo."
+      },
+      "package_required": {
+        "title": "Escolha o pacote",
+        "detail": "Informe o pacote de sessões que vai pagar as ocorrências."
+      },
+      "origin_not_eligible": {
+        "title": "Agendamento não pode virar série",
+        "detail": "Só um agendamento confirmado pode virar série."
+      },
+      "invalid_rule": {
+        "title": "Regra de repetição inválida",
+        "detail": "Confira a frequência e o fim da série."
+      },
+      "not_found": {
+        "title": "Série não encontrada",
+        "detail": "A série não existe ou não pertence a você."
+      }
     }
   },
   "nav": {

@@ -28,6 +28,17 @@ export interface PolicyPort {
   } | null>;
 }
 
+/**
+ * Consentimento de cobrança recorrente no cartão salvo (012, `payments_saved_card.consent_recurring_at`),
+ * exigido pela série com sinal por ocorrência (spec 013, REQ-SER-003).
+ */
+export interface PaymentsConsentPort {
+  getRecurringConsent?(input: { readonly tenantId: string; readonly consumerId: string }): Promise<{
+    readonly saved_card_id: string;
+    readonly consent_recurring_at: string;
+  } | null>;
+}
+
 export interface LoyaltyPort {
   getActiveRuleVersion?(input: {
     readonly tenantId: string;
@@ -64,6 +75,7 @@ export interface SchedulingPorts {
   readonly loyalty?: LoyaltyPort | undefined;
   readonly campaign?: CampaignOfferPort | undefined;
   readonly giftCard?: GiftCardPort | undefined;
+  readonly payments?: PaymentsConsentPort | undefined;
 }
 
 export function defaultPorts(opts: {
