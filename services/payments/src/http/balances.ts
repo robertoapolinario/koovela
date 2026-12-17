@@ -20,6 +20,11 @@ export interface BalanceOps {
   listMine(tenantId: string, consumerId: string): Promise<readonly BalanceState[]>;
 }
 
+export interface ConsentRouteOptions {
+  readonly serviceToken: () => string | undefined;
+  readonly findRecurringConsent: (consumerId: string) => Promise<{ saved_card_id: string; consent_recurring_at: string } | null>;
+}
+
 const opParams = z.object({ account_id: z.uuid(), op: z.enum(['reserve', 'consume', 'release']) });
 const opBody = z.strictObject({ appointment_id: z.uuid(), branch_id: z.uuid().optional() });
 const idemHeader = z.string().min(8).max(128);
@@ -70,5 +75,19 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
     if (actor.kind !== 'consumer' && !trustedRoles(req.headers, gw).includes('consumer')) throw new AppError('platform.forbidden', 403);
     const items = await ops.listMine(tenantId, actor.subject_id);
     return reply.status(200).send({ items });
+  });
+}
+
+/**
+ * Consentimento recorrente do cartão salvo, somente leitura, para a 013 (`getRecurringConsent`;
+ * REQ-SER-003). Aprovado pelo Roberto em 2026-12-17 como rota interna da 012.
+ */
+export function registerRecurringConsentRoute(app: FastifyInstance, opts: ConsentRouteOptions): void {
+  app.get<{ Params: { consumer_id: string } }>('/v1/internal/payments/consumers/:consumer_id/recurring-consent', async (req, reply) => {
+    requireService(req, opts.serviceToken());
+    const consumerId = parse(z.uuid(), req.params.consumer_id);
+    const consent = await opts.findRecurringConsent(consumerId);
+    if (!consent) throw new AppError('payments.recurring_consent_not_found', 404);
+    return reply.status(200).send(consent);
   });
 }

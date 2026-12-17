@@ -1013,6 +1013,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/internal/payments/consumers/{consumer_id}/recurring-consent",
+    "action": "internal.payments.card_consent.read"
+  },
+  {
+    "method": "GET",
     "path": "/v1/internal/payments/metrics",
     "action": "internal.payments.metrics.read"
   },

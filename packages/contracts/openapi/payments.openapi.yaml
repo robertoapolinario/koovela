@@ -199,6 +199,25 @@ paths:
       responses:
         '200': { description: Lançamento aplicado }
         '409': { description: payments.insufficient_balance }
+  /v1/internal/payments/consumers/{consumer_id}/recurring-consent:
+    get:
+      operationId: getRecurringConsent
+      x-koovela-action: internal.payments.card_consent.read
+      description: 'Somente leitura, para a 013: cartão salvo do consumidor com consentimento de cobrança recorrente vigente (REQ-SER-003). Nunca devolve o token do PSP.'
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Cartão com consentimento recorrente vigente, o mais recente
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved_card_id, consent_recurring_at]
+                properties:
+                  saved_card_id: { type: string }
+                  consent_recurring_at: { type: string, format: date-time }
+        '404': { description: payments.recurring_consent_not_found }
   /v1/internal/payments/metrics:
     get:
       operationId: monthlyMetrics

@@ -5,7 +5,8 @@ import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
 import { sql, type Kysely } from 'kysely';
 import { registerAdminFeeRoutes } from './http/admin-fees.ts';
-import { registerBalanceRoutes } from './http/balances.ts';
+import { registerBalanceRoutes, registerRecurringConsentRoute } from './http/balances.ts';
+import { findRecurringConsent } from './checkout/cards.ts';
 import { balancesDailyJob } from './balances/expiring-soon-job.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
@@ -233,6 +234,10 @@ export const paymentsPlugin = fp(
       });
 
       if (platformDb) {
+        registerRecurringConsentRoute(app, {
+          serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+          findRecurringConsent: (consumerId) => findRecurringConsent(platformDb, consumerId),
+        });
         registerCheckoutRoutes(app, {
           tenantDb,
           platformDb,

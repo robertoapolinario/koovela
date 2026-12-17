@@ -3,7 +3,7 @@ import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER } from '@
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import type { BalanceOpInput, BalanceState } from '../balances/ledger.ts';
-import { registerBalanceRoutes } from './balances.ts';
+import { registerBalanceRoutes, registerRecurringConsentRoute } from './balances.ts';
 
 const GW = 'gw-secret';
 const SVC = 'svc-payments-token-0123456789abcdef-0123';
@@ -82,5 +82,31 @@ describe('saldos (T054): balanceOperation e listMyBalances', () => {
     expect(r.statusCode).toBe(200);
     expect(r.json()).toEqual({ items: [{ account_id: ACCOUNT, balance: 5, reserved: 1, available: 4, expires_at: '2027-06-30T03:00:00.000Z' }] });
     expect((await app.inject({ method: 'GET', url: '/v1/consumer/balances', headers: { ...headers, [GATEWAY_TOKEN_HEADER]: 'wrong' } })).statusCode).toBe(401);
+  });
+});
+
+describe('consentimento recorrente (getRecurringConsent, para a 013)', () => {
+  it('só com a credencial de serviço; 200 com o cartão, 404 sem consentimento e 400 com id inválido', async () => {
+    const app = Fastify();
+    app.setErrorHandler((err, _req, reply) => {
+      const e = err as AppError;
+      void reply.status(e.status ?? 500).send({ code: e.code });
+    });
+    registerRecurringConsentRoute(app, {
+      serviceToken: () => SVC,
+      findRecurringConsent: async (consumerId) => (consumerId === CONSUMER ? { saved_card_id: 'card_1', consent_recurring_at: '2026-12-01T10:00:00.000Z' } : null),
+    });
+    const url = (id: string) => `/v1/internal/payments/consumers/${id}/recurring-consent`;
+    const auth = { authorization: `Bearer ${SVC}` };
+    const ok = await app.inject({ method: 'GET', url: url(CONSUMER), headers: auth });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ saved_card_id: 'card_1', consent_recurring_at: '2026-12-01T10:00:00.000Z' });
+    expect(Object.keys(ok.json())).not.toContain('psp_card_token');
+    const none = await app.inject({ method: 'GET', url: url(ACCOUNT), headers: auth });
+    expect(none.statusCode).toBe(404);
+    expect(none.json()).toEqual({ code: 'payments.recurring_consent_not_found' });
+    expect((await app.inject({ method: 'GET', url: url('x'), headers: auth })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'GET', url: url(CONSUMER) })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: url(CONSUMER), headers: { authorization: 'Bearer nope' } })).statusCode).toBe(401);
   });
 });

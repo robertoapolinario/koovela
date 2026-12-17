@@ -708,6 +708,10 @@
       "balance_invalid": {
         "title": "Pacote inválido",
         "detail": "A quantidade de sessões do pacote é inválida."
+      },
+      "recurring_consent_not_found": {
+        "title": "Sem autorização de cobrança recorrente",
+        "detail": "Nenhum cartão salvo tem autorização vigente para cobrança recorrente."
       }
     }
   },
