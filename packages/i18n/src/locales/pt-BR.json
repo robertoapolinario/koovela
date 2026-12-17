@@ -720,6 +720,26 @@
       "alternative_not_found": {
         "title": "Alternativa inválida",
         "detail": "Escolha uma das alternativas oferecidas."
+      },
+      "occurrence_past": {
+        "title": "Ocorrência passada",
+        "detail": "Ocorrências que já passaram não mudam."
+      },
+      "occurrence_skipped": {
+        "title": "Ocorrência pulada",
+        "detail": "Esta vez foi pulada e não pode ser alterada."
+      },
+      "fees_ack_required": {
+        "title": "Confirme as multas",
+        "detail": "Cancelar estas vezes gera multas de {{amount}} pela política de cada agendamento. Confirme para seguir."
+      },
+      "scope_required": {
+        "title": "Escolha o alcance",
+        "detail": "Escolha se a mudança vale só para esta vez, para esta e as próximas ou para a série inteira."
+      },
+      "start_required": {
+        "title": "Novo horário obrigatório",
+        "detail": "Informe o novo horário para remarcar."
       }
     }
   },
@@ -1997,6 +2017,12 @@
     "appointment_id": "Agendamento de origem (código)",
     "back": "Voltar",
     "choose_alternative": "Escolher este horário",
-    "alternatives": "Horários disponíveis"
+    "alternatives": "Horários disponíveis",
+    "scope": "Alcance da mudança",
+    "scope_this": "Só esta",
+    "scope_this_and_following": "Esta e as próximas",
+    "scope_whole_series": "A série inteira",
+    "keep_own_time": "Manter as vezes que já têm horário próprio",
+    "fees_ack": "Estou ciente das multas mostradas"
   }
 }
