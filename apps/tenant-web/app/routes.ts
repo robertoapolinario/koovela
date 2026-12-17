@@ -14,7 +14,8 @@ export default [
     route('agenda/new', 'routes/manual-booking.tsx', { id: 'P05' }),
     route('agenda/affected', 'routes/agenda-affected.tsx', { id: 'P03-affected' }),
     route('agenda/pending', 'routes/agenda-pending.tsx', { id: 'P03-pending' }),
-    // P06 › Nova série a partir de um agendamento confirmado (spec 013, T016).
+    // P06 · Gestão de séries recorrentes (spec 013, T035) e P06 › Nova série (T016).
+    route('series', 'routes/series.tsx', { id: 'P06' }),
     route('series/new', 'routes/series-new.tsx', { id: 'P06-new' }),
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
     // Spec 006: P12 (serviços e grupos), P13 (combos), P14 (pacotes).

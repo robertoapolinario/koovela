@@ -12,15 +12,24 @@ export interface SeriesRef {
   readonly sequence: number;
 }
 
-/** Vez de série do agendamento, pela lista de séries da filial (P06). */
-export async function findBranchSeriesRef(branchId: string, appointmentId: string): Promise<SeriesRef | null> {
+export interface SeriesMark extends SeriesRef {
+  /** Total de vezes quando a série tem fim por quantidade. */
+  readonly occurrenceCount: number | null;
+}
+
+/** Vezes de série por agendamento da filial (P06), para a marca "série n/N" e o alcance na agenda (REQ-SER-051). */
+export async function loadBranchSeriesMarks(branchId: string): Promise<ReadonlyMap<string, SeriesMark>> {
   const r = await listBranchSeries({ branch_id: branchId }).catch(() => null);
   const items = ((r?.status === 200 ? r.data : null) as { items?: Series[] } | null)?.items ?? [];
+  const marks = new Map<string, SeriesMark>();
   for (const s of items) {
-    const o = s.occurrences.find((x) => x.appointment_id === appointmentId);
-    if (o?.sequence) return { seriesId: s.series_id, sequence: o.sequence };
+    for (const o of s.occurrences) {
+      if (o.appointment_id && o.sequence) {
+        marks.set(o.appointment_id, { seriesId: s.series_id, sequence: o.sequence, occurrenceCount: s.rule?.ends === 'after_n' ? (s.rule.after_n ?? null) : null });
+      }
+    }
   }
-  return null;
+  return marks;
 }
 
 /**
