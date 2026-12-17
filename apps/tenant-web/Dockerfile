@@ -1,5 +1,5 @@
 # SPA tenant-web (nginx sem root). Base por digest.
-FROM node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS build
+FROM node@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff AS build
 WORKDIR /src
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
@@ -9,7 +9,7 @@ COPY . .
 RUN pnpm install --frozen-lockfile && pnpm --filter @koovela/tenant-web build
 
 # nginxinc/nginx-unprivileged:1.31.7-alpine
-FROM nginxinc/nginx-unprivileged@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+FROM nginxinc/nginx-unprivileged@sha256:09b0d3eda2aa592d2487f284519419015cab010d7df16cd0fe224b585fc60eb6
 # Patches de segurança da distro publicados depois do digest base (portão Trivy do CI).
 USER root
 ARG DISTRO_PATCH_DATE=2026-12-17

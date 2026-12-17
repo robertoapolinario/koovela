@@ -5,14 +5,14 @@
 # Docker CLI: a restauração de um tenant (host de dados) sobe o MySQL temporário restore-tools.
 FROM docker@sha256:58be15472bcf1c174d3aac1364b098f164c27a27649ab8768cacc0193acae3af AS docker
 
-FROM node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS build
+FROM node@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff AS build
 WORKDIR /src
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile --prod --filter "@koovela/cli..." --filter "./services/*..."
 
-FROM node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+FROM node@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff
 # Patches de segurança da distro publicados depois do digest base (portão Trivy do CI); o npm,
 # o corepack e o yarn embutidos na imagem não são usados em runtime e saem da superfície de ataque.
 ARG DISTRO_PATCH_DATE=2026-12-16

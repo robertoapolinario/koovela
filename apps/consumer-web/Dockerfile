@@ -1,5 +1,5 @@
 # Web do consumidor (SSR): app.koovela.com e koovela.com. Base por digest, usuário não root.
-FROM node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS build
+FROM node@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff AS build
 WORKDIR /src
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
@@ -11,7 +11,7 @@ RUN pnpm install --frozen-lockfile \
  && pnpm --filter @koovela/consumer-web deploy --prod --legacy /out \
  && cp -r apps/consumer-web/build /out/build
 
-FROM node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+FROM node@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff
 # Patches de segurança da distro publicados depois do digest base (portão Trivy do CI); o npm,
 # o corepack e o yarn embutidos na imagem não são usados em runtime e saem da superfície de ataque.
 ARG DISTRO_PATCH_DATE=2026-12-16
