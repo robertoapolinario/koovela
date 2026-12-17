@@ -8,7 +8,6 @@ route_id admin-web:G-notifications-limits 1 rota sem frame de tela no Figma (ent
 route_id admin-web:G-payments-fee-config 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id admin-web:admin-login 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id admin-web:admin-activate 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
-route_id consumer-web:W-manage-link 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id tenant-web:staff-login 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id tenant-web:staff-invite 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)
 route_id tenant-web:P-terms 1 rota sem frame de tela no Figma (entrada, convite ou fluxo)

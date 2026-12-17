@@ -137,7 +137,7 @@ export default function ManageLinkWeb() {
           <Logo variant="positive" label="Koovela" />
         </p>
       </header>
-      <main data-screen-code="W-manage-link" className="kv-form-page kv-manage-link">
+      <main data-screen-code="W30" className="kv-form-page kv-manage-link">
         <h1>Gerenciar agendamento</h1>
         <p className="kv-muted">Confirme sua presença, remarque ou cancele sem precisar entrar na conta.</p>
 
