@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import { t } from '@koovela/i18n';
 import type { NavItem } from '../nav.ts';
 import { Avatar } from './Avatar.tsx';
@@ -65,6 +65,12 @@ function Nav({ items, label, hostFor }: { items: readonly NavItem[]; label: stri
   );
 }
 
+/** Item do menu da página aberta: o de caminho mais longo que é prefixo do endereço (trilha da barra superior). */
+export function currentItem(items: readonly NavItem[], pathname: string): NavItem | undefined {
+  const matches = items.filter((i) => !i.externalHost && (i.path === pathname || (i.path !== '/' && pathname.startsWith(`${i.path}/`)) || (i.path === '/' && pathname === '/')));
+  return matches.sort((a, b) => b.path.length - a.path.length)[0];
+}
+
 /** Conta em uso no pé da barra lateral (Figma 4:306 e 4:402): avatar de 40 px, nome e papel. */
 export interface ShellUser {
   readonly name: string;
@@ -96,6 +102,8 @@ export function SidebarLayout(props: {
   readonly hostFor?: (external: string) => string;
   readonly children: ReactNode;
 }) {
+  const { pathname } = useLocation();
+  const trail = currentItem(props.items, pathname)?.label;
   return (
     <div className="kv-sidebar-layout">
       <SkipLink />
@@ -116,7 +124,13 @@ export function SidebarLayout(props: {
         ) : null}
       </aside>
       <div>
-        {props.header ? <header className="kv-header">{props.header}</header> : null}
+        {props.header || trail ? (
+          <header className="kv-header">
+            {/* Trilha (Figma 4:408 Barra superior · Web): seção do menu em que a página está. */}
+            {trail ? <p className="kv-header-trail">{trail}</p> : <span />}
+            {props.header}
+          </header>
+        ) : null}
         <main id="conteudo" className="kv-main" tabIndex={-1}>
           {props.children}
         </main>

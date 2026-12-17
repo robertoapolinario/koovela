@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ICON_PATHS } from '@koovela/design-tokens/icons';
 import { allKeys } from '@koovela/i18n';
-import { groupBySection, navigation, navItems, SidebarLayout, type NavItem } from '../index.ts';
+import { currentItem, groupBySection, navigation, navItems, SidebarLayout, type NavItem } from '../index.ts';
 
 /** Estrutura das barras laterais do Figma (4:217 Painel do Cliente, 4:312 Back-office): seções, ícones, contexto e conta. */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -104,5 +104,36 @@ describe('SidebarLayout', () => {
     expect(el.querySelector('.kv-logo')?.getAttribute('data-variant')).toBe('negative');
     expect(el.querySelector('.kv-sidebar-context')).toBeNull();
     expect(el.querySelector('.kv-sidebar-user')).toBeNull();
+  });
+});
+
+describe('trilha da barra superior', () => {
+  const items = navItems('tenant-web', { homeKey: 'home' });
+  it.each([
+    ['/', 'Início'],
+    ['/agenda', 'Agenda'],
+    ['/settings/policy', 'Configurações'],
+    ['/onboarding/o01', undefined],
+  ])('%s → %s', (path, label) => {
+    expect(currentItem(items, path)?.label).toBe(label);
+  });
+
+  it('aparece no cabeçalho da página aberta', () => {
+    const el = mount(
+      <SidebarLayout brand="Koovela Painel" navLabel="Navegação principal" items={items}>
+        <h1>Agenda</h1>
+      </SidebarLayout>,
+    );
+    expect(el.querySelector('header .kv-header-trail')?.textContent).toBe('Agenda');
+  });
+});
+
+describe('abas dos apps', () => {
+  it.each([
+    ['consumer-mobile', ['home', 'calendar', 'repeat', 'gift', 'user']],
+    ['pro-mobile', ['calendar', 'wallet', 'flag', 'user']],
+  ])('%s: ícones do Figma (4:114 e 4:199)', (shell, icons) => {
+    expect(shells[shell]!.items.map((i) => i.icon)).toEqual(icons);
+    expect(icons.every((i) => i in ICON_PATHS)).toBe(true);
   });
 });
