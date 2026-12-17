@@ -740,6 +740,18 @@
       "start_required": {
         "title": "Novo horário obrigatório",
         "detail": "Informe o novo horário para remarcar."
+      },
+      "pause_invalid": {
+        "title": "Data da pausa inválida",
+        "detail": "Escolha até quando pausar, a partir de hoje."
+      },
+      "pause_too_long": {
+        "title": "Pausa longa demais",
+        "detail": "A pausa vai até {{days}} dias. Para parar de vez, encerre a série."
+      },
+      "not_paused": {
+        "title": "Série não está pausada",
+        "detail": "Só uma série pausada pode ser retomada."
       }
     }
   },

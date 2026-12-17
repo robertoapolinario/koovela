@@ -66,6 +66,7 @@ function staffHeaders(role: string, branchScope?: string) {
 function build(released = true) {
   const calls: { tenantId: string; input: CreateSeriesInput }[] = [];
   const chosen: { tenantId: string; sequence: number; alternativeIndex: number; actor: { kind: string } }[] = [];
+  const commands: { tenantId: string; command: string; until?: string | undefined; professionalId?: string | undefined; fromSequence?: number | undefined; feesAck?: boolean | undefined; actor: { kind: string } }[] = [];
   const changed: { tenantId: string; sequence: number; action: string; scope: string; start?: string | undefined; feesAck?: boolean | undefined; actor: { kind: string } }[] = [];
   const ops: SeriesOps = {
     async create(tenantId, input) {
@@ -84,6 +85,10 @@ function build(released = true) {
       changed.push({ tenantId, ...input });
       return view;
     },
+    async command(tenantId, input) {
+      commands.push({ tenantId, ...input });
+      return view;
+    },
   };
   const app: FastifyInstance = Fastify();
   problemHandler(app);
@@ -95,7 +100,7 @@ function build(released = true) {
     releaseSeriesOn: () => released,
     ops,
   });
-  return { app, calls, chosen, changed };
+  return { app, calls, chosen, changed, commands };
 }
 
 const body = { frequency: 'weekly', ends: 'after_n', after_n: 10, payment_mode: 'on_site' };
@@ -202,6 +207,28 @@ describe('contrato series.openapi.yaml (T010)', () => {
     expect((await app.inject({ method: 'POST', url: `${base}/reschedule`, headers: { ...consumerHeaders(), 'idempotency-key': 'r-2' }, payload: { scope: 'this' } })).statusCode).toBe(422);
     expect((await app.inject({ method: 'POST', url: `${base}/move`, headers: { ...consumerHeaders(), 'idempotency-key': 'm-1' }, payload: { scope: 'this' } })).statusCode).toBe(400);
     expect(changed).toHaveLength(2);
+  });
+
+  it('seriesCommand: pausar com data, retomar, encerrar com ciência; troca de profissional só pela equipe', async () => {
+    const { app, commands } = build();
+    const url = (c: string) => `/v1/series/${SERIES}/${c}`;
+    const p = await app.inject({ method: 'POST', url: url('pause'), headers: { ...consumerHeaders(), 'idempotency-key': 'p-1' }, payload: { until: '2030-09-30' } });
+    expect(p.statusCode).toBe(200);
+    expect(CreateSeriesFromAppointmentResponse.safeParse(p.json()).success).toBe(true);
+    expect(commands[0]).toMatchObject({ tenantId: TENANT, command: 'pause', until: '2030-09-30', actor: { kind: 'consumer' } });
+    expect((await app.inject({ method: 'POST', url: url('resume'), headers: { ...consumerHeaders(), 'idempotency-key': 'r-1' } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: url('end'), headers: { ...consumerHeaders(), 'idempotency-key': 'e-1' }, payload: { fees_ack: true } })).statusCode).toBe(200);
+    expect(commands[2]).toMatchObject({ command: 'end', feesAck: true });
+
+    const professional = '01950000-0000-7000-8000-000000000099';
+    const t = await app.inject({ method: 'POST', url: url('transfer-professional'), headers: { ...staffHeaders('manager'), 'idempotency-key': 't-1' }, payload: { professional_id: professional, from_sequence: 5 } });
+    expect(t.statusCode).toBe(200);
+    expect(commands[3]).toMatchObject({ command: 'transfer-professional', professionalId: professional, fromSequence: 5, actor: { kind: 'staff' } });
+
+    expect((await app.inject({ method: 'POST', url: url('transfer-professional'), headers: { ...consumerHeaders(), 'idempotency-key': 't-2' }, payload: { professional_id: professional, from_sequence: 5 } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: url('pause'), headers: { ...consumerHeaders(), 'idempotency-key': 'p-2' }, payload: {} })).statusCode).toBe(422);
+    expect((await app.inject({ method: 'POST', url: url('archive'), headers: { ...consumerHeaders(), 'idempotency-key': 'x-1' } })).statusCode).toBe(400);
+    expect(commands).toHaveLength(4);
   });
 
   it('sem a liberação das séries, as rotas respondem 404', async () => {
