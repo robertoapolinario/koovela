@@ -5,6 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 
@@ -141,10 +142,10 @@ export default function ManageLinkAppScreen() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 16, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
-  muted: { fontSize: 14, color: c.text.secondary },
-  error: { fontSize: 14, color: c.text.brand },
-  success: { fontSize: 14, color: c.text.brand, fontWeight: '600' },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary },
+  error: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.brand },
+  success: { fontFamily: fontFamilyFor(600), fontSize: 14, color: c.text.brand },
   card: {
     backgroundColor: c.surface.card,
     borderRadius: 12,
@@ -153,14 +154,14 @@ const s = StyleSheet.create({
     borderColor: c.border.default,
     gap: 10,
   },
-  service: { fontSize: 17, fontWeight: '600', color: c.text.primary },
+  service: { fontFamily: fontFamilyFor(600), fontSize: 17, color: c.text.primary },
   primaryBtn: {
     backgroundColor: c.surface.brand,
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
   },
-  primaryBtnText: { color: c.text['on-brand'], fontWeight: '600', fontSize: 14 },
+  primaryBtnText: { fontFamily: fontFamilyFor(600), color: c.text['on-brand'], fontSize: 14 },
   secondaryBtn: {
     borderWidth: 1,
     borderColor: c.border.default,
@@ -168,7 +169,7 @@ const s = StyleSheet.create({
     paddingVertical: 12,
     alignItems: 'center',
   },
-  secondaryBtnText: { color: c.text.primary, fontWeight: '600', fontSize: 14 },
+  secondaryBtnText: { fontFamily: fontFamilyFor(600), color: c.text.primary, fontSize: 14 },
   otpBox: { gap: 8, marginTop: 8 },
   input: {
     borderWidth: 1,

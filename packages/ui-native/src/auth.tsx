@@ -2,6 +2,7 @@ import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { fontFamilyFor } from './fonts.ts';
 
 /** Campos da entrada por OTP (protótipo C02, Figma 5:41), só com tokens (REQ-FND-060/061). */
 const px = (v: string) => Number.parseFloat(v);
@@ -58,7 +59,7 @@ export function LinkButton({ label, onPress, disabled = false, testID }: { reado
   );
 }
 
-const caption = { fontSize: 12, fontWeight: '500' as const, lineHeight: 17, letterSpacing: 0.2 };
+const caption = { fontFamily: fontFamilyFor(500), fontSize: 12, lineHeight: 17, letterSpacing: 0.2 };
 const s = StyleSheet.create({
   field: { gap: px(tokens.space['2']) },
   label: { ...caption, color: c.text.secondary },
@@ -68,7 +69,7 @@ const s = StyleSheet.create({
   boxes: { flexDirection: 'row', gap: px(tokens.space['2']) },
   box: { flex: 1, height: 52, borderRadius: px(tokens.radius.md), borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.page, alignItems: 'center', justifyContent: 'center' },
   boxActive: { borderWidth: 2, borderColor: c.surface.brand },
-  digit: { fontSize: 24, fontWeight: '600', color: c.text.primary },
+  digit: { fontFamily: fontFamilyFor(600), fontSize: 24, color: c.text.primary },
   hidden: { position: 'absolute', opacity: 0, width: 1, height: 1 },
   link: { minHeight: TOUCH, justifyContent: 'center' },
   linkText: { ...caption, color: c.text.brand },

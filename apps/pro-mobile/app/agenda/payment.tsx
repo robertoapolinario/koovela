@@ -2,6 +2,7 @@
 import { tokens } from '@koovela/design-tokens';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 
@@ -76,18 +77,18 @@ export default function ProOnSitePaymentScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1, padding: 20, gap: 12, backgroundColor: c.surface.page },
-  title: { fontSize: 20, fontWeight: '700', color: c.text.primary },
-  subtitle: { fontSize: 14, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 20, color: c.text.primary },
+  subtitle: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary },
   methods: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: c.border.default },
   chipActive: { backgroundColor: c.surface.brand, borderColor: c.border.brand },
-  chipText: { fontSize: 14, color: c.text.primary },
-  chipTextActive: { fontSize: 14, color: c.surface.card, fontWeight: '600' },
-  label: { fontSize: 14, fontWeight: '600', color: c.text.primary },
-  input: { minHeight: 44, borderWidth: 1, borderColor: c.border.default, borderRadius: 8, paddingHorizontal: 12, fontSize: 16, color: c.text.primary },
+  chipText: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.primary },
+  chipTextActive: { fontFamily: fontFamilyFor(600), fontSize: 14, color: c.surface.card },
+  label: { fontFamily: fontFamilyFor(600), fontSize: 14, color: c.text.primary },
+  input: { fontFamily: fontFamilyFor(400), minHeight: 44, borderWidth: 1, borderColor: c.border.default, borderRadius: 8, paddingHorizontal: 12, fontSize: 16, color: c.text.primary },
   primaryBtn: { minHeight: 48, backgroundColor: c.surface.brand, borderRadius: 8, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16 },
-  primaryBtnText: { color: c.surface.card, fontSize: 15, fontWeight: '600' },
+  primaryBtnText: { fontFamily: fontFamilyFor(600), color: c.surface.card, fontSize: 15 },
   secondaryBtn: { minHeight: 48, borderWidth: 1, borderColor: c.border.default, borderRadius: 8, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16 },
-  secondaryBtnText: { color: c.text.primary, fontSize: 15, fontWeight: '600' },
-  status: { fontSize: 14, color: c.feedback.success.DEFAULT, fontWeight: '500' },
+  secondaryBtnText: { fontFamily: fontFamilyFor(600), color: c.text.primary, fontSize: 15 },
+  status: { fontFamily: fontFamilyFor(500), fontSize: 14, color: c.feedback.success.DEFAULT },
 });

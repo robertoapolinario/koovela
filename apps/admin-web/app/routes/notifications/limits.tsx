@@ -9,7 +9,7 @@ export function meta() {
 
 /**
  * T051 (spec 011, REQ-NOT-062/063): Tela de limites e custos no back-office.
- * Protótipo: Figma uHnkbY8CjhyvGU31WrpKN0 (Gestão — limites e custos).
+ * Protótipo: Figma uHnkbY8CjhyvGU31WrpKN0, frame G22 (limites e custos).
  */
 export default function AdminNotificationLimitsPage() {
   const [dailySmsMax, setDailySmsMax] = useState('500');
@@ -44,7 +44,7 @@ export default function AdminNotificationLimitsPage() {
   };
 
   return (
-    <main data-screen-code="G-notifications-limits" className="mx-auto max-w-2xl px-4 py-6 space-y-5">
+    <main data-screen-code="G22" className="mx-auto max-w-2xl px-4 py-6 space-y-5">
       <header>
         <h1 className="text-2xl font-bold">Limites e custos de avisos</h1>
         <p className="text-sm text-neutral-600">
