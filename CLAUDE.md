@@ -23,7 +23,7 @@ Regras rápidas (detalhe na constituição):
 - Commit e push só pelo git do host (a `dev-ws-01` quando estiver no ar; até lá, o Mac), com os hooks do lefthook ativos (commitlint, gitleaks, spec-lint; instale com `sh tools/dev/install-hooks.sh`). Nunca pelo git do contêiner (`tools/dev/kn git …`) e nunca `--no-verify`: se um hook falhar, corrija a causa.
 
 ## Fluxo por spec (obrigatório)
-1. Uma spec por vez. A próxima só começa depois que o PR da anterior estiver integrado na main. Nunca empilhar branches.
+1. Uma spec por vez em cada trilha (D57). A próxima da trilha só começa depois que o PR da anterior estiver integrado na main. Nunca empilhar branches. Duas trilhas podem correr em paralelo quando não tocam os mesmos domínios (Pagamentos: 012 → 018 → 019 → 015 → 017; Agenda: 013 → 014 → 016 → 020; depois, 021 a 023), cada uma com o seu clone de código e o seu `koovela-specs` (`KOOVELA_SPECS_DIR`). Mudança de contrato de domínio compartilhado (008, 009, 012) para e avisa antes.
 2. Início: branch NNN-nome criada da main atualizada; .specify/feature.json apontando para a spec; ambiente local no ar.
 3. /speckit-analyze antes de implementar. CRITICAL e HIGH: propor correção e esperar aprovação. Nada que dependa de PEN aberta ou de decisão de negócio é resolvido sem o Roberto.
 4. /speckit-implement.
