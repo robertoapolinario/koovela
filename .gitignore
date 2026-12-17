@@ -97,3 +97,6 @@ coverage/
 
 # fixtures temporárias dos testes do executor (infra/migrations)
 .fixtures-*/
+
+# Capturas de tela do Playwright (artefato do CI)
+apps/*/screenshots/

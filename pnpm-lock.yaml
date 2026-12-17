@@ -2029,6 +2029,8 @@ importers:
 
   tools/spec-lint: {}
 
+  tools/ui-lock: {}
+
   tools/wiring-check: {}
 
 packages:
