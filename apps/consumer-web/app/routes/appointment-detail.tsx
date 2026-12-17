@@ -8,7 +8,13 @@ import {
   rescheduleMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
+import { createSeriesFromAppointment, type SeriesInput } from '@koovela/sdk/series';
 import { Button } from '@koovela/ui-web';
+
+const FREQUENCIES: readonly SeriesInput['frequency'][] = ['weekly', 'every_2_weeks', 'every_3_weeks', 'every_4_weeks', 'monthly_by_weekday_position'];
+const ENDS: readonly SeriesInput['ends'][] = ['after_n', 'on_date', 'never'];
+/** Pacote entra com o livro de saldos da 012 (US8). */
+const PAYMENTS: readonly SeriesInput['payment_mode'][] = ['on_site', 'deposit_per_occurrence'];
 
 const fmtDateTime = (iso: string, timeZone: string) => new Date(iso).toLocaleString('pt-BR', { timeZone });
 
@@ -17,13 +23,15 @@ export function meta() {
 }
 
 /**
- * W11 · Detalhe do agendamento do consumidor, com subfluxos W14 (Remarcar) e W15 (Cancelar) (Spec 009).
+ * W11 · Detalhe do agendamento do consumidor, com subfluxos W14 (Remarcar) e W15 (Cancelar) (Spec 009)
+ * e "Repetir" (Spec 013, T016): transforma o agendamento confirmado em série recorrente.
  */
 export default function AppointmentDetail() {
   const { appointment_id } = useParams();
   const navigate = useNavigate();
   const [appt, setAppt] = useState<Appointment | null>(null);
-  const [mode, setMode] = useState<'view' | 'reschedule' | 'cancel'>('view');
+  const [mode, setMode] = useState<'view' | 'reschedule' | 'cancel' | 'repeat'>('view');
+  const [series, setSeries] = useState<SeriesInput>({ frequency: 'weekly', ends: 'after_n', after_n: 10, payment_mode: 'on_site' });
   const [newStart, setNewStart] = useState('');
   const [cancelReason, setCancelReason] = useState('');
   const [ack, setAck] = useState(false);
@@ -75,6 +83,22 @@ export default function AppointmentDetail() {
         setMode('view');
       } else {
         setErrorMsg((r.data as { detail?: string }).detail ?? 'Falha ao cancelar.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doRepeat() {
+    if (!appointment_id) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const r = await createSeriesFromAppointment(appointment_id, series, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+      if (r.status === 201) {
+        void navigate('/series?created=1');
+      } else {
+        setErrorMsg((r.data as unknown as { detail?: string } | undefined)?.detail ?? t('series.repeat_title'));
       }
     } finally {
       setBusy(false);
@@ -149,6 +173,90 @@ export default function AppointmentDetail() {
               {t('appointments.cancel_appointment')}
             </Button>
           ) : null}
+          {appt.state === 'CONFIRMADO' ? (
+            <Button type="button" variant="secondary" onClick={() => setMode('repeat')} data-testid="repeat-open">
+              {t('series.repeat')}
+            </Button>
+          ) : null}
+        </div>
+      ) : mode === 'repeat' ? (
+        <div className="kv-stack" data-testid="repeat-panel">
+          <h2>{t('series.repeat_title')}</h2>
+          <label className="kv-field">
+            <span>{t('series.frequency')}</span>
+            <select
+              className="kv-input"
+              value={series.frequency}
+              onChange={(e) => setSeries({ ...series, frequency: e.target.value as SeriesInput['frequency'] })}
+            >
+              {FREQUENCIES.map((f) => (
+                <option key={f} value={f}>
+                  {t(`series.frequency_${f}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="kv-field">
+            <span>{t('series.ends')}</span>
+            <select className="kv-input" value={series.ends} onChange={(e) => setSeries({ ...series, ends: e.target.value as SeriesInput['ends'] })}>
+              {ENDS.map((v) => (
+                <option key={v} value={v}>
+                  {t(`series.ends_${v}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {series.ends === 'after_n' ? (
+            <label className="kv-field">
+              <span>{t('series.after_n')}</span>
+              <input
+                type="number"
+                className="kv-input"
+                min={2}
+                max={52}
+                value={series.after_n ?? 10}
+                onChange={(e) => setSeries({ ...series, after_n: Number(e.target.value) })}
+              />
+            </label>
+          ) : null}
+          {series.ends === 'on_date' ? (
+            <label className="kv-field">
+              <span>{t('series.on_date')}</span>
+              <input type="date" className="kv-input" value={series.on_date ?? ''} onChange={(e) => setSeries({ ...series, on_date: e.target.value })} />
+            </label>
+          ) : null}
+          <label className="kv-field">
+            <span>{t('series.payment')}</span>
+            <select
+              className="kv-input"
+              value={series.payment_mode}
+              onChange={(e) => setSeries({ ...series, payment_mode: e.target.value as SeriesInput['payment_mode'] })}
+            >
+              {PAYMENTS.map((v) => (
+                <option key={v} value={v}>
+                  {t(`series.payment_${v}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {series.payment_mode === 'deposit_per_occurrence' ? (
+            <label className="kv-row">
+              <input
+                type="checkbox"
+                checked={series.authorize_auto_charge === true}
+                onChange={(e) => setSeries({ ...series, authorize_auto_charge: e.target.checked })}
+              />
+              <span>{t('series.authorize_auto_charge')}</span>
+            </label>
+          ) : null}
+          <div className="kv-row">
+            <Button type="button" variant="primary" onClick={() => void doRepeat()} disabled={busy} data-testid="repeat-confirm">
+              {t('series.confirm_repeat')}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setMode('view')} disabled={busy}>
+              {t('appointments.back')}
+            </Button>
+          </div>
         </div>
       ) : mode === 'reschedule' ? (
         <div className="kv-stack" data-testid="reschedule-panel">
