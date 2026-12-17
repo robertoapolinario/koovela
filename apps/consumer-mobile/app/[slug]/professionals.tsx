@@ -5,6 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { listPublicProfessionals, type PublicProfessional } from '@koovela/sdk/workforce';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 
@@ -54,10 +55,10 @@ export default function PublicProfessionalsScreen() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 20, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
-  name: { fontSize: 17, fontWeight: '600', color: c.text.primary },
-  council: { fontSize: 13, fontWeight: '600', color: c.text.brand },
-  bio: { fontSize: 14, color: c.text.primary },
-  muted: { fontSize: 14, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
+  name: { fontFamily: fontFamilyFor(600), fontSize: 17, color: c.text.primary },
+  council: { fontFamily: fontFamilyFor(600), fontSize: 13, color: c.text.brand },
+  bio: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.primary },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 16, padding: 14, gap: 4 },
 });
