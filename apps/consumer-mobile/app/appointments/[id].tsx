@@ -9,6 +9,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
@@ -78,10 +79,10 @@ export default function ConsumerMobileAppointmentDetail() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 20, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
-  rowText: { fontSize: 15, color: c.text.primary },
-  muted: { fontSize: 13, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
+  rowText: { fontFamily: fontFamilyFor(400), fontSize: 15, color: c.text.primary },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.text.secondary },
   actions: { marginTop: 12, gap: 8 },
   cancelBtn: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: c.feedback.error.DEFAULT, alignItems: 'center' },
-  cancelText: { color: c.feedback.error.DEFAULT, fontWeight: '600' },
+  cancelText: { color: c.feedback.error.DEFAULT, fontFamily: fontFamilyFor(600) },
 });

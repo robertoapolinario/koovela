@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { flushOfflineQueue, getOfflineAgendaStorage } from '../../src/offline/agenda-store.ts';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
@@ -147,14 +148,14 @@ export default function ProAgendaScreen() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 20, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
   card: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, gap: 6 },
-  cardTitle: { fontSize: 16, fontWeight: '600', color: c.text.primary },
-  rowText: { fontSize: 14, color: c.text.primary },
-  muted: { fontSize: 13, color: c.text.secondary },
-  offline: { fontSize: 13, fontWeight: '600', color: c.feedback.warning.DEFAULT, backgroundColor: c.feedback.warning.bg, padding: 8, borderRadius: 6 },
+  cardTitle: { fontFamily: fontFamilyFor(600), fontSize: 16, color: c.text.primary },
+  rowText: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.primary },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.text.secondary },
+  offline: { fontFamily: fontFamilyFor(600), fontSize: 13, color: c.feedback.warning.DEFAULT, backgroundColor: c.feedback.warning.bg, padding: 8, borderRadius: 6 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
   primaryBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, backgroundColor: c.surface.brand },
-  primaryText: { color: c.surface.card, fontWeight: '600' },
+  primaryText: { color: c.surface.card, fontFamily: fontFamilyFor(600) },
   secBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: c.border.default },
 });
