@@ -1,12 +1,35 @@
 version: 2
 updates:
+  # npm agrupado por risco: desenvolvimento e produção separados, minor/patch em um PR por grupo;
+  # cada major vem em PR próprio, para revisar a quebra isolada.
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
+    open-pull-requests-limit: 10
     groups:
-      all-npm: { patterns: ["*"] }
+      npm-dev-minor-patch:
+        dependency-type: development
+        update-types: [minor, patch]
+      npm-prod-patch:
+        dependency-type: production
+        update-types: [patch]
+      npm-prod-minor:
+        dependency-type: production
+        update-types: [minor]
+  # Imagens base: o compose e todas as pastas com Dockerfile, para a correção de CVE da base chegar sozinha.
   - package-ecosystem: docker
-    directory: /infra/compose
+    directories:
+      - /infra/compose
+      - /apps/admin-web
+      - /apps/bi-placeholder
+      - /apps/consumer-web
+      - /apps/tenant-web
+      - /infra/host/restore
+      - /infra/migrations
+      - /runtimes/core
+      - /runtimes/workers
+      - /services/gateway
+      - /tools/dev
     schedule: { interval: weekly }
     groups:
       all-docker: { patterns: ["*"] }
