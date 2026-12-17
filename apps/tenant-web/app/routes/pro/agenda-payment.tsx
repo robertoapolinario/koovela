@@ -12,7 +12,7 @@ const METHOD_LABELS: ReadonlyArray<{ readonly key: OnSiteMethod; readonly label:
 ];
 
 /**
- * KD2 (Spec 012 US4 T038): Registro rápido de pagamento no local (≤ 15 s, SC-008)
+ * KD8 · Pagamento do atendimento (Figma; Spec 012 US4 T038): Registro rápido de pagamento no local (≤ 15 s, SC-008)
  * e envio de pedido de pagamento do restante ou diferença pelo app.
  */
 export function meta() {
@@ -26,7 +26,7 @@ export default function ProAgendaPaymentPage() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   return (
-    <main data-screen-code="KD2" style={{ padding: 24, maxWidth: 520 }}>
+    <main data-screen-code="KD8" style={{ padding: 24, maxWidth: 520 }}>
       <h1>Pagamento no check-out</h1>
       <p>Registre o recebimento no local ou envie pedido pelo app.</p>
 

@@ -1800,7 +1800,7 @@ export const matrix: Matrix = {
       "spec": "012",
       "scope": "branch",
       "audit_category": "financial",
-      "description": "Registrar pagamento no local (KD2)",
+      "description": "Registrar pagamento no local (KD8)",
       "cells": {
         "receptionist": "allow_scoped",
         "professional": "allow_scoped",
