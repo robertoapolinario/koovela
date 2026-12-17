@@ -18,13 +18,16 @@ import {
 } from '@koovela/sdk/appointments';
 import { Button } from '@koovela/ui-web';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
-import { findBranchSeriesRef, SeriesScopeDialog, type SeriesRef } from '../components/scheduling/SeriesScopeDialog.tsx';
+import { loadBranchSeriesMarks, SeriesScopeDialog, type SeriesMark, type SeriesRef } from '../components/scheduling/SeriesScopeDialog.tsx';
 
 export function meta() {
   return [{ title: 'Agenda · Painel · Koovela' }];
 }
 
 const fmtDate = (iso: string, timeZone?: string) => new Date(iso).toLocaleString('pt-BR', timeZone ? { timeZone } : undefined);
+/** Marca "série n/N" (REQ-SER-051); sem fim por quantidade, só a vez. */
+const seriesBadge = (m: SeriesMark) => (m.occurrenceCount ? t('series.badge_of', { n: m.sequence, total: m.occurrenceCount }) : t('series.badge', { n: m.sequence }));
+
 const brl = (cents: unknown) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(cents ?? 0) / 100);
 
@@ -40,6 +43,7 @@ export default function TenantAgenda() {
   const [agenda, setAgenda] = useState<TenantAgendaResponse | null>(null);
   const [selected, setSelected] = useState<StaffAppointmentDetail | null>(null);
   const [seriesRef, setSeriesRef] = useState<SeriesRef | null>(null);
+  const [seriesMarks, setSeriesMarks] = useState<ReadonlyMap<string, SeriesMark>>(new Map());
   const [seriesAction, setSeriesAction] = useState<'reschedule' | 'cancel' | null>(null);
   const [history, setHistory] = useState<AppointmentHistoryResponseTransitionsItem[]>([]);
   const [checkoutAmount, setCheckoutAmount] = useState('');
@@ -114,13 +118,17 @@ export default function TenantAgenda() {
   // A agenda recarrega e troca o objeto do agendamento selecionado; o alcance só recomeça quando muda o agendamento.
   const selectedId = selected?.appointment_id ?? null;
   useEffect(() => {
+    if (!branchId) return;
+    void loadBranchSeriesMarks(branchId).then(setSeriesMarks);
+  }, [branchId, agenda]);
+
+  useEffect(() => {
     setSeriesAction(null);
-    if (!selectedId || !branchId) {
-      setSeriesRef(null);
-      return;
-    }
-    void findBranchSeriesRef(branchId, selectedId).then(setSeriesRef);
-  }, [selectedId, branchId]);
+  }, [selectedId]);
+
+  useEffect(() => {
+    setSeriesRef(selectedId ? (seriesMarks.get(selectedId) ?? null) : null);
+  }, [selectedId, seriesMarks]);
 
   async function doNoShow(id: string) {
     setMsg(null);
@@ -205,6 +213,9 @@ export default function TenantAgenda() {
             <Link to="/agenda/pending" className="kv-auth-link">
               {t('appointments.pending_link')}
             </Link>
+            <Link to="/series" className="kv-auth-link" data-testid="agenda-series-link">
+              {t('series.manage_link')}
+            </Link>
           </div>
         </div>
 
@@ -267,6 +278,11 @@ export default function TenantAgenda() {
                         <p className="kv-muted">
                           {fmtDate(a.start_at, agenda.timezone)} · {a.state}
                         </p>
+                        {seriesMarks.get(a.appointment_id) ? (
+                          <p className="kv-muted" data-testid="agenda-series-badge">
+                            {seriesBadge(seriesMarks.get(a.appointment_id)!)}
+                          </p>
+                        ) : null}
                       </div>
                       <Button type="button" variant="secondary" onClick={() => void selectAppt(a)}>
                         {t('appointments.manage')}
