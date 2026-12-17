@@ -23,15 +23,15 @@ export default [
     // Contas da Gestão (spec 003, T067).
     route('contas', 'routes/contas.tsx', { id: 'G-contas' }),
     // Sugestões de catálogo por vertical (spec 006, T018).
-    route('catalog-suggestions', 'routes/catalog-suggestions.tsx', { id: 'G-catalog-suggestions' }),
+    route('catalog-suggestions', 'routes/catalog-suggestions.tsx', { id: 'G25' }),
     // T037 & T051 (spec 011): Modelos, política de canais, limites e custos.
-    route('notifications', 'routes/notifications/index.tsx', { id: 'G-notifications' }),
-    route('notifications/limits', 'routes/notifications/limits.tsx', { id: 'G-notifications-limits' }),
+    route('notifications', 'routes/notifications/index.tsx', { id: 'G20' }),
+    route('notifications/limits', 'routes/notifications/limits.tsx', { id: 'G22' }),
     // T013 (spec 012, REQ-PAG-044): Configuração versionada de taxas da Koovela com aprovação dupla.
-    route('payments/fee-config', 'routes/payments-fee-config.tsx', { id: 'G-payments-fee-config' }),
+    route('payments/fee-config', 'routes/payments-fee-config.tsx', { id: 'G26' }),
   ]),
   // Entrada e ativação da conta da Gestão (spec 003, T067): fora do menu.
-  route('entrar', 'routes/entrar.tsx', { id: 'admin-login' }),
-  route('ativar', 'routes/ativar.tsx', { id: 'admin-activate' }),
+  route('entrar', 'routes/entrar.tsx', { id: 'G00-login' }),
+  route('ativar', 'routes/ativar.tsx', { id: 'G00-activate' }),
   route('*', 'routes/not-found.tsx'),
 ] satisfies RouteConfig;

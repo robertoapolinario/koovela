@@ -17,7 +17,7 @@ export default function PaymentsFeeConfigPage() {
   const [saved, setSaved] = useState(false);
 
   return (
-    <section className="kv-form-page">
+    <section className="kv-form-page" data-screen-code="G26">
       <h1>Configuração de taxas de pagamento (T013)</h1>
       <h2>Nova versão de taxas (aprovação dupla)</h2>
       <div className="kv-form-fields">

@@ -38,7 +38,7 @@ export default function Terms() {
     }
   }
   return (
-    <AuthCard code="P-terms" title={t('business.terms.title')} subtitle={t('business.terms.subtitle')}>
+    <AuthCard code="P38" title={t('business.terms.title')} subtitle={t('business.terms.subtitle')}>
       <p>{t('business.terms.intermediary')}</p>
       <ul className="kv-plain kv-stack">
         {items.map((i) => (

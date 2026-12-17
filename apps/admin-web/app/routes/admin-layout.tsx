@@ -12,7 +12,7 @@ const accounts: NavItem = { key: 'accounts', label: t('admin.accounts.nav'), scr
 const catalogSuggestions: NavItem = {
   key: 'catalog_suggestions',
   label: t('catalog.admin_suggestions_title'),
-  screen: 'G-catalog-suggestions',
+  screen: 'G25',
   path: '/catalog-suggestions',
   icon: 'list',
   section: t('nav.section.platform'),
