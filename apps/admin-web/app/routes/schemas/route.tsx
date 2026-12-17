@@ -12,7 +12,7 @@ import {
   type Tenant,
   type TenantState,
 } from '@koovela/sdk/tenancy-admin';
-import { Button, Chip, Field } from '@koovela/ui-web';
+import { Button, Chip, Field, ProgressBar } from '@koovela/ui-web';
 import check from './assets/check.svg';
 import clock from './assets/clock.svg';
 import layers from './assets/layers.svg';
@@ -98,9 +98,7 @@ function RunCard({ run, onAction }: { readonly run: MigrationRun | undefined; re
           </Button>
         ) : null}
       </div>
-      <div className="g03-progress" role="progressbar" aria-label={t('schemas.run_progress')} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
-        <div className="g03-progress-bar" style={{ inlineSize: `${total === 0 ? 100 : (done / total) * 100}%` }} />
-      </div>
+      <ProgressBar value={done} max={total} label={t('schemas.run_progress')} size="block" track="nav" />
       <dl className="g03-run-stats">
         <div>
           <dt>{t('schemas.run_applied')}</dt>

@@ -26,11 +26,11 @@ export default function ProAgendaPaymentPage() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   return (
-    <main data-screen-code="KD8" style={{ padding: 24, maxWidth: 520 }}>
+    <section className="kv-form-page" data-width="wide" data-screen-code="KD8">
       <h1>Pagamento no check-out</h1>
       <p>Registre o recebimento no local ou envie pedido pelo app.</p>
 
-      <div role="group" aria-label="Meio de pagamento no local" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+      <div role="group" aria-label="Meio de pagamento no local" className="kv-chip-group">
         {METHOD_LABELS.map((item) => (
           <Chip
             key={item.key}
@@ -41,7 +41,7 @@ export default function ProAgendaPaymentPage() {
         ))}
       </div>
 
-      <div style={{ display: 'grid', gap: 12 }}>
+      <div className="kv-form-fields">
         <Field
           label="Valor (R$)"
           value={amountReais}
@@ -49,7 +49,7 @@ export default function ProAgendaPaymentPage() {
         />
       </div>
 
-      <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
+      <div className="kv-form-actions">
         <Button
           onClick={() =>
             setStatusMessage(
@@ -72,10 +72,10 @@ export default function ProAgendaPaymentPage() {
       </div>
 
       {statusMessage ? (
-        <p role="status" style={{ marginTop: 12 }}>
+        <p role="status">
           {statusMessage}
         </p>
       ) : null}
-    </main>
+    </section>
   );
 }
