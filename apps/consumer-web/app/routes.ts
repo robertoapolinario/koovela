@@ -19,8 +19,8 @@ export default [
     route('loyalty', 'routes/app-screen.tsx', { id: 'W17' }),
     // W20 (spec 003, T082): perfil, aparelhos e excluir conta.
     route('profile', 'routes/profile.tsx', { id: 'W20' }),
-    // T023 (spec 011): Central de avisos do consumidor.
-    route('avisos', 'routes/avisos.tsx', { id: 'W-avisos' }),
+    // T023 (spec 011): W21 — Central de avisos do consumidor.
+    route('avisos', 'routes/avisos.tsx', { id: 'W21' }),
     // T041 (spec 011): W20 — Preferências de avisos do consumidor.
     route('perfil/notificacoes', 'routes/perfil.notificacoes.tsx', { id: 'W20-notificacoes' }),
     // T032 (spec 012): W20 — Meios de pagamento (cartões salvos).

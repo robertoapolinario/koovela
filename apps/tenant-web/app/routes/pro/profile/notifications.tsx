@@ -48,7 +48,7 @@ export default function ProNotificationPreferencesWeb() {
   };
 
   return (
-    <main data-screen-code="KD5-notifications" className="mx-auto max-w-2xl px-4 py-6 space-y-5">
+    <main data-screen-code="KD6" className="mx-auto max-w-2xl px-4 py-6 space-y-5">
       <header>
         <h1 className="text-2xl font-bold">Avisos da operação</h1>
         <p className="text-sm text-neutral-600">
