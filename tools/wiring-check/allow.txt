@@ -1,5 +1,4 @@
 # Exceções revisadas do pnpm wiring:check, uma por linha: <regra> <caminho> <motivo>.
 # Só para dívida que já existia quando a trava entrou (15/12/2026). Quem ligar o item remove a linha:
 # exceção que deixou de valer falha o portão, então esta lista só diminui.
-orphan_screen apps/tenant-web/app/routes/policy.tsx spec 010: P19 fora do routes.ts (issue #68)
 orphan_screen apps/tenant-web/app/routes/disputes.tsx spec 010: contestações fora do routes.ts (issue #68)
