@@ -19,10 +19,10 @@ export default function OnboardingPayeePage() {
   const [submitted, setSubmitted] = useState(false);
 
   return (
-    <main style={{ padding: 24, maxWidth: 480 }}>
+    <section className="kv-form-page">
       <h1>Recebedor e KYC (O05)</h1>
       <h2>Dados do recebedor</h2>
-      <div style={{ display: 'grid', gap: 12 }}>
+      <div className="kv-form-fields">
         <label>
           Tipo de titular
           <select value={holderKind} onChange={(e) => setHolderKind(e.target.value as 'pf' | 'pj')}>
@@ -36,10 +36,10 @@ export default function OnboardingPayeePage() {
         <Field label="Agência" value={branch} onChange={(e) => setBranch(e.target.value)} />
         <Field label="Conta" value={account} onChange={(e) => setAccount(e.target.value)} />
       </div>
-      <div style={{ marginTop: 16 }}>
+      <div className="kv-form-actions">
         <Button onClick={() => setSubmitted(true)}>Enviar para verificação</Button>
         {submitted ? <p role="status">Recebedor enviado para análise (em análise).</p> : null}
       </div>
-    </main>
+    </section>
   );
 }

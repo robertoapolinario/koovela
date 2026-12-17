@@ -16,3 +16,4 @@ export { Switch, type SwitchProps } from './components/Switch.tsx';
 export { Alert, type AlertProps, type AlertTone } from './components/Alert.tsx';
 export { Skeleton, type SkeletonProps, type SkeletonShape } from './components/Skeleton.tsx';
 export { EmptyState, type EmptyStateProps } from './components/EmptyState.tsx';
+export { ProgressBar, type ProgressBarProps } from './components/ProgressBar.tsx';

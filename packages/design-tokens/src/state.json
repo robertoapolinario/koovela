@@ -97,6 +97,10 @@
       "$value": "248px",
       "$description": "Largura das barras laterais (Figma 4:217 e 4:312)"
     },
+    "border": {
+      "$value": "1px",
+      "$description": "Espessura de bordas e divisórias (cartões, tabelas, campos)"
+    },
     "topbar": {
       "$value": "64px"
     },
