@@ -25,7 +25,9 @@
     "./zod/appointments": "./src/generated/appointments/zod.ts",
     "./payments": "./src/generated/payments/client.ts",
     "./zod/payments": "./src/generated/payments/zod.ts",
-    "./policy": "./src/generated/policy/client.ts"
+    "./policy": "./src/generated/policy/client.ts",
+    "./series": "./src/generated/series/client.ts",
+    "./zod/series": "./src/generated/series/zod.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

@@ -44,20 +44,26 @@ const config = (): Cfg =>
     'SCHEDULING_SERVICE_TOKEN',
   ]) as Cfg);
 
+/** Portas HTTP padrão do domínio, também usadas pelos jobs e consumidores do `workers` (ex.: séries, T008). */
+export function productionPorts(gatewayTokenOverride?: string): SchedulingPorts {
+  const gatewayToken = () => gatewayTokenOverride ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined);
+  return defaultPorts({
+    coreBaseUrl: String(config().CORE_URL ?? 'http://127.0.0.1:8080'),
+    gatewayToken,
+    tenancyToken: () => config().TENANCY_SERVICE_TOKEN as string | undefined,
+    catalogToken: () => config().CATALOG_SERVICE_TOKEN as string | undefined,
+    workforceToken: () => config().WORKFORCE_SERVICE_TOKEN as string | undefined,
+    identityToken: () => config().IDENTITY_SERVICE_TOKEN as string | undefined,
+  });
+}
+
 export const schedulingPlugin = fp(
   async (app: FastifyInstance, opts: SchedulingPluginOptions) => {
     const spaces = opts.spaces ?? sharedSpaces();
     const getRedis = opts.redis ?? (() => sharedRedis().catch(() => null));
     const cache = opts.cache ?? redisFreeTimeCache(getRedis);
     const gatewayToken = () => opts.gatewayToken ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined);
-    const basePorts = defaultPorts({
-      coreBaseUrl: String(config().CORE_URL ?? 'http://127.0.0.1:8080'),
-      gatewayToken,
-      tenancyToken: () => config().TENANCY_SERVICE_TOKEN as string | undefined,
-      catalogToken: () => config().CATALOG_SERVICE_TOKEN as string | undefined,
-      workforceToken: () => config().WORKFORCE_SERVICE_TOKEN as string | undefined,
-      identityToken: () => config().IDENTITY_SERVICE_TOKEN as string | undefined,
-    });
+    const basePorts = productionPorts(opts.gatewayToken);
     const ports: SchedulingPorts = {
       tenancy: opts.ports?.tenancy ?? basePorts.tenancy,
       catalog: opts.ports?.catalog ?? basePorts.catalog,
