@@ -72,9 +72,9 @@ test('P06: filtra por profissional e conflito e resolve o conflito escolhendo ou
   await expect(page.getByTestId('p06-series')).toHaveCount(1);
   await expectNoA11yViolations(page);
 
-  await page.getByLabel('Profissional').selectOption(PRO2);
+  await page.getByLabel(/^Profissional/).selectOption(PRO2);
   await expect(page.getByTestId('p06-series')).toHaveCount(0);
-  await page.getByLabel('Profissional').selectOption(PRO);
+  await page.getByLabel(/^Profissional/).selectOption(PRO);
   await page.getByLabel('Só com conflito').check();
   await expect(page.getByTestId('p06-series')).toHaveCount(1);
 
