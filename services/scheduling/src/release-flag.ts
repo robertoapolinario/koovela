@@ -39,3 +39,12 @@ export function releaseAppointmentsFromSnapshot(): (ctx: { readonly tenantId?: s
   return (ctx) =>
     getFlags()?.isEnabled('scheduling.appointments', ctx.tenantId ? { tenantId: ctx.tenantId } : {}) ?? false;
 }
+
+/**
+ * Flag de liberação da spec 013 (`scheduling.series`), avaliada no servidor a partir do mesmo
+ * snapshot no Redis que a borda usa (T038). Até o snapshot chegar, vale `false` (segura).
+ */
+export function releaseSeriesFromSnapshot(): (ctx: { readonly tenantId?: string | undefined }) => boolean {
+  getFlags();
+  return (ctx) => getFlags()?.isEnabled('scheduling.series', ctx.tenantId ? { tenantId: ctx.tenantId } : {}) ?? false;
+}

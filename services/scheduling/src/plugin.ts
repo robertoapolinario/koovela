@@ -14,7 +14,7 @@ import { schedulingRoutes } from './http/routes.ts';
 import { registerSeriesRoutes } from './http/series.ts';
 import { staffAppointmentRoutes } from './http/staff-appointments.ts';
 import { sharedRedis } from './redis.ts';
-import { releaseAppointmentsFromSnapshot, releaseFromSnapshot } from './release-flag.ts';
+import { releaseAppointmentsFromSnapshot, releaseFromSnapshot, releaseSeriesFromSnapshot } from './release-flag.ts';
 import { sharedSpaces, type SchedulingSpaces } from './tenant-db.ts';
 
 export interface SchedulingPluginOptions {
@@ -28,7 +28,7 @@ export interface SchedulingPluginOptions {
   readonly serviceToken?: string | undefined;
   readonly releaseOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   readonly releaseAppointmentsOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
-  /** Liberação das séries (spec 013); sem flag própria, segue a dos agendamentos. */
+  /** Liberação das séries (spec 013, flag `scheduling.series`). */
   readonly releaseSeriesOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   readonly now?: (() => Date) | undefined;
   readonly failAfterStepIndex?: number | undefined;
@@ -134,7 +134,7 @@ export const schedulingPlugin = fp(
         getRedis,
         cache,
         gatewayToken,
-        releaseSeriesOn: opts.releaseSeriesOn ?? releaseAppointmentsOn,
+        releaseSeriesOn: opts.releaseSeriesOn ?? releaseSeriesFromSnapshot(),
         now: opts.now,
       });
     });

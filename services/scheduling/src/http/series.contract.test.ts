@@ -1,11 +1,14 @@
 import { CreateSeriesFromAppointmentBody, CreateSeriesFromAppointmentResponse } from '@koovela/sdk/zod/series';
 import { ACTOR_HEADER, BRANCH_SCOPE_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER } from '@koovela/platform-tenancy';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { withFlag } from '@koovela/testing/with-flag';
 import { describe, expect, it } from 'vitest';
 import type { CreateSeriesInput } from '../series/create.ts';
 import type { SeriesView } from '../series/view.ts';
 import { problemHandler } from './problem.ts';
 import { registerSeriesRoutes, type SeriesOps } from './series.ts';
+
+(globalThis as { describe?: typeof describe }).describe ??= describe;
 
 const GW = 'gw-secret';
 const TENANT = '01900000-0000-7000-8000-000000000001';
@@ -146,11 +149,14 @@ describe('contrato series.openapi.yaml (T010)', () => {
     expect((await app.inject({ method: 'POST', url: '/v1/tenant/series', headers: staffHeaders('support'), payload: { ...body, appointment_id: APPT } })).statusCode).toBe(403);
   });
 
-  it('sem a liberação das séries, as rotas respondem 404', async () => {
-    const { app } = build(false);
+});
+
+withFlag('scheduling.series', [true, false], (on, flags) => {
+  it(on ? 'scheduling.series ligada: as rotas das séries respondem' : 'scheduling.series desligada: as rotas das séries respondem 404', async () => {
+    const { app } = build(Boolean(flags['scheduling.series']));
     const r = await app.inject({ method: 'GET', url: `/v1/tenant/series?branch_id=${BRANCH}`, headers: staffHeaders('owner') });
-    expect(r.statusCode).toBe(404);
+    expect(r.statusCode).toBe(on ? 200 : 404);
     const c = await app.inject({ method: 'POST', url: `/v1/consumer/appointments/${APPT}/series`, headers: { ...consumerHeaders(), 'idempotency-key': 'k' }, payload: body });
-    expect(c.statusCode).toBe(404);
+    expect(c.statusCode).toBe(on ? 201 : 404);
   });
 });
