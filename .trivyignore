@@ -7,7 +7,3 @@ CVE-2026-38754 exp:2026-12-24
 # Alpine 3.24 das imagens nginx-unprivileged (admin-web, tenant-web, bi-placeholder); o apk upgrade chega só à r32.
 # O nginx não usa o wget do busybox. Aceite temporário autorizado pelo Roberto em 18/12/2026.
 CVE-2026-124747 exp:2026-12-24
-# CVE-2026-124747 (busybox, HIGH, estouro de memória no wget FTP): correção 1.37.0-r35 ainda não publicada no
-# Alpine 3.24 das imagens nginx-unprivileged. O nginx não usa o wget. Aceite temporário autorizado pelo Roberto
-# em 18/12/2026; o apk upgrade do build traz a r35 quando sair.
-CVE-2026-124747 exp:2026-12-24
