@@ -10,6 +10,7 @@ import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { confirmOccupancy } from '../occupancy/hold.ts';
 import { resolveConsumerAppointmentTenant, updateConsumerAppointmentState } from '../projections/consumer-index.ts';
 import { incrementFutureCounter } from './counters.ts';
+import { applyPackageSession, packageSessionOf } from './package-sessions.ts';
 import { parseFrozen, transitionAppointment, type AppointmentRow } from './transition.ts';
 import { buildAppointmentView, resolveDisplayMeta, type AppointmentView } from './view.ts';
 
@@ -120,6 +121,7 @@ export async function confirmMyAppointment(
     }
 
     const frozen = parseFrozen(row.frozen);
+    const packageSession = packageSessionOf(frozen);
     if (
       input.policyVersionAck &&
       frozen.policy_version_id &&
@@ -129,7 +131,7 @@ export async function confirmMyAppointment(
     }
 
     const policy =
-      !input.paymentSatisfied && row.state === 'RASCUNHO' && deps.ports.policy?.getActivePolicyVersion
+      !input.paymentSatisfied && !packageSession && row.state === 'RASCUNHO' && deps.ports.policy?.getActivePolicyVersion
         ? await deps.ports.policy
             .getActivePolicyVersion({
               tenantId,
@@ -150,6 +152,18 @@ export async function confirmMyAppointment(
         consumerId: input.consumerId,
         enforceLimit: true,
         now,
+      });
+    }
+
+    if (packageSession && row.state === 'RASCUNHO') {
+      // Sessão de pacote (T057): reserva na 012 antes de gravar a confirmação; recusa (sem saldo, vencido,
+      // outra filial, conta de outro consumidor) desfaz a transação e devolve o erro da 012.
+      await applyPackageSession(deps.ports, {
+        tenantId,
+        ref: packageSession,
+        op: 'reserve',
+        consumerId: input.consumerId,
+        branchId: binToUuid(row.branch_id),
       });
     }
 

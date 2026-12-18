@@ -100,6 +100,8 @@ export interface BalanceOpInput {
   readonly appointmentId: string;
   /** Filial do agendamento: conta com `scope_branch_id` só serve nela (REQ-PAG-062). */
   readonly branchId?: string | undefined;
+  /** Dono do agendamento: conta de outro consumidor responde como inexistente (isolamento entre consumidores). */
+  readonly consumerId?: string | undefined;
   readonly now?: Date | undefined;
 }
 
@@ -114,6 +116,7 @@ export async function applyBalanceOp(db: Db, input: BalanceOpInput): Promise<Bal
   const now = input.now ?? new Date();
   return db.transaction().execute(async (trx) => {
     const acc = await lockAccount(trx, input.accountId);
+    if (input.consumerId && acc.consumer_id !== input.consumerId) throw new AppError('payments.balance_not_found', 404);
     if (await hasEntry(trx, acc.account_id, input.op, input.appointmentId)) return stateOf(acc);
     const balance = Number(acc.balance);
     const reserved = Number(acc.reserved);

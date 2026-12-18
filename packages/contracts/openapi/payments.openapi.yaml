@@ -226,6 +226,7 @@ paths:
               properties:
                 appointment_id: { type: string, format: uuid }
                 branch_id: { type: string, format: uuid, description: 'Filial do agendamento: pacote de uma filial só reserva nela (REQ-PAG-062)' }
+                consumer_id: { type: string, format: uuid, description: 'Dono do agendamento: conta de outro consumidor responde 404' }
       responses:
         '200': { description: Lançamento aplicado }
         '409': { description: payments.insufficient_balance }

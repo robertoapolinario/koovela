@@ -1,3 +1,4 @@
+import { loadKeys } from '@koovela/platform-config';
 import type { DomainModule } from '@koovela/platform-runtime';
 import { affectedTenancyConsumer, affectedWorkforceConsumer } from './agenda/affected.ts';
 import { sweepPendingRecordsForTenant } from './agenda/pending-records.ts';
@@ -5,8 +6,10 @@ import { expireAppointmentDrafts } from './appointments/expire.ts';
 import { blockConflictConsumer } from './appointments/hooks.ts';
 import { consumerDeactivatedConsumer } from './appointments/on-consumer-deactivated.ts';
 import { paymentApprovedConsumer } from './appointments/on-payment-approved.ts';
+import { packageSessionsConsumer } from './appointments/package-sessions.ts';
 import { redisFreeTimeCache } from './cache/free-time-cache.ts';
 import { schedulingInvalidationConsumers } from './cache/invalidate.ts';
+import { defaultPorts, type SchedulingPorts } from './clients/index.ts';
 import { DOMAIN } from './domain.ts';
 import { listTenantIdsFromSchemata, schedulingTenantOutboxRelay } from './events.ts';
 import { checkDoubleBookingInvariants } from './invariants/double-booking-check.ts';
@@ -20,6 +23,15 @@ import { sharedSpaces } from './tenant-db.ts';
 export { schedulingPlugin } from './plugin.ts';
 export { DOMAIN, SCHEDULING_EXCHANGE } from './domain.ts';
 export type { SchedulingGlobalDb, SchedulingProjectionsDb, SchedulingTenantDb } from './db.ts';
+
+let workerPorts: SchedulingPorts | undefined;
+/** Portas do processo `workers`: só o necessário aos consumidores (pagamentos para as sessões de pacote). */
+const getWorkerPorts = (): SchedulingPorts => {
+  if (workerPorts) return workerPorts;
+  const c = loadKeys(['CORE_URL', 'PAYMENTS_SERVICE_TOKEN']) as Record<string, string | undefined>;
+  workerPorts = defaultPorts({ coreBaseUrl: c.CORE_URL ?? 'http://127.0.0.1:8080', paymentsToken: () => c.PAYMENTS_SERVICE_TOKEN });
+  return workerPorts;
+};
 
 const getCache = () => redisFreeTimeCache(() => sharedRedis().catch(() => null));
 
@@ -37,6 +49,7 @@ export const domainModule: DomainModule = {
     consumerDeactivatedConsumer(sharedSpaces, getCache),
     blockConflictConsumer(sharedSpaces),
     paymentApprovedConsumer(sharedSpaces, getCache),
+    packageSessionsConsumer(getWorkerPorts),
   ],
   jobs: [
     {

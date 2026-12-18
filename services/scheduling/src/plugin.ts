@@ -42,6 +42,7 @@ const config = (): Cfg =>
     'WORKFORCE_SERVICE_TOKEN',
     'IDENTITY_SERVICE_TOKEN',
     'SCHEDULING_SERVICE_TOKEN',
+    'PAYMENTS_SERVICE_TOKEN',
   ]) as Cfg);
 
 export const schedulingPlugin = fp(
@@ -57,6 +58,7 @@ export const schedulingPlugin = fp(
       catalogToken: () => config().CATALOG_SERVICE_TOKEN as string | undefined,
       workforceToken: () => config().WORKFORCE_SERVICE_TOKEN as string | undefined,
       identityToken: () => config().IDENTITY_SERVICE_TOKEN as string | undefined,
+      paymentsToken: () => config().PAYMENTS_SERVICE_TOKEN as string | undefined,
     });
     const ports: SchedulingPorts = {
       tenancy: opts.ports?.tenancy ?? basePorts.tenancy,
@@ -68,6 +70,7 @@ export const schedulingPlugin = fp(
       loyalty: opts.ports?.loyalty,
       campaign: opts.ports?.campaign,
       giftCard: opts.ports?.giftCard,
+      payments: opts.ports?.payments ?? basePorts.payments,
     };
 
     let cachedCrypto = opts.crypto;

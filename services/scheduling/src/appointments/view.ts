@@ -6,6 +6,7 @@ import type { NoteCrypto } from '../crypto.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { allowedActionsFor, type ConsumerAllowedAction } from '../projections/consumer-index.ts';
+import { paymentSourceOf } from './package-sessions.ts';
 import { parseFrozen, type AppointmentRow } from './transition.ts';
 
 export interface MoneyJson {
@@ -40,6 +41,8 @@ export interface AppointmentView {
   readonly campaign_discount: MoneyJson | null;
   readonly final_amount: MoneyJson | null;
   readonly frozen: Record<string, string | null>;
+  /** Só quando o agendamento usa sessão de pacote (T057). */
+  readonly payment_source?: { readonly kind: 'balance'; readonly account_id: string } | undefined;
   readonly establishment_unavailable: boolean;
   readonly recorded_offline: boolean;
   readonly offline_conflict: boolean;
@@ -233,6 +236,8 @@ export async function buildAppointmentView(
   const giftCents = BigInt(row.gift_card_applied_cents ?? 0);
   const campaignCents = BigInt(row.campaign_discount_cents ?? 0);
 
+  const frozen = parseFrozen(row.frozen);
+  const paymentSource = paymentSourceOf(frozen);
   return {
     appointment_id: binToUuid(row.appointment_id),
     business_id: binToUuid(row.business_id),
@@ -262,7 +267,8 @@ export async function buildAppointmentView(
     gift_card_applied: giftCents > 0n ? toMoney(giftCents) : null,
     campaign_discount: campaignCents > 0n ? toMoney(campaignCents) : null,
     final_amount: toMoney(row.final_amount_cents),
-    frozen: parseFrozen(row.frozen),
+    frozen,
+    ...(paymentSource ? { payment_source: paymentSource } : {}),
     establishment_unavailable: meta.unavailable,
     recorded_offline: Boolean(Number(row.recorded_offline)),
     offline_conflict: false,
