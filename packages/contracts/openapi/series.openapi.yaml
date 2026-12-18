@@ -103,6 +103,7 @@ paths:
                 payment_mode: { type: string, enum: [deposit_per_occurrence, package, on_site] }
                 package_account_id: { type: string, format: uuid }
                 fees_ack: { type: boolean, description: 'end pelo consumidor: ciente do total de multas (REQ-SER-032)' }
+                without_fees: { type: boolean, description: 'end sem custo, só depois do aviso de mudança de preço ou política e até a primeira vez com os termos novos (T040; DF D59); fora disso, 409 series.no_price_notice' }
       responses:
         '200': { description: Comando aplicado e registrado }
 components:
@@ -137,3 +138,10 @@ components:
               appointment_id: { type: [string, 'null'], format: uuid }
               alternatives: { type: array, maxItems: 3, items: { type: object, properties: { start: { type: string, format: date-time }, professional_id: { type: string, format: uuid } } } }
               conflict_deadline: { type: [string, 'null'], format: date-time }
+        price_notice:
+          type: [object, 'null']
+          description: Aviso de mudança de preço ou política (T040; DF D59)
+          properties:
+            notified_at: { type: string, format: date-time }
+            new_terms_from: { type: string, format: date-time, description: 48 h depois do aviso; antes disso a vez com os termos novos não é criada }
+            can_end_without_fees: { type: boolean }

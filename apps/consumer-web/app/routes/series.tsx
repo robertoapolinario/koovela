@@ -15,10 +15,14 @@ const CREATED_PARAM = 'created';
 
 const FEES_ACK_CODE = 'series.fees_ack_required';
 /** Corpo sem chaves indefinidas (`exactOptionalPropertyTypes`). */
-const clean = (b: { until?: string | undefined; fees_ack?: boolean | undefined }) => ({
+const clean = (b: CommandBody) => ({
   ...(b.until ? { until: b.until } : {}),
   ...(b.fees_ack !== undefined ? { fees_ack: b.fees_ack } : {}),
+  ...(b.without_fees ? { without_fees: true } : {}),
 });
+type CommandBody = { until?: string | undefined; fees_ack?: boolean | undefined; without_fees?: boolean | undefined };
+type PriceNotice = { readonly notified_at: string; readonly new_terms_from: string; readonly can_end_without_fees: boolean } | null | undefined;
+const noticeOf = (s: SeriesItem): PriceNotice => (s as { price_notice?: PriceNotice }).price_notice;
 const PAUSED_STATES: readonly string[] = ['paused', 'paused_for_no_shows'];
 
 const fmt = (iso: string, timeZone?: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: timeZone ?? 'America/Sao_Paulo' });
@@ -27,7 +31,8 @@ const fmt = (iso: string, timeZone?: string) => new Date(iso).toLocaleString('pt
  * W16 · Minhas séries (Spec 013, T016): a regra, o estado e as próximas vezes de cada série. Ocorrência em
  * conflito mostra até 3 horários para escolher antes do prazo (US2, REQ-SER-021/022). Pausar até uma data
  * (≤ 90 dias), retomar e encerrar com o total de multas antes (US4, T030; REQ-SER-040/041); série encerrada
- * convida a criar outra a partir de um agendamento.
+ * convida a criar outra a partir de um agendamento. Mudança de preço ou política mostra o aviso e "encerrar
+ * sem custo" até a primeira vez com os novos termos (T040; DF D59).
  */
 export default function MySeries() {
   const [items, setItems] = useState<readonly SeriesItem[] | null>(null);
@@ -59,7 +64,7 @@ export default function MySeries() {
     }
   }
 
-  async function command(seriesId: string, cmd: 'pause' | 'resume' | 'end', body: { until?: string | undefined; fees_ack?: boolean | undefined } = {}) {
+  async function command(seriesId: string, cmd: 'pause' | 'resume' | 'end', body: CommandBody = {}) {
     setBusy(true);
     setError(null);
     try {
@@ -97,6 +102,13 @@ export default function MySeries() {
               </p>
               <p className="kv-muted">{t(`series.state_${s.state}`)}</p>
               {s.state === 'ended' ? <p data-testid="series-ended-invite">{t('series.ended_invite')}</p> : null}
+              {noticeOf(s)?.can_end_without_fees ? (
+                <Alert tone="warning" title={t('series.price_notice', { date: fmt(noticeOf(s)!.new_terms_from, s.timezone) })}>
+                  <Button type="button" variant="secondary" disabled={busy} data-testid="series-end-without-fees" onClick={() => void command(s.series_id, 'end', { without_fees: true })}>
+                    {t('series.end_without_fees')}
+                  </Button>
+                </Alert>
+              ) : null}
               {s.state === 'active' ? (
                 <div className="kv-row" data-testid="series-actions">
                   <label className="kv-field">

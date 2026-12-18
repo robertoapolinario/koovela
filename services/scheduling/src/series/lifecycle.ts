@@ -10,6 +10,7 @@ import { assertCanAct, type OccurrenceActor } from './choose-alternative.ts';
 import { publishOccurrenceEvent, publishSeriesEvent, recordSeriesChange, type SeriesActor, type SeriesEventType } from './events.ts';
 import { countsAsFuture, materializeSeries, type MaterializerDeps } from './materializer.ts';
 import { cancelDeps, changeOccurrences, currentVersion } from './scope.ts';
+import { canEndWithoutFees } from './price-change-notice.ts';
 import { getSeriesView, type SeriesView } from './view.ts';
 
 /** Pausa de até 90 dias (REQ-SER-040). */
@@ -160,6 +161,44 @@ export async function resumeSeries(deps: MaterializerDeps, input: LifecycleInput
   return (await getSeriesView(deps.tenant, input.seriesId))!;
 }
 
+const PRICE_NOTICE_END_REASON = 'Série encerrada sem custo após aviso de mudança de preço ou política';
+
+/**
+ * Vezes futuras da série encerrada sem custo (T040; D59): o agendamento é cancelado pelo estabelecimento
+ * (sem multa ao consumidor, 009/010); a vez em conflito ou planejada sai da série, como no cancelamento.
+ */
+async function cancelFutureWithoutFees(deps: MaterializerDeps, series: SeriesRow, input: LifecycleInput, now: Date): Promise<void> {
+  const rows = await deps.tenant
+    .selectFrom('scheduling_series_occurrence as o')
+    .leftJoin('scheduling_appointment as a', 'a.appointment_id', 'o.appointment_id')
+    .select(['o.sequence', 'o.state', 'o.appointment_id', 'a.state as appointment_state'])
+    .where('o.series_id', '=', series.series_id)
+    .where('o.planned_start', '>', now)
+    .execute();
+  for (const o of rows) {
+    if (!countsAsFuture(o.state, o.appointment_state)) continue;
+    if (o.state === 'materialized' && o.appointment_id) {
+      await cancelAppointment(cancelDeps(deps), {
+        appointmentId: binToUuid(o.appointment_id),
+        actorType: 'staff',
+        actorId: actorUuid('scheduling-series'),
+        tenantId: input.tenantId,
+        caller: undefined,
+        reason: PRICE_NOTICE_END_REASON,
+        correlationId: input.correlationId,
+      });
+      continue;
+    }
+    await deps.tenant
+      .updateTable('scheduling_series_occurrence')
+      .set({ state: 'skipped', skip_reason: 'conflict_unresolved', conflict_alternatives: null, updated_at: now })
+      .where('series_id', '=', series.series_id)
+      .where('sequence', '=', o.sequence)
+      .where('state', 'in', ['in_conflict', 'planned'])
+      .execute();
+  }
+}
+
 /**
  * Encerra a série (REQ-SER-041): cancela as futuras pelo mesmo caminho de "a série inteira" (multas com
  * ciência do consumidor) e, sem futuras, só muda o estado. `reason` vem do sistema (`finished`,
@@ -167,12 +206,31 @@ export async function resumeSeries(deps: MaterializerDeps, input: LifecycleInput
  */
 export async function endSeries(
   deps: MaterializerDeps,
-  input: LifecycleInput & { readonly reason?: SeriesEndReason | undefined; readonly feesAck?: boolean | undefined },
+  input: LifecycleInput & {
+    readonly reason?: SeriesEndReason | undefined;
+    readonly feesAck?: boolean | undefined;
+    /** "Encerrar sem custo" depois do aviso de mudança de preço ou política (T040; DF D59). */
+    readonly withoutFees?: boolean | undefined;
+  },
 ): Promise<SeriesView> {
   const now = deps.now?.() ?? new Date();
   const series = await loadFor(deps, input);
   if (series.state === 'ended') throw new AppError('series.not_active', 409);
   const reason = input.reason ?? 'manual';
+
+  if (input.withoutFees) {
+    // Só até a primeira vez com os termos novos; as vezes já criadas saem pelo estabelecimento, sem multa.
+    if (!canEndWithoutFees(series)) throw new AppError('series.no_price_notice', 409);
+    await cancelFutureWithoutFees(deps, series, input, now);
+    await transition(
+      deps,
+      series,
+      input,
+      { state: 'ended', from: ['active', 'paused', 'paused_for_no_shows', 'awaiting_payment'], kind: 'end', event: 'scheduling.series.ended.v1', now },
+      { end_reason: reason, paused_from: null, paused_until: null },
+    );
+    return (await getSeriesView(deps.tenant, input.seriesId))!;
+  }
 
   if (input.actor.kind !== 'system') {
     const next = await deps.tenant
