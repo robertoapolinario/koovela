@@ -10,6 +10,7 @@ import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { actorUuid, enqueueSchedulingEvent, requestUuid } from '../events.ts';
+import { seriesOccurrencesTotal } from '../metrics.ts';
 import { createOccupancy } from '../occupancy/write.ts';
 import { upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts';
 import { alternativesOf, isConflict, recordConflict, type StoredAlternative } from './conflicts.ts';
@@ -93,6 +94,7 @@ export async function materializeSeries(
     const outcome = await materializeOne(deps, { tenantId: input.tenantId, series, version, sequence, plannedStart: occ.startUtc, correlationId: input.correlationId, now });
     if (outcome === 'materialized') materialized += 1;
     if (outcome === 'in_conflict') inConflict += 1;
+    if (outcome === 'materialized' || outcome === 'in_conflict') seriesOccurrencesTotal.add(1, { outcome });
     if (outcome !== 'skipped') future += 1;
   }
   return { materialized, inConflict };

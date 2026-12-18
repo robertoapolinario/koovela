@@ -2,7 +2,8 @@ import type { DomainJob } from '@koovela/platform-runtime';
 import { binToUuid } from '@koovela/platform-tenancy';
 import type { Kysely } from 'kysely';
 import type { SchedulingTenantDb } from '../db.ts';
-import { listTenantIdsFromSchemata, requestUuid } from '../events.ts';
+import { listAllTenantIdsFromSchemata, requestUuid } from '../events.ts';
+import { seriesOccurrencesTotal } from '../metrics.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { publishOccurrenceEvent } from './events.ts';
 
@@ -43,7 +44,10 @@ export async function skipExpiredConflicts(tenant: Kysely<SchedulingTenantDb>, i
       );
       return true;
     });
-    if (changed) skipped += 1;
+    if (changed) {
+      skipped += 1;
+      seriesOccurrencesTotal.add(1, { outcome: 'skipped', reason: 'conflict_unresolved' });
+    }
   }
   return skipped;
 }
@@ -54,7 +58,7 @@ export function seriesConflictDeadlineJob(spaces: () => SchedulingSpaces): Domai
     name: 'series-conflict-deadline',
     everyMs: 3_600_000,
     run: async (db) => {
-      const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
+      const tenantIds = await listAllTenantIdsFromSchemata(db);
       const sp = spaces();
       const now = new Date();
       let total = 0;

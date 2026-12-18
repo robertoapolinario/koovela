@@ -115,6 +115,20 @@ export function schedulingTenantOutboxRelay(
   };
 }
 
+/** Todos os tenants, em páginas de `pageSize`, para jobs que não podem parar nos primeiros (spec 013, T039). */
+export async function listAllTenantIdsFromSchemata(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  source: SchedulingSpaces | Kysely<any> = sharedSpaces(),
+  pageSize = 200,
+): Promise<string[]> {
+  const all: string[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await listTenantIdsFromSchemata(pageSize, offset, source);
+    all.push(...page);
+    if (page.length < pageSize) return all;
+  }
+}
+
 export async function listTenantIdsFromSchemata(
   limit = 100,
   offset = 0,

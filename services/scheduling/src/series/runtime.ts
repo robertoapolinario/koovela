@@ -1,10 +1,13 @@
 import type { Envelope, Topology } from '@koovela/platform-outbox';
 import type { DomainJob } from '@koovela/platform-runtime';
+import type { Kysely } from 'kysely';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
+import type { SchedulingTenantDb } from '../db.ts';
 import { SCHEDULING_EXCHANGE } from '../domain.ts';
-import { listTenantIdsFromSchemata, requestUuid } from '../events.ts';
+import { listAllTenantIdsFromSchemata, requestUuid } from '../events.ts';
+import { recordSeriesSnapshot, seriesMaterializeDurationMs } from '../metrics.ts';
 import { sharedRedis } from '../redis.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { recountNoShows, runLifecycleTick } from './lifecycle.ts';
@@ -22,15 +25,23 @@ export function seriesMaterializeJob(spaces: () => SchedulingSpaces, ports: () =
     name: 'series-materialize',
     everyMs: 86_400_000,
     run: async (db) => {
-      const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
+      const started = Date.now();
+      const tenantIds = await listAllTenantIdsFromSchemata(db);
       const sp = spaces();
       let total = 0;
+      const snapshot = { active: 0, openConflicts: 0 };
       for (const tenantId of tenantIds) {
         const tenant = sp.tenant(tenantId);
         const ids = await listSeriesNeedingMaterialization(tenant, new Date()).catch((e: { code?: string }) => {
           if (missingTable(e)) return [] as string[];
           throw e;
         });
+        const counts = await countSeriesSnapshot(tenant).catch((e: { code?: string }) => {
+          if (missingTable(e)) return { active: 0, openConflicts: 0 };
+          throw e;
+        });
+        snapshot.active += counts.active;
+        snapshot.openConflicts += counts.openConflicts;
         for (const seriesId of ids) {
           const r = await materializeSeries(
             { tenant, projections: sp.projections, ports: ports(), getRedis: () => sharedRedis().catch(() => null), cache: getCache() },
@@ -39,9 +50,26 @@ export function seriesMaterializeJob(spaces: () => SchedulingSpaces, ports: () =
           total += r.materialized + r.inConflict;
         }
       }
+      recordSeriesSnapshot(snapshot);
+      seriesMaterializeDurationMs.record(Date.now() - started);
       return total;
     },
   };
+}
+
+/** Séries ativas e vezes em conflito de um tenant, para o painel "Séries" (T041). */
+async function countSeriesSnapshot(tenant: Kysely<SchedulingTenantDb>): Promise<{ active: number; openConflicts: number }> {
+  const active = await tenant
+    .selectFrom('scheduling_series')
+    .select((eb) => eb.fn.countAll<number>().as('n'))
+    .where('state', '=', 'active')
+    .executeTakeFirst();
+  const conflicts = await tenant
+    .selectFrom('scheduling_series_occurrence')
+    .select((eb) => eb.fn.countAll<number>().as('n'))
+    .where('state', '=', 'in_conflict')
+    .executeTakeFirst();
+  return { active: Number(active?.n ?? 0), openConflicts: Number(conflicts?.n ?? 0) };
 }
 
 export const seriesRenewalTopology: Topology = {
@@ -95,7 +123,7 @@ export function seriesLifecycleJob(spaces: () => SchedulingSpaces, ports: () => 
     name: 'series-lifecycle',
     everyMs: 3_600_000,
     run: async (db) => {
-      const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
+      const tenantIds = await listAllTenantIdsFromSchemata(db);
       const sp = spaces();
       let total = 0;
       for (const tenantId of tenantIds) {

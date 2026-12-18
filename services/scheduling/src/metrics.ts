@@ -66,3 +66,41 @@ export const appointmentConfirmDurationMs = meter.createHistogram('scheduling_ap
 export const appointmentOfflineSyncTotal = meter.createCounter('scheduling_appointment_offline_sync_total', {
   description: 'Total de registros de comparecimento sincronizados offline',
 });
+
+/** Duração de uma rodada do job diário das séries, em ms (spec 013, T041). */
+export const seriesMaterializeDurationMs = meter.createHistogram('scheduling_series_materialize_duration_ms', {
+  description: 'Duração de uma rodada do job diário que completa as 4 futuras das séries, em ms',
+  unit: 'ms',
+});
+
+/** Vezes de série por resultado: `materialized`, `in_conflict` ou `skipped` com o motivo (spec 013, T041). */
+export const seriesOccurrencesTotal = meter.createCounter('scheduling_series_occurrences_total', {
+  description: 'Vezes de série materializadas, em conflito ou puladas, por resultado e motivo',
+});
+
+const seriesSnapshot = { taken: false, active: 0, openConflicts: 0 };
+
+/**
+ * Fotografia do job diário: séries ativas e conflitos em aberto em todos os tenants, sem rótulo por tenant.
+ * Só o processo que rodou o job informa os valores; os demais não publicam estas séries.
+ */
+export function recordSeriesSnapshot(s: { readonly active: number; readonly openConflicts: number }): void {
+  seriesSnapshot.taken = true;
+  seriesSnapshot.active = s.active;
+  seriesSnapshot.openConflicts = s.openConflicts;
+}
+
+const seriesActive = meter.createObservableGauge('scheduling_series_active', {
+  description: 'Séries ativas em todos os tenants, na última rodada do job diário',
+});
+const seriesConflictsOpen = meter.createObservableGauge('scheduling_series_conflicts_open', {
+  description: 'Vezes de série em conflito aguardando escolha, na última rodada do job diário',
+});
+meter.addBatchObservableCallback(
+  (r) => {
+    if (!seriesSnapshot.taken) return;
+    r.observe(seriesActive, seriesSnapshot.active);
+    r.observe(seriesConflictsOpen, seriesSnapshot.openConflicts);
+  },
+  [seriesActive, seriesConflictsOpen],
+);
