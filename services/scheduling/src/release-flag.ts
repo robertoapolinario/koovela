@@ -48,3 +48,21 @@ export function releaseSeriesFromSnapshot(): (ctx: { readonly tenantId?: string 
   getFlags();
   return (ctx) => getFlags()?.isEnabled('scheduling.series', ctx.tenantId ? { tenantId: ctx.tenantId } : {}) ?? false;
 }
+
+/**
+ * Flag de liberação da spec 010 (`scheduling.policy`), avaliada no servidor a partir do mesmo snapshot no
+ * Redis que a borda usa (T028 da 012: porta de política em produção). Até o snapshot chegar, vale `false`.
+ */
+export function releasePolicyFromSnapshot(): (ctx: { readonly tenantId?: string | undefined }) => boolean {
+  getFlags();
+  return (ctx) => getFlags()?.isEnabled('scheduling.policy', ctx.tenantId ? { tenantId: ctx.tenantId } : {}) ?? false;
+}
+
+/**
+ * Flag de liberação da spec 012 (`payments.enabled`): sem ela, o agendamento não exige sinal (T028).
+ * Até o snapshot chegar, vale `false` (segura).
+ */
+export function releasePaymentsFromSnapshot(): (ctx: { readonly tenantId?: string | undefined }) => boolean {
+  getFlags();
+  return (ctx) => getFlags()?.isEnabled('payments.enabled', ctx.tenantId ? { tenantId: ctx.tenantId } : {}) ?? false;
+}

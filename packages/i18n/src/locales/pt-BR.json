@@ -716,6 +716,10 @@
       "recurring_consent_not_found": {
         "title": "Sem autorização de cobrança recorrente",
         "detail": "Nenhum cartão salvo tem autorização vigente para cobrança recorrente."
+      },
+      "appointment_not_payable": {
+        "title": "Agendamento sem pagamento pendente",
+        "detail": "Este agendamento não está aguardando pagamento."
       }
     },
     "series": {

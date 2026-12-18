@@ -140,11 +140,18 @@ export async function confirmMyAppointment(
               itemKind: row.item_kind,
               itemId: binToUuid(row.item_id),
               at: new Date(row.start_at),
+              consumerId: input.consumerId,
+              priceCents: BigInt(row.price_snapshot_cents),
             })
             .catch(() => null)
         : null;
 
     const toState: AppointmentState = policy?.requires_payment ? 'PENDENTE_PAGAMENTO' : 'CONFIRMADO';
+    // Sinal exigido pela política, congelado no agendamento: é o valor que o checkout da 012 cobra (T028).
+    const depositPatch =
+      toState === 'PENDENTE_PAGAMENTO' && policy?.deposit_cents && policy.deposit_cents > 0n
+        ? { frozen: JSON.stringify({ ...frozen, deposit_due_cents: policy.deposit_cents.toString() }) }
+        : undefined;
 
     if (toState === 'CONFIRMADO') {
       await incrementFutureCounter(trx, {
@@ -180,7 +187,10 @@ export async function confirmMyAppointment(
       origin: row.origin,
       occurredAt: now,
       correlationId: input.correlationId,
-      extraPatch: sealedNote !== undefined ? { note: sealedNote } : undefined,
+      extraPatch:
+        sealedNote !== undefined || depositPatch
+          ? { ...(sealedNote !== undefined ? { note: sealedNote } : {}), ...(depositPatch ?? {}) }
+          : undefined,
     });
 
     return { updatedRow, toState, eventType };

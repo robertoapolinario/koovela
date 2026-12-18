@@ -20,6 +20,9 @@ export interface PolicyPort {
     readonly itemKind: 'service' | 'combo';
     readonly itemId: string;
     readonly at: Date;
+    /** Consumidor e preço do agendamento: com eles, a porta calcula o sinal exigido (012, T028). */
+    readonly consumerId?: string | undefined;
+    readonly priceCents?: bigint | undefined;
   }): Promise<{
     readonly policy_version_id: string;
     readonly requires_payment: boolean;

@@ -9,6 +9,7 @@ import { registerBalanceRoutes, registerRecurringConsentRoute } from './http/bal
 import { findRecurringConsent } from './checkout/cards.ts';
 import { balancesDailyJob } from './balances/expiring-soon-job.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
+import { httpSchedulingClient, type SchedulingPort } from './clients/scheduling.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
 import { registerRefundRoutes } from './http/refunds.ts';
@@ -30,6 +31,8 @@ export interface PaymentsPluginOptions {
   readonly isPaymentsEnabled?: (() => boolean) | undefined;
   readonly isCheckoutKillActive?: (() => boolean) | undefined;
   readonly payAppointment?: CheckoutRouteOptions['payAppointment'] | undefined;
+  /** Contexto de pagamento do agendamento na 009 (T028); padrão: cliente HTTP com `SCHEDULING_SERVICE_TOKEN`. */
+  readonly scheduling?: SchedulingPort | undefined;
   readonly webhookStore?: WebhookEventStore | undefined;
   readonly webhookSecret?: (() => string) | undefined;
   readonly onEvent?: ((event: WebhookEvent) => Promise<void>) | undefined;
@@ -246,6 +249,12 @@ export const paymentsPlugin = fp(
           isPaymentsEnabled: opts.isPaymentsEnabled,
           isCheckoutKillActive: opts.isCheckoutKillActive,
           payAppointment: opts.payAppointment,
+          scheduling:
+            opts.scheduling ??
+            httpSchedulingClient({
+              baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
+              token: () => process.env.SCHEDULING_SERVICE_TOKEN,
+            }),
         });
       }
     }
