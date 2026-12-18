@@ -20,6 +20,7 @@ import { up as upTenant0008 } from '../../migrations/0008_relax_checkout_checks.
 import { up as upPlatform0013 } from '../../migrations/0013_saved_card_consumer_ref.ts';
 import { up as upTenant0014 } from '../../migrations/0014_payment_appointment_ref.ts';
 import { up as upTenant0015 } from '../../migrations/0015_payment_branch.ts';
+import { up as upTenant0017 } from '../../migrations/0017_payee_owner_id.ts';
 import type { AppointmentPaymentContext, SchedulingPort } from '../clients/scheduling.ts';
 import { registerCheckoutRoutes } from '../http/checkout.ts';
 import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
@@ -104,6 +105,7 @@ beforeAll(async () => {
     upTenant0008,
     upTenant0014,
     upTenant0015,
+    upTenant0017,
   ])
     await up(tenantDb);
   platformDb = openMigrationDb({ ...conn, database: 't028_platform' } as never) as never;
