@@ -35,8 +35,9 @@ export async function applyPackageSession(
   ports: SchedulingPorts,
   input: { readonly tenantId: string; readonly ref: PackageSessionRef; readonly op: BalanceOp; readonly consumerId: string; readonly branchId: string },
 ): Promise<{ readonly account_id: string; readonly available: number; readonly package_version_id?: string | undefined }> {
-  if (!ports.payments) throw new AppError('platform.dependency_unavailable', 503, { vars: { dependency: 'payments' } });
-  return ports.payments.balanceOperation({
+  const payments = ports.payments;
+  if (!payments || !('balanceOperation' in payments)) throw new AppError('platform.dependency_unavailable', 503, { vars: { dependency: 'payments' } });
+  return payments.balanceOperation({
     tenantId: input.tenantId,
     accountId: input.ref.accountId,
     op: input.op,
