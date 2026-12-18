@@ -9,6 +9,8 @@ import { registerBalanceRoutes, registerRecurringConsentRoute } from './http/bal
 import { findRecurringConsent } from './checkout/cards.ts';
 import { balancesDailyJob } from './balances/expiring-soon-job.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
+import { registerFinanceRoutes } from './http/finance.ts';
+import { reconciliationDailyJob } from './reconciliation/job.ts';
 import { httpSchedulingClient, type SchedulingPort } from './clients/scheduling.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
@@ -212,6 +214,14 @@ export const paymentsPlugin = fp(
       ...(onEvent ? { onEvent } : {}),
     });
 
+    // Agenda (009): contexto de pagamento no checkout (T028) e estados nas métricas mensais (REQ-PAG-073).
+    const scheduling =
+      opts.scheduling ??
+      httpSchedulingClient({
+        baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
+        token: () => process.env.SCHEDULING_SERVICE_TOKEN,
+      });
+
     if (tenantDb) {
       registerPayeeRoutes(app, {
         tenantDb,
@@ -228,6 +238,13 @@ export const paymentsPlugin = fp(
         tenantDb,
         provider,
         gatewayToken,
+      });
+
+      registerFinanceRoutes(app, {
+        tenantDb,
+        gatewayToken,
+        serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+        scheduling,
       });
 
       registerBalanceRoutes(app, {
@@ -249,12 +266,7 @@ export const paymentsPlugin = fp(
           isPaymentsEnabled: opts.isPaymentsEnabled,
           isCheckoutKillActive: opts.isCheckoutKillActive,
           payAppointment: opts.payAppointment,
-          scheduling:
-            opts.scheduling ??
-            httpSchedulingClient({
-              baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
-              token: () => process.env.SCHEDULING_SERVICE_TOKEN,
-            }),
+          scheduling,
         });
       }
     }
@@ -267,7 +279,7 @@ export const domainModule: DomainModule = {
   database: 'koovela_platform',
   plugin: paymentsPlugin,
   hasOutbox: false,
-  jobs: [balancesDailyJob()],
+  jobs: [balancesDailyJob(), reconciliationDailyJob()],
 };
 
 export * from './ledger/journal.js';
