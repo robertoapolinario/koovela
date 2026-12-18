@@ -6,6 +6,7 @@ import {
   type PaymentProvider,
 } from '@koovela/platform-payments';
 import type { Kysely } from 'kysely';
+import { appointmentOf, forAppointment } from './payment-appointment.ts';
 
 export const DEFAULT_UNKNOWN_ALERT_THRESHOLD_MS = 15 * 60_000;
 
@@ -75,7 +76,7 @@ export async function hasUnknownPaymentForAppointment(
   const row = await db
     .selectFrom('payments_payment')
     .select(['id'])
-    .where('appointment_id', '=', appointmentId)
+    .where(forAppointment(appointmentId))
     .where('state', '=', 'unknown')
     .limit(1)
     .executeTakeFirst();
@@ -130,7 +131,7 @@ export async function reconcileUnknownPayments(
 
   const rows = await deps.tenantDb
     .selectFrom('payments_payment')
-    .select(['id', 'appointment_id', 'psp_payment_ref', 'unknown_since', 'created_at'])
+    .select(['id', 'appointment_id', 'appointment_ref', 'psp_payment_ref', 'unknown_since', 'created_at'])
     .where('state', '=', 'unknown')
     .orderBy('unknown_since', 'asc')
     .limit(limit)
@@ -141,7 +142,7 @@ export async function reconcileUnknownPayments(
 
   for (const row of rows) {
     const paymentId = String(row.id);
-    const appointmentId = String(row.appointment_id);
+    const appointmentId = appointmentOf(row);
     const pspPaymentRef = row.psp_payment_ref ? String(row.psp_payment_ref) : null;
     const unknownSince = row.unknown_since ? new Date(row.unknown_since) : new Date(row.created_at);
 

@@ -15,6 +15,7 @@ import {
   type PostingInput,
 } from '../ledger/journal.ts';
 import { persistJournalEntry } from '../ledger/persist.ts';
+import { appointmentOf } from '../checkout/payment-appointment.ts';
 
 export const PAYMENTS_DOMAIN = 'payments';
 export const PAYMENTS_EXCHANGE = 'payments.events';
@@ -556,7 +557,7 @@ export async function handleRefundWebhookEvent(
 
       const payment = await trx
         .selectFrom('payments_payment')
-        .select(['id', 'appointment_id', 'amount_cents'])
+        .select(['id', 'appointment_id', 'appointment_ref', 'amount_cents'])
         .where('id', '=', paymentId)
         .forUpdate()
         .executeTakeFirst();
@@ -594,7 +595,7 @@ export async function handleRefundWebhookEvent(
         tenantId: input.tenantId,
         refundId,
         paymentId,
-        appointmentId: String(payment.appointment_id),
+        appointmentId: appointmentOf(payment),
         origin,
         amountCents: BigInt(refundRow.amount_cents),
         grossCents: BigInt(payment.amount_cents),
@@ -619,7 +620,7 @@ export async function handleRefundWebhookEvent(
 
     const payment = await trx
       .selectFrom('payments_payment')
-      .select(['id', 'appointment_id'])
+      .select(['id', 'appointment_id', 'appointment_ref'])
       .where('id', '=', paymentId)
       .executeTakeFirst();
 
@@ -643,7 +644,7 @@ export async function handleRefundWebhookEvent(
       data: {
         refund_id: refundId,
         payment_id: paymentId,
-        appointment_id: payment ? String(payment.appointment_id) : null,
+        appointment_id: payment ? appointmentOf(payment) : null,
         origin: String(refundRow.origin),
         amount_cents: Number(refundRow.amount_cents),
         currency: 'BRL',

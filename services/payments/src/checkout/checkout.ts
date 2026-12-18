@@ -21,6 +21,7 @@ import {
 } from './on-approved.ts';
 import { ownedBy, savedCardOwner } from './cards.ts';
 import { hasUnknownPaymentForAppointment, type PspCircuitBreaker } from './unknown-state.ts';
+import { paymentAppointment } from './payment-appointment.ts';
 
 const PAYMENTS_DOMAIN = 'payments';
 const PAYMENTS_EXCHANGE = 'payments.events';
@@ -445,7 +446,7 @@ export async function payAppointment(
             .insertInto('payments_payment')
             .values({
               id: paymentId,
-              appointment_id: input.appointmentId,
+              ...paymentAppointment(input.appointmentId),
               consumer_id: input.consumerId,
               kind,
               method: dbMethod,
@@ -569,7 +570,7 @@ export async function payAppointment(
             .insertInto('payments_payment')
             .values({
               id: paymentId,
-              appointment_id: input.appointmentId,
+              ...paymentAppointment(input.appointmentId),
               consumer_id: input.consumerId,
               kind,
               method: dbMethod,
@@ -617,7 +618,7 @@ export async function payAppointment(
           .insertInto('payments_payment')
           .values({
             id: paymentId,
-            appointment_id: input.appointmentId,
+            ...paymentAppointment(input.appointmentId),
             consumer_id: input.consumerId,
             kind,
             method: dbMethod,
@@ -697,7 +698,7 @@ export async function payAppointment(
         .insertInto('payments_payment')
         .values({
           id: paymentId,
-          appointment_id: input.appointmentId,
+          ...paymentAppointment(input.appointmentId),
           consumer_id: input.consumerId,
           kind,
           method: dbMethod,

@@ -9,6 +9,7 @@ import { getUsableSavedCard, ownedBy } from '../checkout/cards.ts';
 import { buildJournalEntry, type ImmutableJournalEntry } from '../ledger/journal.ts';
 import { extractMoneyCents, persistJournalEntry } from '../ledger/persist.ts';
 import { executePolicyRefund } from '../refunds/policy-refund.ts';
+import { forAppointment, paymentAppointment } from '../checkout/payment-appointment.ts';
 
 const PAYMENTS_DOMAIN = 'payments';
 const PAYMENTS_EXCHANGE = 'payments.events';
@@ -256,7 +257,7 @@ export async function handlePolicyFeeChanged(
     const payments = await deps.tenantDb
       .selectFrom('payments_payment')
       .select(['id', 'amount_cents'])
-      .where('appointment_id', '=', appointmentId)
+      .where(forAppointment(appointmentId))
       .where('state', 'in', ['approved', 'partially_refunded'])
       .orderBy('created_at', 'asc')
       .execute();
@@ -333,7 +334,7 @@ export async function handlePolicyFeeChanged(
   const depositPayments = await deps.tenantDb
     .selectFrom('payments_payment')
     .select(['id', 'amount_cents', 'consumer_id', 'saved_card_id'])
-    .where('appointment_id', '=', appointmentId)
+    .where(forAppointment(appointmentId))
     .where('kind', 'in', ['deposit', 'booking_fee', 'full'])
     .where('state', 'in', ['approved', 'partially_refunded'])
     .orderBy('created_at', 'asc')
@@ -540,7 +541,7 @@ export async function handlePolicyFeeChanged(
       .insertInto('payments_payment')
       .values({
         id: feePaymentId,
-        appointment_id: appointmentId,
+        ...paymentAppointment(appointmentId),
         consumer_id: consumerId,
         saved_card_id: usableCard.cardId,
         kind: 'fee',

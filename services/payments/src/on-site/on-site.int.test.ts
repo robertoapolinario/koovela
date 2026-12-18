@@ -8,6 +8,7 @@ import { up as up0005 } from '../../migrations/0005_relax_split_part_checks.ts';
 import { up as up0006 } from '../../migrations/0006_checkout_tenant.ts';
 import { up as up0008 } from '../../migrations/0008_relax_checkout_checks.ts';
 import { up as up0009 } from '../../migrations/0009_on_site_and_payment_requests.ts';
+import { up as up0014 } from '../../migrations/0014_payment_appointment_ref.ts';
 import { createPaymentRequest, getPaymentRequest } from '../checkout/payment-request.ts';
 import { recordOnSitePayment, voidOnSitePayment, type OnSiteActor } from './on-site.ts';
 
@@ -35,6 +36,7 @@ async function migrateTenantDb(schema: string) {
   await up0006(conn);
   await up0008(conn);
   await up0009(conn);
+  await up0014(conn);
   return conn;
 }
 
