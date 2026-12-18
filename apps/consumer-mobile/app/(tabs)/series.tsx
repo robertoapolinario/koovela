@@ -13,10 +13,14 @@ type SeriesItem = Series & { readonly local_time?: string };
 const fmt = (iso: string) => new Date(iso).toLocaleString('pt-BR');
 const FEES_ACK_CODE = 'series.fees_ack_required';
 /** Corpo sem chaves indefinidas (`exactOptionalPropertyTypes`). */
-const clean = (b: { until?: string | undefined; fees_ack?: boolean | undefined }) => ({
+type CommandBody = { until?: string | undefined; fees_ack?: boolean | undefined; without_fees?: boolean | undefined };
+const clean = (b: CommandBody) => ({
   ...(b.until ? { until: b.until } : {}),
   ...(b.fees_ack !== undefined ? { fees_ack: b.fees_ack } : {}),
+  ...(b.without_fees ? { without_fees: true } : {}),
 });
+type PriceNotice = { readonly new_terms_from: string; readonly can_end_without_fees: boolean } | null | undefined;
+const noticeOf = (it: SeriesItem): PriceNotice => (it as { price_notice?: PriceNotice }).price_notice;
 const PAUSED_STATES: readonly string[] = ['paused', 'paused_for_no_shows'];
 /** Pausas rápidas no app (até 90 dias; REQ-SER-040). */
 const PAUSE_WEEKS = [2, 4, 8] as const;
@@ -26,6 +30,7 @@ const untilInWeeks = (weeks: number) => new Date(Date.now() + weeks * 7 * DAY_MS
 /**
  * C14 · Minhas séries (Spec 013, T016): regra, estado, próximas vezes e conflitos, com a escolha de outro
  * horário (US2); pausar por 2, 4 ou 8 semanas, retomar e encerrar com o total de multas antes (US4, T030).
+ * Mudança de preço ou política: aviso e "encerrar sem custo" até a primeira vez com os novos termos (T040; D59).
  */
 export default function ConsumerMobileSeries() {
   const [items, setItems] = useState<readonly SeriesItem[] | null>(null);
@@ -44,8 +49,9 @@ export default function ConsumerMobileSeries() {
     load();
   }
 
-  async function command(seriesId: string, cmd: 'pause' | 'resume' | 'end', body: { until?: string | undefined; fees_ack?: boolean | undefined } = {}) {
-    const r = await seriesCommand(seriesId, cmd, clean(body), { headers: { 'Idempotency-Key': `${seriesId}-${cmd}-${body.until ?? ''}-${body.fees_ack === true}` } });
+  async function command(seriesId: string, cmd: 'pause' | 'resume' | 'end', body: CommandBody = {}) {
+    const key = `${seriesId}-${cmd}-${body.until ?? ''}-${body.fees_ack === true}${body.without_fees ? '-nofees' : ''}`;
+    const r = await seriesCommand(seriesId, cmd, clean(body), { headers: { 'Idempotency-Key': key } });
     const problem = r.data as unknown as { code?: string; detail?: string } | undefined;
     if (r.status === 200) setFeesFor(null);
     else if (problem?.code === FEES_ACK_CODE) setFeesFor({ seriesId, detail: problem.detail ?? '' });
@@ -75,6 +81,16 @@ export default function ConsumerMobileSeries() {
               </Text>
               <Text style={s.muted}>{t(`series.state_${it.state}`)}</Text>
               {it.state === 'ended' ? <Text style={s.muted}>{t('series.ended_invite')}</Text> : null}
+              {noticeOf(it)?.can_end_without_fees ? (
+                <View style={s.occurrence} testID="c14-price-notice">
+                  <Text accessibilityRole="alert" style={s.conflict}>
+                    {t('series.price_notice', { date: fmt(noticeOf(it)!.new_terms_from) })}
+                  </Text>
+                  <Pressable accessibilityRole="button" style={s.option} onPress={() => void command(it.series_id, 'end', { without_fees: true })} testID="c14-end-without-fees">
+                    <Text style={s.rowText}>{t('series.end_without_fees')}</Text>
+                  </Pressable>
+                </View>
+              ) : null}
               {it.state === 'active'
                 ? PAUSE_WEEKS.map((w) => (
                     <Pressable key={w} accessibilityRole="button" style={s.option} onPress={() => void command(it.series_id, 'pause', { until: untilInWeeks(w) })} testID="c14-pause">

@@ -810,6 +810,10 @@
       "not_paused": {
         "title": "Série não está pausada",
         "detail": "Só uma série pausada pode ser retomada."
+      },
+      "no_price_notice": {
+        "title": "Sem aviso de mudança",
+        "detail": "Encerrar sem custo só vale depois do aviso de mudança de preço ou política e até a primeira vez com os novos termos."
       }
     }
   },
@@ -2184,6 +2188,8 @@
     "transfer_from": "A partir de",
     "transfer_confirm": "Passar a série",
     "badge": "Série · vez {{n}}",
-    "badge_of": "Série · vez {{n}} de {{total}}"
+    "badge_of": "Série · vez {{n}} de {{total}}",
+    "price_notice": "O preço ou a política desta série mudou. A próxima vez com os novos termos só será criada a partir de {{date}}.",
+    "end_without_fees": "Encerrar sem custo"
   }
 }

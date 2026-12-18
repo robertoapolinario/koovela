@@ -45,6 +45,7 @@ const commandBody = z
     professional_id: uuid.optional(),
     from_sequence: z.number().int().min(1).optional(),
     fees_ack: z.boolean().optional(),
+    without_fees: z.boolean().optional(),
   })
   .strict();
 
@@ -84,6 +85,8 @@ export interface SeriesCommandInput {
   readonly professionalId?: string | undefined;
   readonly fromSequence?: number | undefined;
   readonly feesAck?: boolean | undefined;
+  /** `end` sem custo depois do aviso de mudança de preço ou política (T040; D59). */
+  readonly withoutFees?: boolean | undefined;
   readonly actor: OccurrenceActor;
   readonly correlationId: string;
 }
@@ -156,7 +159,7 @@ export function defaultSeriesOps(opts: SeriesRoutesOptions): SeriesOps {
         case 'resume':
           return resumeSeries(d, base);
         case 'end':
-          return endSeries(d, { ...base, feesAck: input.feesAck });
+          return endSeries(d, { ...base, feesAck: input.feesAck, withoutFees: input.withoutFees });
         case 'transfer-professional':
           return transferProfessional(d, { ...base, professionalId: input.professionalId!, fromSequence: input.fromSequence! });
       }
@@ -337,6 +340,7 @@ export function registerSeriesRoutes(app: FastifyInstance, opts: SeriesRoutesOpt
         professionalId: body.professional_id,
         fromSequence: body.from_sequence,
         feesAck: body.fees_ack,
+        withoutFees: body.without_fees,
         actor: who,
         correlationId,
       }),

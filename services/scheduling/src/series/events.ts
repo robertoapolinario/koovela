@@ -138,4 +138,30 @@ export async function publishOccurrenceEvent(trx: Db, eventType: OccurrenceEvent
   );
 }
 
+export interface PriceChangeNoticeData {
+  readonly seriesId: string;
+  readonly consumerId: string;
+  readonly previousPriceCents: bigint;
+  readonly newPriceCents: bigint;
+  readonly policyChanged: boolean;
+  readonly newTermsFrom: Date;
+}
+
+/** `scheduling.series.price_change_notice.v1` (T040; D59): sem PII, só ids, valores em centavos e datas. */
+export async function publishPriceChangeNotice(trx: Db, data: PriceChangeNoticeData, ctx: SeriesEventContext): Promise<string> {
+  return publish(
+    trx,
+    'scheduling.series.price_change_notice.v1',
+    {
+      series_id: data.seriesId,
+      consumer_id: data.consumerId,
+      previous_price_cents: Number(data.previousPriceCents),
+      new_price_cents: Number(data.newPriceCents),
+      policy_changed: data.policyChanged,
+      new_terms_from: data.newTermsFrom.toISOString(),
+    },
+    ctx,
+  );
+}
+
 export const seriesIdOf = (bin: Buffer): string => binToUuid(bin);

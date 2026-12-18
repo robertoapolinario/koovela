@@ -2,6 +2,7 @@ import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { Kysely } from 'kysely';
 import type { SchedulingTenantDb, SeriesOccurrenceState, SeriesState } from '../db.ts';
 import { versionFor, type RuleVersionRow } from './rule.ts';
+import { canEndWithoutFees, newTermsFrom } from './price-change-notice.ts';
 
 export interface SeriesRuleView {
   readonly frequency: string;
@@ -38,6 +39,8 @@ export interface SeriesView {
   readonly timezone: string;
   readonly paused_until: string | null;
   readonly end_reason: string | null;
+  /** Aviso de mudança de preço ou política (T040; D59): quando saiu e até quando dá para encerrar sem custo. */
+  readonly price_notice?: { readonly notified_at: string; readonly new_terms_from: string; readonly can_end_without_fees: boolean } | null;
 }
 
 type SeriesRow = SchedulingTenantDb['scheduling_series'];
@@ -85,6 +88,13 @@ export function buildSeriesView(series: SeriesRow, versions: readonly RuleVersio
     timezone: v.timezone,
     paused_until: series.paused_until ? new Date(series.paused_until).toISOString() : null,
     end_reason: series.end_reason,
+    price_notice: series.price_notice_at
+      ? {
+          notified_at: new Date(series.price_notice_at).toISOString(),
+          new_terms_from: newTermsFrom(new Date(series.price_notice_at)).toISOString(),
+          can_end_without_fees: series.state !== 'ended' && canEndWithoutFees(series),
+        }
+      : null,
   };
 }
 

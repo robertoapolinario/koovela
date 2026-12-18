@@ -12,6 +12,7 @@ channels:
     messages:
       seriesChanged: { $ref: '#/components/messages/SeriesChanged' }
       occurrenceChanged: { $ref: '#/components/messages/OccurrenceChanged' }
+      priceChangeNotice: { $ref: '#/components/messages/PriceChangeNotice' }
 operations:
   publishSeriesEvents:
     action: send
@@ -51,3 +52,22 @@ components:
               appointment_id: { type: [string, 'null'], format: uuid }
               planned_start: { type: string, format: date-time }
               reason: { type: [string, 'null'] }
+    PriceChangeNotice:
+      name: scheduling.series.price_change_notice.v1
+      summary: >
+        Aviso ao consumidor de mudança de preço ou política antes da próxima vez (T040; REQ-SER-013, SC-006; DF D59).
+        A primeira vez com os termos novos só é criada a partir de new_terms_from (48 h depois do aviso); até ela,
+        o consumidor pode encerrar a série sem custo.
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            properties:
+              series_id: { type: string, format: uuid }
+              consumer_id: { type: string, format: uuid }
+              previous_price_cents: { type: integer }
+              new_price_cents: { type: integer }
+              policy_changed: { type: boolean }
+              new_terms_from: { type: string, format: date-time }

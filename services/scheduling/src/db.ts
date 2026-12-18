@@ -374,6 +374,10 @@ export interface SchedulingTenantDb {
     paused_until: Date | null;
     consecutive_no_shows: number;
     end_reason: SeriesEndReason | null;
+    /** Aviso de mudança de preço ou política (T040; D59). */
+    price_notice_key: string | null;
+    price_notice_at: Date | null;
+    price_notice_applied_at: Date | null;
     created_by: Buffer;
     created_by_kind: 'consumer' | 'staff';
     created_at: Date;

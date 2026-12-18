@@ -15,6 +15,7 @@ import { createOccupancy } from '../occupancy/write.ts';
 import { upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts';
 import { alternativesOf, isConflict, recordConflict, type StoredAlternative } from './conflicts.ts';
 import { publishOccurrenceEvent, type SeriesEventContext } from './events.ts';
+import { markNoticeApplied, priceNoticeGate } from './price-change-notice.ts';
 import { ruleOf, versionFor, type RuleVersionRow } from './rule.ts';
 
 /** Sempre 4 ocorrências futuras materializadas para série ativa (PEN-12; REQ-SER-010). */
@@ -91,7 +92,12 @@ export async function materializeSeries(
     nextSeq += 1;
     if (occ.startUtc.getTime() <= now.getTime()) continue; // passado (ex.: série retomada): não materializa
 
+    // Preço ou política mudou: avisa antes e só cria a vez 48 h depois do aviso (T040; D59).
+    const gate = await priceNoticeGate(deps, { tenantId: input.tenantId, series, version, start: occ.startUtc, now, correlationId: input.correlationId });
+    if (!gate.allowed) break;
+
     const outcome = await materializeOne(deps, { tenantId: input.tenantId, series, version, sequence, plannedStart: occ.startUtc, correlationId: input.correlationId, now });
+    if (gate.appliesNotice && outcome === 'materialized') await markNoticeApplied(deps, series, now);
     if (outcome === 'materialized') materialized += 1;
     if (outcome === 'in_conflict') inConflict += 1;
     if (outcome === 'materialized' || outcome === 'in_conflict') seriesOccurrencesTotal.add(1, { outcome });
