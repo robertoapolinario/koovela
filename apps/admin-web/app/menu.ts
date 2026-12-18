@@ -16,6 +16,8 @@ export const SCREEN_ACTION: Readonly<Record<string, string>> = {
   G10: 'audit.search',
   G27: 'platform_admin.list',
   G25: 'admin.catalog.suggestions.manage',
+  G20: 'ops.notification.templates.update',
+  G26: 'payments.fee_config.update',
 };
 
 export type AdminProfile = 'support' | 'finance_ops' | 'growth' | 'sre';

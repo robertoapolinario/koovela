@@ -768,7 +768,9 @@
       "antifraud": "Antifraude",
       "audit": "Auditoria",
       "schemas": "Esquemas",
-      "bi": "BI"
+      "bi": "BI",
+      "notifications": "Notificações",
+      "fee_config": "Taxas da Koovela"
     }
   },
   "shell": {
