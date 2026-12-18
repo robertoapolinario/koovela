@@ -14,7 +14,8 @@ import {
 } from '@koovela/sdk/payments';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 

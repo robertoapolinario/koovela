@@ -9,7 +9,8 @@
     "./logo": "./src/logo.tsx",
     "./icon": "./src/icon.tsx",
     "./fonts": "./src/fonts.ts",
-    "./load-fonts": "./src/load-fonts.ts"
+    "./load-fonts": "./src/load-fonts.ts",
+    "./text": "./src/text.tsx"
   },
   "scripts": {
     "lint": "eslint src"
