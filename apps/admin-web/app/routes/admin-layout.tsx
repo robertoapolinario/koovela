@@ -8,11 +8,11 @@ import { menuFor, type AdminProfile } from '../menu.ts';
 
 const base = navItems('admin-web', { homeKey: 'overview' });
 // Contas da Gestão (spec 003, T067): só o SRE vê (filtro pela matriz em menu.ts).
-const accounts: NavItem = { key: 'accounts', label: t('admin.accounts.nav'), screen: 'G-contas', path: '/contas', icon: 'lock', section: t('nav.section.engineering') };
+const accounts: NavItem = { key: 'accounts', label: t('admin.accounts.nav'), screen: 'G27', path: '/contas', icon: 'lock', section: t('nav.section.engineering') };
 const catalogSuggestions: NavItem = {
   key: 'catalog_suggestions',
   label: t('catalog.admin_suggestions_title'),
-  screen: 'G-catalog-suggestions',
+  screen: 'G25',
   path: '/catalog-suggestions',
   icon: 'list',
   section: t('nav.section.platform'),

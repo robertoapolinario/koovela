@@ -14,8 +14,10 @@ import {
 } from '@koovela/sdk/payments';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 const MAX_PIX_SECONDS = 30 * 60;
@@ -571,7 +573,7 @@ const s = StyleSheet.create({
   content: { padding: 20, gap: 12 },
   gap: { gap: 12 },
   gapSm: { gap: 8 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
   card: {
     padding: 14,
     borderRadius: 12,
@@ -595,7 +597,7 @@ const s = StyleSheet.create({
     borderColor: c.border.brand,
   },
   primaryBtn: { padding: 14, borderRadius: 8, backgroundColor: c.surface.brand, alignItems: 'center' },
-  primaryBtnText: { color: c.surface.card, fontWeight: '600' },
+  primaryBtnText: { color: c.surface.card, fontFamily: fontFamilyFor(600) },
   secondaryBtn: {
     padding: 12,
     borderRadius: 8,
@@ -615,10 +617,10 @@ const s = StyleSheet.create({
     borderColor: c.border.brand,
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  switchLabel: { flex: 1, fontSize: 13, color: c.text.primary },
-  rowText: { fontSize: 15, fontWeight: '600', color: c.text.primary },
-  muted: { fontSize: 13, color: c.text.secondary },
-  mono: { fontSize: 12, color: c.text.primary },
-  error: { color: c.feedback.error.DEFAULT, fontSize: 13 },
+  switchLabel: { fontFamily: fontFamilyFor(400), flex: 1, fontSize: 13, color: c.text.primary },
+  rowText: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text.primary },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.text.secondary },
+  mono: { fontFamily: fontFamilyFor(400), fontSize: 12, color: c.text.primary },
+  error: { fontFamily: fontFamilyFor(400), color: c.feedback.error.DEFAULT, fontSize: 13 },
   input: { borderWidth: 1, borderColor: c.border.default, borderRadius: 8, padding: 10, color: c.text.primary },
 });

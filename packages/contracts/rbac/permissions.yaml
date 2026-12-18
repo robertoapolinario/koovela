@@ -661,6 +661,8 @@ actions:
   payments.fee_config.update: { spec: '012', scope: platform, audit_category: financial, sensitive: true, justification_required: true, description: 'Configuração versionada de taxas da Koovela (dupla aprovação)', cells: { finance_ops: allow, sre: allow } }
   payments.reconciliation.read: { spec: '012', scope: platform, description: 'Listar divergências de conciliação (G08)', cells: { finance_ops: allow } }
   payments.reconciliation.close: { spec: '012', scope: platform, audit_category: financial, sensitive: true, justification_required: true, description: 'Encerrar divergência de conciliação (G08)', cells: { finance_ops: allow } }
+  payments.chargebacks.read: { spec: '012', scope: platform, description: 'Listar chargebacks por tenant (G08)', cells: { finance_ops: allow } }
   internal.payments.balance.write: { spec: '012', scope: internal, audit_category: financial, description: 'Operação interna de saldo de sessões', cells: {} }
+  internal.payments.card_consent.read: { spec: '012', scope: internal, description: 'Consentimento recorrente do cartão salvo, para a 013 (somente leitura)', cells: {} }
   internal.payments.metrics.read: { spec: '012', scope: internal, description: 'Métricas mensais de pagamentos', cells: {} }
   public.payments.psp_webhook: { spec: '012', scope: public, description: 'Webhook do PSP autenticado por assinatura', cells: {} }

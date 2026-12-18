@@ -2,8 +2,10 @@
 import { tokens } from '@koovela/design-tokens';
 import { apiBaseFromHost } from '@koovela/sdk';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 
@@ -104,8 +106,8 @@ export default function ProNotificationPreferencesMobile() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 16, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
-  subtitle: { fontSize: 14, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
+  subtitle: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary },
   card: {
     backgroundColor: c.surface.card,
     borderRadius: 12,
@@ -115,13 +117,13 @@ const s = StyleSheet.create({
     gap: 12,
   },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  label: { fontSize: 14, color: c.text.primary, flex: 1 },
-  saved: { fontSize: 14, color: c.text.brand, fontWeight: '600' },
+  label: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.primary, flex: 1 },
+  saved: { fontFamily: fontFamilyFor(600), fontSize: 14, color: c.text.brand },
   saveBtn: {
     backgroundColor: c.surface.brand,
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
   },
-  saveBtnText: { color: c.text['on-brand'], fontWeight: '600', fontSize: 14 },
+  saveBtnText: { fontFamily: fontFamilyFor(600), color: c.text['on-brand'], fontSize: 14 },
 });

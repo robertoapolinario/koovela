@@ -8,8 +8,10 @@ import {
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
@@ -130,14 +132,14 @@ export default function ConsumerMobileBookScreen() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 20, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
   card: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, gap: 10 },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotBtn: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card },
   primaryBtn: { padding: 14, borderRadius: 8, backgroundColor: c.surface.brand, alignItems: 'center' },
-  primaryBtnText: { color: c.surface.card, fontWeight: '600' },
-  rowText: { fontSize: 15, fontWeight: '600', color: c.text.primary },
-  muted: { fontSize: 13, color: c.text.secondary },
-  error: { color: c.feedback.error.DEFAULT, fontSize: 13 },
+  primaryBtnText: { color: c.surface.card, fontFamily: fontFamilyFor(600) },
+  rowText: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text.primary },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.text.secondary },
+  error: { fontFamily: fontFamilyFor(400), color: c.feedback.error.DEFAULT, fontSize: 13 },
   input: { borderWidth: 1, borderColor: c.border.default, borderRadius: 8, padding: 10, color: c.text.primary },
 });

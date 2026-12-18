@@ -968,6 +968,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/consumer/businesses/{slug}/balances",
+    "action": "consumer.balance.list"
+  },
+  {
+    "method": "GET",
     "path": "/v1/consumer/payment-requests/{request_id}",
     "action": "consumer.payment_request.read"
   },
@@ -1013,6 +1018,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/internal/payments/consumers/{consumer_id}/recurring-consent",
+    "action": "internal.payments.card_consent.read"
+  },
+  {
+    "method": "GET",
     "path": "/v1/internal/payments/metrics",
     "action": "internal.payments.metrics.read"
   },
@@ -1030,6 +1040,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "PUT",
     "path": "/v1/admin/payments/fee-config",
     "action": "payments.fee_config.update"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/payments/{payment_id}/refunds",
+    "action": "payments.refund.manual"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/payments/chargebacks",
+    "action": "payments.chargebacks.read"
   },
   {
     "method": "POST",

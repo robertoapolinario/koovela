@@ -59,10 +59,40 @@ paths:
         '204': { description: Removido (token apagado no PSP) }
   /v1/consumer/balances:
     get:
-      operationId: listMyBalances
+      operationId: listMyBalancesLegacy
+      deprecated: true
       x-koovela-action: consumer.balance.list
+      description: 'Substituída por /v1/consumer/businesses/{slug}/balances: sem o estabelecimento no caminho, a borda não define o tenant. Responde como a nova quando o tenant chega.'
       responses:
-        '200': { description: 'Saldos de sessões por estabelecimento, validade (tela nova)' }
+        '200': { description: 'Saldos de sessões (obsoleta)' }
+  /v1/consumer/businesses/{slug}/balances:
+    get:
+      operationId: listMyBalances
+      tags: [client]
+      x-koovela-action: consumer.balance.list
+      description: 'Saldos de sessões do consumidor neste estabelecimento, na página do estabelecimento (decisão do Roberto de 2026-12-17; a visão de todos os estabelecimentos no perfil fica para depois)'
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Saldos e validade
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, balance, reserved, available, expires_at]
+                      properties:
+                        account_id: { type: string, format: uuid }
+                        balance: { type: integer, minimum: 0 }
+                        reserved: { type: integer, minimum: 0 }
+                        available: { type: integer, minimum: 0 }
+                        expires_at: { type: string, format: date-time, nullable: true }
   /v1/consumer/payment-requests/{request_id}:
     get:
       operationId: getPaymentRequest
@@ -125,9 +155,10 @@ paths:
   /v1/tenant/payments/{payment_id}/refunds:
     post:
       operationId: manualRefund
+      tags: [client]
       x-koovela-action: payments.refund.manual
       parameters:
-        - { name: payment_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: payment_id, in: path, required: true, schema: { type: string } }
         - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
@@ -140,8 +171,17 @@ paths:
                 amount: { $ref: '#/components/schemas/Money' }
                 reason: { type: string, minLength: 5 }
       responses:
-        '201': { description: 'Estorno (step-up, auditado); desfaz o split na proporção' }
-        '422': { description: payments.refund_exceeds_refundable }
+        '201':
+          description: 'Estorno (step-up, auditado); desfaz o split na proporção'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManualRefundResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
   /v1/tenant/payment-requests:
     post:
       operationId: createPaymentRequest
@@ -185,9 +225,29 @@ paths:
               required: [appointment_id]
               properties:
                 appointment_id: { type: string, format: uuid }
+                branch_id: { type: string, format: uuid, description: 'Filial do agendamento: pacote de uma filial só reserva nela (REQ-PAG-062)' }
       responses:
         '200': { description: Lançamento aplicado }
         '409': { description: payments.insufficient_balance }
+  /v1/internal/payments/consumers/{consumer_id}/recurring-consent:
+    get:
+      operationId: getRecurringConsent
+      x-koovela-action: internal.payments.card_consent.read
+      description: 'Somente leitura, para a 013: cartão salvo do consumidor com consentimento de cobrança recorrente vigente (REQ-SER-003). Nunca devolve o token do PSP.'
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Cartão com consentimento recorrente vigente, o mais recente
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved_card_id, consent_recurring_at]
+                properties:
+                  saved_card_id: { type: string }
+                  consent_recurring_at: { type: string, format: date-time }
+        '404': { description: payments.recurring_consent_not_found }
   /v1/internal/payments/metrics:
     get:
       operationId: monthlyMetrics
@@ -222,6 +282,58 @@ paths:
       x-koovela-action: payments.fee_config.update
       responses:
         '200': { description: Nova versão de take rate e taxas (sem valor fixo no código) }
+  /v1/admin/payments/{payment_id}/refunds:
+    post:
+      operationId: adminManualRefund
+      tags: [client]
+      x-koovela-action: payments.refund.manual
+      parameters:
+        - { name: payment_id, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 64 } }
+        - { name: tenant_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, reason]
+              properties:
+                amount: { $ref: '#/components/schemas/Money' }
+                reason: { type: string, minLength: 5 }
+      responses:
+        '201':
+          description: 'Estorno pela Gestão (step-up, auditado); desfaz o split na proporção'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManualRefundResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
+  /v1/admin/payments/chargebacks:
+    get:
+      operationId: listChargebacks
+      tags: [client]
+      x-koovela-action: payments.chargebacks.read
+      parameters:
+        - { name: tenant_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: state, in: query, schema: { type: string, enum: [opened, evidence_submitted, won, lost] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Lista de chargebacks do tenant (G08)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChargebackList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
   /v1/webhooks/psp/{provider}:
     post:
       operationId: pspWebhook
@@ -233,6 +345,16 @@ paths:
 components:
   parameters:
     IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+  responses:
+    Problem:
+      description: >
+        Problem Details (RFC 9457). Códigos — payments.not_found, payments.not_refundable,
+        payments.refund_exceeds_refundable, payments.idempotency_conflict,
+        payments.psp_unavailable, payments.psp_timeout, authz.forbidden,
+        identity.step_up_required, platform.unauthorized, platform.validation.
+      content:
+        application/problem+json:
+          schema: { $ref: '../schemas/problem-details.schema.json' }
   schemas:
     Money:
       type: object
@@ -269,3 +391,49 @@ components:
         cards:
           type: array
           items: { $ref: '#/components/schemas/SavedCard' }
+    ReversedSplitPart:
+      type: object
+      required: [party, payee_id, amount_cents, status]
+      properties:
+        party: { type: string, enum: [business, professional, koovela_take, koovela_booking_fee, koovela_idle_fee] }
+        payee_id: { type: string, nullable: true }
+        amount_cents: { type: integer, minimum: 0 }
+        status: { type: string, enum: [settled, pending_professional, pending_payee, retained_for_threshold] }
+    ManualRefundResponse:
+      type: object
+      required: [refund_id, payment_id, state, amount, reason, psp_refund_ref, reversed_parts, payout_debt_created, already_refunded]
+      properties:
+        refund_id: { type: string }
+        payment_id: { type: string }
+        state: { type: string, enum: [settled, pending] }
+        amount: { $ref: '#/components/schemas/Money' }
+        reason: { type: string }
+        psp_refund_ref: { type: string }
+        reversed_parts:
+          type: array
+          items: { $ref: '#/components/schemas/ReversedSplitPart' }
+        payout_debt_created: { type: boolean }
+        already_refunded: { type: boolean }
+    ChargebackItem:
+      type: object
+      required: [id, payment_id, state, amount_cents, psp_chargeback_ref, reason_code, due_at, evidence, created_at]
+      properties:
+        id: { type: string }
+        payment_id: { type: string }
+        state: { type: string, enum: [opened, evidence_submitted, won, lost] }
+        amount_cents: { type: integer, minimum: 0 }
+        psp_chargeback_ref: { type: string, nullable: true }
+        reason_code: { type: string, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
+        evidence:
+          type: object
+          nullable: true
+          additionalProperties: true
+        created_at: { type: string, format: date-time, nullable: true }
+    ChargebackList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ChargebackItem' }

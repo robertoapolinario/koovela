@@ -52,7 +52,7 @@ export default function Contas() {
   }
 
   return (
-    <section className="kv-team" data-screen-code="G-contas">
+    <section className="kv-team" data-screen-code="G27">
       <div className="kv-team-head">
         <div>
           <h1>{t('admin.accounts.title')}</h1>

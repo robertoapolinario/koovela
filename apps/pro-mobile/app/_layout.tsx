@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SdkProvider } from '@koovela/ui-native';
+import { useKoovelaFonts } from '@koovela/ui-native/load-fonts';
 import { ensureAccess } from './session';
 import * as SecureStore from 'expo-secure-store';
 
@@ -13,6 +14,8 @@ const flagsStorage = {
 const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.koovela.com';
 
 export default function RootLayout() {
+  // DM Sans antes da primeira tela, para o texto não trocar de fonte depois de aparecer.
+  if (!useKoovelaFonts()) return null;
   return (
     <SdkProvider baseUrl={API} accessToken={ensureAccess} flagsStorage={flagsStorage}>
       <StatusBar style="dark" />

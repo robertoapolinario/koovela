@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { getMyCommissions, type CommissionLedgerResponse } from '@koovela/sdk/workforce';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 const brl = (cents: unknown) =>
@@ -79,11 +81,11 @@ const s = StyleSheet.create({
   content: { padding: 20, gap: 12 },
   stack: { gap: 10 },
   row: { flexDirection: 'row', gap: 8 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
-  value: { fontSize: 18, fontWeight: '600', color: c.text.primary },
-  muted: { fontSize: 14, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
+  value: { fontFamily: fontFamilyFor(600), fontSize: 18, color: c.text.primary },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 14, padding: 14, gap: 4 },
   chip: { borderWidth: 1, borderColor: c.border.default, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   chipActive: { backgroundColor: c.surface.brand },
-  chipText: { fontSize: 14, fontWeight: '600', color: c.text.primary },
+  chipText: { fontFamily: fontFamilyFor(600), fontSize: 14, color: c.text.primary },
 });

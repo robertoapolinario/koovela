@@ -3,7 +3,7 @@ import { index, layout, route, type RouteConfig } from '@react-router/dev/routes
 /** admin.koovela.com: menu G01…G10 + B01 (abre bi.koovela.com). Atrás do Cloudflare Access com MFA. */
 const screens: [string, string][] = [
   ['onboarding-kyc', 'G04'], ['grants', 'G06'],
-  ['billing', 'G07'], ['antifraud', 'G08'],
+  ['billing', 'G07'],
 ];
 
 export default [
@@ -16,22 +16,24 @@ export default [
     route('tenants', 'routes/tenants-actions.tsx', { id: 'G02' }),
     // G05 · Impersonation (spec 003, T075; Figma 17:1166).
     route('impersonation', 'routes/impersonation.tsx', { id: 'G05' }),
+    // G08 · Antifraude, estornos e chargebacks (spec 012, T046; Figma 18:1040).
+    route('antifraud', 'routes/antifraud.tsx', { id: 'G08' }),
     // G09 · Feature flags (spec 004, T054; Figma 18:1236).
     route('feature-flags', 'routes/flags.tsx', { id: 'G09' }),
     // G10 · Trilha de auditoria (spec 004, T048; Figma 18:1472).
     route('audit', 'routes/audit.tsx', { id: 'G10' }),
     // Contas da Gestão (spec 003, T067).
-    route('contas', 'routes/contas.tsx', { id: 'G-contas' }),
+    route('contas', 'routes/contas.tsx', { id: 'G27' }),
     // Sugestões de catálogo por vertical (spec 006, T018).
-    route('catalog-suggestions', 'routes/catalog-suggestions.tsx', { id: 'G-catalog-suggestions' }),
+    route('catalog-suggestions', 'routes/catalog-suggestions.tsx', { id: 'G25' }),
     // T037 & T051 (spec 011): Modelos, política de canais, limites e custos.
-    route('notifications', 'routes/notifications/index.tsx', { id: 'G-notifications' }),
-    route('notifications/limits', 'routes/notifications/limits.tsx', { id: 'G-notifications-limits' }),
+    route('notifications', 'routes/notifications/index.tsx', { id: 'G20' }),
+    route('notifications/limits', 'routes/notifications/limits.tsx', { id: 'G22' }),
     // T013 (spec 012, REQ-PAG-044): Configuração versionada de taxas da Koovela com aprovação dupla.
-    route('payments/fee-config', 'routes/payments-fee-config.tsx', { id: 'G-payments-fee-config' }),
+    route('payments/fee-config', 'routes/payments-fee-config.tsx', { id: 'G26' }),
   ]),
   // Entrada e ativação da conta da Gestão (spec 003, T067): fora do menu.
-  route('entrar', 'routes/entrar.tsx', { id: 'admin-login' }),
-  route('ativar', 'routes/ativar.tsx', { id: 'admin-activate' }),
+  route('entrar', 'routes/entrar.tsx', { id: 'G00-login' }),
+  route('ativar', 'routes/ativar.tsx', { id: 'G00-activate' }),
   route('*', 'routes/not-found.tsx'),
 ] satisfies RouteConfig;

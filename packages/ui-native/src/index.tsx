@@ -8,6 +8,7 @@ import { nativeFlags, type FlagsFetcher, type FlagStorage } from '@koovela/platf
 import { FlagsProvider, useFlag } from '@koovela/platform-flags/react';
 import { evaluateFlagsForClient } from '@koovela/sdk/backoffice';
 import { configureSdk, useGetHealth } from '@koovela/sdk';
+import { fontFamilyFor } from './fonts.ts';
 import { AppState, Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
 
 /** Componentes nativos equivalentes aos da web, só com tokens (REQ-FND-060/061). */
@@ -20,8 +21,8 @@ interface Typo {
   readonly fontWeight: number;
   readonly lineHeight: number;
 }
-/** Estilo de texto a partir do token de tipografia (sem família: o app carrega DM Sans pelo expo-font). */
-const type = (tk: Typo) => ({ fontSize: px(tk.fontSize), fontWeight: String(tk.fontWeight) as '400', lineHeight: Math.round(px(tk.fontSize) * tk.lineHeight) });
+/** Estilo de texto a partir do token de tipografia: a família da DM Sans do peso (carregada por useKoovelaFonts). */
+const type = (tk: Typo) => ({ fontFamily: fontFamilyFor(tk.fontWeight), fontSize: px(tk.fontSize), lineHeight: Math.round(px(tk.fontSize) * tk.lineHeight) });
 const f = tokens.font as unknown as { title: Record<'2', Typo>; number: Typo; button: Typo; small: Typo };
 
 export interface NativeTab {

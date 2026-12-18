@@ -3,8 +3,10 @@ import { t } from '@koovela/i18n';
 import { listMyAppointments, type MyAppointmentItem } from '@koovela/sdk/appointments';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
@@ -81,13 +83,13 @@ export default function ConsumerAppointmentsTab() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 20, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: c.text.primary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
   tabs: { flexDirection: 'row', gap: 8 },
   tab: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: c.border.default },
   tabActive: { backgroundColor: c.surface.brand, borderColor: c.surface.brand },
-  tabText: { color: c.text.primary, fontWeight: '600' },
-  tabActiveText: { color: c.surface.card, fontWeight: '600' },
+  tabText: { color: c.text.primary, fontFamily: fontFamilyFor(600) },
+  tabActiveText: { color: c.surface.card, fontFamily: fontFamilyFor(600) },
   card: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, gap: 4 },
-  cardTitle: { fontSize: 16, fontWeight: '600', color: c.text.primary },
-  muted: { fontSize: 13, color: c.text.secondary },
+  cardTitle: { fontFamily: fontFamilyFor(600), fontSize: 16, color: c.text.primary },
+  muted: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.text.secondary },
 });

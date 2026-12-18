@@ -4,10 +4,12 @@ import { Button, LinkButton, OtpInput, TextField } from '@koovela/ui-native';
 import { confirmTotpEnrollment, passkeyOptions, passkeyVerify, staffLogin, staffMfa, startTotpEnrollment, switchTenant } from '@koovela/sdk/identity';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@koovela/ui-native/text';
 import { Passkey } from 'react-native-passkey';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { saveSession } from '../session';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 /**
  * Entrada no app do colaborador (spec 003, T057; REQ-IDN-020/021): e-mail e senha, segundo fator
@@ -184,10 +186,10 @@ export default function Entrar() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 24, gap: 16 },
-  title: { fontSize: 32, fontWeight: '700', lineHeight: 37, letterSpacing: -1, color: c.text.primary },
-  subtitle: { fontSize: 15, lineHeight: 22, color: c.text.secondary },
-  small: { fontSize: 13, lineHeight: 19, color: c.text.secondary },
+  title: { fontFamily: fontFamilyFor(700), fontSize: 32, lineHeight: 37, letterSpacing: -1, color: c.text.primary },
+  subtitle: { fontFamily: fontFamilyFor(400), fontSize: 15, lineHeight: 22, color: c.text.secondary },
+  small: { fontFamily: fontFamilyFor(400), fontSize: 13, lineHeight: 19, color: c.text.secondary },
   card: { backgroundColor: c.surface.card, borderRadius: 20, padding: 16, gap: 8 },
-  code: { fontSize: 17, fontWeight: '600', letterSpacing: 1, color: c.text.primary },
-  error: { fontSize: 13, color: c.feedback.error.DEFAULT },
+  code: { fontFamily: fontFamilyFor(600), fontSize: 17, letterSpacing: 1, color: c.text.primary },
+  error: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.feedback.error.DEFAULT },
 });

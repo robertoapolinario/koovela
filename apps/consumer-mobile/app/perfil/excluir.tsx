@@ -4,9 +4,11 @@ import { Button, OtpInput } from '@koovela/ui-native';
 import { requestAccountDeletion, requestDeletionOtp } from '@koovela/sdk/identity';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
+import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { clearSession } from '../session';
+import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 /**
  * Excluir minha conta (spec 003, T082; C18 › Privacidade; REQ-IDN-070, SC-008): o código vai por SMS
@@ -66,7 +68,7 @@ export default function Excluir() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 16 },
-  title: { fontSize: 24, fontWeight: '600', lineHeight: 29, color: c.text.primary },
-  small: { fontSize: 13, lineHeight: 19, color: c.text.secondary },
-  error: { fontSize: 13, color: c.feedback.error.DEFAULT },
+  title: { fontFamily: fontFamilyFor(600), fontSize: 24, lineHeight: 29, color: c.text.primary },
+  small: { fontFamily: fontFamilyFor(400), fontSize: 13, lineHeight: 19, color: c.text.secondary },
+  error: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.feedback.error.DEFAULT },
 });
