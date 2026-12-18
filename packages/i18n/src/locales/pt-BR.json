@@ -758,6 +758,26 @@
       "not_found": {
         "title": "Série não encontrada",
         "detail": "A série não existe ou não pertence a você."
+      },
+      "not_active": {
+        "title": "Série fora do ar",
+        "detail": "A série está pausada ou encerrada."
+      },
+      "occurrence_not_found": {
+        "title": "Ocorrência não encontrada",
+        "detail": "Esta vez não existe na série."
+      },
+      "occurrence_not_in_conflict": {
+        "title": "Ocorrência sem conflito",
+        "detail": "Esta vez já está na agenda ou foi pulada."
+      },
+      "conflict_deadline_passed": {
+        "title": "Prazo encerrado",
+        "detail": "O prazo para escolher outro horário acabou 24 horas antes do horário original."
+      },
+      "alternative_not_found": {
+        "title": "Alternativa inválida",
+        "detail": "Escolha uma das alternativas oferecidas."
       }
     }
   },
@@ -2102,6 +2122,8 @@
     "occurrence_number": "{{n}}ª vez",
     "new_title": "Nova série recorrente",
     "appointment_id": "Agendamento de origem (código)",
-    "back": "Voltar"
+    "back": "Voltar",
+    "choose_alternative": "Escolher este horário",
+    "alternatives": "Horários disponíveis"
   }
 }
