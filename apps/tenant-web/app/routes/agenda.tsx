@@ -111,14 +111,16 @@ export default function TenantAgenda() {
     else setMsg(problemDetail(r.data, 'Não foi possível concluir o atendimento.'));
   }
 
+  // A agenda recarrega e troca o objeto do agendamento selecionado; o alcance só recomeça quando muda o agendamento.
+  const selectedId = selected?.appointment_id ?? null;
   useEffect(() => {
     setSeriesAction(null);
-    if (!selected || !branchId) {
+    if (!selectedId || !branchId) {
       setSeriesRef(null);
       return;
     }
-    void findBranchSeriesRef(branchId, selected.appointment_id).then(setSeriesRef);
-  }, [selected, branchId]);
+    void findBranchSeriesRef(branchId, selectedId).then(setSeriesRef);
+  }, [selectedId, branchId]);
 
   async function doNoShow(id: string) {
     setMsg(null);
