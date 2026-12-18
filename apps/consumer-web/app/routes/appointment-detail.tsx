@@ -8,13 +8,26 @@ import {
   rescheduleMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
-import { createSeriesFromAppointment, type SeriesInput } from '@koovela/sdk/series';
+import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
 import { Button } from '@koovela/ui-web';
 
 const FREQUENCIES: readonly SeriesInput['frequency'][] = ['weekly', 'every_2_weeks', 'every_3_weeks', 'every_4_weeks', 'monthly_by_weekday_position'];
 const ENDS: readonly SeriesInput['ends'][] = ['after_n', 'on_date', 'never'];
 /** Pacote entra com o livro de saldos da 012 (US8). */
 const PAYMENTS: readonly SeriesInput['payment_mode'][] = ['on_site', 'deposit_per_occurrence'];
+
+const SCOPES = ['this', 'this_and_following', 'whole_series'] as const;
+type Scope = (typeof SCOPES)[number];
+const FEES_ACK_CODE = 'series.fees_ack_required';
+
+/** Ocorrência da série a que este agendamento pertence (a lista "Minhas séries" traz o agendamento de cada vez). */
+function findSeriesRef(items: readonly Series[], appointmentId: string): { seriesId: string; sequence: number } | null {
+  for (const s of items) {
+    const o = s.occurrences.find((x) => x.appointment_id === appointmentId);
+    if (o?.sequence) return { seriesId: s.series_id, sequence: o.sequence };
+  }
+  return null;
+}
 
 const fmtDateTime = (iso: string, timeZone: string) => new Date(iso).toLocaleString('pt-BR', { timeZone });
 
@@ -24,7 +37,9 @@ export function meta() {
 
 /**
  * W11 · Detalhe do agendamento do consumidor, com subfluxos W14 (Remarcar) e W15 (Cancelar) (Spec 009)
- * e "Repetir" (Spec 013, T016): transforma o agendamento confirmado em série recorrente.
+ * e "Repetir" (Spec 013, T016): transforma o agendamento confirmado em série recorrente. Quando o
+ * agendamento é uma vez de série, remarcar e cancelar pedem o alcance ("só esta" por padrão) e o total
+ * de multas antes de cancelar mais de uma vez (Spec 013 US3, T026; REQ-SER-030/032).
  */
 export default function AppointmentDetail() {
   const { appointment_id } = useParams();
@@ -37,12 +52,55 @@ export default function AppointmentDetail() {
   const [ack, setAck] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [seriesRef, setSeriesRef] = useState<{ seriesId: string; sequence: number } | null>(null);
+  const [scope, setScope] = useState<Scope>('this');
+  const [feesAck, setFeesAck] = useState(false);
+  const [feesWarning, setFeesWarning] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!appointment_id) return;
     const r = await getMyAppointment(appointment_id);
     if (r.status === 200) setAppt(r.data);
+    const sr = await listMySeries().catch(() => null);
+    const items = ((sr?.status === 200 ? sr.data : null) as { items?: Series[] } | null)?.items ?? [];
+    setSeriesRef(findSeriesRef(items, appointment_id));
   }, [appointment_id]);
+
+  async function doSeriesChange(action: 'reschedule' | 'cancel') {
+    if (!seriesRef) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const r = await changeOccurrence(
+        seriesRef.seriesId,
+        seriesRef.sequence,
+        action,
+        action === 'reschedule' ? { scope, start: new Date(newStart).toISOString() } : { scope, fees_ack: feesAck },
+        { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+      );
+      if (r.status === 200) {
+        void navigate('/series');
+        return;
+      }
+      const problem = r.data as unknown as { code?: string; detail?: string } | undefined;
+      if (problem?.code === FEES_ACK_CODE) setFeesWarning(problem.detail ?? null);
+      else setErrorMsg(problem?.detail ?? t('series.scope'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const scopeField = seriesRef ? (
+    <fieldset className="kv-stack" data-testid="series-scope">
+      <legend>{t('series.scope')}</legend>
+      {SCOPES.map((v) => (
+        <label key={v} className="kv-check">
+          <input type="radio" name="series_scope" checked={scope === v} onChange={() => setScope(v)} />
+          <span>{t(`series.scope_${v}`)}</span>
+        </label>
+      ))}
+    </fieldset>
+  ) : null;
 
   useEffect(() => {
     void load();
@@ -270,8 +328,9 @@ export default function AppointmentDetail() {
               onChange={(e) => setNewStart(e.target.value)}
             />
           </label>
+          {scopeField}
           <div className="kv-row">
-            <Button type="button" variant="primary" onClick={() => void doReschedule()} disabled={busy || !newStart}>
+            <Button type="button" variant="primary" onClick={() => void (seriesRef ? doSeriesChange('reschedule') : doReschedule())} disabled={busy || !newStart}>
               {t('appointments.confirm_reschedule')}
             </Button>
             <Button type="button" variant="secondary" onClick={() => setMode('view')} disabled={busy}>
@@ -297,8 +356,25 @@ export default function AppointmentDetail() {
             <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
             <span>{t('appointments.cancel_ack')}</span>
           </label>
+          {scopeField}
+          {feesWarning ? (
+            <div className="kv-stack" data-testid="series-fees">
+              <p role="alert" className="kv-danger">
+                {feesWarning}
+              </p>
+              <label className="kv-row">
+                <input type="checkbox" checked={feesAck} onChange={(e) => setFeesAck(e.target.checked)} />
+                <span>{t('series.fees_ack')}</span>
+              </label>
+            </div>
+          ) : null}
           <div className="kv-row">
-            <Button type="button" variant="primary" onClick={() => void doCancel()} disabled={busy || !ack}>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => void (seriesRef ? doSeriesChange('cancel') : doCancel())}
+              disabled={busy || !ack || (feesWarning !== null && !feesAck)}
+            >
               {t('appointments.confirm_cancel')}
             </Button>
             <Button type="button" variant="secondary" onClick={() => setMode('view')} disabled={busy}>

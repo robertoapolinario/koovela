@@ -71,11 +71,12 @@ export async function materializeSeries(
   if (versions.length === 0) return { materialized: 0, inConflict: 0, skippedReason: 'not_found' };
 
   const existing = await deps.tenant
-    .selectFrom('scheduling_series_occurrence')
-    .select(['sequence', 'planned_start', 'state'])
-    .where('series_id', '=', seriesBin)
+    .selectFrom('scheduling_series_occurrence as o')
+    .leftJoin('scheduling_appointment as a', 'a.appointment_id', 'o.appointment_id')
+    .select(['o.sequence', 'o.planned_start', 'o.state', 'a.state as appointment_state'])
+    .where('o.series_id', '=', seriesBin)
     .execute();
-  let future = existing.filter((o) => o.state !== 'skipped' && new Date(o.planned_start).getTime() > now.getTime()).length;
+  let future = existing.filter((o) => countsAsFuture(o.state, o.appointment_state) && new Date(o.planned_start).getTime() > now.getTime()).length;
   let nextSeq = existing.reduce((m, o) => Math.max(m, o.sequence), 0) + 1;
 
   let materialized = 0;
@@ -96,6 +97,19 @@ export async function materializeSeries(
   }
   return { materialized, inConflict };
 }
+
+/**
+ * Ocorrência que ocupa uma das 4 vagas futuras: em conflito, planejada ou com agendamento ainda ativo.
+ * Agendamento cancelado (pelo consumidor ou pelo estabelecimento) libera a vaga, e a série continua
+ * (spec 013, US3 e edge case "desmarcada pelo estabelecimento").
+ */
+export function countsAsFuture(state: string, appointmentState: string | null | undefined): boolean {
+  if (state === 'skipped') return false;
+  if (state !== 'materialized') return true;
+  return !(appointmentState && RELEASED_STATES.has(appointmentState));
+}
+
+const RELEASED_STATES = new Set(['CANCELADO_USUARIO', 'CANCELADO_ESTABELECIMENTO', 'REAGENDADO', 'EXPIRADO']);
 
 type Outcome = 'materialized' | 'in_conflict' | 'duplicate' | 'skipped';
 
@@ -372,11 +386,14 @@ export async function listSeriesNeedingMaterialization(tenant: Kysely<Scheduling
     .leftJoin('scheduling_series_occurrence as o', (j) =>
       j.onRef('o.series_id', '=', 's.series_id').on('o.planned_start', '>', now).on('o.state', '<>', 'skipped'),
     )
-    .select(['s.series_id'])
-    .select((eb) => eb.fn.count<number>('o.sequence').as('future'))
+    .leftJoin('scheduling_appointment as a', 'a.appointment_id', 'o.appointment_id')
+    .select(['s.series_id', 'o.state', 'a.state as appointment_state'])
     .where('s.state', '=', 'active')
-    .groupBy('s.series_id')
-    .having((eb) => eb.fn.count('o.sequence'), '<', FUTURE_OCCURRENCES)
     .execute();
-  return rows.map((r) => binToUuid(r.series_id));
+  const future = new Map<string, number>();
+  for (const r of rows) {
+    const id = binToUuid(r.series_id);
+    future.set(id, (future.get(id) ?? 0) + (r.state && countsAsFuture(r.state, r.appointment_state) ? 1 : 0));
+  }
+  return [...future].filter(([, n]) => n < FUTURE_OCCURRENCES).map(([id]) => id);
 }

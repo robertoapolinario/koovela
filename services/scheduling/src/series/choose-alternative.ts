@@ -93,7 +93,7 @@ export async function chooseAlternative(
   return (await getSeriesView(deps.tenant, input.seriesId))!;
 }
 
-function assertCanAct(actor: OccurrenceActor, consumerId: string, branchId: string): void {
+export function assertCanAct(actor: OccurrenceActor, consumerId: string, branchId: string): void {
   if (actor.kind === 'consumer') {
     if (actor.consumerId !== consumerId) throw new AppError('series.not_found', 404);
     return;
