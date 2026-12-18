@@ -4,6 +4,7 @@ import type { PaymentProvider, StatementEntry } from '@koovela/platform-payments
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { appointmentOf } from '../checkout/payment-appointment.ts';
 import { PAYMENTS_DOMAIN, PAYMENTS_EXCHANGE } from '../refunds/settle.ts';
+import { reconciliationIssuesTotal, reconciliationRunsTotal } from '../metrics.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = Kysely<any>;
@@ -300,6 +301,7 @@ export async function runReconciliation(
           ${d.actualCents === null ? null : d.actualCents.toString()})
       `.execute(trx);
       if (Number(inserted.numAffectedRows ?? 0n) === 0) continue;
+      reconciliationIssuesTotal.add(1, { kind: d.kind });
       await enqueue(trx as never, PAYMENTS_DOMAIN, PAYMENTS_EXCHANGE, {
         event_id: randomUUID(),
         event_type: 'payments.reconciliation.mismatch.v1',
@@ -322,5 +324,6 @@ export async function runReconciliation(
       .execute();
   });
 
+  reconciliationRunsTotal.add(1, { status: drafts.length > 0 ? 'diverged' : 'ok' });
   return { runId, runDate: input.runDate, issues: drafts.length, alreadyDone: false };
 }

@@ -26,3 +26,47 @@ export const splitFailuresTotal = meter.createCounter('payments_split_failures_t
 export const chargebacksTotal = meter.createCounter('payments_chargebacks_total', {
   description: 'Eventos de chargeback do PSP por tipo (opened, won, lost) e resultado',
 });
+
+/** Divergências novas da conciliação diária, por tipo (SC-005: toda divergência alerta no mesmo dia). */
+export const reconciliationIssuesTotal = meter.createCounter(
+  'payments_reconciliation_issues_total',
+  {
+    description: 'Divergências novas encontradas pela conciliação diária',
+  },
+);
+
+/** Rodadas da conciliação por tenant, por resultado (`ok` ou `diverged`). */
+export const reconciliationRunsTotal = meter.createCounter('payments_reconciliation_runs_total', {
+  description: 'Rodadas da conciliação diária por tenant',
+});
+
+const reconciliationSnapshot = { taken: false, open: 0, stale: 0 };
+
+/**
+ * Divergências abertas e as abertas há mais de 2 dias úteis (SC-005), somadas em todos os tenants na última rodada do
+ * job diário. Só o processo que rodou o job publica estas séries.
+ */
+export function recordReconciliationSnapshot(s: {
+  readonly open: number;
+  readonly stale: number;
+}): void {
+  reconciliationSnapshot.taken = true;
+  reconciliationSnapshot.open = s.open;
+  reconciliationSnapshot.stale = s.stale;
+}
+
+const reconciliationOpen = meter.createObservableGauge('payments_reconciliation_issues_open', {
+  description:
+    'Divergências da conciliação abertas em todos os tenants, na última rodada do job diário',
+});
+const reconciliationStale = meter.createObservableGauge('payments_reconciliation_issues_stale', {
+  description: 'Divergências abertas há mais de 2 dias úteis, na última rodada do job diário',
+});
+meter.addBatchObservableCallback(
+  (r) => {
+    if (!reconciliationSnapshot.taken) return;
+    r.observe(reconciliationOpen, reconciliationSnapshot.open);
+    r.observe(reconciliationStale, reconciliationSnapshot.stale);
+  },
+  [reconciliationOpen, reconciliationStale],
+);
