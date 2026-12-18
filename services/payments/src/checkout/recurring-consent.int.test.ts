@@ -4,6 +4,7 @@ import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { up as up0002 } from '../../migrations/0002_saved_card.ts';
 import { up as up0007 } from '../../migrations/0007_saved_cards_and_attempts.ts';
+import { up as up0013 } from '../../migrations/0013_saved_card_consumer_ref.ts';
 import { findRecurringConsent } from './cards.ts';
 
 let mysql: StartedMySqlContainer;
@@ -20,6 +21,7 @@ beforeAll(async () => {
   db = openMigrationDb(conn, 'test_recurring_consent', 4) as never;
   await up0002(db as never);
   await up0007(db as never);
+  await up0013(db as never);
 }, 120_000);
 
 afterAll(async () => {

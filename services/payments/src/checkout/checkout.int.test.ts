@@ -11,6 +11,7 @@ import { up as upPlatform0002 } from '../../migrations/0002_saved_card.ts';
 import { up as upTenant0004 } from '../../migrations/0004_outbox_columns.ts';
 import { up as upTenant0005 } from '../../migrations/0006_checkout_tenant.ts';
 import { up as upPlatform0006 } from '../../migrations/0007_saved_cards_and_attempts.ts';
+import { up as upPlatform0013 } from '../../migrations/0013_saved_card_consumer_ref.ts';
 import { up as upTenant0007 } from '../../migrations/0008_relax_checkout_checks.ts';
 import { createPaymentWebhookEventHandler, registerWebhookRoutes } from '../http/webhooks.ts';
 import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
@@ -95,6 +96,7 @@ beforeAll(async () => {
   await sql`USE test_checkout_platform`.execute(platformDb);
   await upPlatform0002(platformDb);
   await upPlatform0006(platformDb);
+  await upPlatform0013(platformDb);
 
   // Register and activate business payee for BIZ_ACTIVE on Tenant A.
   const seedProvider = new FakePaymentProvider();
