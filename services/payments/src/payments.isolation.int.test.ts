@@ -18,6 +18,7 @@ import { up as up0010 } from '../migrations/0010_us6_refunds_chargebacks.ts';
 import { up as up0011 } from '../migrations/0011_drop_unused_balance_tables.ts';
 import { up as up0012 } from '../migrations/0012_balance_ledger.ts';
 import { up as up0014 } from '../migrations/0014_payment_appointment_ref.ts';
+import { up as up0017 } from '../migrations/0017_payee_owner_id.ts';
 import { creditPackage } from './balances/ledger.ts';
 import { createPaymentRequest } from './checkout/payment-request.ts';
 import { registerBalanceRoutes } from './http/balances.ts';
@@ -59,7 +60,7 @@ beforeAll(async () => {
     await sql.raw(`CREATE DATABASE IF NOT EXISTS ${schema}`).execute(root);
     await root.destroy();
     const db = openMigrationDb({ host: mysql.getHost(), port: mysql.getPort(), user: 'root', password: 'test-root' }, schema, 5) as never;
-    for (const up of [up0001, up0004, up0005, up0006, up0008, up0009, up0010, up0011, up0012, up0014]) await up(db);
+    for (const up of [up0001, up0004, up0005, up0006, up0008, up0009, up0010, up0011, up0012, up0014, up0017]) await up(db);
     tenantDbs.set(t.tenant_id, db);
   }
 

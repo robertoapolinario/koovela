@@ -10,6 +10,7 @@ import { up as upTenant0004 } from '../../migrations/0004_outbox_columns.ts';
 import { up as upTenant0005 } from '../../migrations/0006_checkout_tenant.ts';
 import { up as upPlatform0006 } from '../../migrations/0007_saved_cards_and_attempts.ts';
 import { up as upTenant0007 } from '../../migrations/0008_relax_checkout_checks.ts';
+import { up as upPayeeOwnerId } from '../../migrations/0017_payee_owner_id.ts';
 import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
 import { handleFraudActionChanged } from './on-fraud-action.ts';
 
@@ -56,6 +57,7 @@ beforeAll(async () => {
   await upTenant0004(tenantDb);
   await upTenant0005(tenantDb);
   await upTenant0007(tenantDb);
+  await upPayeeOwnerId(tenantDb);
 
   platformDb = openMigrationDb({
     host: mysql.getHost(),

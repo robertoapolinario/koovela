@@ -50,7 +50,11 @@ export async function handleFraudActionChanged(
         .updateTable('payments_payee')
         .set({ state: 'payouts_held' })
         .where((eb) =>
-          eb.or([eb('id', '=', payload.target_id), eb('owner_ref', '=', payload.target_id)]),
+          eb.or([
+            eb('id', '=', payload.target_id),
+            eb('owner_ref', '=', payload.target_id),
+            eb('owner_id', '=', payload.target_id),
+          ]),
         )
         .where('state', 'in', ['active', 'under_review'])
         .executeTakeFirst();
@@ -67,7 +71,11 @@ export async function handleFraudActionChanged(
       .updateTable('payments_payee')
       .set({ state: restoreState })
       .where((eb) =>
-        eb.or([eb('id', '=', payload.target_id), eb('owner_ref', '=', payload.target_id)]),
+        eb.or([
+            eb('id', '=', payload.target_id),
+            eb('owner_ref', '=', payload.target_id),
+            eb('owner_id', '=', payload.target_id),
+          ]),
       )
       .where('state', '=', 'payouts_held')
       .executeTakeFirst();
