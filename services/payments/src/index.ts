@@ -9,6 +9,8 @@ import { registerBalanceRoutes, registerRecurringConsentRoute } from './http/bal
 import { findRecurringConsent } from './checkout/cards.ts';
 import { balancesDailyJob } from './balances/expiring-soon-job.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
+import { registerFinanceRoutes } from './http/finance.ts';
+import { reconciliationDailyJob } from './reconciliation/job.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
 import { registerRefundRoutes } from './http/refunds.ts';
@@ -227,6 +229,12 @@ export const paymentsPlugin = fp(
         gatewayToken,
       });
 
+      registerFinanceRoutes(app, {
+        tenantDb,
+        gatewayToken,
+        serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+      });
+
       registerBalanceRoutes(app, {
         tenantDb,
         gatewayToken,
@@ -258,7 +266,7 @@ export const domainModule: DomainModule = {
   database: 'koovela_platform',
   plugin: paymentsPlugin,
   hasOutbox: false,
-  jobs: [balancesDailyJob()],
+  jobs: [balancesDailyJob(), reconciliationDailyJob()],
 };
 
 export * from './ledger/journal.js';
