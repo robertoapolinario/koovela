@@ -23,6 +23,11 @@ export interface SchedulingPort {
     tenantId: string,
     appointmentId: string,
   ): Promise<AppointmentPaymentContext | null>;
+  /** Estado atual de cada agendamento encontrado (métricas mensais, REQ-PAG-073). */
+  getAppointmentStates?(
+    tenantId: string,
+    appointmentIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>>;
 }
 
 export function httpSchedulingClient(opts: {
@@ -44,6 +49,20 @@ export function httpSchedulingClient(opts: {
         amount_cents: BigInt(String(body.amount_cents)),
         amount_due_cents: BigInt(String(body.amount_due_cents)),
       };
+    },
+    async getAppointmentStates(tenantId, appointmentIds) {
+      const res = await fetch(`${opts.baseUrl}/v1/internal/scheduling/appointments/states`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${opts.token() ?? ''}`,
+          [TENANT_HEADER]: tenantId,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ appointment_ids: appointmentIds }),
+      });
+      if (!res.ok) throw new AppError('platform.dependency_unavailable', 503);
+      const body = (await res.json()) as { items: { appointment_id: string; state: string }[] };
+      return new Map(body.items.map((i) => [i.appointment_id, i.state]));
     },
   };
 }

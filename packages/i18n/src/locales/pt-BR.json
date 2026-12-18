@@ -717,6 +717,14 @@
         "title": "Sem autorização de cobrança recorrente",
         "detail": "Nenhum cartão salvo tem autorização vigente para cobrança recorrente."
       },
+      "justification_required": {
+        "title": "Justificativa obrigatória",
+        "detail": "Escreva uma justificativa com pelo menos 10 caracteres para encerrar a divergência."
+      },
+      "reconciliation_issue_closed": {
+        "title": "Divergência já encerrada",
+        "detail": "Esta divergência já foi encerrada com justificativa."
+      },
       "appointment_not_payable": {
         "title": "Agendamento sem pagamento pendente",
         "detail": "Este agendamento não está aguardando pagamento."
@@ -876,7 +884,8 @@
       "schemas": "Esquemas",
       "bi": "BI",
       "notifications": "Notificações",
-      "fee_config": "Taxas da Koovela"
+      "fee_config": "Taxas da Koovela",
+      "reconciliation": "Conciliação"
     }
   },
   "shell": {
@@ -1417,16 +1426,91 @@
       "col_evidence": "Evidências",
       "evidence_present": "Anexada",
       "evidence_none": "Sem evidências"
+    },
+    "reconciliation": {
+      "title": "Conciliação: divergências",
+      "subtitle": "Diferenças entre o registro da Koovela e o extrato do provedor de pagamento. Cada uma só fecha com justificativa.",
+      "nav": "Conciliação",
+      "tenant": "Tenant (ID)",
+      "state": "Situação",
+      "open": "Abertas",
+      "closed": "Encerradas",
+      "load": "Buscar",
+      "invalid_tenant": "Informe o ID do tenant (UUID).",
+      "error": "Não foi possível carregar as divergências.",
+      "empty": "Nenhuma divergência nesta situação.",
+      "run_date": "Dia",
+      "kind": "Tipo",
+      "refs": "Referências",
+      "expected": "Esperado",
+      "actual": "No extrato",
+      "justification": "Justificativa (mínimo de 10 caracteres)",
+      "close": "Encerrar com justificativa",
+      "closed_ok": "Divergência encerrada.",
+      "closed_at": "Encerrada em",
+      "feature_disabled": "Pagamentos desligados neste ambiente.",
+      "kinds": {
+        "missing_in_psp": "Pagamento sem lançamento no extrato",
+        "missing_locally": "Lançamento do extrato sem pagamento na Koovela",
+        "amount_mismatch": "Valor diferente",
+        "fee_mismatch": "Taxa do provedor diferente da prevista",
+        "refund_missing_in_psp": "Estorno sem lançamento no extrato",
+        "refund_missing_locally": "Estorno do extrato sem registro na Koovela",
+        "refund_amount_mismatch": "Valor de estorno diferente",
+        "chargeback_missing_locally": "Chargeback do extrato sem registro na Koovela"
+      }
     }
   },
   "tenant": {
     "finance": {
       "title": "Financeiro: recebimentos e split",
-      "subtitle": "Estornos manuais com auditoria e rastreamento de repasses.",
-      "us7_pending_title": "Resumo financeiro e exportação em breve",
-      "us7_pending_desc": "O extrato completo de recebimentos, taxas e exportação para planilha chega na próxima etapa.",
+      "subtitle": "Recebido, a receber, taxas, estornos e chargebacks por período, meio e filial, com o split de cada pagamento.",
       "refund_section": "Estorno manual",
-      "support_session_blocked": "Estorno manual bloqueado durante sessão de suporte."
+      "support_session_blocked": "Estorno manual bloqueado durante sessão de suporte.",
+      "filters": "Filtros do financeiro",
+      "from": "De",
+      "to": "Até",
+      "branch": "Filial",
+      "all_branches": "Todas as filiais",
+      "refresh": "Atualizar",
+      "export": "Exportar planilha",
+      "error": "Não foi possível carregar o financeiro. Tente de novo.",
+      "empty_title": "Nenhum recebimento no período",
+      "empty_desc": "Escolha outro período ou outra filial.",
+      "totals_label": "Totais do período",
+      "totals": {
+        "received_cents": "Recebido",
+        "to_receive_cents": "A receber",
+        "psp_fees_cents": "Taxas do meio de pagamento",
+        "koovela_fees_cents": "Taxas Koovela",
+        "refunds_cents": "Estornos",
+        "chargebacks_cents": "Chargebacks"
+      },
+      "by_method": "Por meio de pagamento",
+      "by_branch": "Por filial",
+      "method": "Meio",
+      "payments": "Pagamentos",
+      "methods": {
+        "pix": "Pix",
+        "credit_card": "Cartão de crédito",
+        "debit_card": "Cartão de débito",
+        "cash": "Dinheiro",
+        "pos": "Maquininha"
+      },
+      "parties": {
+        "koovela": "Koovela",
+        "merchant": "Estabelecimento",
+        "professional": "Profissional"
+      },
+      "no_branch": "Sem filial",
+      "branch_unknown": "Outra filial",
+      "date": "Data",
+      "amount": "Valor",
+      "fees": "Taxas",
+      "refunded": "Estornado",
+      "split": "Split",
+      "no_split": "Sem split (pagamento no local ou anterior ao split)",
+      "truncated": "O período tem mais de 10 mil pagamentos. A lista e os totais param nesse limite; escolha um período menor."
     }
   },
   "profile": {
