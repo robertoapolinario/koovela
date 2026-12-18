@@ -8,6 +8,8 @@ import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { assertCardAttemptAllowed, recordRefusedCardAttempt } from '../checkout/attempt-limit.ts';
 import { getUsableSavedCard, listSavedCards, removeSavedCard } from '../checkout/cards.ts';
+import { payAppointment as runPayAppointment } from '../checkout/checkout.ts';
+import type { SchedulingPort } from '../clients/scheduling.ts';
 
 const payAppointmentParamsSchema = z.object({
   appointment_id: z.uuid(),
@@ -84,6 +86,57 @@ export interface CheckoutRouteOptions {
   readonly isPaymentsEnabled?: (() => boolean) | undefined;
   readonly isCheckoutKillActive?: (() => boolean) | undefined;
   readonly payAppointment?: ((input: PayAppointmentHttpInput) => Promise<PaymentHttpResponse>) | undefined;
+  /**
+   * Contexto do agendamento na 009 (T028): com ele, o checkout cobra o valor do agendamento e grava o
+   * pagamento. O plugin sempre o liga; sem ele (testes de contrato da rota), vale o caminho mínimo abaixo.
+   */
+  readonly scheduling?: SchedulingPort | undefined;
+}
+
+/**
+ * Checkout do agendamento (T028; REQ-PAG-020/021): lê na 009 o dono, a filial, o estado e o valor a cobrar
+ * (sinal congelado pela política da 010 ou valor cheio) e cobra pelo `payAppointment`, que grava o pagamento
+ * com idempotência, confere o recebedor ativo e limita o Pix ao prazo da reserva.
+ */
+async function checkoutFromAppointment(
+  opts: CheckoutRouteOptions,
+  scheduling: SchedulingPort,
+  input: PayAppointmentHttpInput,
+): Promise<PaymentHttpResponse> {
+  const ctx = await scheduling.getPaymentContext(input.tenantId, input.appointmentId);
+  // Agendamento de outro consumidor responde como inexistente (isolamento, REQ-PAG-080).
+  if (!ctx || ctx.consumer_id !== input.consumerId) throw new AppError('payments.not_found', 404);
+  if (ctx.state !== 'PENDENTE_PAGAMENTO') throw new AppError('payments.appointment_not_payable', 409);
+
+  const result = await runPayAppointment(
+    { tenantDb: opts.tenantDb(input.tenantId), platformDb: opts.platformDb, provider: opts.provider },
+    {
+      tenantId: input.tenantId,
+      appointmentId: input.appointmentId,
+      businessId: ctx.business_id,
+      branchId: ctx.branch_id,
+      consumerId: input.consumerId,
+      idempotencyKey: input.idempotencyKey,
+      amountCents: ctx.amount_due_cents,
+      kind: ctx.charge_kind,
+      method: input.method,
+      ...(input.cardToken !== undefined ? { cardToken: input.cardToken } : {}),
+      ...(input.savedCardId !== undefined ? { savedCardId: input.savedCardId } : {}),
+      ...(input.saveCard !== undefined ? { saveCard: input.saveCard } : {}),
+      ...(input.consentFeeOnSavedCard !== undefined ? { consentFeeOnSavedCard: input.consentFeeOnSavedCard } : {}),
+      ...(ctx.hold_expires_at ? { holdExpiresAt: new Date(ctx.hold_expires_at) } : {}),
+      deviceHash: input.deviceHash ?? null,
+      ipHash: input.ipHash ?? null,
+      correlationId: input.correlationId,
+    },
+  );
+  return {
+    payment_id: result.payment_id,
+    state: result.state,
+    method: input.method,
+    amount: result.amount,
+    ...(result.pix ? { pix: result.pix } : {}),
+  };
 }
 
 function sha256Hex(value: string): string {
@@ -232,7 +285,9 @@ export function registerCheckoutRoutes(app: FastifyInstance, opts: CheckoutRoute
     try {
       const payment = opts.payAppointment
         ? await opts.payAppointment(callInput)
-        : await defaultPayAppointment(opts, callInput);
+        : opts.scheduling
+          ? await checkoutFromAppointment(opts, opts.scheduling, callInput)
+          : await defaultPayAppointment(opts, callInput);
       return reply.status(201).send(payment);
     } catch (err) {
       if (err instanceof PspUnavailableError) {

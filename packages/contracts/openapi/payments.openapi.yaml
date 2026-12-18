@@ -36,6 +36,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Payment' }
           description: Pix com QR e copia-e-cola (expira com o hold) ou cartão em processamento
+        '404': { description: 'payments.not_found (agendamento inexistente ou de outro consumidor)' }
+        '409': { description: 'payments.appointment_not_payable (agendamento fora de PENDENTE_PAGAMENTO; o valor cobrado é o da 009, T028)' }
         '429': { description: payments.card_attempts_limited }
         '503': { description: payments.psp_unavailable }
   /v1/consumer/cards:

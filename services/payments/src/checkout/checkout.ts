@@ -130,6 +130,8 @@ export interface PayAppointmentInput {
   readonly tenantId: string;
   readonly appointmentId: string;
   readonly businessId: string;
+  /** Filial do agendamento (009), base do financeiro por filial (US7); vem do contexto de pagamento. */
+  readonly branchId?: string;
   readonly consumerId: string;
   readonly idempotencyKey: string;
   readonly amountCents: bigint;
@@ -447,6 +449,7 @@ export async function payAppointment(
             .values({
               id: paymentId,
               ...paymentAppointment(input.appointmentId),
+              ...(input.branchId ? { branch_id: input.branchId } : {}),
               consumer_id: input.consumerId,
               kind,
               method: dbMethod,
@@ -571,6 +574,7 @@ export async function payAppointment(
             .values({
               id: paymentId,
               ...paymentAppointment(input.appointmentId),
+              ...(input.branchId ? { branch_id: input.branchId } : {}),
               consumer_id: input.consumerId,
               kind,
               method: dbMethod,
@@ -619,6 +623,7 @@ export async function payAppointment(
           .values({
             id: paymentId,
             ...paymentAppointment(input.appointmentId),
+            ...(input.branchId ? { branch_id: input.branchId } : {}),
             consumer_id: input.consumerId,
             kind,
             method: dbMethod,
@@ -699,6 +704,7 @@ export async function payAppointment(
         .values({
           id: paymentId,
           ...paymentAppointment(input.appointmentId),
+          ...(input.branchId ? { branch_id: input.branchId } : {}),
           consumer_id: input.consumerId,
           kind,
           method: dbMethod,
