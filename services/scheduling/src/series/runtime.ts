@@ -7,7 +7,8 @@ import { SCHEDULING_EXCHANGE } from '../domain.ts';
 import { listTenantIdsFromSchemata, requestUuid } from '../events.ts';
 import { sharedRedis } from '../redis.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
-import { listSeriesNeedingMaterialization, materializeSeries } from './materializer.ts';
+import { recountNoShows, runLifecycleTick } from './lifecycle.ts';
+import { listSeriesNeedingMaterialization, materializeSeries, type MaterializerDeps } from './materializer.ts';
 
 /**
  * Gatilhos do materializador (spec 013, T008; research R3):
@@ -75,12 +76,37 @@ export function seriesRenewalConsumer(spaces: () => SchedulingSpaces, ports: () 
         if (!occ) return 'ignored';
         seriesId = binToUuid(occ.series_id);
       }
+      const deps: MaterializerDeps = { tenant, projections: sp.projections, ports: ports(), getRedis: () => sharedRedis().catch(() => null), cache: getCache() };
+      const correlationId = env.correlation_id ?? env.event_id;
+      // Falta ou conclusão recontam as faltas seguidas (REQ-SER-043) antes de completar as futuras.
+      if (env.event_type === 'scheduling.appointment.no_show.v1' || env.event_type === 'scheduling.appointment.completed.v1') {
+        await recountNoShows(deps, { tenantId: env.tenant_id, seriesId, correlationId });
+      }
       // Idempotente pela PK (series_id, sequence): reprocessar o evento não cria duplicata.
-      await materializeSeries(
-        { tenant, projections: sp.projections, ports: ports(), getRedis: () => sharedRedis().catch(() => null), cache: getCache() },
-        { tenantId: env.tenant_id, seriesId, correlationId: env.correlation_id ?? env.event_id },
-      );
+      await materializeSeries(deps, { tenantId: env.tenant_id, seriesId, correlationId });
       return 'applied';
+    },
+  };
+}
+
+/** Retomada no fim da pausa e fim natural das séries (spec 013, T028), de hora em hora no `workers`. */
+export function seriesLifecycleJob(spaces: () => SchedulingSpaces, ports: () => SchedulingPorts, getCache: () => FreeTimeCache): DomainJob {
+  return {
+    name: 'series-lifecycle',
+    everyMs: 3_600_000,
+    run: async (db) => {
+      const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
+      const sp = spaces();
+      let total = 0;
+      for (const tenantId of tenantIds) {
+        const deps: MaterializerDeps = { tenant: sp.tenant(tenantId), projections: sp.projections, ports: ports(), getRedis: () => sharedRedis().catch(() => null), cache: getCache() };
+        const r = await runLifecycleTick(deps, { tenantId }).catch((e: { code?: string }) => {
+          if (missingTable(e)) return { resumed: 0, finished: 0 };
+          throw e;
+        });
+        total += r.resumed + r.finished;
+      }
+      return total;
     },
   };
 }

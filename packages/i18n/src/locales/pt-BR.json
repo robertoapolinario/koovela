@@ -798,6 +798,18 @@
       "start_required": {
         "title": "Novo horário obrigatório",
         "detail": "Informe o novo horário para remarcar."
+      },
+      "pause_invalid": {
+        "title": "Data da pausa inválida",
+        "detail": "Escolha até quando pausar, a partir de hoje."
+      },
+      "pause_too_long": {
+        "title": "Pausa longa demais",
+        "detail": "A pausa vai até {{days}} dias. Para parar de vez, encerre a série."
+      },
+      "not_paused": {
+        "title": "Série não está pausada",
+        "detail": "Só uma série pausada pode ser retomada."
       }
     }
   },
@@ -2150,6 +2162,28 @@
     "scope_this_and_following": "Esta e as próximas",
     "scope_whole_series": "A série inteira",
     "keep_own_time": "Manter as vezes que já têm horário próprio",
-    "fees_ack": "Estou ciente das multas mostradas"
+    "fees_ack": "Estou ciente das multas mostradas",
+    "pause": "Pausar",
+    "pause_until": "Pausar até (no máximo 90 dias)",
+    "resume": "Retomar",
+    "end": "Encerrar série",
+    "end_confirm": "Encerrar mesmo assim",
+    "ended_invite": "Esta série terminou. Para continuar, abra um agendamento e toque em \"Repetir\".",
+    "pause_weeks": "Pausar {{n}} semanas",
+    "manage_title": "Séries recorrentes",
+    "manage_empty": "Nenhuma série com estes filtros.",
+    "manage_link": "Séries recorrentes",
+    "branch": "Filial",
+    "filter_state": "Estado",
+    "filter_professional": "Profissional",
+    "filter_all": "Todos",
+    "filter_in_conflict": "Só com conflito",
+    "occurrence_skipped_label": "pulada",
+    "transfer": "Passar para outro profissional",
+    "transfer_to": "Novo profissional",
+    "transfer_from": "A partir de",
+    "transfer_confirm": "Passar a série",
+    "badge": "Série · vez {{n}}",
+    "badge_of": "Série · vez {{n}} de {{total}}"
   }
 }
