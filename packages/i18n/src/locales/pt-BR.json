@@ -2005,7 +2005,11 @@
     "balances_title": "Seus pacotes aqui",
     "balances_available": "{{available}} de {{balance}} sessões disponíveis",
     "balances_expires": "Vencem em {{date}}",
-    "balances_no_expiry": "Sem validade"
+    "balances_no_expiry": "Sem validade",
+    "balance_source_label": "Forma de pagamento",
+    "balance_pay_normally": "Pagar o agendamento",
+    "balance_use_option": "Usar sessão do pacote ({{available}} disponíveis)",
+    "balance_paid_with_session": "Pago com uma sessão do seu pacote"
   },
   "ui": {
     "loading": "Carregando…",
