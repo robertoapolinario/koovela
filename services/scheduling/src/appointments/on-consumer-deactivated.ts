@@ -96,7 +96,8 @@ export function consumerDeactivatedConsumer(
               occurredAt: now,
               correlationId: env.correlation_id,
             });
-            if (wasConfirmed) {
+            // Ocorrência de série não conta no limite de futuros (REQ-SER-005).
+            if (wasConfirmed && row.origin !== 'series') {
               await decrementFutureCounter(trx, {
                 businessId: binToUuid(row.business_id),
                 consumerId,
