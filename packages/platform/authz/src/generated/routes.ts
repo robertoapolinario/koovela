@@ -128,6 +128,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/internal/scheduling/appointments/{appointment_id}/payment-context",
+    "action": "internal.scheduling.appointment.read"
+  },
+  {
+    "method": "GET",
     "path": "/v1/public/{slug}/availability",
     "action": "public.availability.read"
   },

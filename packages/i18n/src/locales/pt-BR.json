@@ -724,6 +724,10 @@
       "reconciliation_issue_closed": {
         "title": "Divergência já encerrada",
         "detail": "Esta divergência já foi encerrada com justificativa."
+      },
+      "appointment_not_payable": {
+        "title": "Agendamento sem pagamento pendente",
+        "detail": "Este agendamento não está aguardando pagamento."
       }
     },
     "series": {

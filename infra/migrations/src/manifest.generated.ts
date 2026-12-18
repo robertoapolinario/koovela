@@ -24,6 +24,8 @@ import * as m_payments_0011_drop_unused_balance_tables from '../../../services/p
 import * as m_payments_0012_balance_ledger from '../../../services/payments/migrations/0012_balance_ledger.ts';
 import * as m_payments_0013_saved_card_consumer_ref from '../../../services/payments/migrations/0013_saved_card_consumer_ref.ts';
 import * as m_payments_0014_payment_appointment_ref from '../../../services/payments/migrations/0014_payment_appointment_ref.ts';
+import * as m_payments_0015_payment_branch from '../../../services/payments/migrations/0015_payment_branch.ts';
+import * as m_payments_0016_reconciliation_issue_details from '../../../services/payments/migrations/0016_reconciliation_issue_details.ts';
 import * as m_platform_0001_pings_and_outbox from '../../../services/platform/migrations/0001_pings_and_outbox.ts';
 import * as m_platform_0002_incidents from '../../../services/platform/migrations/0002_incidents.ts';
 import * as m_scheduling_0001_occupancy from '../../../services/scheduling/migrations/0001_occupancy.ts';
@@ -69,6 +71,8 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'payments', fileName: '0012_balance_ledger.ts', path: 'services/payments/migrations/0012_balance_ledger.ts', checksum: '36752e49eb75f19629f6f23b4a6168dba2d52ba7c9071bdd0633b61077f5f473', mod: m_payments_0012_balance_ledger },
   { domain: 'payments', fileName: '0013_saved_card_consumer_ref.ts', path: 'services/payments/migrations/0013_saved_card_consumer_ref.ts', checksum: 'a6672b02f6c622037d0273b2f673eb9196312361e3ffc3a0f45f601b63c8702f', mod: m_payments_0013_saved_card_consumer_ref },
   { domain: 'payments', fileName: '0014_payment_appointment_ref.ts', path: 'services/payments/migrations/0014_payment_appointment_ref.ts', checksum: '2350b2fc573d2eda7277fe41cf62c86cd3daf75324ec4433b180e8c400fa43bd', mod: m_payments_0014_payment_appointment_ref },
+  { domain: 'payments', fileName: '0015_payment_branch.ts', path: 'services/payments/migrations/0015_payment_branch.ts', checksum: '1671de968831d2f1231e0c68f40b78bc859ba8f6eb0f0bcdbe20951fbc6ed048', mod: m_payments_0015_payment_branch },
+  { domain: 'payments', fileName: '0016_reconciliation_issue_details.ts', path: 'services/payments/migrations/0016_reconciliation_issue_details.ts', checksum: 'a593aa83570d285a9988eb834a001910cb5f06730ecfff642cc3679d5f58b4b9', mod: m_payments_0016_reconciliation_issue_details },
   { domain: 'platform', fileName: '0001_pings_and_outbox.ts', path: 'services/platform/migrations/0001_pings_and_outbox.ts', checksum: '63601065eabe3a2fa734780126fa2ed15faf3d03c79d7ef885fca5dbd157b1f1', mod: m_platform_0001_pings_and_outbox },
   { domain: 'platform', fileName: '0002_incidents.ts', path: 'services/platform/migrations/0002_incidents.ts', checksum: '65dfe12399c92d8386e215aaff60d99f7e88ab5f3301e53e95439cc65dcf61ad', mod: m_platform_0002_incidents },
   { domain: 'scheduling', fileName: '0001_occupancy.ts', path: 'services/scheduling/migrations/0001_occupancy.ts', checksum: 'd929e305cd8eadad3840e2e05edd12a2ccc4521b0835dd6da7db9095349fdcbf', mod: m_scheduling_0001_occupancy },

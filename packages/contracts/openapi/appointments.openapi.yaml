@@ -440,6 +440,36 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AppointmentsInWindowResponse' }
+  /v1/internal/scheduling/appointments/{appointment_id}/payment-context:
+    get:
+      operationId: appointmentPaymentContext
+      tags: [internal]
+      x-koovela-action: internal.scheduling.appointment.read
+      description: 'Para o checkout da 012 (T028): dono, filial, estado, prazo da reserva e valor a cobrar (sinal congelado pela política da 010 ou valor cheio).'
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: Contexto de pagamento do agendamento
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [appointment_id, business_id, branch_id, consumer_id, state, amount_cents, amount_due_cents, charge_kind, currency]
+                properties:
+                  appointment_id: { type: string, format: uuid }
+                  business_id: { type: string, format: uuid }
+                  branch_id: { type: string, format: uuid }
+                  consumer_id: { type: string, format: uuid }
+                  professional_id: { type: string, format: uuid }
+                  state: { $ref: '#/components/schemas/AppointmentState' }
+                  amount_cents: { type: integer, minimum: 0, description: Valor do agendamento }
+                  amount_due_cents: { type: integer, minimum: 0, description: Valor a cobrar no checkout }
+                  charge_kind: { type: string, enum: [deposit, full] }
+                  currency: { type: string, const: BRL }
+                  hold_expires_at: { type: [string, 'null'], format: date-time }
+                  frozen: { type: object, description: Versões congeladas na criação }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
   parameters:
     AppointmentId: { name: appointment_id, in: path, required: true, schema: { type: string, format: uuid } }

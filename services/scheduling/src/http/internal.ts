@@ -329,6 +329,9 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
 
       const amountCents =
         row.final_amount_cents !== null ? Number(row.final_amount_cents) : Number(row.price_snapshot_cents);
+      // Valor a cobrar no checkout da 012 (T028): o sinal congelado na confirmação; sem ele, o valor cheio.
+      const frozen = parseFrozen(row.frozen);
+      const depositDue = frozen.deposit_due_cents ? Number(frozen.deposit_due_cents) : null;
 
       return {
         appointment_id: binToUuid(row.appointment_id),
@@ -338,9 +341,11 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
         professional_id: binToUuid(row.professional_id),
         state: row.state,
         amount_cents: amountCents,
+        amount_due_cents: depositDue ?? amountCents,
+        charge_kind: depositDue !== null ? 'deposit' : 'full',
         currency: row.currency,
         hold_expires_at: holdExpiresAt,
-        frozen: parseFrozen(row.frozen),
+        frozen,
       };
     },
   );
