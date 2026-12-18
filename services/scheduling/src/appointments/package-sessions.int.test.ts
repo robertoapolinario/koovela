@@ -31,7 +31,7 @@ function consumerHeaders(consumerId: string, tenantId?: string) {
 }
 
 /** Livro de sessões falso com as regras da 012 que importam aqui: saldo, dono e idempotência por agendamento. */
-function fakeLedger(accounts: Map<string, { consumerId: string; available: number }>) {
+function fakeLedger(accounts: Map<string, { consumerId: string; available: number; packageVersionId: string }>) {
   const calls: { op: BalanceOp; accountId: string; appointmentId: string; branchId?: string | undefined }[] = [];
   const done = new Set<string>();
   const port: PaymentsPort = {
@@ -40,7 +40,7 @@ function fakeLedger(accounts: Map<string, { consumerId: string; available: numbe
       const acc = accounts.get(accountId);
       if (!acc || acc.consumerId !== consumerId) throw new AppError('payments.balance_not_found', 404);
       const key = `${accountId}:${op}:${appointmentId}`;
-      if (done.has(key)) return { account_id: accountId, available: acc.available };
+      if (done.has(key)) return { account_id: accountId, available: acc.available, package_version_id: acc.packageVersionId };
       if (op === 'reserve') {
         if (acc.available < 1) throw new AppError('payments.insufficient_balance', 409);
         acc.available -= 1;
@@ -49,7 +49,7 @@ function fakeLedger(accounts: Map<string, { consumerId: string; available: numbe
         if (op === 'release') acc.available += 1;
       }
       done.add(key);
-      return { account_id: accountId, available: acc.available };
+      return { account_id: accountId, available: acc.available, package_version_id: acc.packageVersionId };
     },
   };
   return { port, calls };
@@ -67,6 +67,7 @@ describe('T057: sessão de pacote no agendamento (spec 012 US8 com a 009)', () =
     const pro2 = newId();
     const consumerId = newId();
     const poorConsumer = newId();
+    const thirdConsumer = newId();
 
     env.state.businessesByTenant.set(tenantId, [
       {
@@ -137,14 +138,28 @@ describe('T057: sessão de pacote no agendamento (spec 012 US8 com a 009)', () =
 
     const accountId = newId();
     const emptyAccountId = newId();
+    const otherServiceAccountId = newId();
+    const pkgVersion = newId();
+    const otherPkgVersion = newId();
     const accounts = new Map([
-      [accountId, { consumerId, available: 1 }],
-      [emptyAccountId, { consumerId: poorConsumer, available: 0 }],
+      [accountId, { consumerId, available: 1, packageVersionId: pkgVersion }],
+      [emptyAccountId, { consumerId: poorConsumer, available: 0, packageVersionId: pkgVersion }],
+      [otherServiceAccountId, { consumerId: thirdConsumer, available: 1, packageVersionId: otherPkgVersion }],
+    ]);
+    const packageItems = new Map<string, { item_kind: 'service' | 'combo'; item_id: string }>([
+      [pkgVersion, { item_kind: 'service', item_id: serviceId }],
+      [otherPkgVersion, { item_kind: 'service', item_id: newId() }],
     ]);
     const ledger = fakeLedger(accounts);
     const ports: SchedulingPorts = {
       ...env.ports,
       payments: ledger.port,
+      catalog: {
+        getServiceVersionAt: (i) => env.ports.catalog.getServiceVersionAt(i),
+        getComboPlan: (i) => env.ports.catalog.getComboPlan(i),
+        isItemPubliclyVisible: (i) => env.ports.catalog.isItemPubliclyVisible(i),
+        getPackageItem: async ({ packageVersionId }) => packageItems.get(packageVersionId) ?? null,
+      },
       // Política que exige pagamento: com sessão de pacote a confirmação não passa pelo checkout.
       policy: { getActivePolicyVersion: async () => ({ policy_version_id: newId(), requires_payment: true }) },
     };
@@ -170,7 +185,7 @@ describe('T057: sessão de pacote no agendamento (spec 012 US8 com a 009)', () =
         headers: { ...consumerHeaders(who, tenantId), 'idempotency-key': newId() },
         payload: { branch_id: branchId, item_kind: 'service', item_id: serviceId, professional_id: pro1, start, balance_account_id: balanceAccountId },
       });
-      expect(res.statusCode).toBe(201);
+      expect({ status: res.statusCode, code: res.statusCode === 201 ? null : res.json().code }).toEqual({ status: 201, code: null });
       return CreateDraftAppointmentResponse.parse(res.json());
     };
 
@@ -228,6 +243,19 @@ describe('T057: sessão de pacote no agendamento (spec 012 US8 com a 009)', () =
     });
     expect(stolenRes.statusCode).toBe(404);
     expect(accounts.get(accountId)!.available).toBe(0);
+
+    // 4b. Pacote de outro serviço: a reserva é devolvida e a confirmação recusa com 422.
+    const wrong = await draftFor(thirdConsumer, '2026-08-10T17:00:00.000Z', otherServiceAccountId);
+    const wrongRes = await app.inject({
+      method: 'POST',
+      url: `/v1/consumer/appointments/${wrong.appointment_id}/confirm`,
+      headers: { ...consumerHeaders(thirdConsumer), 'idempotency-key': newId() },
+      payload: {},
+    });
+    expect(wrongRes.statusCode).toBe(422);
+    expect(wrongRes.json().code).toBe('scheduling.package_item_mismatch');
+    expect(accounts.get(otherServiceAccountId)!.available).toBe(1);
+    expect(ledger.calls.filter((c) => c.accountId === otherServiceAccountId).map((c) => c.op)).toEqual(['reserve', 'release']);
 
     // 5. Consumidor de eventos: concluído e não comparecimento consomem; cancelamento devolve; rascunho é ignorado.
     const consumer = packageSessionsConsumer(() => ports);

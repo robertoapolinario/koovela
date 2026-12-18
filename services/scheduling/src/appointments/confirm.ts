@@ -10,7 +10,7 @@ import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { confirmOccupancy } from '../occupancy/hold.ts';
 import { resolveConsumerAppointmentTenant, updateConsumerAppointmentState } from '../projections/consumer-index.ts';
 import { incrementFutureCounter } from './counters.ts';
-import { applyPackageSession, packageSessionOf } from './package-sessions.ts';
+import { packageSessionOf, reservePackageSession } from './package-sessions.ts';
 import { parseFrozen, transitionAppointment, type AppointmentRow } from './transition.ts';
 import { buildAppointmentView, resolveDisplayMeta, type AppointmentView } from './view.ts';
 
@@ -158,12 +158,13 @@ export async function confirmMyAppointment(
     if (packageSession && row.state === 'RASCUNHO') {
       // Sessão de pacote (T057): reserva na 012 antes de gravar a confirmação; recusa (sem saldo, vencido,
       // outra filial, conta de outro consumidor) desfaz a transação e devolve o erro da 012.
-      await applyPackageSession(deps.ports, {
+      await reservePackageSession(deps.ports, {
         tenantId,
         ref: packageSession,
-        op: 'reserve',
         consumerId: input.consumerId,
         branchId: binToUuid(row.branch_id),
+        itemKind: row.item_kind,
+        itemId: binToUuid(row.item_id),
       });
     }
 

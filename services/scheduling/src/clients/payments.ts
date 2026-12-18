@@ -15,7 +15,7 @@ export interface PaymentsPort {
     readonly appointmentId: string;
     readonly consumerId: string;
     readonly branchId?: string | undefined;
-  }): Promise<{ readonly account_id: string; readonly available: number }>;
+  }): Promise<{ readonly account_id: string; readonly available: number; readonly package_version_id?: string | undefined }>;
   /** Cartão com consentimento recorrente vigente do consumidor (012, `getRecurringConsent`); 404 → null. */
   getRecurringConsent?(input: { readonly consumerId: string }): Promise<{ readonly saved_card_id: string; readonly consent_recurring_at: string } | null>;
 }
@@ -39,7 +39,7 @@ export function httpPaymentsClient(opts: { readonly baseUrl: string; readonly to
         body: JSON.stringify({ appointment_id: appointmentId, consumer_id: consumerId, ...(branchId ? { branch_id: branchId } : {}) }),
         signal: AbortSignal.timeout(3000),
       });
-      if (res.ok) return (await res.json()) as { account_id: string; available: number };
+      if (res.ok) return (await res.json()) as { account_id: string; available: number; package_version_id?: string };
       const problem = (await res.json().catch(() => ({}))) as { code?: string };
       if (res.status === 404 || res.status === 409) {
         throw new AppError(problem.code ?? (res.status === 404 ? 'payments.balance_not_found' : 'payments.insufficient_balance'), res.status);

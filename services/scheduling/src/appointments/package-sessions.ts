@@ -34,9 +34,9 @@ export function paymentSourceOf(frozen: Record<string, unknown>): { kind: 'balan
 export async function applyPackageSession(
   ports: SchedulingPorts,
   input: { readonly tenantId: string; readonly ref: PackageSessionRef; readonly op: BalanceOp; readonly consumerId: string; readonly branchId: string },
-): Promise<void> {
+): Promise<{ readonly account_id: string; readonly available: number; readonly package_version_id?: string | undefined }> {
   if (!ports.payments) throw new AppError('platform.dependency_unavailable', 503, { vars: { dependency: 'payments' } });
-  await ports.payments.balanceOperation({
+  return ports.payments.balanceOperation({
     tenantId: input.tenantId,
     accountId: input.ref.accountId,
     op: input.op,
@@ -44,6 +44,30 @@ export async function applyPackageSession(
     consumerId: input.consumerId,
     branchId: input.branchId,
   });
+}
+
+/**
+ * Reserva a sessão e confere se o pacote cobre o serviço ou combo do agendamento (REQ-CAT-045). Pacote de
+ * outro serviço devolve a reserva e recusa com 422.
+ */
+export async function reservePackageSession(
+  ports: SchedulingPorts,
+  input: {
+    readonly tenantId: string;
+    readonly ref: PackageSessionRef;
+    readonly consumerId: string;
+    readonly branchId: string;
+    readonly itemKind: 'service' | 'combo';
+    readonly itemId: string;
+  },
+): Promise<void> {
+  const state = await applyPackageSession(ports, { ...input, op: 'reserve' });
+  if (!state.package_version_id) return;
+  if (!ports.catalog.getPackageItem) throw new AppError('platform.dependency_unavailable', 503, { vars: { dependency: 'catalog' } });
+  const item = await ports.catalog.getPackageItem({ tenantId: input.tenantId, packageVersionId: state.package_version_id });
+  if (item && item.item_kind === input.itemKind && item.item_id === input.itemId) return;
+  await applyPackageSession(ports, { ...input, op: 'release' });
+  throw new AppError('scheduling.package_item_mismatch', 422);
 }
 
 const SETTLE: Record<string, BalanceOp> = {

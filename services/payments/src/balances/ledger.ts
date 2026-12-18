@@ -38,6 +38,8 @@ export interface BalanceState {
   readonly reserved: number;
   readonly available: number;
   readonly expires_at: string | null;
+  /** Versão do pacote da conta: a 009 confere se cobre o serviço do agendamento (T057). */
+  readonly package_version_id?: string | undefined;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,12 +47,15 @@ type Db = Kysely<any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Trx = Transaction<any>;
 
-const stateOf = (a: Pick<BalanceAccountRow, 'account_id' | 'balance' | 'reserved' | 'expires_at'>): BalanceState => ({
+const stateOf = (
+  a: Pick<BalanceAccountRow, 'account_id' | 'balance' | 'reserved' | 'expires_at'> & { readonly package_version_id?: string | undefined },
+): BalanceState => ({
   account_id: a.account_id,
   balance: Number(a.balance),
   reserved: Number(a.reserved),
   available: Number(a.balance) - Number(a.reserved),
   expires_at: a.expires_at ? new Date(a.expires_at).toISOString() : null,
+  ...(a.package_version_id ? { package_version_id: a.package_version_id } : {}),
 });
 
 async function lockAccount(trx: Trx, accountId: string): Promise<BalanceAccountRow> {

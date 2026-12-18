@@ -651,6 +651,10 @@
         "title": "Motivo obrigatório",
         "detail": "Informe o motivo para realizar esta alteração."
       },
+      "package_item_mismatch": {
+        "title": "Pacote de outro serviço",
+        "detail": "Este pacote não cobre o serviço escolhido. Escolha o serviço do pacote ou pague o agendamento."
+      },
       "policy_disallowed": {
         "title": "Ação bloqueada pela política",
         "detail": "A política deste estabelecimento não permite concluir esta ação por aqui. Entre em contato com o estabelecimento."

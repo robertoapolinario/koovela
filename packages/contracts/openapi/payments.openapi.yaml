@@ -228,7 +228,20 @@ paths:
                 branch_id: { type: string, format: uuid, description: 'Filial do agendamento: pacote de uma filial só reserva nela (REQ-PAG-062)' }
                 consumer_id: { type: string, format: uuid, description: 'Dono do agendamento: conta de outro consumidor responde 404' }
       responses:
-        '200': { description: Lançamento aplicado }
+        '200':
+          description: Lançamento aplicado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account_id, balance, reserved, available]
+                properties:
+                  account_id: { type: string, format: uuid }
+                  balance: { type: integer }
+                  reserved: { type: integer }
+                  available: { type: integer }
+                  expires_at: { type: [string, 'null'], format: date-time }
+                  package_version_id: { type: string, format: uuid, description: 'Versão do pacote: a 009 confere se cobre o serviço do agendamento' }
         '409': { description: payments.insufficient_balance }
   /v1/internal/payments/consumers/{consumer_id}/recurring-consent:
     get:
