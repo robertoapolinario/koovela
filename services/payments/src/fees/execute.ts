@@ -5,7 +5,7 @@ import { enqueue } from '@koovela/platform-outbox';
 import type { PaymentProvider } from '@koovela/platform-payments';
 import type { Kysely, Transaction } from 'kysely';
 import { z } from 'zod';
-import { getUsableSavedCard } from '../checkout/cards.ts';
+import { getUsableSavedCard, ownedBy } from '../checkout/cards.ts';
 import { buildJournalEntry, type ImmutableJournalEntry } from '../ledger/journal.ts';
 import { extractMoneyCents, persistJournalEntry } from '../ledger/persist.ts';
 import { executePolicyRefund } from '../refunds/policy-refund.ts';
@@ -191,7 +191,7 @@ async function resolveUsableFeeCard(
   const consentedCards = await platformDb
     .selectFrom('payments_saved_card')
     .select(['id'])
-    .where('consumer_id', '=', consumerId)
+    .where(ownedBy(consumerId))
     .where('removed_at', 'is', null)
     .where('blocked_at', 'is', null)
     .where('consent_fee_at', 'is not', null)
@@ -212,7 +212,7 @@ async function resolveUsableFeeCard(
   const anyCard = await platformDb
     .selectFrom('payments_saved_card')
     .select(['id'])
-    .where('consumer_id', '=', consumerId)
+    .where(ownedBy(consumerId))
     .where('removed_at', 'is', null)
     .limit(1)
     .executeTakeFirst();
