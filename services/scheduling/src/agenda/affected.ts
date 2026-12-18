@@ -11,6 +11,7 @@ import { auditAction, reachesBranch, type Caller } from '../context.ts';
 import { TENANCY_EXCHANGE, WORKFORCE_EXCHANGE } from '../domain.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
+import { seriesMarksFor } from '../series/on-affected.ts';
 import { changeAppointmentProfessional } from './commands.ts';
 
 export interface AffectedItemView {
@@ -20,6 +21,9 @@ export interface AffectedItemView {
   readonly resolution: string | null;
   readonly start_at: string;
   readonly professional_id: string;
+  /** Ocorrência de série (spec 013, T020): só presente quando o agendamento é de uma série. */
+  readonly series_id?: string;
+  readonly sequence?: number;
 }
 
 export const affectedWorkforceTopology: Topology = {
@@ -170,17 +174,21 @@ export async function listAffectedAppointments(
     q = q.where('a.branch_id', '=', uuidToBin(input.branchId));
   }
 
-  const rows = await q.execute();
-  return rows
-    .filter((r) => reachesBranch(input.caller, binToUuid(r.branch_id)))
-    .map((r) => ({
-      appointment_id: binToUuid(r.appointment_id),
+  const rows = (await q.execute()).filter((r) => reachesBranch(input.caller, binToUuid(r.branch_id)));
+  const marks = await seriesMarksFor(tenant, rows.map((r) => r.appointment_id));
+  return rows.map((r) => {
+    const appointmentId = binToUuid(r.appointment_id);
+    const mark = marks.get(appointmentId);
+    return {
+      appointment_id: appointmentId,
       cause: r.cause,
       detected_at: new Date(r.detected_at).toISOString(),
       resolution: r.resolution,
       start_at: new Date(r.start_at).toISOString(),
       professional_id: binToUuid(r.professional_id),
-    }));
+      ...(mark ? { series_id: mark.series_id, sequence: mark.sequence } : {}),
+    };
+  });
 }
 
 export async function resolveAffectedAppointments(

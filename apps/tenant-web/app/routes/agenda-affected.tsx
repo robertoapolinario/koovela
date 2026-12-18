@@ -12,7 +12,7 @@ export function meta() {
 
 /** Fila de agendamentos afetados por mudanças de escala, folga ou horário de filial (Spec 009; REQ-AGE-035). */
 export default function AffectedQueue() {
-  const [items, setItems] = useState<{ appointment_id: string; cause: string; start_at: string; professional_id: string }[]>([]);
+  const [items, setItems] = useState<{ appointment_id: string; cause: string; start_at: string; professional_id: string; series_id?: string | undefined; sequence?: number | undefined }[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -51,7 +51,10 @@ export default function AffectedQueue() {
           {items.map((it) => (
             <li key={it.appointment_id} className="kv-device" data-testid="affected-item">
               <div className="kv-row">
-                <span>{t('appointments.affected_item_line', { time: fmtDate(it.start_at), cause: it.cause })}</span>
+                <span>
+                  {t('appointments.affected_item_line', { time: fmtDate(it.start_at), cause: it.cause })}
+                  {it.series_id && it.sequence ? <small data-testid="affected-series"> · {t('series.badge', { n: it.sequence })}</small> : null}
+                </span>
                 <div className="kv-row">
                   <Button type="button" variant="secondary" onClick={() => void resolveAction(it.appointment_id, 'keep')}>
                     {t('appointments.keep')}

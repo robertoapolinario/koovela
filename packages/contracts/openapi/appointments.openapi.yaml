@@ -790,6 +790,8 @@ components:
               resolution: { type: [string, 'null'] }
               start_at: { type: string, format: date-time }
               professional_id: { type: string, format: uuid }
+              series_id: { type: string, format: uuid, description: 'Série recorrente (spec 013, REQ-SER-023); só nos agendamentos que são ocorrência de série' }
+              sequence: { type: integer, minimum: 1, description: 'Vez da ocorrência na série (spec 013)' }
     PendingRecordsResponse:
       type: object
       required: [items]
