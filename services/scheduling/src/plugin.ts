@@ -14,7 +14,14 @@ import { schedulingRoutes } from './http/routes.ts';
 import { registerSeriesRoutes } from './http/series.ts';
 import { staffAppointmentRoutes } from './http/staff-appointments.ts';
 import { sharedRedis } from './redis.ts';
-import { releaseAppointmentsFromSnapshot, releaseFromSnapshot, releaseSeriesFromSnapshot } from './release-flag.ts';
+import { localPolicyPort } from './policy/port.ts';
+import {
+  releaseAppointmentsFromSnapshot,
+  releaseFromSnapshot,
+  releasePaymentsFromSnapshot,
+  releasePolicyFromSnapshot,
+  releaseSeriesFromSnapshot,
+} from './release-flag.ts';
 import { sharedSpaces, type SchedulingSpaces } from './tenant-db.ts';
 
 export interface SchedulingPluginOptions {
@@ -75,7 +82,7 @@ export const schedulingPlugin = fp(
       workforce: opts.ports?.workforce ?? basePorts.workforce,
       subjectDuration: opts.ports?.subjectDuration ?? basePorts.subjectDuration,
       identity: opts.ports?.identity ?? basePorts.identity,
-      policy: opts.ports?.policy,
+      policy: opts.ports?.policy ?? localPolicyPort({ spaces: () => spaces, policyOn: releasePolicyFromSnapshot(), paymentsOn: releasePaymentsFromSnapshot() }),
       loyalty: opts.ports?.loyalty,
       campaign: opts.ports?.campaign,
       giftCard: opts.ports?.giftCard,
