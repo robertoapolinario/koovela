@@ -1098,6 +1098,36 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/consumer/appointments/{appointment_id}/series",
+    "action": "consumer.series.create"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/series",
+    "action": "consumer.series.list"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/series",
+    "action": "scheduling.series.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/series",
+    "action": "scheduling.series.create"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/series/{series_id}/occurrences/{sequence}/{action}",
+    "action": "series.occurrence.change"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/series/{series_id}/{command}",
+    "action": "series.command"
+  },
+  {
+    "method": "POST",
     "path": "/v1/internal/tenancy/audit/export-provisional",
     "action": "internal.tenancy.audit_export"
   },
