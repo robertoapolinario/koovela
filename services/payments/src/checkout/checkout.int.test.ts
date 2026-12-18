@@ -14,6 +14,7 @@ import { up as upPlatform0006 } from '../../migrations/0007_saved_cards_and_atte
 import { up as upPlatform0013 } from '../../migrations/0013_saved_card_consumer_ref.ts';
 import { up as upTenant0007 } from '../../migrations/0008_relax_checkout_checks.ts';
 import { up as upTenant0014 } from '../../migrations/0014_payment_appointment_ref.ts';
+import { up as upTenant0017 } from '../../migrations/0017_payee_owner_id.ts';
 import { createPaymentWebhookEventHandler, registerWebhookRoutes } from '../http/webhooks.ts';
 import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
 import { createKyselyWebhookStore } from '../webhooks/kysely-stores.ts';
@@ -53,6 +54,7 @@ async function applyTenantMigrations(
   await upTenant0005(db);
   await upTenant0007(db);
   await upTenant0014(db);
+  await upTenant0017(db);
 }
 
 beforeAll(async () => {

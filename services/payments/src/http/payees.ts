@@ -4,7 +4,7 @@ import { trustedActor, trustedRoles, trustedTenant } from '@koovela/platform-ten
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
-import { changeBankAccount, registerPayee } from '../payees/payees.ts';
+import { changeBankAccount, payeeOwnerOf, registerPayee } from '../payees/payees.ts';
 
 const bankAccountSchema = z.object({
   bank_code: z.string().min(3).max(8),
@@ -109,8 +109,9 @@ export function registerPayeeRoutes(
     const rows = await opts
       .tenantDb(actor.tenantId)
       .selectFrom('payments_payee')
-      .select(['id', 'level', 'owner_ref', 'psp_recipient_ref', 'state', 'reject_reason', 'verified_at'])
+      .select(['id', 'level', 'owner_ref', 'owner_id', 'psp_recipient_ref', 'state', 'reject_reason', 'verified_at'])
       .execute();
-    return { items: rows };
+    // O contrato segue com `owner_ref`: vem da coluna nova (36) ou da antiga (26), sem expor `owner_id`.
+    return { items: rows.map(({ owner_id, ...r }) => ({ ...r, owner_ref: payeeOwnerOf({ owner_id, owner_ref: r.owner_ref }) })) };
   });
 }

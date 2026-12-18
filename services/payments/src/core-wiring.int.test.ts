@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildCore } from '../../../runtimes/core/src/app.ts';
 import { up as upTenant } from '../migrations/0001_tenant.ts';
 import { up as upOutbox } from '../migrations/0004_outbox_columns.ts';
+import { up as upPayeeOwnerId } from '../migrations/0017_payee_owner_id.ts';
 import { domainModule, sharedSpaces } from './index.ts';
 
 const GW = 'core-wiring-gw-token';
@@ -57,6 +58,7 @@ beforeAll(async () => {
   await sql`USE ${sql.id(TENANT_SCHEMA)}`.execute(tenantDbDirect);
   await upTenant(tenantDbDirect);
   await upOutbox(tenantDbDirect);
+  await upPayeeOwnerId(tenantDbDirect);
 
   process.env.MYSQL_HOST = mysql.getHost();
   process.env.MYSQL_PORT = String(mysql.getPort());

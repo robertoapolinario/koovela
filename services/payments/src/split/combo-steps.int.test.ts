@@ -9,6 +9,7 @@ import { up as upOutbox } from '../../migrations/0004_outbox_columns.ts';
 import { up as upRelaxSplit } from '../../migrations/0005_relax_split_part_checks.ts';
 import { up as upCheckoutSplit } from '../../migrations/0006_checkout_tenant.ts';
 import { up as upRelaxChecks } from '../../migrations/0008_relax_checkout_checks.ts';
+import { up as upPayeeOwnerId } from '../../migrations/0017_payee_owner_id.ts';
 import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
 import { buildComboStepSplit } from './combo-steps.ts';
 import { releasePendingProfessionalSplits } from './release-pending.ts';
@@ -40,6 +41,7 @@ beforeAll(async () => {
   await upRelaxSplit(db);
   await upCheckoutSplit(db);
   await upRelaxChecks(db);
+  await upPayeeOwnerId(db);
 }, 120_000);
 
 afterAll(async () => {
