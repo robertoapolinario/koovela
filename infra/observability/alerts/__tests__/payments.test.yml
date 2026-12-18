@@ -1,0 +1,48 @@
+# Alertas de pagamentos (spec 012, T061).
+rule_files: [../payments.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      - series: 'payments_split_failures_total'
+        values: '0 0 0 1 1 1 1 1 1 1'
+      - series: 'payments_confirm_duration_ms_bucket{le="10000"}'
+        values: '0+1x30'
+      - series: 'payments_confirm_duration_ms_bucket{le="30000"}'
+        values: '0+10x30'
+      - series: 'payments_confirm_duration_ms_bucket{le="+Inf"}'
+        values: '0+10x30'
+      - series: 'payments_reconciliation_issues_total{kind="fee_mismatch"}'
+        values: '0 0 2 2 2 2 2 2 2 2'
+      - series: 'payments_reconciliation_issues_stale'
+        values: '0 0 0 0 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PaymentsSplitFailure
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: 'falha ao calcular ou gravar o split de pagamento aprovado (SC-001)'
+              runbook: docs/ops/runbooks/alertas/payments-split-failure.md
+      - eval_time: 25m
+        alertname: PaymentsConfirmLatencyHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: 'confirmação após a aprovação do PSP acima de 10 s no p95 (SC-002)'
+              runbook: docs/ops/runbooks/alertas/payments-confirm-latency.md
+      - eval_time: 5m
+        alertname: PaymentsReconciliationMismatch
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: 'conciliação diária encontrou divergência com o extrato do PSP (SC-005)'
+              runbook: docs/ops/runbooks/alertas/payments-reconciliation-mismatch.md
+      - eval_time: 6m
+        alertname: PaymentsReconciliationIssueStale
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: production }
+            exp_annotations:
+              summary: 'divergência da conciliação aberta há mais de 2 dias úteis (SC-005)'
+              runbook: docs/ops/runbooks/alertas/payments-reconciliation-mismatch.md

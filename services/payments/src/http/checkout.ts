@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { assertCardAttemptAllowed, recordRefusedCardAttempt } from '../checkout/attempt-limit.ts';
 import { getUsableSavedCard, listSavedCards, removeSavedCard } from '../checkout/cards.ts';
 import { payAppointment as runPayAppointment } from '../checkout/checkout.ts';
+import { checkoutTotal } from '../metrics.ts';
 import type { SchedulingPort } from '../clients/scheduling.ts';
 
 const payAppointmentParamsSchema = z.object({
@@ -288,8 +289,10 @@ export function registerCheckoutRoutes(app: FastifyInstance, opts: CheckoutRoute
         : opts.scheduling
           ? await checkoutFromAppointment(opts, opts.scheduling, callInput)
           : await defaultPayAppointment(opts, callInput);
+      checkoutTotal.add(1, { method: body.method, result: String((payment as { state?: unknown }).state ?? 'unknown') });
       return reply.status(201).send(payment);
     } catch (err) {
+      checkoutTotal.add(1, { method: body.method, result: 'error' });
       if (err instanceof PspUnavailableError) {
         throw new AppError('payments.psp_unavailable', 503);
       }

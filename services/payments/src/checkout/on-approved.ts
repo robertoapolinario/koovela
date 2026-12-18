@@ -5,6 +5,7 @@ import type { PaymentProvider } from '@koovela/platform-payments';
 import type { Kysely, Transaction } from 'kysely';
 import { buildJournalEntry, type ImmutableJournalEntry } from '../ledger/journal.ts';
 import { handleLatePayment } from './late-payment.ts';
+import { confirmDurationMs, splitFailuresTotal } from '../metrics.ts';
 import { appointmentOf } from './payment-appointment.ts';
 
 const PAYMENTS_DOMAIN = 'payments';
@@ -208,12 +209,17 @@ export async function handlePaymentApproved(
 
     if (amountCents > 0n) {
       if (deps.buildAndPersistSplit && input.splitInput) {
-        await deps.buildAndPersistSplit(trx, {
-          ...input.splitInput,
-          paymentId,
-          grossCents: money(amountCents),
-          pspFeeCents: money(pspFeeCents),
-        });
+        try {
+          await deps.buildAndPersistSplit(trx, {
+            ...input.splitInput,
+            paymentId,
+            grossCents: money(amountCents),
+            pspFeeCents: money(pspFeeCents),
+          });
+        } catch (err) {
+          splitFailuresTotal.add(1);
+          throw err;
+        }
       } else {
         const netCents = amountCents - pspFeeCents;
         if (netCents > 0n) {
@@ -248,7 +254,7 @@ export async function handlePaymentApproved(
       },
     });
 
-    return { kind: 'approved' as const, paymentId };
+    return { kind: 'approved' as const, paymentId, method: String(row.method) };
   });
 
   if (txOutcome.kind === 'late_payment') {
@@ -279,5 +285,7 @@ export async function handlePaymentApproved(
     return { outcome: 'ignored_out_of_order', paymentId: txOutcome.paymentId };
   }
 
+  // SC-002: da aprovação no PSP até a confirmação gravada aqui (o agendamento confirma pelo evento).
+  confirmDurationMs.record(Math.max(0, Date.now() - input.occurredAt.getTime()), { method: txOutcome.method });
   return { outcome: 'approved', paymentId: txOutcome.paymentId };
 }
