@@ -7,6 +7,7 @@ import {
   createDraftAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
+import { listMyBalances } from '@koovela/sdk/payments';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { ApiStatus, Button } from '@koovela/ui-web';
 import { appOriginFromLocation, isAppHost } from '../host.ts';
@@ -19,7 +20,8 @@ const fmtTime = (iso: string, timeZone = 'America/Sao_Paulo') =>
   new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone });
 
 /**
- * W10 · Escolha de profissional/horário, reserva temporária (10 min) e confirmação com observação (Spec 009).
+ * W10 · Escolha de profissional/horário, reserva temporária (10 min) e confirmação com observação (Spec 009);
+ * com saldo no estabelecimento, oferece usar uma sessão do pacote no lugar do pagamento (Spec 012 US8, T057).
  */
 export async function loader({ params, request }: Route.LoaderArgs) {
   if (isAppHost(request)) throw data(null, { status: 404 });
@@ -71,6 +73,9 @@ export default function BookAppointment() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [authUrl, setAuthUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Sessões de pacote do consumidor neste estabelecimento (spec 012 US8, T057); vazio sem login.
+  const [balances, setBalances] = useState<readonly { account_id: string; available: number }[]>([]);
+  const [balanceAccountId, setBalanceAccountId] = useState('');
   const autoHeldRef = useRef(false);
 
   const authRedirectUrl = useCallback(
@@ -132,6 +137,15 @@ export default function BookAppointment() {
     return () => clearInterval(id);
   }, [draft, confirmed]);
 
+  useEffect(() => {
+    void listMyBalances(slug)
+      .then((r) => {
+        if (r.status !== 200 || !Array.isArray(r.data?.items)) return;
+        setBalances((r.data.items as { account_id: string; available: number }[]).filter((b) => b.available > 0));
+      })
+      .catch(() => undefined);
+  }, [slug]);
+
   const holdSlot = useCallback(
     async (startIso: string, auto = false) => {
       setBusy(true);
@@ -149,6 +163,7 @@ export default function BookAppointment() {
             start: startIso,
             src: 'direct',
             channel: 'consumer_web',
+            ...(balanceAccountId ? { balance_account_id: balanceAccountId } : {}),
           },
           { headers: { 'Idempotency-Key': crypto.randomUUID() } },
         );
@@ -179,7 +194,7 @@ export default function BookAppointment() {
         setBusy(false);
       }
     },
-    [slug, branchId, itemKind, itemId, professionalId, authRedirectUrl],
+    [slug, branchId, itemKind, itemId, professionalId, authRedirectUrl, balanceAccountId],
   );
 
   useEffect(() => {
@@ -291,7 +306,9 @@ export default function BookAppointment() {
                 })}
               </p>
               <p>{t('appointments.time_label', { time: fmtDateTime(draft.start_at, draft.timezone) })}</p>
-              {business.price_display !== 'never' && draft.price ? (
+              {draft.payment_source?.kind === 'balance' ? (
+                <p data-testid="draft-package-session">{t('payments.balance_paid_with_session')}</p>
+              ) : business.price_display !== 'never' && draft.price ? (
                 <p data-testid="draft-price">{t('appointments.price_label', { price: brl(draft.price.amount_cents) })}</p>
               ) : null}
               {secondsLeft !== null ? (
@@ -370,6 +387,24 @@ export default function BookAppointment() {
                     ))}
                   </select>
                 </label>
+                {balances.length > 0 ? (
+                  <label className="kv-field">
+                    <span>{t('payments.balance_source_label')}</span>
+                    <select
+                      className="kv-select"
+                      data-testid="balance-source"
+                      value={balanceAccountId}
+                      onChange={(e) => setBalanceAccountId(e.target.value)}
+                    >
+                      <option value="">{t('payments.balance_pay_normally')}</option>
+                      {balances.map((b) => (
+                        <option key={b.account_id} value={b.account_id}>
+                          {t('payments.balance_use_option', { available: b.available })}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
                 <label className="kv-field">
                   <span>{t('appointments.date_label')}</span>
                   <input type="date" className="kv-input" value={dateIso} onChange={(e) => setDateIso(e.target.value)} />

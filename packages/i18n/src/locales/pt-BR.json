@@ -651,6 +651,10 @@
         "title": "Motivo obrigatório",
         "detail": "Informe o motivo para realizar esta alteração."
       },
+      "package_item_mismatch": {
+        "title": "Pacote de outro serviço",
+        "detail": "Este pacote não cobre o serviço escolhido. Escolha o serviço do pacote ou pague o agendamento."
+      },
       "policy_disallowed": {
         "title": "Ação bloqueada pela política",
         "detail": "A política deste estabelecimento não permite concluir esta ação por aqui. Entre em contato com o estabelecimento."
@@ -713,6 +717,100 @@
         "title": "Sem autorização de cobrança recorrente",
         "detail": "Nenhum cartão salvo tem autorização vigente para cobrança recorrente."
       }
+    },
+    "series": {
+      "limit_reached": {
+        "title": "Limite de séries atingido",
+        "detail": "Você já tem 3 séries ativas neste estabelecimento."
+      },
+      "overlap": {
+        "title": "Horário já usado por outra série",
+        "detail": "Você já tem uma série neste mesmo dia e horário."
+      },
+      "already_exists": {
+        "title": "Série já criada",
+        "detail": "Este agendamento já faz parte de uma série."
+      },
+      "consumer_creation_disabled": {
+        "title": "Série indisponível",
+        "detail": "Este estabelecimento não permite criar séries pelo app. Fale com a recepção."
+      },
+      "payment_required": {
+        "title": "Pagamento necessário",
+        "detail": "Este estabelecimento exige sinal. Escolha a cobrança automática no cartão ou um pacote de sessões."
+      },
+      "auto_charge_consent_required": {
+        "title": "Autorize a cobrança automática",
+        "detail": "Para repetir com sinal, autorize a cobrança automática do sinal no seu cartão salvo."
+      },
+      "package_required": {
+        "title": "Escolha o pacote",
+        "detail": "Informe o pacote de sessões que vai pagar as ocorrências."
+      },
+      "origin_not_eligible": {
+        "title": "Agendamento não pode virar série",
+        "detail": "Só um agendamento confirmado pode virar série."
+      },
+      "invalid_rule": {
+        "title": "Regra de repetição inválida",
+        "detail": "Confira a frequência e o fim da série."
+      },
+      "not_found": {
+        "title": "Série não encontrada",
+        "detail": "A série não existe ou não pertence a você."
+      },
+      "not_active": {
+        "title": "Série fora do ar",
+        "detail": "A série está pausada ou encerrada."
+      },
+      "occurrence_not_found": {
+        "title": "Ocorrência não encontrada",
+        "detail": "Esta vez não existe na série."
+      },
+      "occurrence_not_in_conflict": {
+        "title": "Ocorrência sem conflito",
+        "detail": "Esta vez já está na agenda ou foi pulada."
+      },
+      "conflict_deadline_passed": {
+        "title": "Prazo encerrado",
+        "detail": "O prazo para escolher outro horário acabou 24 horas antes do horário original."
+      },
+      "alternative_not_found": {
+        "title": "Alternativa inválida",
+        "detail": "Escolha uma das alternativas oferecidas."
+      },
+      "occurrence_past": {
+        "title": "Ocorrência passada",
+        "detail": "Ocorrências que já passaram não mudam."
+      },
+      "occurrence_skipped": {
+        "title": "Ocorrência pulada",
+        "detail": "Esta vez foi pulada e não pode ser alterada."
+      },
+      "fees_ack_required": {
+        "title": "Confirme as multas",
+        "detail": "Cancelar estas vezes gera multas de {{amount}} pela política de cada agendamento. Confirme para seguir."
+      },
+      "scope_required": {
+        "title": "Escolha o alcance",
+        "detail": "Escolha se a mudança vale só para esta vez, para esta e as próximas ou para a série inteira."
+      },
+      "start_required": {
+        "title": "Novo horário obrigatório",
+        "detail": "Informe o novo horário para remarcar."
+      },
+      "pause_invalid": {
+        "title": "Data da pausa inválida",
+        "detail": "Escolha até quando pausar, a partir de hoje."
+      },
+      "pause_too_long": {
+        "title": "Pausa longa demais",
+        "detail": "A pausa vai até {{days}} dias. Para parar de vez, encerre a série."
+      },
+      "not_paused": {
+        "title": "Série não está pausada",
+        "detail": "Só uma série pausada pode ser retomada."
+      }
     }
   },
   "nav": {
@@ -768,7 +866,9 @@
       "antifraud": "Antifraude",
       "audit": "Auditoria",
       "schemas": "Esquemas",
-      "bi": "BI"
+      "bi": "BI",
+      "notifications": "Notificações",
+      "fee_config": "Taxas da Koovela"
     }
   },
   "shell": {
@@ -2001,7 +2101,11 @@
     "balances_title": "Seus pacotes aqui",
     "balances_available": "{{available}} de {{balance}} sessões disponíveis",
     "balances_expires": "Vencem em {{date}}",
-    "balances_no_expiry": "Sem validade"
+    "balances_no_expiry": "Sem validade",
+    "balance_source_label": "Forma de pagamento",
+    "balance_pay_normally": "Pagar o agendamento",
+    "balance_use_option": "Usar sessão do pacote ({{available}} disponíveis)",
+    "balance_paid_with_session": "Pago com uma sessão do seu pacote"
   },
   "ui": {
     "loading": "Carregando…",
@@ -2013,5 +2117,73 @@
       "cancelled": "Cancelado",
       "no_show": "No-show"
     }
+  },
+  "series": {
+    "repeat": "Repetir",
+    "repeat_title": "Repetir este agendamento",
+    "frequency": "Frequência",
+    "frequency_weekly": "Toda semana",
+    "frequency_every_2_weeks": "A cada 2 semanas",
+    "frequency_every_3_weeks": "A cada 3 semanas",
+    "frequency_every_4_weeks": "A cada 4 semanas",
+    "frequency_monthly_by_weekday_position": "Uma vez por mês, no mesmo dia da semana",
+    "ends": "Termina",
+    "ends_after_n": "Depois de um número de vezes",
+    "ends_on_date": "Numa data",
+    "ends_never": "Sem data para terminar",
+    "after_n": "Quantas vezes (2 a 52)",
+    "on_date": "Última data",
+    "payment": "Pagamento das próximas vezes",
+    "payment_on_site": "No local",
+    "payment_deposit_per_occurrence": "Sinal cobrado automaticamente no cartão salvo",
+    "payment_package": "Pacote de sessões",
+    "authorize_auto_charge": "Autorizo a cobrança automática do sinal de cada vez no meu cartão salvo",
+    "confirm_repeat": "Criar série",
+    "created": "Série criada. As próximas 4 vezes já estão na sua agenda.",
+    "my_series": "Minhas séries",
+    "empty": "Você ainda não tem séries. Abra um agendamento confirmado e toque em Repetir.",
+    "loading": "Carregando séries…",
+    "rule_summary": "{{frequency}}, às {{time}}",
+    "next_occurrences": "Próximas vezes",
+    "state_active": "Ativa",
+    "state_paused": "Pausada",
+    "state_paused_for_no_shows": "Pausada por faltas",
+    "state_awaiting_payment": "Aguardando pagamento",
+    "state_ended": "Encerrada",
+    "occurrence_in_conflict": "Horário indisponível: escolha outro até {{deadline}}",
+    "occurrence_number": "{{n}}ª vez",
+    "new_title": "Nova série recorrente",
+    "appointment_id": "Agendamento de origem (código)",
+    "back": "Voltar",
+    "choose_alternative": "Escolher este horário",
+    "alternatives": "Horários disponíveis",
+    "scope": "Alcance da mudança",
+    "scope_this": "Só esta",
+    "scope_this_and_following": "Esta e as próximas",
+    "scope_whole_series": "A série inteira",
+    "keep_own_time": "Manter as vezes que já têm horário próprio",
+    "fees_ack": "Estou ciente das multas mostradas",
+    "pause": "Pausar",
+    "pause_until": "Pausar até (no máximo 90 dias)",
+    "resume": "Retomar",
+    "end": "Encerrar série",
+    "end_confirm": "Encerrar mesmo assim",
+    "ended_invite": "Esta série terminou. Para continuar, abra um agendamento e toque em \"Repetir\".",
+    "pause_weeks": "Pausar {{n}} semanas",
+    "manage_title": "Séries recorrentes",
+    "manage_empty": "Nenhuma série com estes filtros.",
+    "manage_link": "Séries recorrentes",
+    "branch": "Filial",
+    "filter_state": "Estado",
+    "filter_professional": "Profissional",
+    "filter_all": "Todos",
+    "filter_in_conflict": "Só com conflito",
+    "occurrence_skipped_label": "pulada",
+    "transfer": "Passar para outro profissional",
+    "transfer_to": "Novo profissional",
+    "transfer_from": "A partir de",
+    "transfer_confirm": "Passar a série",
+    "badge": "Série · vez {{n}}",
+    "badge_of": "Série · vez {{n}} de {{total}}"
   }
 }

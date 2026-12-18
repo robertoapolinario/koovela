@@ -476,6 +476,10 @@ components:
         channel: { type: string, enum: [consumer_app, consumer_web], default: consumer_web }
         campaign_token: { type: [string, 'null'] }
         origin_ref: { type: [string, 'null'], maxLength: 120 }
+        balance_account_id:
+          type: [string, 'null']
+          format: uuid
+          description: 'Sessão de um pacote que o consumidor já tem (T057, spec 012): a confirmação reserva a sessão em vez de cobrar'
     CreateManualAppointment:
       type: object
       additionalProperties: false
@@ -621,6 +625,13 @@ components:
         timezone: { type: string }
         hold_expires_at: { type: [string, 'null'], format: date-time }
         rescheduled_from_id: { type: [string, 'null'], format: uuid }
+        payment_source:
+          type: object
+          description: 'Só quando o agendamento usa sessão de pacote (T057, spec 012)'
+          required: [kind, account_id]
+          properties:
+            kind: { type: string, enum: [balance] }
+            account_id: { type: string, format: uuid }
         price:
           oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ]
           description: Ausente em saúde
@@ -779,6 +790,8 @@ components:
               resolution: { type: [string, 'null'] }
               start_at: { type: string, format: date-time }
               professional_id: { type: string, format: uuid }
+              series_id: { type: string, format: uuid, description: 'Série recorrente (spec 013, REQ-SER-023); só nos agendamentos que são ocorrência de série' }
+              sequence: { type: integer, minimum: 1, description: 'Vez da ocorrência na série (spec 013)' }
     PendingRecordsResponse:
       type: object
       required: [items]

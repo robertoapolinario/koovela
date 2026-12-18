@@ -26,7 +26,7 @@ export interface ConsentRouteOptions {
 }
 
 const opParams = z.object({ account_id: z.uuid(), op: z.enum(['reserve', 'consume', 'release']) });
-const opBody = z.strictObject({ appointment_id: z.uuid(), branch_id: z.uuid().optional() });
+const opBody = z.strictObject({ appointment_id: z.uuid(), branch_id: z.uuid().optional(), consumer_id: z.uuid().optional() });
 const idemHeader = z.string().min(8).max(128);
 
 function tokensEqual(a: string, b: string): boolean {
@@ -63,7 +63,7 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
     const { account_id, op } = parse(opParams, req.params);
     parse(idemHeader, req.headers['idempotency-key']);
     const body = parse(opBody, req.body);
-    const state = await ops.apply(tenantId, { accountId: account_id, op, appointmentId: body.appointment_id, branchId: body.branch_id });
+    const state = await ops.apply(tenantId, { accountId: account_id, op, appointmentId: body.appointment_id, branchId: body.branch_id, consumerId: body.consumer_id });
     return reply.status(200).send(state);
   });
 

@@ -18,12 +18,16 @@ import {
 } from '@koovela/sdk/appointments';
 import { Button } from '@koovela/ui-web';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
+import { loadBranchSeriesMarks, SeriesScopeDialog, type SeriesMark, type SeriesRef } from '../components/scheduling/SeriesScopeDialog.tsx';
 
 export function meta() {
   return [{ title: 'Agenda · Painel · Koovela' }];
 }
 
 const fmtDate = (iso: string, timeZone?: string) => new Date(iso).toLocaleString('pt-BR', timeZone ? { timeZone } : undefined);
+/** Marca "série n/N" (REQ-SER-051); sem fim por quantidade, só a vez. */
+const seriesBadge = (m: SeriesMark) => (m.occurrenceCount ? t('series.badge_of', { n: m.sequence, total: m.occurrenceCount }) : t('series.badge', { n: m.sequence }));
+
 const brl = (cents: unknown) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(cents ?? 0) / 100);
 
@@ -38,6 +42,9 @@ export default function TenantAgenda() {
   const [proFilter, setProFilter] = useState('');
   const [agenda, setAgenda] = useState<TenantAgendaResponse | null>(null);
   const [selected, setSelected] = useState<StaffAppointmentDetail | null>(null);
+  const [seriesRef, setSeriesRef] = useState<SeriesRef | null>(null);
+  const [seriesMarks, setSeriesMarks] = useState<ReadonlyMap<string, SeriesMark>>(new Map());
+  const [seriesAction, setSeriesAction] = useState<'reschedule' | 'cancel' | null>(null);
   const [history, setHistory] = useState<AppointmentHistoryResponseTransitionsItem[]>([]);
   const [checkoutAmount, setCheckoutAmount] = useState('');
   const [actionReason, setActionReason] = useState('');
@@ -108,6 +115,21 @@ export default function TenantAgenda() {
     else setMsg(problemDetail(r.data, 'Não foi possível concluir o atendimento.'));
   }
 
+  // A agenda recarrega e troca o objeto do agendamento selecionado; o alcance só recomeça quando muda o agendamento.
+  const selectedId = selected?.appointment_id ?? null;
+  useEffect(() => {
+    if (!branchId) return;
+    void loadBranchSeriesMarks(branchId).then(setSeriesMarks);
+  }, [branchId, agenda]);
+
+  useEffect(() => {
+    setSeriesAction(null);
+  }, [selectedId]);
+
+  useEffect(() => {
+    setSeriesRef(selectedId ? (seriesMarks.get(selectedId) ?? null) : null);
+  }, [selectedId, seriesMarks]);
+
   async function doNoShow(id: string) {
     setMsg(null);
     const r = await markAppointmentNoShow(
@@ -132,6 +154,11 @@ export default function TenantAgenda() {
 
   async function doCancel(id: string) {
     setMsg(null);
+    // Vez de série: o alcance é escolhido antes (Spec 013, REQ-SER-030).
+    if (seriesRef) {
+      setSeriesAction('cancel');
+      return;
+    }
     const r = await staffCancelAppointment(
       id,
       { reason: actionReason.trim() || 'Cancelamento pelo estabelecimento' },
@@ -144,6 +171,10 @@ export default function TenantAgenda() {
   async function doReschedule(id: string) {
     if (!newStart) return;
     setMsg(null);
+    if (seriesRef) {
+      setSeriesAction('reschedule');
+      return;
+    }
     const r = await staffRescheduleAppointment(
       id,
       { start: new Date(newStart).toISOString(), reason: actionReason.trim() || null },
@@ -181,6 +212,9 @@ export default function TenantAgenda() {
             </Link>
             <Link to="/agenda/pending" className="kv-auth-link">
               {t('appointments.pending_link')}
+            </Link>
+            <Link to="/series" className="kv-auth-link" data-testid="agenda-series-link">
+              {t('series.manage_link')}
             </Link>
           </div>
         </div>
@@ -244,6 +278,11 @@ export default function TenantAgenda() {
                         <p className="kv-muted">
                           {fmtDate(a.start_at, agenda.timezone)} · {a.state}
                         </p>
+                        {seriesMarks.get(a.appointment_id) ? (
+                          <p className="kv-muted" data-testid="agenda-series-badge">
+                            {seriesBadge(seriesMarks.get(a.appointment_id)!)}
+                          </p>
+                        ) : null}
                       </div>
                       <Button type="button" variant="secondary" onClick={() => void selectAppt(a)}>
                         {t('appointments.manage')}
@@ -295,6 +334,11 @@ export default function TenantAgenda() {
                 <Button type="button" variant="secondary" onClick={() => void doCancel(selected.appointment_id)}>
                   {t('appointments.cancel')}
                 </Button>
+                {seriesRef ? null : (
+                  <Link to={`/series/new?appointment_id=${selected.appointment_id}`} className="kv-auth-link" data-testid="agenda-repeat">
+                    {t('series.repeat')}
+                  </Link>
+                )}
               </>
             ) : null}
 
@@ -336,6 +380,19 @@ export default function TenantAgenda() {
               <Button type="button" variant="secondary" onClick={() => void doReschedule(selected.appointment_id)}>
                 {t('appointments.reschedule')}
               </Button>
+              {seriesRef && seriesAction ? (
+                <SeriesScopeDialog
+                  seriesRef={seriesRef}
+                  action={seriesAction}
+                  start={newStart}
+                  onClose={() => setSeriesAction(null)}
+                  onDone={() => {
+                    setSeriesAction(null);
+                    setSelected(null);
+                    void loadAgenda();
+                  }}
+                />
+              ) : null}
               <label className="kv-field">
                 <span>{t('appointments.change_pro')}</span>
                 <select className="kv-select" value={newProId} onChange={(e) => setNewProId(e.target.value)}>

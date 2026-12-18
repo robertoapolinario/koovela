@@ -5,7 +5,8 @@ import {
   getMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
-import { useLocalSearchParams } from 'expo-router';
+import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
@@ -13,17 +14,40 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
+const FREQUENCIES: readonly SeriesInput['frequency'][] = ['weekly', 'every_2_weeks', 'every_3_weeks', 'every_4_weeks', 'monthly_by_weekday_position'];
+const SERIES_TAB = '/(tabs)/series';
+const SCOPES = ['this', 'this_and_following', 'whole_series'] as const;
+type Scope = (typeof SCOPES)[number];
+const FEES_ACK_CODE = 'series.fees_ack_required';
+
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
 
-/** C12 · Detalhe do agendamento + C13 ações de cancelamento no app do consumidor (Spec 009). */
+/**
+ * C12 · Detalhe do agendamento + C13 ações de cancelamento no app do consumidor (Spec 009), com "Repetir"
+ * (Spec 013, T016): cria a série com a frequência escolhida, 10 vezes e pagamento no local; o restante da
+ * regra (término, sinal) fica na tela web W11 até o protótipo do C12 trazer os campos.
+ */
 export default function ConsumerMobileAppointmentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [appt, setAppt] = useState<Appointment | null>(null);
+  const [repeat, setRepeat] = useState<SeriesInput['frequency'] | null>(null);
+  const [repeatError, setRepeatError] = useState<string | null>(null);
+  const [seriesRef, setSeriesRef] = useState<{ seriesId: string; sequence: number } | null>(null);
+  const [scope, setScope] = useState<Scope>('this');
+  const [feesWarning, setFeesWarning] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
     const r = await getMyAppointment(String(id));
     if (r.status === 200) setAppt(r.data);
+    const sr = await listMySeries().catch(() => null);
+    const items = ((sr?.status === 200 ? sr.data : null) as { items?: Series[] } | null)?.items ?? [];
+    let ref: { seriesId: string; sequence: number } | null = null;
+    for (const it of items) {
+      const o = it.occurrences.find((x) => x.appointment_id === String(id));
+      if (o?.sequence) ref = { seriesId: it.series_id, sequence: o.sequence };
+    }
+    setSeriesRef(ref);
   }, [id]);
 
   useEffect(() => {
@@ -32,12 +56,37 @@ export default function ConsumerMobileAppointmentDetail() {
 
   async function doCancel() {
     if (!appt) return;
+    if (seriesRef) {
+      const r = await changeOccurrence(
+        seriesRef.seriesId,
+        seriesRef.sequence,
+        'cancel',
+        { scope, fees_ack: feesWarning !== null },
+        { headers: { 'Idempotency-Key': `${appt.appointment_id}-${scope}-${feesWarning !== null}` } },
+      );
+      const problem = r.data as unknown as { code?: string; detail?: string } | undefined;
+      if (r.status === 200) router.push(SERIES_TAB);
+      else if (problem?.code === FEES_ACK_CODE) setFeesWarning(problem.detail ?? '');
+      return;
+    }
     const r = await cancelMyAppointment(
       appt.appointment_id,
       { reason: 'Cancelado pelo aplicativo' },
       { headers: { 'Idempotency-Key': String(Date.now()) } },
     );
     if (r.status === 200) setAppt(r.data);
+  }
+
+  async function doRepeat() {
+    if (!appt || !repeat) return;
+    setRepeatError(null);
+    const r = await createSeriesFromAppointment(
+      appt.appointment_id,
+      { frequency: repeat, ends: 'after_n', after_n: 10, payment_mode: 'on_site' },
+      { headers: { 'Idempotency-Key': `${appt.appointment_id}-${repeat}` } },
+    );
+    if (r.status === 201) router.push(SERIES_TAB);
+    else setRepeatError((r.data as unknown as { detail?: string } | undefined)?.detail ?? t('series.repeat_title'));
   }
 
   if (!appt) {
@@ -65,8 +114,54 @@ export default function ConsumerMobileAppointmentDetail() {
             {t('appointments.address_value', { address: appt.branch.address_full })}
           </Text>
         ) : null}
+        {appt.state === 'CONFIRMADO' ? (
+          <View style={s.actions} testID="c12-repeat">
+            <Text accessibilityRole="header" style={s.rowText}>
+              {t('series.repeat_title')}
+            </Text>
+            {FREQUENCIES.map((f) => (
+              <Pressable
+                key={f}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: repeat === f }}
+                style={[s.option, repeat === f ? s.optionOn : null]}
+                onPress={() => setRepeat(f)}
+              >
+                <Text style={s.rowText}>{t(`series.frequency_${f}`)}</Text>
+              </Pressable>
+            ))}
+            {repeatError ? (
+              <Text accessibilityRole="alert" style={s.cancelText}>
+                {repeatError}
+              </Text>
+            ) : null}
+            <Pressable style={s.primaryBtn} disabled={!repeat} onPress={() => void doRepeat()} testID="c12-repeat-confirm">
+              <Text style={s.primaryText}>{t('series.confirm_repeat')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
         {appt.allowed_actions.includes('cancel') ? (
           <View style={s.actions}>
+            {seriesRef ? (
+              <View accessibilityRole="radiogroup" accessibilityLabel={t('series.scope')} style={s.actions} testID="c13-scope">
+                {SCOPES.map((v) => (
+                  <Pressable
+                    key={v}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: scope === v }}
+                    style={[s.option, scope === v ? s.optionOn : null]}
+                    onPress={() => setScope(v)}
+                  >
+                    <Text style={s.rowText}>{t(`series.scope_${v}`)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {feesWarning !== null ? (
+              <Text accessibilityRole="alert" style={s.cancelText} testID="c13-fees">
+                {feesWarning} {t('series.fees_ack')}
+              </Text>
+            ) : null}
             <Pressable style={s.cancelBtn} onPress={() => void doCancel()} testID="c13-cancel-btn">
               <Text style={s.cancelText}>{t('appointments.cancel_appointment')}</Text>
             </Pressable>
@@ -86,4 +181,8 @@ const s = StyleSheet.create({
   actions: { marginTop: 12, gap: 8 },
   cancelBtn: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: c.feedback.error.DEFAULT, alignItems: 'center' },
   cancelText: { color: c.feedback.error.DEFAULT, fontFamily: fontFamilyFor(600) },
+  option: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: c.border.default },
+  optionOn: { borderColor: c.border.brand },
+  primaryBtn: { padding: 12, borderRadius: 8, backgroundColor: c.surface.brand, alignItems: 'center' },
+  primaryText: { color: c.text['on-brand'], fontFamily: fontFamilyFor(600) },
 });

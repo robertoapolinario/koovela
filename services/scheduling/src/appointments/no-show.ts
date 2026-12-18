@@ -106,11 +106,14 @@ export async function markAppointmentNoShow(
       correlationId: input.correlationId,
     });
 
-    await decrementFutureCounter(trx, {
-      businessId: binToUuid(row.business_id),
-      consumerId: binToUuid(row.consumer_id),
-      now,
-    });
+    // Ocorrência de série não conta no limite de futuros (REQ-SER-005), então não desconta.
+    if (row.origin !== 'series') {
+      await decrementFutureCounter(trx, {
+        businessId: binToUuid(row.business_id),
+        consumerId: binToUuid(row.consumer_id),
+        now,
+      });
+    }
 
     await trx
       .updateTable('scheduling_pending_record')

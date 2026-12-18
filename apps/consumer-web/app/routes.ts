@@ -15,7 +15,7 @@ export default [
   layout('routes/app-layout.tsx', [
     route('appointments', 'routes/appointments.tsx', { id: 'W06' }),
     route('appointments/:appointment_id', 'routes/appointment-detail.tsx', { id: 'W11' }),
-    route('series', 'routes/app-screen.tsx', { id: 'W16' }),
+    route('series', 'routes/series.tsx', { id: 'W16' }),
     route('loyalty', 'routes/app-screen.tsx', { id: 'W17' }),
     // W20 (spec 003, T082): perfil, aparelhos e excluir conta.
     route('profile', 'routes/profile.tsx', { id: 'W20' }),

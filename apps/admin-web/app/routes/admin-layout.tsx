@@ -18,6 +18,10 @@ const catalogSuggestions: NavItem = {
   section: t('nav.section.platform'),
 };
 
+// Notificações (spec 011, G20) e Taxas da Koovela (spec 012, G26): telas da Gestão que só abriam pelo endereço.
+const notifications: NavItem = { key: 'notifications', label: t('nav.admin.notifications'), screen: 'G20', path: '/notifications', icon: 'bell', section: t('nav.section.engineering') };
+const feeConfig: NavItem = { key: 'fee_config', label: t('nav.admin.fee_config'), screen: 'G26', path: '/payments/fee-config', icon: 'percent', section: t('nav.section.finance') };
+
 /** Insere o item logo depois do último da mesma seção, para a seção não se partir na barra lateral. */
 function withinSection(items: readonly NavItem[], extra: NavItem): NavItem[] {
   const at = items.map((i) => i.section).lastIndexOf(extra.section);
@@ -61,7 +65,7 @@ export default function AdminLayout() {
       .catch(() => undefined);
     return () => setOnUnauthorized(undefined);
   }, [navigate]);
-  const items = menuFor(withinSection(withinSection(base, catalogSuggestions), accounts), profile);
+  const items = menuFor([catalogSuggestions, feeConfig, notifications, accounts].reduce(withinSection, base), profile);
   return (
     <SidebarLayout
       brand={t('shell.admin_brand')}

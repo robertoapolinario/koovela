@@ -1,0 +1,59 @@
+import { AppError } from '@koovela/platform-errors';
+
+export type BalanceOp = 'reserve' | 'consume' | 'release';
+
+export interface PaymentsPort {
+  /**
+   * `balanceOperation` da 012 (T056/T057): reserva, consome ou devolve uma sessão de pacote para o agendamento.
+   * Idempotente pelo livro (conta, tipo e agendamento); erros de regra (sem saldo, vencido, outra filial)
+   * voltam como `AppError` com o código da 012.
+   */
+  balanceOperation(input: {
+    readonly tenantId: string;
+    readonly accountId: string;
+    readonly op: BalanceOp;
+    readonly appointmentId: string;
+    readonly consumerId: string;
+    readonly branchId?: string | undefined;
+  }): Promise<{ readonly account_id: string; readonly available: number; readonly package_version_id?: string | undefined }>;
+  /** Cartão com consentimento recorrente vigente do consumidor (012, `getRecurringConsent`); 404 → null. */
+  getRecurringConsent?(input: { readonly tenantId: string; readonly consumerId: string }): Promise<{ readonly saved_card_id: string; readonly consent_recurring_at: string } | null>;
+}
+
+export function httpPaymentsClient(opts: { readonly baseUrl: string; readonly token: () => string | undefined }): PaymentsPort {
+  const auth = (): string => {
+    const tok = opts.token();
+    if (!tok) throw new AppError('platform.dependency_unavailable', 503);
+    return `Bearer ${tok}`;
+  };
+  return {
+    async balanceOperation({ tenantId, accountId, op, appointmentId, consumerId, branchId }) {
+      const res = await fetch(`${opts.baseUrl}/v1/internal/payments/balances/${encodeURIComponent(accountId)}/${op}`, {
+        method: 'POST',
+        headers: {
+          authorization: auth(),
+          'content-type': 'application/json',
+          'x-tenant-id': tenantId,
+          'idempotency-key': `${appointmentId}:${op}`,
+        },
+        body: JSON.stringify({ appointment_id: appointmentId, consumer_id: consumerId, ...(branchId ? { branch_id: branchId } : {}) }),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (res.ok) return (await res.json()) as { account_id: string; available: number; package_version_id?: string };
+      const problem = (await res.json().catch(() => ({}))) as { code?: string };
+      if (res.status === 404 || res.status === 409) {
+        throw new AppError(problem.code ?? (res.status === 404 ? 'payments.balance_not_found' : 'payments.insufficient_balance'), res.status);
+      }
+      throw new Error(`payments balanceOperation falhou: ${res.status}`);
+    },
+    async getRecurringConsent({ consumerId }) {
+      const res = await fetch(`${opts.baseUrl}/v1/internal/payments/consumers/${encodeURIComponent(consumerId)}/recurring-consent`, {
+        headers: { authorization: auth() },
+        signal: AbortSignal.timeout(3000),
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`payments getRecurringConsent falhou: ${res.status}`);
+      return (await res.json()) as { saved_card_id: string; consent_recurring_at: string };
+    },
+  };
+}

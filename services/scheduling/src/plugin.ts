@@ -11,9 +11,10 @@ import { consumerAppointmentRoutes } from './http/consumer.ts';
 import { problemHandler } from './http/problem.ts';
 import { proAppointmentRoutes } from './http/pro.ts';
 import { schedulingRoutes } from './http/routes.ts';
+import { registerSeriesRoutes } from './http/series.ts';
 import { staffAppointmentRoutes } from './http/staff-appointments.ts';
 import { sharedRedis } from './redis.ts';
-import { releaseAppointmentsFromSnapshot, releaseFromSnapshot } from './release-flag.ts';
+import { releaseAppointmentsFromSnapshot, releaseFromSnapshot, releaseSeriesFromSnapshot } from './release-flag.ts';
 import { sharedSpaces, type SchedulingSpaces } from './tenant-db.ts';
 
 export interface SchedulingPluginOptions {
@@ -27,6 +28,8 @@ export interface SchedulingPluginOptions {
   readonly serviceToken?: string | undefined;
   readonly releaseOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   readonly releaseAppointmentsOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
+  /** Liberação das séries (spec 013, flag `scheduling.series`). */
+  readonly releaseSeriesOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   readonly now?: (() => Date) | undefined;
   readonly failAfterStepIndex?: number | undefined;
 }
@@ -42,7 +45,22 @@ const config = (): Cfg =>
     'WORKFORCE_SERVICE_TOKEN',
     'IDENTITY_SERVICE_TOKEN',
     'SCHEDULING_SERVICE_TOKEN',
+    'PAYMENTS_SERVICE_TOKEN',
   ]) as Cfg);
+
+/** Portas HTTP padrão do domínio, também usadas pelos jobs e consumidores do `workers` (ex.: séries, T008). */
+export function productionPorts(gatewayTokenOverride?: string): SchedulingPorts {
+  const gatewayToken = () => gatewayTokenOverride ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined);
+  return defaultPorts({
+    coreBaseUrl: String(config().CORE_URL ?? 'http://127.0.0.1:8080'),
+    gatewayToken,
+    tenancyToken: () => config().TENANCY_SERVICE_TOKEN as string | undefined,
+    catalogToken: () => config().CATALOG_SERVICE_TOKEN as string | undefined,
+    workforceToken: () => config().WORKFORCE_SERVICE_TOKEN as string | undefined,
+    identityToken: () => config().IDENTITY_SERVICE_TOKEN as string | undefined,
+    paymentsToken: () => config().PAYMENTS_SERVICE_TOKEN as string | undefined,
+  });
+}
 
 export const schedulingPlugin = fp(
   async (app: FastifyInstance, opts: SchedulingPluginOptions) => {
@@ -50,14 +68,7 @@ export const schedulingPlugin = fp(
     const getRedis = opts.redis ?? (() => sharedRedis().catch(() => null));
     const cache = opts.cache ?? redisFreeTimeCache(getRedis);
     const gatewayToken = () => opts.gatewayToken ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined);
-    const basePorts = defaultPorts({
-      coreBaseUrl: String(config().CORE_URL ?? 'http://127.0.0.1:8080'),
-      gatewayToken,
-      tenancyToken: () => config().TENANCY_SERVICE_TOKEN as string | undefined,
-      catalogToken: () => config().CATALOG_SERVICE_TOKEN as string | undefined,
-      workforceToken: () => config().WORKFORCE_SERVICE_TOKEN as string | undefined,
-      identityToken: () => config().IDENTITY_SERVICE_TOKEN as string | undefined,
-    });
+    const basePorts = productionPorts(opts.gatewayToken);
     const ports: SchedulingPorts = {
       tenancy: opts.ports?.tenancy ?? basePorts.tenancy,
       catalog: opts.ports?.catalog ?? basePorts.catalog,
@@ -68,6 +79,7 @@ export const schedulingPlugin = fp(
       loyalty: opts.ports?.loyalty,
       campaign: opts.ports?.campaign,
       giftCard: opts.ports?.giftCard,
+      payments: opts.ports?.payments ?? basePorts.payments,
     };
 
     let cachedCrypto = opts.crypto;
@@ -114,6 +126,15 @@ export const schedulingPlugin = fp(
         getNoteCrypto,
         gatewayToken,
         releaseAppointmentsOn,
+        now: opts.now,
+      });
+      registerSeriesRoutes(sub, {
+        spaces,
+        ports,
+        getRedis,
+        cache,
+        gatewayToken,
+        releaseSeriesOn: opts.releaseSeriesOn ?? releaseSeriesFromSnapshot(),
         now: opts.now,
       });
     });

@@ -16,6 +16,9 @@ export default [
     route('agenda/pending', 'routes/agenda-pending.tsx', { id: 'P03-pending' }),
     // P21 · Financeiro: recebimentos, split e estorno manual (spec 012 US6, T046; Figma 14:2693).
     route('finance', 'routes/finance.tsx', { id: 'P21' }),
+    // P06 · Gestão de séries recorrentes (spec 013, T035) e P06 › Nova série (T016).
+    route('series', 'routes/series.tsx', { id: 'P06' }),
+    route('series/new', 'routes/series-new.tsx', { id: 'P06-new' }),
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
     // Spec 006: P12 (serviços e grupos), P13 (combos), P14 (pacotes).
     route('catalog', 'routes/catalog.tsx', { id: 'P12' }),
