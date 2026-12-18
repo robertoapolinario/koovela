@@ -5,6 +5,7 @@ import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { up as upTenant } from '../../migrations/0001_tenant.ts';
 import { up as upOutbox } from '../../migrations/0004_outbox_columns.ts';
+import { up as upPayeeOwnerId } from '../../migrations/0017_payee_owner_id.ts';
 import { applyPayeeWebhookState, changeBankAccount, isOnlinePaymentAllowed, registerPayee } from './payees.ts';
 
 let mysql: StartedMySqlContainer;
@@ -20,6 +21,7 @@ beforeAll(async () => {
   await sql`USE test_payments`.execute(db);
   await upTenant(db);
   await upOutbox(db);
+  await upPayeeOwnerId(db);
 }, 120_000);
 
 afterAll(async () => {
@@ -128,6 +130,7 @@ describe('US1 — Recebedores (MySQL Testcontainers)', () => {
     await sql`USE test_payments_b`.execute(dbB);
     await upTenant(dbB);
     await upOutbox(dbB);
+    await upPayeeOwnerId(dbB);
 
     await expect(
       changeBankAccount(dbB, {

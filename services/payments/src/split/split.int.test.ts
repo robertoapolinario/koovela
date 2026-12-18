@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { up as upTenant } from '../../migrations/0001_tenant.ts';
 import { up as upOutbox } from '../../migrations/0004_outbox_columns.ts';
 import { up as upRelaxSplitChecks } from '../../migrations/0005_relax_split_part_checks.ts';
+import { up as upPayeeOwnerId } from '../../migrations/0017_payee_owner_id.ts';
 import { JournalImbalanceError } from '../ledger/journal.ts';
 import { persistJournalEntry } from '../ledger/persist.ts';
 import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
@@ -42,6 +43,7 @@ beforeAll(async () => {
   await upTenant(db);
   await upOutbox(db);
   await upRelaxSplitChecks(db);
+  await upPayeeOwnerId(db);
 }, 120_000);
 
 afterAll(async () => {

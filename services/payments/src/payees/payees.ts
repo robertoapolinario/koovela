@@ -48,6 +48,24 @@ function generatePayeeId(): string {
   return `pay_${hex.slice(0, 6)}_${hex.slice(6, 13)}_${hex.slice(13, 20)}`;
 }
 
+/**
+ * Dono do recebedor (0017): `owner_id` CHAR(36) guarda o id do negócio, filial ou profissional; `owner_ref`
+ * CHAR(26) só recebe o id quando cabe (registros antigos). A leitura aceita as duas colunas.
+ */
+export function payeeOwnerColumns(ownerRef: string): { owner_id: string; owner_ref: string | null } {
+  return { owner_id: ownerRef, owner_ref: ownerRef.length <= 26 ? ownerRef : null };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function payeeOwnerIs(ownerRef: string): (eb: any) => any {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (eb: any) => eb.or([eb('owner_id', '=', ownerRef), eb('owner_ref', '=', ownerRef)]);
+}
+
+export function payeeOwnerOf(row: { owner_id?: string | null; owner_ref?: string | null }): string {
+  return row.owner_id ?? row.owner_ref ?? '';
+}
+
 export async function registerPayee(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: Kysely<any>,
@@ -75,7 +93,7 @@ export async function registerPayee(
       .values({
         id: payeeId,
         level: input.level,
-        owner_ref: input.ownerRef,
+        ...payeeOwnerColumns(input.ownerRef),
         holder_document: encDoc,
         bank_account: encBank,
         psp_recipient_ref: pspRes.pspRecipientRef,
@@ -130,7 +148,7 @@ export async function changeBankAccount(
   return db.transaction().execute(async (trx) => {
     const existing = await trx
       .selectFrom('payments_payee')
-      .select(['id', 'level', 'owner_ref'])
+      .select(['id', 'level', 'owner_ref', 'owner_id'])
       .where('id', '=', input.payeeId)
       .forUpdate()
       .executeTakeFirst();
@@ -165,7 +183,7 @@ export async function changeBankAccount(
       data: {
         payee_id: input.payeeId,
         level: existing.level,
-        owner_ref: existing.owner_ref,
+        owner_ref: payeeOwnerOf(existing),
         state: 'under_review',
       },
     });
@@ -189,7 +207,7 @@ export async function applyPayeeWebhookState(
   await db.transaction().execute(async (trx) => {
     const row = await trx
       .selectFrom('payments_payee')
-      .select(['id', 'level', 'owner_ref'])
+      .select(['id', 'level', 'owner_ref', 'owner_id'])
       .where('psp_recipient_ref', '=', input.pspRecipientRef)
       .forUpdate()
       .executeTakeFirst();
@@ -216,7 +234,7 @@ export async function applyPayeeWebhookState(
       data: {
         payee_id: row.id,
         level: row.level,
-        owner_ref: row.owner_ref,
+        owner_ref: payeeOwnerOf(row),
         state: input.state,
         reject_reason: input.rejectReason ?? null,
       },
@@ -233,7 +251,7 @@ export async function isOnlinePaymentAllowed(
     .selectFrom('payments_payee')
     .select(['state'])
     .where('level', '=', 'business')
-    .where('owner_ref', '=', businessId)
+    .where(payeeOwnerIs(businessId))
     .orderBy('created_at', 'desc')
     .limit(1)
     .executeTakeFirst();
