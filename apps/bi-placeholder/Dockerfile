@@ -7,7 +7,7 @@ COPY . .
 RUN pnpm install --frozen-lockfile --filter @koovela/design-tokens
 
 # nginxinc/nginx-unprivileged:1.31.7-alpine
-FROM nginxinc/nginx-unprivileged@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+FROM nginxinc/nginx-unprivileged@sha256:09b0d3eda2aa592d2487f284519419015cab010d7df16cd0fe224b585fc60eb6
 # Patches de segurança da distro publicados depois do digest base (portão Trivy do CI).
 USER root
 ARG DISTRO_PATCH_DATE=2026-12-17
