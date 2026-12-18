@@ -31,6 +31,8 @@ export default [
     route('notifications/limits', 'routes/notifications/limits.tsx', { id: 'G22' }),
     // T013 (spec 012, REQ-PAG-044): Configuração versionada de taxas da Koovela com aprovação dupla.
     route('payments/fee-config', 'routes/payments-fee-config.tsx', { id: 'G26' }),
+    // G28 · Conciliação: fila de divergências (spec 012 US7, T052; REQ-PAG-072). Tela nova, sem quadro no protótipo.
+    route('payments/reconciliation', 'routes/payments-reconciliation.tsx', { id: 'G28' }),
   ]),
   // Entrada e ativação da conta da Gestão (spec 003, T067): fora do menu.
   route('entrar', 'routes/entrar.tsx', { id: 'G00-login' }),
