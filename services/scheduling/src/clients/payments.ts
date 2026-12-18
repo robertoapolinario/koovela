@@ -17,7 +17,7 @@ export interface PaymentsPort {
     readonly branchId?: string | undefined;
   }): Promise<{ readonly account_id: string; readonly available: number; readonly package_version_id?: string | undefined }>;
   /** Cartão com consentimento recorrente vigente do consumidor (012, `getRecurringConsent`); 404 → null. */
-  getRecurringConsent?(input: { readonly consumerId: string }): Promise<{ readonly saved_card_id: string; readonly consent_recurring_at: string } | null>;
+  getRecurringConsent?(input: { readonly tenantId: string; readonly consumerId: string }): Promise<{ readonly saved_card_id: string; readonly consent_recurring_at: string } | null>;
 }
 
 export function httpPaymentsClient(opts: { readonly baseUrl: string; readonly token: () => string | undefined }): PaymentsPort {
