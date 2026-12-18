@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
   title: Koovela Payments — checkout, split, estornos, saldos e financeiro
-  version: 1.0.0
+  version: 2.0.0
   description: >
     Spec 012. Idempotency-Key em toda operação financeira; x-koovela-action em toda operação.
     Dados de cartão nunca passam pela Koovela: só token do PSP.
+    2.0.0 (US7): a fila de divergências da Gestão passa a exigir tenant_id, o id da divergência deixa de ser
+    UUID e a justificativa tem limite de tamanho. As operações eram só esboço, sem cliente.
 servers:
   - url: https://api.koovela.com
   - url: http://core.internal:8080
