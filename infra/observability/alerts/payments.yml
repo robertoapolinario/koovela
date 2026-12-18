@@ -1,0 +1,33 @@
+# Alertas de pagamentos (spec 012, T061; SC-001, SC-002 e SC-005).
+groups:
+  - name: payments
+    rules:
+      - alert: PaymentsSplitFailure
+        expr: |
+          sum(increase(payments_split_failures_total[15m])) > 0
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'falha ao calcular ou gravar o split de pagamento aprovado (SC-001)'
+          runbook: docs/ops/runbooks/alertas/payments-split-failure.md
+      - alert: PaymentsConfirmLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(payments_confirm_duration_ms_bucket[10m]))) > 10000
+        for: 10m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'confirmação após a aprovação do PSP acima de 10 s no p95 (SC-002)'
+          runbook: docs/ops/runbooks/alertas/payments-confirm-latency.md
+      - alert: PaymentsReconciliationMismatch
+        expr: |
+          sum(increase(payments_reconciliation_issues_total[1d])) > 0
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'conciliação diária encontrou divergência com o extrato do PSP (SC-005)'
+          runbook: docs/ops/runbooks/alertas/payments-reconciliation-mismatch.md
+      - alert: PaymentsReconciliationIssueStale
+        expr: |
+          max(payments_reconciliation_issues_stale) > 0
+        labels: { severity: critical, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'divergência da conciliação aberta há mais de 2 dias úteis (SC-005)'
+          runbook: docs/ops/runbooks/alertas/payments-reconciliation-mismatch.md
