@@ -45,6 +45,7 @@ const config = (): Cfg =>
     'WORKFORCE_SERVICE_TOKEN',
     'IDENTITY_SERVICE_TOKEN',
     'SCHEDULING_SERVICE_TOKEN',
+    'PAYMENTS_SERVICE_TOKEN',
   ]) as Cfg);
 
 /** Portas HTTP padrão do domínio, também usadas pelos jobs e consumidores do `workers` (ex.: séries, T008). */
@@ -57,6 +58,7 @@ export function productionPorts(gatewayTokenOverride?: string): SchedulingPorts 
     catalogToken: () => config().CATALOG_SERVICE_TOKEN as string | undefined,
     workforceToken: () => config().WORKFORCE_SERVICE_TOKEN as string | undefined,
     identityToken: () => config().IDENTITY_SERVICE_TOKEN as string | undefined,
+    paymentsToken: () => config().PAYMENTS_SERVICE_TOKEN as string | undefined,
   });
 }
 
@@ -77,6 +79,7 @@ export const schedulingPlugin = fp(
       loyalty: opts.ports?.loyalty,
       campaign: opts.ports?.campaign,
       giftCard: opts.ports?.giftCard,
+      payments: opts.ports?.payments ?? basePorts.payments,
     };
 
     let cachedCrypto = opts.crypto;

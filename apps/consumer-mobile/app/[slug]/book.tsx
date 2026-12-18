@@ -5,6 +5,7 @@ import {
   createDraftAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
+import { listMyBalances } from '@koovela/sdk/payments';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -17,7 +18,10 @@ const c = tokens.color;
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-/** C07 (Escolha de profissional e horário) + C08 (Resumo, hold 10 min, nota e confirmação) no consumer-mobile. */
+/**
+ * C07 (Escolha de profissional e horário) + C08 (Resumo, hold 10 min, nota e confirmação) no consumer-mobile.
+ * Com saldo no estabelecimento, oferece usar uma sessão do pacote no lugar do pagamento (spec 012 US8, T057).
+ */
 export default function ConsumerMobileBookScreen() {
   const { slug, branch_id, item_kind, item_id } = useLocalSearchParams<{
     slug: string;
@@ -30,6 +34,18 @@ export default function ConsumerMobileBookScreen() {
   const [draft, setDraft] = useState<Appointment | null>(null);
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [balances, setBalances] = useState<readonly { account_id: string; available: number }[]>([]);
+  const [balanceAccountId, setBalanceAccountId] = useState('');
+
+  useEffect(() => {
+    if (!slug) return;
+    void listMyBalances(String(slug))
+      .then((r) => {
+        if (r.status !== 200 || !Array.isArray(r.data?.items)) return;
+        setBalances((r.data.items as { account_id: string; available: number }[]).filter((b) => b.available > 0));
+      })
+      .catch(() => undefined);
+  }, [slug]);
 
   useEffect(() => {
     if (!slug || !branch_id || !item_id) return;
@@ -60,6 +76,7 @@ export default function ConsumerMobileBookScreen() {
         start: startIso,
         src: 'direct',
         channel: 'consumer_app',
+        ...(balanceAccountId ? { balance_account_id: balanceAccountId } : {}),
       },
       { headers: { 'Idempotency-Key': String(Date.now()) } },
     );
@@ -99,6 +116,9 @@ export default function ConsumerMobileBookScreen() {
             <Text style={s.rowText}>{draft.service_name}</Text>
             <Text style={s.muted}>{draft.professional.display_name}</Text>
             <Text style={s.muted}>{fmtDate(draft.start_at)}</Text>
+            {draft.payment_source?.kind === 'balance' ? (
+              <Text style={s.muted} testID="c08-package-session">{t('payments.balance_paid_with_session')}</Text>
+            ) : null}
             <TextInput
               style={s.input}
               placeholder={t('appointments.note_placeholder')}
@@ -112,6 +132,24 @@ export default function ConsumerMobileBookScreen() {
             </Pressable>
           </View>
         ) : (
+          <>
+          {balances.length > 0 ? (
+            <View style={s.card} testID="c07-balance-source">
+              <Text style={s.rowText}>{t('payments.balance_source_label')}</Text>
+              {[{ account_id: '', label: t('payments.balance_pay_normally') }, ...balances.map((b) => ({ account_id: b.account_id, label: t('payments.balance_use_option', { available: b.available }) }))].map((o) => (
+                <Pressable
+                  key={o.account_id || 'pay'}
+                  style={[s.slotBtn, balanceAccountId === o.account_id ? s.selected : null]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: balanceAccountId === o.account_id }}
+                  onPress={() => setBalanceAccountId(o.account_id)}
+                  testID={o.account_id ? 'c07-use-package' : 'c07-pay-normally'}
+                >
+                  <Text style={s.rowText}>{o.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           <View style={s.slots}>
             {slots.length === 0 ? (
               <Text style={s.muted}>{t('appointments.no_slots_today')}</Text>
@@ -123,6 +161,7 @@ export default function ConsumerMobileBookScreen() {
               ))
             )}
           </View>
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -136,6 +175,7 @@ const s = StyleSheet.create({
   card: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, gap: 10 },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotBtn: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card },
+  selected: { borderColor: c.surface.brand, borderWidth: 2 },
   primaryBtn: { padding: 14, borderRadius: 8, backgroundColor: c.surface.brand, alignItems: 'center' },
   primaryBtnText: { color: c.surface.card, fontFamily: fontFamilyFor(600) },
   rowText: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text.primary },

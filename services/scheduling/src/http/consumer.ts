@@ -33,6 +33,7 @@ const draftBody = z.strictObject({
   channel: z.enum(['consumer_app', 'consumer_web']).default('consumer_web'),
   campaign_token: z.string().nullable().optional(),
   origin_ref: z.string().max(120).nullable().optional(),
+  balance_account_id: z.uuid().nullable().optional(),
 });
 
 const listQuery = z.strictObject({
@@ -118,6 +119,7 @@ export function consumerAppointmentRoutes(app: FastifyInstance, opts: ConsumerAp
           channel: body.channel,
           campaignToken: body.campaign_token,
           originRef: body.origin_ref,
+          balanceAccountId: body.balance_account_id,
           correlationId: currentContext()?.correlation_id ?? req.id,
         },
       ),

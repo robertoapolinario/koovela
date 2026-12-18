@@ -651,6 +651,10 @@
         "title": "Motivo obrigatório",
         "detail": "Informe o motivo para realizar esta alteração."
       },
+      "package_item_mismatch": {
+        "title": "Pacote de outro serviço",
+        "detail": "Este pacote não cobre o serviço escolhido. Escolha o serviço do pacote ou pague o agendamento."
+      },
       "policy_disallowed": {
         "title": "Ação bloqueada pela política",
         "detail": "A política deste estabelecimento não permite concluir esta ação por aqui. Entre em contato com o estabelecimento."
@@ -810,7 +814,9 @@
       "antifraud": "Antifraude",
       "audit": "Auditoria",
       "schemas": "Esquemas",
-      "bi": "BI"
+      "bi": "BI",
+      "notifications": "Notificações",
+      "fee_config": "Taxas da Koovela"
     }
   },
   "shell": {
@@ -2043,7 +2049,11 @@
     "balances_title": "Seus pacotes aqui",
     "balances_available": "{{available}} de {{balance}} sessões disponíveis",
     "balances_expires": "Vencem em {{date}}",
-    "balances_no_expiry": "Sem validade"
+    "balances_no_expiry": "Sem validade",
+    "balance_source_label": "Forma de pagamento",
+    "balance_pay_normally": "Pagar o agendamento",
+    "balance_use_option": "Usar sessão do pacote ({{available}} disponíveis)",
+    "balance_paid_with_session": "Pago com uma sessão do seu pacote"
   },
   "ui": {
     "loading": "Carregando…",
