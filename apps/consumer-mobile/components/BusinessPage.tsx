@@ -2,6 +2,7 @@ import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { getPublicBusiness, recordPageVisit } from '@koovela/sdk/business';
 import { getPublicCatalog, type PublicCatalog } from '@koovela/sdk/catalog';
+import { listMyBalances } from '@koovela/sdk/payments';
 import { listPublicProfessionals, type PublicProfessional } from '@koovela/sdk/workforce';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -15,6 +16,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const c = tokens.color;
 type Branch = { branch_id: string; name: string; address_display: string | null; opening_hours_summary: string[] };
 type Page = { status: 'published'; name: string; description: string; vertical: { category: string }; price_display: 'public' | 'never'; health_deposit: { amount_cents: bigint | string } | null; branches: Branch[] } | { status: 'unavailable' };
+type Balance = { readonly account_id: string; readonly balance: number; readonly available: number; readonly expires_at: string | null };
+const shortDate = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
 const brl = (amountInCents: bigint) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(amountInCents) / 100);
 
 export function BusinessPage({ slug, branch, src }: { readonly slug: string; readonly branch?: string | undefined; readonly src?: string | undefined }) {
@@ -22,6 +25,8 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
   const [page, setPage] = useState<Page | null>();
   const [catalog, setCatalog] = useState<PublicCatalog | null>(null);
   const [professionals, setProfessionals] = useState<PublicProfessional[]>([]);
+  // Saldos de sessões do consumidor neste estabelecimento (spec 012 US8, T058); sem sessão, nada aparece.
+  const [balances, setBalances] = useState<readonly Balance[]>([]);
 
   useEffect(() => {
     void getPublicBusiness(slug, branch ? { branch } : undefined).then((r) => setPage(r.status === 200 ? (r.data as unknown as Page) : null));
@@ -30,6 +35,9 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
       .catch(() => undefined);
     void listPublicProfessionals(slug)
       .then((r) => (r.status === 200 && Array.isArray(r.data?.items) ? setProfessionals(r.data.items) : undefined))
+      .catch(() => undefined);
+    void listMyBalances(slug)
+      .then((r) => (r.status === 200 && Array.isArray(r.data?.items) ? setBalances(r.data.items as Balance[]) : undefined))
       .catch(() => undefined);
     const source = src === 'qr' || src === 'link' ? src : 'direct';
     void recordPageVisit(slug, { src: source, ...(branch ? { branch } : {}) }).catch(() => undefined);
@@ -103,6 +111,17 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
           </View>
         ))}
         <Text style={s.small}>{t('public.book_soon')}</Text>
+        {balances.length > 0 ? (
+          <View style={s.card} testID="my-balances">
+            <Text style={s.groupTitle}>{t('payments.balances_title')}</Text>
+            {balances.map((b) => (
+              <View key={b.account_id} style={s.contentNoPad}>
+                <Text style={s.rowText}>{t('payments.balances_available', { available: b.available, balance: b.balance })}</Text>
+                <Text style={s.small}>{b.expires_at ? t('payments.balances_expires', { date: shortDate(b.expires_at) }) : t('payments.balances_no_expiry')}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
         {professionals.length > 0 ? (
           <View style={s.card}>
             <Text style={s.groupTitle}>{t('workforce.public_team_title')}</Text>

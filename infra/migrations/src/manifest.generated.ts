@@ -20,6 +20,8 @@ import * as m_payments_0007_saved_cards_and_attempts from '../../../services/pay
 import * as m_payments_0008_relax_checkout_checks from '../../../services/payments/migrations/0008_relax_checkout_checks.ts';
 import * as m_payments_0009_on_site_and_payment_requests from '../../../services/payments/migrations/0009_on_site_and_payment_requests.ts';
 import * as m_payments_0010_us6_refunds_chargebacks from '../../../services/payments/migrations/0010_us6_refunds_chargebacks.ts';
+import * as m_payments_0011_drop_unused_balance_tables from '../../../services/payments/migrations/0011_drop_unused_balance_tables.ts';
+import * as m_payments_0012_balance_ledger from '../../../services/payments/migrations/0012_balance_ledger.ts';
 import * as m_platform_0001_pings_and_outbox from '../../../services/platform/migrations/0001_pings_and_outbox.ts';
 import * as m_platform_0002_incidents from '../../../services/platform/migrations/0002_incidents.ts';
 import * as m_scheduling_0001_occupancy from '../../../services/scheduling/migrations/0001_occupancy.ts';
@@ -28,6 +30,7 @@ import * as m_scheduling_0003_appointments from '../../../services/scheduling/mi
 import * as m_scheduling_0004_consumer_appointments_index from '../../../services/scheduling/migrations/0004_consumer_appointments_index.ts';
 import * as m_scheduling_0005_protect_concluded from '../../../services/scheduling/migrations/0005_protect_concluded.ts';
 import * as m_scheduling_0006_policy from '../../../services/scheduling/migrations/0006_policy.ts';
+import * as m_scheduling_0007_series from '../../../services/scheduling/migrations/0007_series.ts';
 import * as m_tenancy_0001_platform_registry from '../../../services/tenancy/migrations/0001_platform_registry.ts';
 import * as m_tenancy_0002_migration_result_from_version from '../../../services/tenancy/migrations/0002_migration_result_from_version.ts';
 import * as m_tenancy_0003_ops_action_idempotency from '../../../services/tenancy/migrations/0003_ops_action_idempotency.ts';
@@ -59,6 +62,8 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'payments', fileName: '0008_relax_checkout_checks.ts', path: 'services/payments/migrations/0008_relax_checkout_checks.ts', checksum: '751b2fee65ac3a3befad8e6b6ab03818b398b27e8587df3f919898fb026230f1', mod: m_payments_0008_relax_checkout_checks },
   { domain: 'payments', fileName: '0009_on_site_and_payment_requests.ts', path: 'services/payments/migrations/0009_on_site_and_payment_requests.ts', checksum: '5b151b5302eaa570a59ffdb547e734c23a748d74f0e692dc371bce47e513320c', mod: m_payments_0009_on_site_and_payment_requests },
   { domain: 'payments', fileName: '0010_us6_refunds_chargebacks.ts', path: 'services/payments/migrations/0010_us6_refunds_chargebacks.ts', checksum: '7922c82642b044305206de79656955b66a6826e92227baa1d3a26b96337b6c7d', mod: m_payments_0010_us6_refunds_chargebacks },
+  { domain: 'payments', fileName: '0011_drop_unused_balance_tables.ts', path: 'services/payments/migrations/0011_drop_unused_balance_tables.ts', checksum: 'bc78d1e0b2518c34f6f283f13c2046635333afa30ded88f5da5bdc93d8423fbd', mod: m_payments_0011_drop_unused_balance_tables },
+  { domain: 'payments', fileName: '0012_balance_ledger.ts', path: 'services/payments/migrations/0012_balance_ledger.ts', checksum: '36752e49eb75f19629f6f23b4a6168dba2d52ba7c9071bdd0633b61077f5f473', mod: m_payments_0012_balance_ledger },
   { domain: 'platform', fileName: '0001_pings_and_outbox.ts', path: 'services/platform/migrations/0001_pings_and_outbox.ts', checksum: '63601065eabe3a2fa734780126fa2ed15faf3d03c79d7ef885fca5dbd157b1f1', mod: m_platform_0001_pings_and_outbox },
   { domain: 'platform', fileName: '0002_incidents.ts', path: 'services/platform/migrations/0002_incidents.ts', checksum: '65dfe12399c92d8386e215aaff60d99f7e88ab5f3301e53e95439cc65dcf61ad', mod: m_platform_0002_incidents },
   { domain: 'scheduling', fileName: '0001_occupancy.ts', path: 'services/scheduling/migrations/0001_occupancy.ts', checksum: 'd929e305cd8eadad3840e2e05edd12a2ccc4521b0835dd6da7db9095349fdcbf', mod: m_scheduling_0001_occupancy },
@@ -67,6 +72,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'scheduling', fileName: '0004_consumer_appointments_index.ts', path: 'services/scheduling/migrations/0004_consumer_appointments_index.ts', checksum: '05fb8ae99c2f1ba938688cbd5ce43f936cac9a8cdfc4b9461c79a814cb54b8a2', mod: m_scheduling_0004_consumer_appointments_index },
   { domain: 'scheduling', fileName: '0005_protect_concluded.ts', path: 'services/scheduling/migrations/0005_protect_concluded.ts', checksum: 'b079544cb8b209a7eb7f56a4629877487a60d7667af4dcc6ca7af764974aaddb', mod: m_scheduling_0005_protect_concluded },
   { domain: 'scheduling', fileName: '0006_policy.ts', path: 'services/scheduling/migrations/0006_policy.ts', checksum: '5630bc46746f383097701abf7046d2efd57ab7bd6709c3e7b086c768a968e49a', mod: m_scheduling_0006_policy },
+  { domain: 'scheduling', fileName: '0007_series.ts', path: 'services/scheduling/migrations/0007_series.ts', checksum: 'e384c3107e9dbadce701abaec216e9192d48529f581aa91deb70dc0fd28c571d', mod: m_scheduling_0007_series },
   { domain: 'tenancy', fileName: '0001_platform_registry.ts', path: 'services/tenancy/migrations/0001_platform_registry.ts', checksum: 'a8cc5b8dfc73061c6a4dea4f6aba9926a4b1a37e29c89dbc30f9272e6dd93104', mod: m_tenancy_0001_platform_registry },
   { domain: 'tenancy', fileName: '0002_migration_result_from_version.ts', path: 'services/tenancy/migrations/0002_migration_result_from_version.ts', checksum: '2506f5521145853cd8de0ca65d808eff3455feea89d0ed3705d69fd41e16190e', mod: m_tenancy_0002_migration_result_from_version },
   { domain: 'tenancy', fileName: '0003_ops_action_idempotency.ts', path: 'services/tenancy/migrations/0003_ops_action_idempotency.ts', checksum: '4910d6f4e2f6595083681d06f4a7aeb89ef89338ff76a8a9212c68c8b9f0d95e', mod: m_tenancy_0003_ops_action_idempotency },

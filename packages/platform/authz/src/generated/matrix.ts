@@ -1902,6 +1902,12 @@ export const matrix: Matrix = {
       "description": "Operação interna de saldo de sessões",
       "cells": {}
     },
+    "internal.payments.card_consent.read": {
+      "spec": "012",
+      "scope": "internal",
+      "description": "Consentimento recorrente do cartão salvo, para a 013 (somente leitura)",
+      "cells": {}
+    },
     "internal.payments.metrics.read": {
       "spec": "012",
       "scope": "internal",
@@ -1913,6 +1919,80 @@ export const matrix: Matrix = {
       "scope": "public",
       "description": "Webhook do PSP autenticado por assinatura",
       "cells": {}
+    },
+    "consumer.series.create": {
+      "spec": "013",
+      "scope": "self",
+      "description": "Spec 013 — Consumidor transforma o próprio agendamento em série (se o negócio permitir)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.series.list": {
+      "spec": "013",
+      "scope": "self",
+      "description": "Spec 013 — Minhas séries (C14/W16)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "scheduling.series.read": {
+      "spec": "013",
+      "scope": "branch",
+      "description": "Spec 013 — Gestão de séries recorrentes da filial (P06)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "scheduling.series.create": {
+      "spec": "013",
+      "scope": "branch",
+      "audit_category": "tenant_admin",
+      "description": "Spec 013 — Equipe cria série para o consumidor",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "series.occurrence.change": {
+      "spec": "013",
+      "scope": "branch",
+      "description": "Spec 013 — Remarcar, cancelar e escolher alternativa com alcance explícito (a própria para consumidor e colaborador)",
+      "cells": {
+        "consumer": "allow_scoped",
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "series.command": {
+      "spec": "013",
+      "scope": "branch",
+      "description": "Spec 013 — Pausar, retomar, encerrar e trocar pagamento (a própria para consumidor e colaborador); passar a outro profissional só recepção, gerente e proprietário",
+      "cells": {
+        "consumer": "allow_scoped",
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "scheduling.series.configure": {
+      "spec": "013",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Spec 013 — Configurar séries do negócio (criação pelo consumidor, N faltas seguidas para pausa)",
+      "cells": {
+        "owner": "allow"
+      }
     }
   }
 };
@@ -2130,5 +2210,13 @@ export type ActionId =
   | 'payments.reconciliation.close'
   | 'payments.chargebacks.read'
   | 'internal.payments.balance.write'
+  | 'internal.payments.card_consent.read'
   | 'internal.payments.metrics.read'
-  | 'public.payments.psp_webhook';
+  | 'public.payments.psp_webhook'
+  | 'consumer.series.create'
+  | 'consumer.series.list'
+  | 'scheduling.series.read'
+  | 'scheduling.series.create'
+  | 'series.occurrence.change'
+  | 'series.command'
+  | 'scheduling.series.configure';

@@ -12,9 +12,10 @@ import { listTenantIdsFromSchemata, schedulingTenantOutboxRelay } from './events
 import { checkDoubleBookingInvariants } from './invariants/double-booking-check.ts';
 import { checkAndRepairOrphanCells } from './maintenance/partitions.ts';
 import { expireOverdueHolds } from './occupancy/expire-holds.ts';
-import { schedulingPlugin as plugin } from './plugin.ts';
+import { productionPorts, schedulingPlugin as plugin } from './plugin.ts';
 import { consumerIndexAppointmentsConsumer, consumerIndexTenancyConsumer } from './projections/consumer-index.ts';
 import { sharedRedis } from './redis.ts';
+import { seriesMaterializeJob, seriesRenewalConsumer } from './series/runtime.ts';
 import { sharedSpaces } from './tenant-db.ts';
 
 export { schedulingPlugin } from './plugin.ts';
@@ -22,6 +23,8 @@ export { DOMAIN, SCHEDULING_EXCHANGE } from './domain.ts';
 export type { SchedulingGlobalDb, SchedulingProjectionsDb, SchedulingTenantDb } from './db.ts';
 
 const getCache = () => redisFreeTimeCache(() => sharedRedis().catch(() => null));
+let ports: ReturnType<typeof productionPorts> | undefined;
+const getPorts = () => (ports ??= productionPorts());
 
 export const domainModule: DomainModule = {
   name: DOMAIN,
@@ -37,8 +40,10 @@ export const domainModule: DomainModule = {
     consumerDeactivatedConsumer(sharedSpaces, getCache),
     blockConflictConsumer(sharedSpaces),
     paymentApprovedConsumer(sharedSpaces, getCache),
+    seriesRenewalConsumer(sharedSpaces, getPorts, getCache),
   ],
   jobs: [
+    seriesMaterializeJob(sharedSpaces, getPorts, getCache),
     {
       name: 'expire-holds',
       everyMs: 30_000,

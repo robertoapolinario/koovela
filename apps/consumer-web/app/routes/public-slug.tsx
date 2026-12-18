@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, data, redirect, useLoaderData } from 'react-router';
 import { t } from '@koovela/i18n';
 import { ApiStatus } from '@koovela/ui-web';
 import { apiBaseFromHost, configureSdk } from '@koovela/sdk';
 import { recordPageVisit } from '@koovela/sdk/business';
+import { listMyBalances } from '@koovela/sdk/payments';
 import { isAppHost } from '../host.ts';
 import { loadPublicCatalog, loadPublicPage, loadPublicProfessionals, type PublicBusiness } from '../public-api.ts';
 import { RESERVED_SLUGS, normalizeSlug } from '../slug.ts';
@@ -73,6 +74,37 @@ function useVisit(slug: string, branch: string | null) {
     // Origem de primeira parte até o agendamento (spec 009); só a origem, nada do visitante.
     if (src !== 'direct') document.cookie = `kv_src=${src}; path=/; max-age=86400; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
   }, [slug, branch]);
+}
+
+type Balance = { readonly account_id: string; readonly balance: number; readonly reserved: number; readonly available: number; readonly expires_at: string | null };
+const shortDate = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
+
+/**
+ * Saldos de sessões do consumidor neste estabelecimento (spec 012 US8, T058; tela nova sem código no
+ * protótipo, na página do estabelecimento por decisão do Roberto de 2026-12-17). Sem sessão ou sem
+ * saldo, não aparece nada.
+ */
+function MyBalances({ slug }: { readonly slug: string }) {
+  const [items, setItems] = useState<readonly Balance[]>([]);
+  useEffect(() => {
+    void listMyBalances(slug)
+      .then((r) => (r.status === 200 && Array.isArray(r.data?.items) ? setItems(r.data.items as Balance[]) : undefined))
+      .catch(() => undefined);
+  }, [slug]);
+  if (items.length === 0) return null;
+  return (
+    <section className="kv-stack" data-testid="my-balances" aria-labelledby="balances-title">
+      <h2 id="balances-title">{t('payments.balances_title')}</h2>
+      <ul className="kv-plain kv-stack">
+        {items.map((b) => (
+          <li key={b.account_id} className="kv-cell-text" data-testid="my-balance">
+            <strong>{t('payments.balances_available', { available: b.available, balance: b.balance })}</strong>
+            <small>{b.expires_at ? t('payments.balances_expires', { date: shortDate(b.expires_at) }) : t('payments.balances_no_expiry')}</small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function BranchMap({ branches }: { readonly branches: PublicBusiness['branches'] }) {
@@ -221,6 +253,7 @@ export default function PublicSlug() {
             {hidePrice ? <p data-testid="no-price">{t('public.health_no_price')}</p> : null}
             {page.health_deposit ? <p data-testid="health-deposit">{t('public.health_deposit', { value: brl(BigInt(page.health_deposit.amount_cents)) })}</p> : null}
             <p className="kv-muted">{page.payment_mode === 'on_site_only' ? t('public.pay_on_site') : t('public.pay_online')}</p>
+            <MyBalances slug={slug} />
           </aside>
         </div>
       </main>

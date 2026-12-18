@@ -464,6 +464,16 @@ importers:
         specifier: 4.11.0
         version: 4.11.0
 
+  packages/domain/recurrence:
+    dependencies:
+      '@koovela/domain-time-grid':
+        specifier: workspace:*
+        version: link:../time-grid
+    devDependencies:
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+
   packages/domain/split:
     dependencies:
       '@koovela/platform-money':
@@ -1692,6 +1702,9 @@ importers:
       '@koovela/domain-policy':
         specifier: workspace:*
         version: link:../../packages/domain/policy
+      '@koovela/domain-recurrence':
+        specifier: workspace:*
+        version: link:../../packages/domain/recurrence
       '@koovela/domain-time-grid':
         specifier: workspace:*
         version: link:../../packages/domain/time-grid

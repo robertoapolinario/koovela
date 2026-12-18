@@ -968,6 +968,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/consumer/businesses/{slug}/balances",
+    "action": "consumer.balance.list"
+  },
+  {
+    "method": "GET",
     "path": "/v1/consumer/payment-requests/{request_id}",
     "action": "consumer.payment_request.read"
   },
@@ -1010,6 +1015,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/internal/payments/balances/{account_id}/{op}",
     "action": "internal.payments.balance.write"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/payments/consumers/{consumer_id}/recurring-consent",
+    "action": "internal.payments.card_consent.read"
   },
   {
     "method": "GET",
@@ -1085,6 +1095,36 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/consumer/appointments/{appointment_id}/disputes",
     "action": "consumer.policy.dispute.open"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/appointments/{appointment_id}/series",
+    "action": "consumer.series.create"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/series",
+    "action": "consumer.series.list"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/series",
+    "action": "scheduling.series.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/series",
+    "action": "scheduling.series.create"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/series/{series_id}/occurrences/{sequence}/{action}",
+    "action": "series.occurrence.change"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/series/{series_id}/{command}",
+    "action": "series.command"
   },
   {
     "method": "POST",

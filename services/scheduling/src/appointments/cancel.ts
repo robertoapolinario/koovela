@@ -114,7 +114,8 @@ export async function cancelAppointment(deps: CancelDeps, input: CancelInput): P
       correlationId: input.correlationId,
     });
 
-    if (wasConfirmed) {
+    // Ocorrência de série não conta no limite de futuros (REQ-SER-005), então não desconta.
+    if (wasConfirmed && row.origin !== 'series') {
       await decrementFutureCounter(trx, {
         businessId: binToUuid(row.business_id),
         consumerId: binToUuid(row.consumer_id),
