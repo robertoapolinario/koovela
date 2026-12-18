@@ -5,6 +5,7 @@ import type { PaymentProvider } from '@koovela/platform-payments';
 import type { Kysely, Transaction } from 'kysely';
 import { buildJournalEntry, type ImmutableJournalEntry } from '../ledger/journal.ts';
 import { handleLatePayment } from './late-payment.ts';
+import { appointmentOf } from './payment-appointment.ts';
 
 const PAYMENTS_DOMAIN = 'payments';
 const PAYMENTS_EXCHANGE = 'payments.events';
@@ -143,6 +144,7 @@ export async function handlePaymentApproved(
       .select([
         'id',
         'appointment_id',
+        'appointment_ref',
         'method',
         'state',
         'amount_cents',
@@ -177,7 +179,7 @@ export async function handlePaymentApproved(
       }
     }
 
-    const appointmentId = String(row.appointment_id);
+    const appointmentId = appointmentOf(row);
     const amountCents = BigInt(row.amount_cents);
     const pspPaymentRef = String(row.psp_payment_ref ?? input.pspPaymentRef ?? '');
 

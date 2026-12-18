@@ -5,6 +5,7 @@ import type { Money } from '@koovela/platform-money';
 import type { Kysely } from 'kysely';
 import { buildJournalEntry } from '../ledger/journal.ts';
 import { persistJournalEntry } from '../ledger/persist.ts';
+import { appointmentOf, paymentAppointment } from '../checkout/payment-appointment.ts';
 
 export type OnSiteMethod = 'on_site_cash' | 'on_site_card_terminal' | 'on_site_pix' | 'on_site_other';
 
@@ -75,14 +76,14 @@ export async function recordOnSitePayment(
   return db.transaction().execute(async (trx) => {
     const existing = await trx
       .selectFrom('payments_payment')
-      .select(['id', 'appointment_id', 'method', 'on_site_method', 'amount_cents'])
+      .select(['id', 'appointment_id', 'appointment_ref', 'method', 'on_site_method', 'amount_cents'])
       .where('idempotency_key', '=', input.idempotencyKey)
       .executeTakeFirst();
 
     if (existing) {
       return {
         payment_id: String(existing.id),
-        appointment_id: String(existing.appointment_id),
+        appointment_id: appointmentOf(existing),
         state: 'approved' as const,
         method: (existing.on_site_method ?? existing.method) as OnSiteMethod,
         amount: { amount_cents: Number(existing.amount_cents), currency: 'BRL' as const },
@@ -98,7 +99,7 @@ export async function recordOnSitePayment(
       .insertInto('payments_payment')
       .values({
         id: paymentId,
-        appointment_id: input.appointmentId,
+        ...paymentAppointment(input.appointmentId),
         kind: 'full',
         method: dbMethod,
         on_site_method: input.method,

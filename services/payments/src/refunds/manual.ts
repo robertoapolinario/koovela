@@ -15,6 +15,7 @@ import {
   settleRefundInTrx,
   type ReversedSplitPartDto,
 } from './settle.ts';
+import { appointmentOf } from '../checkout/payment-appointment.ts';
 
 export type { ReversedSplitPartDto };
 
@@ -217,6 +218,7 @@ export async function executeManualRefund(
         .select([
           'id',
           'appointment_id',
+          'appointment_ref',
           'method',
           'on_site_method',
           'state',
@@ -277,7 +279,7 @@ export async function executeManualRefund(
 
       const refundId = existing ? String(existing.id) : generateRefundId('ref');
       const pspPaymentRef = String(payment.psp_payment_ref ?? payment.id);
-      const appointmentIdForEvent = String(payment.appointment_id);
+      const appointmentIdForEvent = appointmentOf(payment);
 
       let pspRes;
       try {

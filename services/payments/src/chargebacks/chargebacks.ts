@@ -4,6 +4,7 @@ import { enqueue } from '@koovela/platform-outbox';
 import type { Kysely, Transaction } from 'kysely';
 import { buildJournalEntry, type ImmutableJournalEntry } from '../ledger/journal.ts';
 import { persistJournalEntry } from '../ledger/persist.ts';
+import { appointmentOf } from '../checkout/payment-appointment.ts';
 
 const PAYMENTS_DOMAIN = 'payments';
 const PAYMENTS_EXCHANGE = 'payments.events';
@@ -202,6 +203,7 @@ export async function handleChargebackWebhookEvent(
       .select([
         'id',
         'appointment_id',
+        'appointment_ref',
         'method',
         'on_site_method',
         'state',
@@ -222,7 +224,7 @@ export async function handleChargebackWebhookEvent(
     }
 
     const paymentId = String(payment.id);
-    const appointmentId = String(payment.appointment_id);
+    const appointmentId = appointmentOf(payment);
     const lastEventMs =
       payment.last_psp_event_at !== null && payment.last_psp_event_at !== undefined
         ? new Date(payment.last_psp_event_at as string | Date).getTime()

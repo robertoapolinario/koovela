@@ -12,6 +12,7 @@ import {
   PAYMENTS_EXCHANGE,
   settleRefundInTrx,
 } from './settle.ts';
+import { appointmentOf, forAppointment } from '../checkout/payment-appointment.ts';
 
 export type PolicyRefundOrigin = 'policy' | 'dispute';
 
@@ -173,7 +174,7 @@ export async function executePolicyRefund(
 
       const payment = await trx
         .selectFrom('payments_payment')
-        .select(['id', 'appointment_id', 'state', 'amount_cents', 'psp_payment_ref'])
+        .select(['id', 'appointment_id', 'appointment_ref', 'state', 'amount_cents', 'psp_payment_ref'])
         .where('id', '=', input.paymentId)
         .forUpdate()
         .executeTakeFirst();
@@ -210,7 +211,7 @@ export async function executePolicyRefund(
 
       const refundId = existing ? String(existing.id) : generateRefundId('ref');
       const pspPaymentRef = String(payment.psp_payment_ref ?? payment.id);
-      const appointmentIdForEvent = input.appointmentId ?? String(payment.appointment_id);
+      const appointmentIdForEvent = input.appointmentId ?? appointmentOf(payment);
 
       let pspRes;
       try {
@@ -378,7 +379,7 @@ export async function refundAppointmentDepositOnCancel(
   const payments = await deps.tenantDb
     .selectFrom('payments_payment')
     .select(['id', 'amount_cents'])
-    .where('appointment_id', '=', input.appointmentId)
+    .where(forAppointment(input.appointmentId))
     .where('state', 'in', ['approved', 'partially_refunded'])
     .orderBy('created_at', 'asc')
     .execute();
