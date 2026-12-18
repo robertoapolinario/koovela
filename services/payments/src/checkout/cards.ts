@@ -46,7 +46,8 @@ export interface UsableSavedCard {
 
 interface SavedCardRow {
   id: string;
-  consumer_id: string;
+  consumer_id: string | null;
+  consumer_ref?: string | null;
   psp_card_token: string;
   brand: string;
   last4: string;
@@ -69,6 +70,20 @@ function generateCardId(): string {
 function toIsoOrNull(val: Date | string | null | undefined): string | null {
   if (val === null || val === undefined) return null;
   return new Date(val).toISOString();
+}
+
+/**
+ * Dono do cartão salvo (0013): `consumer_ref` CHAR(36) guarda o id do consumidor; `consumer_id` CHAR(26)
+ * fica só para ids que cabem nele, até a fase contract. Leituras aceitam as duas colunas.
+ */
+export function savedCardOwner(consumerId: string): { consumer_ref: string; consumer_id: string | null } {
+  return { consumer_ref: consumerId, consumer_id: consumerId.length <= 26 ? consumerId : null };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function ownedBy(consumerId: string): (eb: any) => any {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (eb: any) => eb.or([eb('consumer_ref', '=', consumerId), eb('consumer_id', '=', consumerId)]);
 }
 
 export function isCardExpired(expMonth: number, expYear: number, now: Date = new Date()): boolean {
@@ -123,7 +138,7 @@ export async function saveCard(
     .insertInto('payments_saved_card')
     .values({
       id: cardId,
-      consumer_id: input.consumerId,
+      ...savedCardOwner(input.consumerId),
       psp_card_token: input.pspCardToken,
       brand: input.brand,
       last4: input.last4,
@@ -166,6 +181,7 @@ export async function listSavedCards(
     .select([
       'id',
       'consumer_id',
+      'consumer_ref',
       'brand',
       'last4',
       'exp_month',
@@ -177,7 +193,7 @@ export async function listSavedCards(
       'removed_at',
       'blocked_at',
     ])
-    .where('consumer_id', '=', consumerId)
+    .where(ownedBy(consumerId))
     .where('removed_at', 'is', null)
     .orderBy('created_at', 'desc')
     .execute()) as SavedCardRow[];
@@ -199,7 +215,7 @@ export async function findRecurringConsent(
   const rows = (await platformDb
     .selectFrom('payments_saved_card')
     .select(['id', 'exp_month', 'exp_year', 'consent_recurring_at'])
-    .where('consumer_id', '=', consumerId)
+    .where(ownedBy(consumerId))
     .where('removed_at', 'is', null)
     .where('blocked_at', 'is', null)
     .where('consent_recurring_at', 'is not', null)
@@ -228,6 +244,7 @@ export async function getUsableSavedCard(
     .select([
       'id',
       'consumer_id',
+      'consumer_ref',
       'psp_card_token',
       'brand',
       'last4',
@@ -241,7 +258,7 @@ export async function getUsableSavedCard(
       'blocked_at',
     ])
     .where('id', '=', cardId)
-    .where('consumer_id', '=', consumerId)
+    .where(ownedBy(consumerId))
     .where('removed_at', 'is', null)
     .executeTakeFirst()) as SavedCardRow | undefined;
 
@@ -270,7 +287,7 @@ export async function getUsableSavedCard(
 
   return {
     cardId: row.id,
-    consumerId: row.consumer_id,
+    consumerId: row.consumer_ref ?? row.consumer_id ?? consumerId,
     pspCardToken: row.psp_card_token,
     brand: row.brand,
     last4: row.last4,
@@ -293,7 +310,7 @@ export async function removeSavedCard(
     .selectFrom('payments_saved_card')
     .select(['id', 'psp_card_token'])
     .where('id', '=', input.cardId)
-    .where('consumer_id', '=', input.consumerId)
+    .where(ownedBy(input.consumerId))
     .where('removed_at', 'is', null)
     .executeTakeFirst()) as { id: string; psp_card_token: string } | undefined;
 
@@ -308,7 +325,7 @@ export async function removeSavedCard(
     .updateTable('payments_saved_card')
     .set({ removed_at: now })
     .where('id', '=', input.cardId)
-    .where('consumer_id', '=', input.consumerId)
+    .where(ownedBy(input.consumerId))
     .execute();
 }
 
@@ -333,7 +350,7 @@ export async function revokeRecurringConsent(
     .selectFrom('payments_saved_card')
     .select(['id', 'consent_recurring_at', 'consent_recurring_revoked_at'])
     .where('id', '=', input.cardId)
-    .where('consumer_id', '=', input.consumerId)
+    .where(ownedBy(input.consumerId))
     .where('removed_at', 'is', null)
     .executeTakeFirst()) as
     | { id: string; consent_recurring_at: Date | string | null; consent_recurring_revoked_at: Date | string | null }
@@ -348,7 +365,7 @@ export async function revokeRecurringConsent(
     .updateTable('payments_saved_card')
     .set({ consent_recurring_revoked_at: now })
     .where('id', '=', input.cardId)
-    .where('consumer_id', '=', input.consumerId)
+    .where(ownedBy(input.consumerId))
     .execute();
 
   await enqueue(tenantDb as never, PAYMENTS_DOMAIN, PAYMENTS_EXCHANGE, {

@@ -19,6 +19,7 @@ import {
   type BuildSplitContractResult,
   type SplitContextInput,
 } from './on-approved.ts';
+import { ownedBy, savedCardOwner } from './cards.ts';
 import { hasUnknownPaymentForAppointment, type PspCircuitBreaker } from './unknown-state.ts';
 
 const PAYMENTS_DOMAIN = 'payments';
@@ -298,7 +299,7 @@ async function defaultGetUsableSavedCard(
       'blocked_at',
     ])
     .where('id', '=', cardId)
-    .where('consumer_id', '=', consumerId)
+    .where(ownedBy(consumerId))
     .executeTakeFirst();
 
   if (!row || row.removed_at !== null) {
@@ -349,7 +350,7 @@ async function defaultSaveCard(
     .insertInto('payments_saved_card')
     .values({
       id: cardId,
-      consumer_id: input.consumerId,
+      ...savedCardOwner(input.consumerId),
       psp_card_token: input.pspCardToken,
       brand: input.brand,
       last4: input.last4,

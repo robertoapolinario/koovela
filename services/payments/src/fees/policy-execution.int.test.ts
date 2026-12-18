@@ -10,6 +10,7 @@ import { up as upTenant0004 } from '../../migrations/0004_outbox_columns.ts';
 import { up as upTenant0005 } from '../../migrations/0005_relax_split_part_checks.ts';
 import { up as upTenant0006 } from '../../migrations/0006_checkout_tenant.ts';
 import { up as upPlatform0007 } from '../../migrations/0007_saved_cards_and_attempts.ts';
+import { up as upPlatform0013 } from '../../migrations/0013_saved_card_consumer_ref.ts';
 import { up as upTenant0008 } from '../../migrations/0008_relax_checkout_checks.ts';
 import { money } from '@koovela/platform-money';
 import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
@@ -151,6 +152,7 @@ beforeAll(async () => {
   await sql`USE test_policy_platform`.execute(platformDb);
   await upPlatform0002(platformDb);
   await upPlatform0007(platformDb);
+  await upPlatform0013(platformDb);
 
   const provider = new FakePaymentProvider();
   const reg = await registerPayee(tenantDb, provider, {

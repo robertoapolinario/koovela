@@ -78,13 +78,22 @@ function makeFakePlatformDb(initial?: { cards?: FakeSavedCardRow[]; attempts?: F
     cards,
     attempts,
     selectFrom(table: string) {
-      const filters: Array<{ col: string; op: string; val: unknown }> = [];
+      const filters: Array<{ col: string; op: string; val: unknown; or?: Array<{ col: string; val: unknown }> }> = [];
       const builder = {
         select() {
           return builder;
         },
-        where(col: string, op: string, val: unknown) {
-          filters.push({ col, op, val });
+        where(col: string | ((eb: unknown) => unknown), op?: string, val?: unknown) {
+          if (typeof col === 'function') {
+            // Dono do cartão por `consumer_ref` ou pelo `consumer_id` antigo (coluna de 36 caracteres, 012).
+            const eb = Object.assign((c: string, _o: string, v: unknown) => ({ col: c, val: v }), {
+              or: (parts: Array<{ col: string; val: unknown }>) => ({ or: parts }),
+            });
+            const { or } = col(eb) as { or: Array<{ col: string; val: unknown }> };
+            filters.push({ col: '', op: 'or', val: null, or });
+            return builder;
+          }
+          filters.push({ col, op: op as string, val });
           return builder;
         },
         orderBy() {
@@ -94,6 +103,7 @@ function makeFakePlatformDb(initial?: { cards?: FakeSavedCardRow[]; attempts?: F
           if (table === 'payments_saved_card') {
             return cards.filter((c) =>
               filters.every((f) => {
+                if (f.or) return f.or.some((o) => (c as unknown as Record<string, unknown>)[o.col] === o.val);
                 const v = (c as unknown as Record<string, unknown>)[f.col];
                 if (f.op === 'is' && f.val === null) return v === null;
                 if (f.op === '=') return v === f.val;
