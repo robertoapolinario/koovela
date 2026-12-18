@@ -440,6 +440,40 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AppointmentsInWindowResponse' }
+  /v1/internal/scheduling/appointments/states:
+    post:
+      operationId: appointmentStates
+      tags: [internal]
+      x-koovela-action: internal.scheduling.appointment.read
+      description: 'Para as métricas mensais da 012 (REQ-PAG-073): estado atual de cada agendamento pedido. Ids de outro tenant ou inexistentes não voltam.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [appointment_ids]
+              properties:
+                appointment_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Estado de cada agendamento encontrado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [appointment_id, state]
+                      properties:
+                        appointment_id: { type: string, format: uuid }
+                        state: { $ref: '#/components/schemas/AppointmentState' }
+        '400': { $ref: '#/components/responses/Problem' }
   /v1/internal/scheduling/appointments/{appointment_id}/payment-context:
     get:
       operationId: appointmentPaymentContext

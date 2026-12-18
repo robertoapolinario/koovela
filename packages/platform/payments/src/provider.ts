@@ -102,6 +102,27 @@ export interface WebhookEvent {
   readonly payload: Record<string, unknown>;
 }
 
+/**
+ * Linha do extrato do PSP usada na conciliação diária (spec 012, REQ-PAG-072): transações, taxas, estornos,
+ * chargebacks e repasses do período, com a referência do PSP para casar com o registro local.
+ */
+export interface StatementEntry {
+  readonly kind: 'payment' | 'refund' | 'chargeback' | 'payout';
+  /** Referência do lançamento no PSP (pagamento, estorno, chargeback ou repasse). */
+  readonly pspRef: string;
+  /** Pagamento de origem, para estorno e chargeback. */
+  readonly pspPaymentRef?: string;
+  readonly amountCents: Money;
+  /** Taxa cobrada pelo PSP no lançamento (pagamento). */
+  readonly feeCents?: Money;
+  readonly occurredAt: Date;
+}
+
+export interface GetStatementInput {
+  readonly from: Date;
+  readonly to: Date;
+}
+
 export interface PaymentProvider {
   readonly name: string;
   createRecipient(input: CreateRecipientInput): Promise<CreateRecipientResult>;
@@ -109,6 +130,8 @@ export interface PaymentProvider {
   getPaymentStatus(pspPaymentRef: string): Promise<GetPaymentStatusResult>;
   deleteCardToken(pspToken: string): Promise<void>;
   refundPayment(input: RefundPaymentInput): Promise<RefundPaymentResult>;
+  /** Extrato do período [from, to) para a conciliação diária (REQ-PAG-072). */
+  getStatement(input: GetStatementInput): Promise<readonly StatementEntry[]>;
   verifyWebhookSignature(rawBody: string | Buffer, signature: string, secret: string): boolean;
   parseWebhookEvent(rawBody: string | Buffer): WebhookEvent;
 }

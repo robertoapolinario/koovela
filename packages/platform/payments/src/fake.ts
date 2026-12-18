@@ -8,6 +8,8 @@ import {
   type CreateRecipientInput,
   type CreateRecipientResult,
   type GetPaymentStatusResult,
+  type GetStatementInput,
+  type StatementEntry,
   type PaymentProvider,
   type PaymentStatus,
   type RefundPaymentInput,
@@ -52,6 +54,8 @@ export class FakePaymentProvider implements PaymentProvider {
   private readonly paymentsByRef = new Map<string, GetPaymentStatusResult>();
   private readonly refunds = new Map<string, RefundPaymentResult>();
   private readonly deletedCardTokens = new Set<string>();
+  private readonly amountsByRef = new Map<string, Money>();
+  private readonly statement = new Map<string, StatementEntry>();
 
   setNextPaymentBehavior(behavior: FakePaymentBehavior): void {
     this.nextPaymentBehavior = behavior;
@@ -62,12 +66,39 @@ export class FakePaymentProvider implements PaymentProvider {
   }
 
   setPaymentStatus(pspPaymentRef: string, status: PaymentStatus, pspFeeCents?: Money): void {
+    const occurredAt = new Date();
     this.paymentsByRef.set(pspPaymentRef, {
       pspPaymentRef,
       status,
       ...(pspFeeCents !== undefined ? { pspFeeCents } : {}),
-      occurredAt: new Date(),
+      occurredAt,
     });
+    const amountCents = this.amountsByRef.get(pspPaymentRef);
+    if (status === 'approved' && amountCents !== undefined) {
+      this.statement.set(pspPaymentRef, {
+        kind: 'payment',
+        pspRef: pspPaymentRef,
+        amountCents,
+        ...(pspFeeCents !== undefined ? { feeCents: pspFeeCents } : {}),
+        occurredAt,
+      });
+    }
+  }
+
+  /** Teste da conciliação: troca ou acrescenta uma linha do extrato. */
+  putStatementEntry(entry: StatementEntry): void {
+    this.statement.set(entry.pspRef, entry);
+  }
+
+  /** Teste da conciliação: tira uma linha do extrato. */
+  dropStatementEntry(pspRef: string): void {
+    this.statement.delete(pspRef);
+  }
+
+  async getStatement(input: GetStatementInput): Promise<readonly StatementEntry[]> {
+    return [...this.statement.values()].filter(
+      (e) => e.occurredAt >= input.from && e.occurredAt < input.to,
+    );
   }
 
   isCardTokenDeleted(pspToken: string): boolean {
@@ -120,6 +151,15 @@ export class FakePaymentProvider implements PaymentProvider {
             };
 
     this.payments.set(input.idempotencyKey, result);
+    this.amountsByRef.set(ref, input.amountCents);
+    if (result.status === 'approved') {
+      this.statement.set(ref, {
+        kind: 'payment',
+        pspRef: ref,
+        amountCents: input.amountCents,
+        occurredAt: new Date(),
+      });
+    }
     this.paymentsByRef.set(ref, {
       pspPaymentRef: ref,
       status: result.status,
@@ -161,6 +201,15 @@ export class FakePaymentProvider implements PaymentProvider {
       status: behavior === 'pending' ? 'pending' : 'refunded',
     };
     this.refunds.set(input.idempotencyKey, result);
+    if (result.status === 'refunded') {
+      this.statement.set(result.pspRefundRef, {
+        kind: 'refund',
+        pspRef: result.pspRefundRef,
+        pspPaymentRef: input.pspPaymentRef,
+        amountCents: input.amountCents,
+        occurredAt: new Date(),
+      });
+    }
     return result;
   }
 
