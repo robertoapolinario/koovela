@@ -968,6 +968,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/consumer/businesses/{slug}/balances",
+    "action": "consumer.balance.list"
+  },
+  {
+    "method": "GET",
     "path": "/v1/consumer/payment-requests/{request_id}",
     "action": "consumer.payment_request.read"
   },
@@ -1010,6 +1015,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/internal/payments/balances/{account_id}/{op}",
     "action": "internal.payments.balance.write"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/payments/consumers/{consumer_id}/recurring-consent",
+    "action": "internal.payments.card_consent.read"
   },
   {
     "method": "GET",

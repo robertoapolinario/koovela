@@ -1,0 +1,96 @@
+import { timingSafeEqual } from 'node:crypto';
+import { AppError } from '@koovela/platform-errors';
+import { trustedActor, trustedRoles, trustedTenant, TENANT_HEADER } from '@koovela/platform-tenancy';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Kysely } from 'kysely';
+import { z } from 'zod';
+import { applyBalanceOp, listConsumerBalances, type BalanceOpInput, type BalanceState } from '../balances/ledger.ts';
+
+export interface BalanceRouteOptions {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly tenantDb: (tenantId: string) => Kysely<any>;
+  readonly gatewayToken: () => string | undefined;
+  readonly serviceToken: () => string | undefined;
+  /** Injeção para o teste de contrato; padrão: o livro de saldos no banco do tenant. */
+  readonly ops?: BalanceOps | undefined;
+}
+
+export interface BalanceOps {
+  apply(tenantId: string, input: BalanceOpInput): Promise<BalanceState>;
+  listMine(tenantId: string, consumerId: string): Promise<readonly BalanceState[]>;
+}
+
+export interface ConsentRouteOptions {
+  readonly serviceToken: () => string | undefined;
+  readonly findRecurringConsent: (consumerId: string) => Promise<{ saved_card_id: string; consent_recurring_at: string } | null>;
+}
+
+const opParams = z.object({ account_id: z.uuid(), op: z.enum(['reserve', 'consume', 'release']) });
+const opBody = z.strictObject({ appointment_id: z.uuid(), branch_id: z.uuid().optional() });
+const idemHeader = z.string().min(8).max(128);
+
+function tokensEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && timingSafeEqual(ab, bb);
+}
+
+function requireService(req: FastifyRequest, expected: string | undefined): void {
+  const raw = req.headers.authorization;
+  const token = typeof raw === 'string' && raw.startsWith('Bearer ') ? raw.slice(7) : '';
+  if (!expected || !token || !tokensEqual(token, expected)) throw new AppError('platform.unauthorized', 401);
+}
+
+function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  const r = schema.safeParse(value);
+  if (!r.success) throw new AppError('validation.failed', 400);
+  return r.data;
+}
+
+/**
+ * Saldos de sessões (spec 012 US8, T056): `balanceOperation` interno para a 009 (reservar, consumir e
+ * devolver) e `listMyBalances` do consumidor. A operação é idempotente por conta, tipo e agendamento
+ * no próprio livro; a `Idempotency-Key` é exigida pelo contrato.
+ */
+export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOptions): void {
+  const ops: BalanceOps = opts.ops ?? {
+    apply: (tenantId, input) => applyBalanceOp(opts.tenantDb(tenantId), input),
+    listMine: (tenantId, consumerId) => listConsumerBalances(opts.tenantDb(tenantId), consumerId),
+  };
+  app.post<{ Params: { account_id: string; op: string } }>('/v1/internal/payments/balances/:account_id/:op', async (req, reply) => {
+    requireService(req, opts.serviceToken());
+    const tenantId = parse(z.uuid(), req.headers[TENANT_HEADER]);
+    const { account_id, op } = parse(opParams, req.params);
+    parse(idemHeader, req.headers['idempotency-key']);
+    const body = parse(opBody, req.body);
+    const state = await ops.apply(tenantId, { accountId: account_id, op, appointmentId: body.appointment_id, branchId: body.branch_id });
+    return reply.status(200).send(state);
+  });
+
+  const listMine = async (req: FastifyRequest, reply: FastifyReply) => {
+    const gw = opts.gatewayToken();
+    const actor = trustedActor(req.headers, gw);
+    const tenantId = trustedTenant(req.headers, gw);
+    if (!actor || !tenantId) throw new AppError('platform.unauthorized', 401);
+    if (actor.kind !== 'consumer' && !trustedRoles(req.headers, gw).includes('consumer')) throw new AppError('platform.forbidden', 403);
+    const items = await ops.listMine(tenantId, actor.subject_id);
+    return reply.status(200).send({ items });
+  };
+  app.get('/v1/consumer/businesses/:slug/balances', listMine);
+  // Obsoleta no contrato (listMyBalancesLegacy); mantida até a remoção com nova versão.
+  app.get('/v1/consumer/balances', listMine);
+}
+
+/**
+ * Consentimento recorrente do cartão salvo, somente leitura, para a 013 (`getRecurringConsent`;
+ * REQ-SER-003). Aprovado pelo Roberto em 2026-12-17 como rota interna da 012.
+ */
+export function registerRecurringConsentRoute(app: FastifyInstance, opts: ConsentRouteOptions): void {
+  app.get<{ Params: { consumer_id: string } }>('/v1/internal/payments/consumers/:consumer_id/recurring-consent', async (req, reply) => {
+    requireService(req, opts.serviceToken());
+    const consumerId = parse(z.uuid(), req.params.consumer_id);
+    const consent = await opts.findRecurringConsent(consumerId);
+    if (!consent) throw new AppError('payments.recurring_consent_not_found', 404);
+    return reply.status(200).send(consent);
+  });
+}

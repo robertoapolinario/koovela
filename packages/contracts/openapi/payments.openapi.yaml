@@ -59,10 +59,40 @@ paths:
         '204': { description: Removido (token apagado no PSP) }
   /v1/consumer/balances:
     get:
-      operationId: listMyBalances
+      operationId: listMyBalancesLegacy
+      deprecated: true
       x-koovela-action: consumer.balance.list
+      description: 'Substituída por /v1/consumer/businesses/{slug}/balances: sem o estabelecimento no caminho, a borda não define o tenant. Responde como a nova quando o tenant chega.'
       responses:
-        '200': { description: 'Saldos de sessões por estabelecimento, validade (tela nova)' }
+        '200': { description: 'Saldos de sessões (obsoleta)' }
+  /v1/consumer/businesses/{slug}/balances:
+    get:
+      operationId: listMyBalances
+      tags: [client]
+      x-koovela-action: consumer.balance.list
+      description: 'Saldos de sessões do consumidor neste estabelecimento, na página do estabelecimento (decisão do Roberto de 2026-12-17; a visão de todos os estabelecimentos no perfil fica para depois)'
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Saldos e validade
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, balance, reserved, available, expires_at]
+                      properties:
+                        account_id: { type: string, format: uuid }
+                        balance: { type: integer, minimum: 0 }
+                        reserved: { type: integer, minimum: 0 }
+                        available: { type: integer, minimum: 0 }
+                        expires_at: { type: string, format: date-time, nullable: true }
   /v1/consumer/payment-requests/{request_id}:
     get:
       operationId: getPaymentRequest
@@ -195,9 +225,29 @@ paths:
               required: [appointment_id]
               properties:
                 appointment_id: { type: string, format: uuid }
+                branch_id: { type: string, format: uuid, description: 'Filial do agendamento: pacote de uma filial só reserva nela (REQ-PAG-062)' }
       responses:
         '200': { description: Lançamento aplicado }
         '409': { description: payments.insufficient_balance }
+  /v1/internal/payments/consumers/{consumer_id}/recurring-consent:
+    get:
+      operationId: getRecurringConsent
+      x-koovela-action: internal.payments.card_consent.read
+      description: 'Somente leitura, para a 013: cartão salvo do consumidor com consentimento de cobrança recorrente vigente (REQ-SER-003). Nunca devolve o token do PSP.'
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Cartão com consentimento recorrente vigente, o mais recente
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved_card_id, consent_recurring_at]
+                properties:
+                  saved_card_id: { type: string }
+                  consent_recurring_at: { type: string, format: date-time }
+        '404': { description: payments.recurring_consent_not_found }
   /v1/internal/payments/metrics:
     get:
       operationId: monthlyMetrics

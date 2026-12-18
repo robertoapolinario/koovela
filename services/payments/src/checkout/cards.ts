@@ -186,6 +186,32 @@ export async function listSavedCards(
 }
 
 /**
+ * Cartão salvo com consentimento de cobrança recorrente vigente (não revogado, não removido, não
+ * bloqueado e dentro da validade), o mais recente, para a série com sinal da 013 (REQ-SER-003).
+ * Somente leitura; nunca devolve o token do PSP.
+ */
+export async function findRecurringConsent(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  platformDb: Kysely<any>,
+  consumerId: string,
+  now: Date = new Date(),
+): Promise<{ saved_card_id: string; consent_recurring_at: string } | null> {
+  const rows = (await platformDb
+    .selectFrom('payments_saved_card')
+    .select(['id', 'exp_month', 'exp_year', 'consent_recurring_at'])
+    .where('consumer_id', '=', consumerId)
+    .where('removed_at', 'is', null)
+    .where('blocked_at', 'is', null)
+    .where('consent_recurring_at', 'is not', null)
+    .where('consent_recurring_revoked_at', 'is', null)
+    .orderBy('consent_recurring_at', 'desc')
+    .execute()) as { id: string; exp_month: number; exp_year: number; consent_recurring_at: Date | string }[];
+  const card = rows.find((r) => !isCardExpired(Number(r.exp_month), Number(r.exp_year), now));
+  if (!card) return null;
+  return { saved_card_id: card.id, consent_recurring_at: new Date(card.consent_recurring_at).toISOString() };
+}
+
+/**
  * Validates ownership, non-removal, non-blocked status, expiry, and matching consent
  * before returning the internal PSP token for charging.
  */
