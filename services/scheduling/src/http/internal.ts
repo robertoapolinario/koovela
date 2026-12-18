@@ -242,6 +242,30 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
     return reply.status(out.status).send(out.body);
   });
 
+  // Estados dos agendamentos para as métricas mensais da 012 (REQ-PAG-073: atendimentos concluídos e pagos).
+  app.post('/v1/internal/scheduling/appointments/states', async (req) => {
+    const tenantId = requireServiceTenant(req);
+    const body = parseWith(
+      z.strictObject({ appointment_ids: z.array(uuid).min(1).max(500) }),
+      req.body,
+      '',
+    );
+    const { binToUuid, uuidToBin } = await import('@koovela/platform-tenancy');
+    const rows = await opts.spaces
+      .tenant(tenantId)
+      .selectFrom('scheduling_appointment')
+      .select(['appointment_id', 'state'])
+      .where(
+        'appointment_id',
+        'in',
+        [...new Set(body.appointment_ids)].map((id) => uuidToBin(id)),
+      )
+      .execute();
+    return {
+      items: rows.map((r) => ({ appointment_id: binToUuid(r.appointment_id), state: r.state })),
+    };
+  });
+
   app.get('/v1/internal/scheduling/appointments/in-window', async (req) => {
     const tenantId = requireServiceTenant(req);
     const q = parseWith(

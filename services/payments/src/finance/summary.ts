@@ -143,6 +143,8 @@ export async function financeSummary(db: Db, input: FinanceSummaryInput): Promis
       .innerJoin('payments_split_part as p', 'p.split_id', 's.id')
       .select(['s.payment_id', 'p.party', 'p.amount_cents', 'p.status'])
       .where('s.payment_id', 'in', part)
+      .orderBy('s.payment_id')
+      .orderBy('p.party')
       .execute();
     for (const r of parts) {
       const list = splitByPayment.get(r.payment_id) ?? [];

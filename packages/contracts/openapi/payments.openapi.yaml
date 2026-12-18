@@ -467,7 +467,7 @@ components:
         truncated: { type: boolean, description: 'Mais de 10.000 pagamentos no período: a lista para no limite; os totais também' }
     MonthlyPaymentMetrics:
       type: object
-      required: [month, gmv_cents, online_gmv_cents, koovela_fees_cents, effective_take_rate_bps, psp_fees_cents, paid_appointments]
+      required: [month, gmv_cents, online_gmv_cents, koovela_fees_cents, effective_take_rate_bps, psp_fees_cents, paid_appointments, completed_paid_appointments]
       properties:
         month: { type: string }
         gmv_cents: { type: integer }
@@ -476,6 +476,7 @@ components:
         effective_take_rate_bps: { type: integer }
         psp_fees_cents: { type: integer }
         paid_appointments: { type: integer }
+        completed_paid_appointments: { type: [integer, 'null'], description: 'Agendamentos pagos no mês que já estão concluídos na agenda (null sem a agenda ligada)' }
     ReconciliationIssue:
       type: object
       required: [issue_id, run_date, kind, state, payment_id, refs, expected_cents, actual_cents, created_at, justification, closed_at]

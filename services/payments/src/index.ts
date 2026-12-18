@@ -214,6 +214,14 @@ export const paymentsPlugin = fp(
       ...(onEvent ? { onEvent } : {}),
     });
 
+    // Agenda (009): contexto de pagamento no checkout (T028) e estados nas métricas mensais (REQ-PAG-073).
+    const scheduling =
+      opts.scheduling ??
+      httpSchedulingClient({
+        baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
+        token: () => process.env.SCHEDULING_SERVICE_TOKEN,
+      });
+
     if (tenantDb) {
       registerPayeeRoutes(app, {
         tenantDb,
@@ -236,6 +244,7 @@ export const paymentsPlugin = fp(
         tenantDb,
         gatewayToken,
         serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+        scheduling,
       });
 
       registerBalanceRoutes(app, {
@@ -257,12 +266,7 @@ export const paymentsPlugin = fp(
           isPaymentsEnabled: opts.isPaymentsEnabled,
           isCheckoutKillActive: opts.isCheckoutKillActive,
           payAppointment: opts.payAppointment,
-          scheduling:
-            opts.scheduling ??
-            httpSchedulingClient({
-              baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
-              token: () => process.env.SCHEDULING_SERVICE_TOKEN,
-            }),
+          scheduling,
         });
       }
     }

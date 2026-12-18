@@ -10,6 +10,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
+import type { SchedulingPort } from '../clients/scheduling.ts';
 import { monthlyMetrics } from '../finance/metrics.ts';
 import { financeSummary, financeSummaryXlsx } from '../finance/summary.ts';
 import { closeReconciliationIssue, listReconciliationIssues } from '../reconciliation/issues.ts';
@@ -19,6 +20,8 @@ export interface FinanceRouteOptions {
   readonly tenantDb: (tenantId: string) => Kysely<any>;
   readonly gatewayToken: () => string | undefined;
   readonly serviceToken: () => string | undefined;
+  /** Agenda (009) para contar os atendimentos concluídos e pagos nas métricas mensais. */
+  readonly scheduling?: Pick<SchedulingPort, 'getAppointmentStates'> | undefined;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -127,7 +130,14 @@ export function registerFinanceRoutes(app: FastifyInstance, opts: FinanceRouteOp
     requireService(req, opts.serviceToken());
     const tenantId = parse(z.uuid(), req.headers[TENANT_HEADER]);
     const q = parse(metricsQuery, req.query);
-    return reply.send(plain(await monthlyMetrics(opts.tenantDb(tenantId), q.month)));
+    return reply.send(
+      plain(
+        await monthlyMetrics(opts.tenantDb(tenantId), q.month, {
+          tenantId,
+          scheduling: opts.scheduling,
+        }),
+      ),
+    );
   });
 
   app.get('/v1/admin/payments/reconciliation/issues', async (req, reply) => {

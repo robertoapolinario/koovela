@@ -1,4 +1,5 @@
 import { sql, type Kysely } from 'kysely';
+import type { SchedulingPort } from '../clients/scheduling.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = Kysely<any>;
@@ -16,13 +17,29 @@ export interface MonthlyPaymentMetrics {
   readonly psp_fees_cents: bigint;
   /** Agendamentos distintos com pagamento recebido no mês. */
   readonly paid_appointments: number;
+  /**
+   * Dos agendamentos pagos no mês, os que já estão concluídos na agenda (009). `null` quando a agenda não
+   * está ligada a este serviço (testes e ambientes sem a 009).
+   */
+  readonly completed_paid_appointments: number | null;
 }
+
+export interface MonthlyMetricsOptions {
+  readonly tenantId?: string;
+  readonly scheduling?: Pick<SchedulingPort, 'getAppointmentStates'> | undefined;
+}
+
+const STATES_BATCH = 500;
 
 /**
  * Métricas mensais de pagamentos do tenant para as specs 018, 019 e 023 (REQ-PAG-073): GMV (online e no
  * local), take rate efetivo, taxas do PSP e atendimentos pagos. O mês é o do recebimento, em UTC.
  */
-export async function monthlyMetrics(db: Db, month: string): Promise<MonthlyPaymentMetrics> {
+export async function monthlyMetrics(
+  db: Db,
+  month: string,
+  opts: MonthlyMetricsOptions = {},
+): Promise<MonthlyPaymentMetrics> {
   const start = new Date(`${month}-01T00:00:00.000Z`);
   const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
 
@@ -55,6 +72,7 @@ export async function monthlyMetrics(db: Db, month: string): Promise<MonthlyPaym
     .where('pay.created_at', '<', end)
     .executeTakeFirstOrThrow();
 
+  const completed = await completedPaidAppointments(db, start, end, opts);
   const online = BigInt(row.online);
   const koovela = BigInt(fees.koovela);
   return {
@@ -65,5 +83,37 @@ export async function monthlyMetrics(db: Db, month: string): Promise<MonthlyPaym
     effective_take_rate_bps: online > 0n ? Number((koovela * 10_000n) / online) : 0,
     psp_fees_cents: BigInt(row.psp),
     paid_appointments: Number(row.appointments),
+    completed_paid_appointments: completed,
   };
+}
+
+/** Conta, entre os agendamentos pagos no período, os concluídos na agenda (consulta em lotes de 500). */
+async function completedPaidAppointments(
+  db: Db,
+  start: Date,
+  end: Date,
+  opts: MonthlyMetricsOptions,
+): Promise<number | null> {
+  const getStates = opts.scheduling?.getAppointmentStates;
+  if (!getStates || !opts.tenantId) return null;
+  const rows = await db
+    .selectFrom('payments_payment')
+    .select('appointment_ref')
+    .distinct()
+    .where('state', 'in', RECEIVED_STATES)
+    .where('appointment_ref', 'is not', null)
+    .where('created_at', '>=', start)
+    .where('created_at', '<', end)
+    .execute();
+  const ids = rows.map((r) => String(r.appointment_ref));
+  let completed = 0;
+  for (let i = 0; i < ids.length; i += STATES_BATCH) {
+    const states = await getStates.call(
+      opts.scheduling,
+      opts.tenantId,
+      ids.slice(i, i + STATES_BATCH),
+    );
+    for (const state of states.values()) if (state === 'CONCLUIDO') completed += 1;
+  }
+  return completed;
 }
