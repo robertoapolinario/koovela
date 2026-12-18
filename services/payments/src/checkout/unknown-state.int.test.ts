@@ -10,6 +10,7 @@ import { up as upTenant0001 } from '../../migrations/0001_tenant.ts';
 import { up as upTenant0004 } from '../../migrations/0004_outbox_columns.ts';
 import { up as upTenant0005 } from '../../migrations/0006_checkout_tenant.ts';
 import { up as upTenant0007 } from '../../migrations/0008_relax_checkout_checks.ts';
+import { up as upTenant0014 } from '../../migrations/0014_payment_appointment_ref.ts';
 import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
 import { payAppointment } from './checkout.ts';
 import { handlePaymentApproved } from './on-approved.ts';
@@ -59,6 +60,7 @@ beforeAll(async () => {
   await upTenant0004(tenantDb);
   await upTenant0005(tenantDb);
   await upTenant0007(tenantDb);
+  await upTenant0014(tenantDb);
 
   const seedProvider = new FakePaymentProvider();
   const payee = await registerPayee(tenantDb, seedProvider, {

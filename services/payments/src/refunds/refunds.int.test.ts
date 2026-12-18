@@ -12,6 +12,7 @@ import { up as upTenant0006 } from '../../migrations/0006_checkout_tenant.ts';
 import { up as upTenant0008 } from '../../migrations/0008_relax_checkout_checks.ts';
 import { up as upTenant0009 } from '../../migrations/0009_on_site_and_payment_requests.ts';
 import { up as upTenant0010 } from '../../migrations/0010_us6_refunds_chargebacks.ts';
+import { up as upTenant0014 } from '../../migrations/0014_payment_appointment_ref.ts';
 import {
   handleChargebackWebhookEvent,
   listChargebacks,
@@ -193,6 +194,7 @@ beforeAll(async () => {
   await upTenant0008(tenantDb);
   await upTenant0009(tenantDb);
   await upTenant0010(tenantDb);
+  await upTenant0014(tenantDb);
 
   const provider = new FakePaymentProvider();
   const reg = await registerPayee(tenantDb, provider, {

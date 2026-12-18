@@ -12,6 +12,7 @@ import { up as upTenant0006 } from '../../migrations/0006_checkout_tenant.ts';
 import { up as upPlatform0007 } from '../../migrations/0007_saved_cards_and_attempts.ts';
 import { up as upPlatform0013 } from '../../migrations/0013_saved_card_consumer_ref.ts';
 import { up as upTenant0008 } from '../../migrations/0008_relax_checkout_checks.ts';
+import { up as upTenant0014 } from '../../migrations/0014_payment_appointment_ref.ts';
 import { money } from '@koovela/platform-money';
 import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
 import { executePolicyRefund, refundAppointmentDepositOnCancel } from '../refunds/policy-refund.ts';
@@ -141,6 +142,7 @@ beforeAll(async () => {
   await upTenant0005(tenantDb);
   await upTenant0006(tenantDb);
   await upTenant0008(tenantDb);
+  await upTenant0014(tenantDb);
 
   platformDb = openMigrationDb({
     host: mysql.getHost(),
