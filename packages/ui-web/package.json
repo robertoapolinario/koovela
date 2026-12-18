@@ -36,7 +36,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "axe-core": "4.14.1",
-    "jsdom": "26.1.0",
+    "jsdom": "31.3.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router": "7.18.7",
