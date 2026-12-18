@@ -4,6 +4,7 @@ import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import { cancelAppointment } from '../appointments/cancel.ts';
 import type { SchedulingTenantDb, SeriesChangeKind, SeriesEndReason, SeriesState } from '../db.ts';
 import { actorUuid, requestUuid } from '../events.ts';
+import { seriesOccurrencesTotal } from '../metrics.ts';
 import type { Kysely } from 'kysely';
 import { assertCanAct, type OccurrenceActor } from './choose-alternative.ts';
 import { publishOccurrenceEvent, publishSeriesEvent, recordSeriesChange, type SeriesActor, type SeriesEventType } from './events.ts';
@@ -115,6 +116,7 @@ async function releaseFuture(
       );
     });
     released += 1;
+    seriesOccurrencesTotal.add(1, { outcome: 'skipped', reason: opts.reason });
   }
   return released;
 }
