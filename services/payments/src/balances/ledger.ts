@@ -38,6 +38,8 @@ export interface BalanceState {
   readonly reserved: number;
   readonly available: number;
   readonly expires_at: string | null;
+  /** Versão do pacote da conta: a 009 confere se cobre o serviço do agendamento (T057). */
+  readonly package_version_id?: string | undefined;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,12 +47,15 @@ type Db = Kysely<any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Trx = Transaction<any>;
 
-const stateOf = (a: Pick<BalanceAccountRow, 'account_id' | 'balance' | 'reserved' | 'expires_at'>): BalanceState => ({
+const stateOf = (
+  a: Pick<BalanceAccountRow, 'account_id' | 'balance' | 'reserved' | 'expires_at'> & { readonly package_version_id?: string | undefined },
+): BalanceState => ({
   account_id: a.account_id,
   balance: Number(a.balance),
   reserved: Number(a.reserved),
   available: Number(a.balance) - Number(a.reserved),
   expires_at: a.expires_at ? new Date(a.expires_at).toISOString() : null,
+  ...(a.package_version_id ? { package_version_id: a.package_version_id } : {}),
 });
 
 async function lockAccount(trx: Trx, accountId: string): Promise<BalanceAccountRow> {
@@ -100,6 +105,8 @@ export interface BalanceOpInput {
   readonly appointmentId: string;
   /** Filial do agendamento: conta com `scope_branch_id` só serve nela (REQ-PAG-062). */
   readonly branchId?: string | undefined;
+  /** Dono do agendamento: conta de outro consumidor responde como inexistente (isolamento entre consumidores). */
+  readonly consumerId?: string | undefined;
   readonly now?: Date | undefined;
 }
 
@@ -114,6 +121,7 @@ export async function applyBalanceOp(db: Db, input: BalanceOpInput): Promise<Bal
   const now = input.now ?? new Date();
   return db.transaction().execute(async (trx) => {
     const acc = await lockAccount(trx, input.accountId);
+    if (input.consumerId && acc.consumer_id !== input.consumerId) throw new AppError('payments.balance_not_found', 404);
     if (await hasEntry(trx, acc.account_id, input.op, input.appointmentId)) return stateOf(acc);
     const balance = Number(acc.balance);
     const reserved = Number(acc.reserved);

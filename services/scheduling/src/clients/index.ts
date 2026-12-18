@@ -1,11 +1,13 @@
 import { httpCatalogClient, type CatalogPort } from './catalog.ts';
 import { httpIdentityClient, type IdentityPort } from './identity.ts';
+import { httpPaymentsClient, type PaymentsPort } from './payments.ts';
 import { httpTenancyClient, type TenancyPort } from './tenancy.ts';
 import { httpWorkforceClient, type WorkforcePort } from './workforce.ts';
 import { defaultSubjectDurationPort, type SubjectDurationPort } from '../availability/subject-duration.ts';
 
 export type { CatalogPort, ComboPlanStep, ResolvedComboPlan, ResolvedServiceVersion } from './catalog.ts';
 export type { IdentityPort } from './identity.ts';
+export type { BalanceOp, PaymentsPort } from './payments.ts';
 export type { BranchSummaryView, BusinessSummaryView, OpeningHoursView, TenancyPort, TenantStatusView } from './tenancy.ts';
 export type { CommissionQuoteSnapshotDto, EligibleProfessionalDto, TimeOffConflictDto, WorkIntervalDto, WorkIntervalsResponse, WorkforcePort } from './workforce.ts';
 export type { SubjectDurationPort, SubjectDurationResolution } from '../availability/subject-duration.ts';
@@ -64,6 +66,7 @@ export interface SchedulingPorts {
   readonly loyalty?: LoyaltyPort | undefined;
   readonly campaign?: CampaignOfferPort | undefined;
   readonly giftCard?: GiftCardPort | undefined;
+  readonly payments?: PaymentsPort | undefined;
 }
 
 export function defaultPorts(opts: {
@@ -73,6 +76,7 @@ export function defaultPorts(opts: {
   readonly catalogToken?: () => string | undefined;
   readonly workforceToken?: () => string | undefined;
   readonly identityToken?: () => string | undefined;
+  readonly paymentsToken?: () => string | undefined;
 }): SchedulingPorts {
   const baseUrl = opts.coreBaseUrl ?? 'http://127.0.0.1:8080';
   return {
@@ -81,5 +85,6 @@ export function defaultPorts(opts: {
     workforce: httpWorkforceClient({ baseUrl, token: opts.workforceToken ?? (() => undefined) }),
     subjectDuration: defaultSubjectDurationPort(),
     identity: httpIdentityClient({ baseUrl, token: opts.identityToken ?? (() => undefined) }),
+    payments: httpPaymentsClient({ baseUrl, token: opts.paymentsToken ?? (() => undefined) }),
   };
 }

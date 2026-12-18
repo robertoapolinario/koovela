@@ -12,6 +12,7 @@ import { createOccupancy } from '../occupancy/write.ts';
 import { upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts';
 import { assertFutureLimitForConsumer } from './counters.ts';
 import { freezeAppointmentVersions } from './freeze.ts';
+import { packageSessionFrozen } from './package-sessions.ts';
 import { recordDraftTransition, type AppointmentRow } from './transition.ts';
 import { buildAppointmentView, resolveDisplayMeta, type AppointmentView } from './view.ts';
 
@@ -39,6 +40,8 @@ export interface CreateDraftInput {
   readonly channel: Extract<AppointmentChannel, 'consumer_app' | 'consumer_web'>;
   readonly campaignToken?: string | null | undefined;
   readonly originRef?: string | null | undefined;
+  /** Sessão de um pacote que o consumidor já tem (T057): a confirmação reserva em vez de cobrar. */
+  readonly balanceAccountId?: string | null | undefined;
   readonly correlationId: string;
 }
 
@@ -175,7 +178,11 @@ export async function createDraftAppointment(
         loyalty_discount_cents: 0n,
         loyalty_redemption_id: null,
         final_amount_cents: null,
-        frozen: JSON.stringify(frozenResult.frozen),
+        frozen: JSON.stringify(
+          input.balanceAccountId
+            ? { ...frozenResult.frozen, ...packageSessionFrozen(input.balanceAccountId, appointmentId) }
+            : frozenResult.frozen,
+        ),
         checked_in_at: null,
         checked_out_at: null,
         recorded_offline: false,
