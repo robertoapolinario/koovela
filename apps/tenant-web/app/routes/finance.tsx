@@ -216,7 +216,8 @@ export default function FinancePage() {
                 </select>
               </label>
             ) : null}
-            <Button type="submit" disabled={loading}>
+            {/* Botão comum: o único submit da tela é o do estorno manual (RefundAction). */}
+            <Button type="button" disabled={loading} onClick={() => void load()}>
               {t('tenant.finance.refresh')}
             </Button>
             <Button
