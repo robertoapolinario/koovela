@@ -11,10 +11,19 @@ export const checkoutTotal = meter.createCounter('payments_checkout_total', {
   description: 'Checkouts por meio de pagamento e resultado',
 });
 
+/**
+ * Limites de bucket (em ms) do histograma `payments_confirm_duration_ms`. Inclui 10 000 ms (meta SC-002)
+ * e limites acima para que o alerta `PaymentsConfirmLatencyHigh` (`p95 > 10000`) possa disparar.
+ */
+export const CONFIRM_DURATION_BUCKET_BOUNDARIES_MS = [
+  100, 250, 500, 1000, 2500, 5000, 10000, 15000, 30000, 60000,
+] as const;
+
 /** Tempo entre a aprovação no PSP e a confirmação gravada na Koovela, em ms (SC-002: p95 ≤ 10 s). */
 export const confirmDurationMs = meter.createHistogram('payments_confirm_duration_ms', {
   description: 'Latência da confirmação após a aprovação do PSP, em ms',
   unit: 'ms',
+  advice: { explicitBucketBoundaries: [...CONFIRM_DURATION_BUCKET_BOUNDARIES_MS] },
 });
 
 /** Falhas ao calcular ou gravar o split de um pagamento aprovado. */
