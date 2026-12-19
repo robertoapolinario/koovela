@@ -1,13 +1,18 @@
-# Telas da spec 012 sem frame no protótipo
+# Telas novas da spec 012 e estado no protótipo
 
-Protótipo: Figma `uHnkbY8CjhyvGU31WrpKN0`. As telas abaixo não têm frame próprio no protótipo. Foram montadas com os componentes da página **01 · Fundamentos**, os tokens e o padrão da tela mais próxima, e receberam um código provisório. Precisam de desenho antes da revisão final da interface.
+Protótipo: Figma `uHnkbY8CjhyvGU31WrpKN0`. Registro das três telas novas listadas em `specs/012-pagamentos-split/plan.md` (§Riscos e pendências) que nasceram sem código no protótipo original.
 
-| Tela | Código | Base no protótipo | Onde está no código |
+## Com quadro já criado no Figma
+
+| Tela | Código | Localização no Figma | Onde está no código |
 |---|---|---|---|
-| Conciliação: fila de divergências (Gestão, Finanças) | `G28` | Lista e ações da G08 (Antifraude, estornos e chargebacks) | `apps/admin-web/app/routes/payments-reconciliation.tsx` |
+| Conciliação: fila de divergências (Gestão, Finanças) | `G28` | Quadro `G28 · Conciliação: divergências` criado na página **D4 · Back-office, BI e Parceiros** (nó `196:4089`, ligado ao menu lateral `nav/Conciliação`) | `apps/admin-web/app/routes/payments-reconciliation.tsx` |
 
-Tela nova prevista na spec e ainda não feita:
+## Ainda sem quadro próprio no protótipo
 
-| Tela | Situação |
-|---|---|
-| Saldo de sessões de pacotes no perfil do consumidor (T058) | Pendente (issue #92). Precisa de uma projeção global dos saldos; na v1, o saldo aparece na página de cada estabelecimento |
+As telas abaixo ainda não têm frame próprio no Figma e precisam de desenho antes da revisão final da interface (CONST XI):
+
+| Tela | Tarefa | Base no protótipo | Situação no código |
+|---|---|---|---|
+| Cadastro de recebedor do colaborador | `T019` | O05 (dados bancários do negócio) | Rota web existente em `apps/tenant-web/app/routes/pro/profile-payee.tsx`; tela mobile em `apps/pro-mobile/app/profile/payee.tsx` pendente de desenho no Figma e implementação |
+| Saldo de sessões de pacotes no perfil do consumidor | `T058` | Perfil do consumidor (M1 / D1) | Pendente (issue #92). Precisa de uma projeção global dos saldos; na v1, o saldo aparece na página de cada estabelecimento |
