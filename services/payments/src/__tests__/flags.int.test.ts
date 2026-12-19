@@ -15,9 +15,11 @@ import { registerCheckoutRoutes } from '../http/checkout.ts';
 
 /**
  * Flags da 012 ligadas e desligadas no checkout (T060; REQ-FLG-013): `payments.enabled` (liberação do
- * domínio) e `payments.checkout_kill` (interruptor de emergência). Domínio desligado responde 403
- * `payments.disabled` (vale antes do interruptor); interruptor ativo responde 503 `payments.psp_unavailable`;
- * as duas liberando, o checkout cobra.
+ * domínio) e `payments.checkout_kill` (interruptor de emergência com `safe_value: true` em
+ * `packages/contracts/flags/flags.yaml`: desligar `false` para parar pagamentos em todos os tenants;
+ * ligada `true` libera a operação normal). Domínio desligado responde 403 `payments.disabled` (vale
+ * antes do interruptor); `payments.checkout_kill = false` responde 503 `payments.psp_unavailable`;
+ * com ambas ligadas (`true`), o checkout cobra (201 `pending`).
  */
 const GW = 'gw-secret';
 const TENANT_ID = '01900000-0000-7000-8000-000000000001';
@@ -39,7 +41,7 @@ function headers() {
   };
 }
 
-async function pay(enabled: boolean, kill: boolean) {
+async function pay(enabled: boolean, checkoutKill: boolean) {
   const app = Fastify();
   registerCheckoutRoutes(app, {
     tenantDb: () => ({}) as never,
@@ -47,7 +49,8 @@ async function pay(enabled: boolean, kill: boolean) {
     provider: new FakePaymentProvider(),
     gatewayToken: () => GW,
     isPaymentsEnabled: () => enabled,
-    isCheckoutKillActive: () => kill,
+    // `payments.checkout_kill` tem `safe_value: true` em flags.yaml: false = interruptor acionado (bloqueia).
+    isCheckoutKillActive: () => !checkoutKill,
   });
   const res = await app.inject({
     method: 'POST',
@@ -60,18 +63,18 @@ async function pay(enabled: boolean, kill: boolean) {
 }
 
 withFlag('payments.enabled', [true, false], (enabled) => {
-  withFlag('payments.checkout_kill', [true, false], (kill) => {
+  withFlag('payments.checkout_kill', [true, false], (checkoutKill) => {
     const expected = !enabled
       ? { status: 403, code: 'payments.disabled' }
-      : kill
+      : !checkoutKill
         ? { status: 503, code: 'payments.psp_unavailable' }
         : null;
     it(
       expected
-        ? `checkout barrado com ${expected.status} ${expected.code} (payments.enabled=${enabled}, payments.checkout_kill=${kill})`
-        : 'checkout liberado com payments.enabled ligada e payments.checkout_kill desligada',
+        ? `checkout barrado com ${expected.status} ${expected.code} (payments.enabled=${enabled}, payments.checkout_kill=${checkoutKill})`
+        : 'checkout liberado com payments.enabled ligada e payments.checkout_kill ligada',
       async () => {
-        const res = await pay(enabled, kill);
+        const res = await pay(enabled, checkoutKill);
         if (expected) {
           expect(res.statusCode).toBe(expected.status);
           expect(res.json()).toMatchObject({ code: expected.code });
