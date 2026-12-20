@@ -16,7 +16,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const c = tokens.color;
 type Branch = { branch_id: string; name: string; address_display: string | null; opening_hours_summary: string[] };
 type Page = { status: 'published'; name: string; description: string; vertical: { category: string }; price_display: 'public' | 'never'; health_deposit: { amount_cents: bigint | string } | null; branches: Branch[] } | { status: 'unavailable' };
-type Balance = { readonly account_id: string; readonly balance: number; readonly available: number; readonly expires_at: string | null };
+type Balance = {
+  readonly account_id: string;
+  readonly balance: number;
+  readonly reserved?: number | undefined;
+  readonly available: number;
+  readonly used?: number | undefined;
+  readonly package_name?: string | null | undefined;
+  readonly expires_at: string | null;
+};
 const shortDate = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
 const brl = (amountInCents: bigint) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(amountInCents) / 100);
 
@@ -115,9 +123,26 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
           <View style={s.card} testID="my-balances">
             <Text style={s.groupTitle}>{t('payments.balances_title')}</Text>
             {balances.map((b) => (
-              <View key={b.account_id} style={s.contentNoPad}>
-                <Text style={s.rowText}>{t('payments.balances_available', { available: b.available, balance: b.balance })}</Text>
-                <Text style={s.small}>{b.expires_at ? t('payments.balances_expires', { date: shortDate(b.expires_at) }) : t('payments.balances_no_expiry')}</Text>
+              <View key={b.account_id} style={s.contentNoPad} testID="my-balance">
+                <Text style={s.rowText} testID="my-balance-name">
+                  {b.package_name?.trim() || t('payments.balances_package_default')}
+                </Text>
+                <Text style={s.rowText} testID="my-balance-available">
+                  {t('payments.balances_available', { available: b.available, balance: b.balance })}
+                </Text>
+                {typeof b.reserved === 'number' ? (
+                  <Text style={s.small} testID="my-balance-reserved">
+                    {t('payments.balances_reserved', { count: b.reserved })}
+                  </Text>
+                ) : null}
+                {typeof b.used === 'number' ? (
+                  <Text style={s.small} testID="my-balance-used">
+                    {t('payments.balances_used', { count: b.used })}
+                  </Text>
+                ) : null}
+                <Text style={s.small} testID="my-balance-expiry">
+                  {b.expires_at ? t('payments.balances_expires', { date: shortDate(b.expires_at) }) : t('payments.balances_no_expiry')}
+                </Text>
               </View>
             ))}
           </View>

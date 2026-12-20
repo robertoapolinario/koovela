@@ -67,7 +67,7 @@ export async function notifyExpiringSoon(db: Db, input: { readonly tenantId: str
 }
 
 /** Vence as sessões livres das contas cuja validade passou (`expire` no livro). */
-export async function expireOverdueBalances(db: Db, now: Date): Promise<number> {
+export async function expireOverdueBalances(db: Db, now: Date, tenantId?: string): Promise<number> {
   const overdue = await db
     .selectFrom('payments_balance_account')
     .select('account_id')
@@ -75,7 +75,7 @@ export async function expireOverdueBalances(db: Db, now: Date): Promise<number> 
     .where(sql<boolean>`balance > reserved`)
     .limit(BATCH)
     .execute();
-  for (const acc of overdue) await expireAccount(db, acc.account_id as string, now);
+  for (const acc of overdue) await expireAccount(db, acc.account_id as string, now, tenantId ? { tenantId } : undefined);
   return overdue.length;
 }
 
@@ -95,7 +95,7 @@ export function balancesDailyJob(tenantDb: (tenantId: string) => Db = (t) => sha
         if (!tenantId) continue;
         const tdb = tenantDb(tenantId);
         try {
-          total += await expireOverdueBalances(tdb, now);
+          total += await expireOverdueBalances(tdb, now, tenantId);
           total += await notifyExpiringSoon(tdb, { tenantId, now });
         } catch (e) {
           if (!missingTable(e as { code?: string })) throw e;

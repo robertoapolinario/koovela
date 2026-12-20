@@ -3,6 +3,7 @@ import { money, type Money } from '@koovela/platform-money';
 import { enqueue } from '@koovela/platform-outbox';
 import type { PaymentProvider } from '@koovela/platform-payments';
 import type { Kysely, Transaction } from 'kysely';
+import { creditPackageForPayment } from '../balances/credit-on-payment.ts';
 import { buildJournalEntry, type ImmutableJournalEntry } from '../ledger/journal.ts';
 import { handleLatePayment } from './late-payment.ts';
 import { confirmDurationMs, splitFailuresTotal } from '../metrics.ts';
@@ -90,6 +91,7 @@ export interface OnApprovedDeps {
     trx: Transaction<any>,
     entry: ImmutableJournalEntry,
   ) => Promise<string>;
+  readonly creditPackageForPayment?: typeof creditPackageForPayment | undefined;
 }
 
 export interface HandlePaymentApprovedInput {
@@ -124,6 +126,7 @@ export async function handlePaymentApproved(
   }
 
   const persistJournal = deps.persistJournalEntry ?? defaultPersistJournalEntry;
+  const creditPkg = deps.creditPackageForPayment ?? creditPackageForPayment;
 
   const txOutcome = await deps.tenantDb.transaction().execute(async (trx) => {
     let query = trx
@@ -132,6 +135,7 @@ export async function handlePaymentApproved(
         'id',
         'appointment_id',
         'appointment_ref',
+        'kind',
         'method',
         'state',
         'amount_cents',
@@ -155,7 +159,17 @@ export async function handlePaymentApproved(
     const currentState = String(row.state);
 
     // Out-of-order & terminal state guard: never regress refunded/expired/voided/charged_back or re-approve.
+    // For already-approved package payments, recover missing credits atomically inside the transaction.
     if (TERMINAL_OR_APPROVED_STATES.has(currentState)) {
+      if (currentState === 'approved' && String(row.kind) === 'package') {
+        await creditPkg(trx, {
+          tenantId: input.tenantId,
+          paymentId,
+          now: input.occurredAt,
+          correlationId: input.correlationId,
+          onlyIfUncredited: true,
+        });
+      }
       return { kind: 'ignored_out_of_order' as const, paymentId };
     }
 
@@ -170,7 +184,7 @@ export async function handlePaymentApproved(
     const amountCents = BigInt(row.amount_cents);
     const pspPaymentRef = String(row.psp_payment_ref ?? input.pspPaymentRef ?? '');
 
-    if (deps.isAppointmentExpired && (await deps.isAppointmentExpired(appointmentId))) {
+    if (String(row.kind) !== 'package' && deps.isAppointmentExpired && (await deps.isAppointmentExpired(appointmentId))) {
       return {
         kind: 'late_payment' as const,
         paymentId,
@@ -244,7 +258,21 @@ export async function handlePaymentApproved(
       },
     });
 
-    return { kind: 'approved' as const, paymentId, method: String(row.method) };
+    if (String(row.kind) === 'package') {
+      await creditPkg(trx, {
+        tenantId: input.tenantId,
+        paymentId,
+        now: input.occurredAt,
+        correlationId: input.correlationId,
+      });
+    }
+
+    return {
+      kind: 'approved' as const,
+      paymentId,
+      method: String(row.method),
+      paymentKind: String(row.kind),
+    };
   });
 
   if (txOutcome.kind === 'late_payment') {

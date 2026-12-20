@@ -87,7 +87,7 @@
   },
   {
     "domain": "payments",
-    "version": 18,
+    "version": 19,
     "phase": "expand",
     "migrations": [
       {
@@ -173,6 +173,12 @@
         "name": "0018_payment_split_context",
         "phase": "expand",
         "checksum": "3b7b1f2175d1cb156f0dfa87ef2d9ef7f09fa4d81a84c09536b338f19fe720fe"
+      },
+      {
+        "version": 19,
+        "name": "0019_package_purchase",
+        "phase": "expand",
+        "checksum": "6eccce75a193b726c32f08c971cb80ca20308de005712e6f5d86289aec0396d1"
       }
     ],
     "appendOnly": [
@@ -186,6 +192,7 @@
       "payments_idempotency",
       "payments_journal",
       "payments_outbox",
+      "payments_package_purchase",
       "payments_payee",
       "payments_payment",
       "payments_payment_request",
@@ -207,6 +214,7 @@
       "CREATE TABLE `payments_idempotency` (\n  `idempotency_key` varchar(128) NOT NULL,\n  `request_hash` char(64) NOT NULL,\n  `response_status` int NOT NULL,\n  `response_body` json NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`idempotency_key`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_journal` (\n  `id` char(26) NOT NULL,\n  `kind` varchar(32) NOT NULL,\n  `reference_id` char(26) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_outbox` (\n  `id` char(26) NOT NULL,\n  `event_type` varchar(64) NOT NULL,\n  `payload` json NOT NULL,\n  `published_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `event_id` char(36) DEFAULT NULL,\n  `exchange` varchar(128) NOT NULL DEFAULT '',\n  `routing_key` varchar(128) NOT NULL DEFAULT '',\n  `headers` json DEFAULT NULL,\n  `attempts` int NOT NULL DEFAULT '0',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `payments_outbox_event_id_uq` (`event_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_package_purchase` (\n  `payment_id` char(26) NOT NULL,\n  `consumer_id` char(36) NOT NULL,\n  `business_id` char(36) NOT NULL,\n  `package_id` char(36) NOT NULL,\n  `package_version_id` char(36) NOT NULL,\n  `package_name` varchar(160) NOT NULL,\n  `sessions` int NOT NULL,\n  `scope_branch_id` char(36) DEFAULT NULL,\n  `validity_days` int DEFAULT NULL,\n  `credited_account_id` char(36) DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`payment_id`),\n  KEY `idx_package_purchase_consumer` (`consumer_id`,`created_at`),\n  CONSTRAINT `fk_package_purchase_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments_payment` (`id`) ON DELETE CASCADE,\n  CONSTRAINT `payments_package_purchase_chk_1` CHECK ((`sessions` >= 1))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_payee` (\n  `id` char(26) NOT NULL,\n  `level` varchar(20) NOT NULL,\n  `owner_ref` char(26) DEFAULT NULL,\n  `state` varchar(20) NOT NULL,\n  `reject_reason` varchar(255) DEFAULT NULL,\n  `psp_recipient_ref` varchar(128) DEFAULT NULL,\n  `holder_document` varbinary(255) NOT NULL,\n  `bank_account` varbinary(512) NOT NULL,\n  `verified_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),\n  `owner_id` char(36) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `idx_payee_owner_id` (`owner_id`,`level`),\n  CONSTRAINT `payments_payee_chk_1` CHECK ((`level` in (_utf8mb4'business',_utf8mb4'branch',_utf8mb4'professional')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_payment` (\n  `id` char(26) NOT NULL,\n  `appointment_id` char(26) DEFAULT NULL,\n  `kind` varchar(20) NOT NULL,\n  `method` varchar(20) NOT NULL,\n  `state` varchar(20) NOT NULL,\n  `amount_cents` bigint NOT NULL,\n  `idempotency_key` varchar(128) NOT NULL,\n  `psp_payment_ref` varchar(128) DEFAULT NULL,\n  `last_psp_event_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),\n  `consumer_id` char(36) DEFAULT NULL,\n  `currency` char(3) NOT NULL DEFAULT 'BRL',\n  `psp_fee_cents` bigint NOT NULL DEFAULT '0',\n  `pix_expires_at` timestamp(3) NULL DEFAULT NULL,\n  `pix_qr_code` text,\n  `pix_copy_paste` text,\n  `saved_card_id` char(26) DEFAULT NULL,\n  `unknown_since` timestamp(3) NULL DEFAULT NULL,\n  `on_site_method` varchar(32) DEFAULT NULL,\n  `voided_at` timestamp(3) NULL DEFAULT NULL,\n  `voided_by` char(36) DEFAULT NULL,\n  `appointment_ref` char(36) DEFAULT NULL,\n  `branch_id` char(36) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `idempotency_key` (`idempotency_key`),\n  KEY `idx_payment_appointment_state` (`appointment_id`,`state`),\n  KEY `idx_payment_psp_ref` (`psp_payment_ref`),\n  KEY `idx_payment_appointment_ref_state` (`appointment_ref`,`state`),\n  KEY `idx_payment_branch_created` (`branch_id`,`created_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_payment_request` (\n  `id` char(26) NOT NULL,\n  `appointment_id` char(36) NOT NULL,\n  `consumer_id` char(36) DEFAULT NULL,\n  `kind` varchar(24) NOT NULL,\n  `amount_cents` bigint NOT NULL,\n  `currency` char(3) NOT NULL DEFAULT 'BRL',\n  `state` varchar(24) NOT NULL DEFAULT 'pending',\n  `payment_id` char(26) DEFAULT NULL,\n  `created_by` char(36) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `paid_at` timestamp(3) NULL DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `idx_pr_appt` (`appointment_id`),\n  KEY `idx_pr_consumer` (`consumer_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
@@ -220,7 +228,7 @@
       "CREATE TABLE `payments_split` (\n  `id` char(26) NOT NULL,\n  `payment_id` char(26) NOT NULL,\n  `fee_config_version_id` char(26) NOT NULL,\n  `commission_version_id` char(26) DEFAULT NULL,\n  `net_cents` bigint NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `payment_id` (`payment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_split_part` (\n  `id` char(26) NOT NULL,\n  `split_id` char(26) NOT NULL,\n  `party` varchar(20) NOT NULL,\n  `payee_id` char(26) DEFAULT NULL,\n  `amount_cents` bigint NOT NULL,\n  `status` varchar(20) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  CONSTRAINT `payments_split_part_chk_2` CHECK ((`amount_cents` >= 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
     ],
-    "checksum": "4c04e260a353fdca4bf543cb68dc894ad350132975f80c8ace47763e38ea54ec"
+    "checksum": "1ab1899ff553b4d886de1a128eafb66c45148e93bc623dd9640910e79c99e08f"
   },
   {
     "domain": "scheduling",
