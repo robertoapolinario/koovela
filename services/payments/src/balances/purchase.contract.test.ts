@@ -2,7 +2,8 @@ import { AppError } from '@koovela/platform-errors';
 import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER } from '@koovela/platform-tenancy';
 import { BuyPackageResponse, ListMyBalancesResponse } from '@koovela/sdk/zod/payments';
 import Fastify from 'fastify';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { httpCatalogPackageClient } from '../clients/catalog.ts';
 import { registerBalanceRoutes, type BuyPackageHttpInput } from '../http/balances.ts';
 
 const GW = 'gw-pkg-contract-secret';
@@ -108,14 +109,16 @@ describe('contrato HTTP: buyPackage e listMyBalances enriquecido (T056/T078/T079
     expect(pix.json()).toMatchObject({ state: 'pending', method: 'pix' });
     expect(calls).toHaveLength(2);
 
-    // Card without token or saved card → 422.
-    expect(
-      (await app.inject({ method: 'POST', url, headers: consumerHeaders(), payload: { method: 'card' } })).statusCode,
-    ).toBe(422);
+    // Card without token or saved card → 422 platform.validation_failed.
+    const noToken = await app.inject({ method: 'POST', url, headers: consumerHeaders(), payload: { method: 'card' } });
+    expect(noToken.statusCode).toBe(422);
+    expect(noToken.json()).toEqual({ code: 'platform.validation_failed' });
 
-    // Missing Idempotency-Key → 422.
+    // Missing Idempotency-Key → 422 platform.validation_failed.
     const { 'idempotency-key': _drop, ...noIdem } = consumerHeaders();
-    expect((await app.inject({ method: 'POST', url, headers: noIdem, payload: { method: 'pix' } })).statusCode).toBe(422);
+    const noIdemRes = await app.inject({ method: 'POST', url, headers: noIdem, payload: { method: 'pix' } });
+    expect(noIdemRes.statusCode).toBe(422);
+    expect(noIdemRes.json()).toEqual({ code: 'platform.validation_failed' });
 
     // Wrong gateway token → 401.
     expect(
@@ -164,5 +167,49 @@ describe('contrato HTTP: buyPackage e listMyBalances enriquecido (T056/T078/T079
         },
       ],
     });
+  });
+
+  it('httpCatalogPackageClient valida amount_cents inteiro e rejeita malformados com 503', async () => {
+    const origFetch = globalThis.fetch;
+    try {
+      const client = httpCatalogPackageClient({
+        baseUrl: 'http://catalog.internal',
+        token: () => 'svc-tok',
+      });
+      const mockPrice = (price: unknown) => {
+        globalThis.fetch = vi.fn(async () =>
+          new Response(
+            JSON.stringify({
+              package_id: PACKAGE,
+              package_version_id: ACCOUNT,
+              business_id: TENANT,
+              name: 'Pacote Teste',
+              sessions: 5,
+              price: { amount_cents: price, currency: 'BRL' },
+              scope: 'all_branches',
+              sell_channel: 'online_and_on_site',
+              state: 'active',
+              validity_days: 90,
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        ) as unknown as typeof fetch;
+      };
+
+      mockPrice('25000');
+      expect((await client.getPackageForPurchase(TENANT, PACKAGE))?.price_cents).toBe(25_000n);
+      mockPrice(25_000);
+      expect((await client.getPackageForPurchase(TENANT, PACKAGE))?.price_cents).toBe(25_000n);
+
+      for (const bad of ['12.34', '-100', 'abc', 12.5, Number.NaN, null]) {
+        mockPrice(bad);
+        await expect(client.getPackageForPurchase(TENANT, PACKAGE)).rejects.toMatchObject({
+          code: 'platform.dependency_unavailable',
+          status: 503,
+        });
+      }
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

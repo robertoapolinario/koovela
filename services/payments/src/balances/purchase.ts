@@ -105,7 +105,10 @@ export async function buyPackage(
   );
 
   const purchaseRef = deterministicPurchaseRef(input.tenantId, input.idempotencyKey);
-  const frozenName = (pkg.name?.trim() || 'Pacote de sessões').slice(0, 160);
+  const frozenName = (pkg.name ?? '').trim().slice(0, 160);
+  if (frozenName.length === 0) {
+    throw new AppError('platform.dependency_unavailable', 503);
+  }
   const validityDays = pkg.validity_days !== null && pkg.validity_days !== undefined ? pkg.validity_days : null;
 
   const result = await payAppointment(

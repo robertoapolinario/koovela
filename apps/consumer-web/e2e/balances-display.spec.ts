@@ -49,6 +49,7 @@ test('W07 exibe saldos enriquecidos com nome do pacote, reservadas, usadas e val
   await expect(items.nth(0).getByTestId('my-balance-used')).toHaveText('Usadas: 1');
   await expect(items.nth(0).getByTestId('my-balance-expiry')).toHaveText('Vencem em 30/06/2027');
 
+  await expect(items.nth(1).getByTestId('my-balance-name')).toHaveText('Pacote de sessões');
   await expect(items.nth(1).getByTestId('my-balance-available')).toHaveText('2 de 2 sessões disponíveis');
   await expect(items.nth(1).getByTestId('my-balance-reserved')).toHaveText('Reservadas: 0');
   await expect(items.nth(1).getByTestId('my-balance-used')).toHaveText('Usadas: 0');

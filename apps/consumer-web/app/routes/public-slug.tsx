@@ -106,7 +106,7 @@ function MyBalances({ slug }: { readonly slug: string }) {
       <ul className="kv-plain kv-stack">
         {items.map((b) => (
           <li key={b.account_id} className="kv-cell-text" data-testid="my-balance">
-            {b.package_name ? <strong data-testid="my-balance-name">{b.package_name}</strong> : null}
+            <strong data-testid="my-balance-name">{b.package_name?.trim() || t('payments.balances_package_default')}</strong>
             <strong data-testid="my-balance-available">{t('payments.balances_available', { available: b.available, balance: b.balance })}</strong>
             <small data-testid="my-balance-reserved">{t('payments.balances_reserved', { count: b.reserved })}</small>
             {typeof b.used === 'number' ? <small data-testid="my-balance-used">{t('payments.balances_used', { count: b.used })}</small> : null}

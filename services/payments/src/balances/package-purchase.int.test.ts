@@ -38,6 +38,7 @@ import { up as upTenant0017 } from '../../migrations/0017_payee_owner_id.ts';
 import { up as upTenant0018 } from '../../migrations/0018_payment_split_context.ts';
 import { up as upTenant0019 } from '../../migrations/0019_package_purchase.ts';
 import type { CatalogPackageInfo, CatalogPackagePort } from '../clients/catalog.ts';
+import { handlePaymentApproved } from '../checkout/on-approved.ts';
 import { approveFeeConfigVersion, proposeFeeConfigVersion } from '../fees/repository.ts';
 import { paymentsPlugin } from '../index.ts';
 import { registerPackagePurchaseIsolationCase } from '../isolation.cases.ts';
@@ -667,7 +668,7 @@ describe('compra de pacotes e livro de saldos (T055/T056/T078)', () => {
     expect(await listConsumerBalances(dbA, CONSUMER_2)).toEqual([]);
   });
 
-  it('pacote inativo ou inexistente responde 404; isolamento multi-tenant A → B responde 404', async () => {
+  it('pacote inativo, sem nome ou inexistente é recusado; isolamento multi-tenant A → B responde 404', async () => {
     const inactivePkg = seedCatalogPackage(TENANT_A, BUSINESS_A, { active: false });
     const inactiveRes = await app.inject({
       method: 'POST',
@@ -677,6 +678,16 @@ describe('compra de pacotes e livro de saldos (T055/T056/T078)', () => {
     });
     expect(inactiveRes.statusCode).toBe(404);
 
+    const blankNamePkg = seedCatalogPackage(TENANT_A, BUSINESS_A, { name: '   ' });
+    const blankNameRes = await app.inject({
+      method: 'POST',
+      url: `/v1/consumer/packages/${blankNamePkg.package_id}/payments`,
+      headers: consumerHeaders(TENANT_A, CONSUMER_1, `idem_blank_${randomUUID()}`),
+      payload: { method: 'pix' },
+    });
+    expect(blankNameRes.statusCode).toBe(503);
+    expect(blankNameRes.json()).toMatchObject({ code: 'platform.dependency_unavailable' });
+
     const missingRes = await app.inject({
       method: 'POST',
       url: `/v1/consumer/packages/${randomUUID()}/payments`,
@@ -684,6 +695,15 @@ describe('compra de pacotes e livro de saldos (T055/T056/T078)', () => {
       payload: { method: 'pix' },
     });
     expect(missingRes.statusCode).toBe(404);
+
+    const badBodyRes = await app.inject({
+      method: 'POST',
+      url: `/v1/consumer/packages/${inactivePkg.package_id}/payments`,
+      headers: consumerHeaders(TENANT_A, CONSUMER_1, `idem_bad_${randomUUID()}`),
+      payload: { method: 'card' },
+    });
+    expect(badBodyRes.statusCode).toBe(422);
+    expect(badBodyRes.json()).toMatchObject({ code: 'platform.validation_failed' });
 
     registerPackagePurchaseIsolationCase({
       app,
@@ -697,5 +717,138 @@ describe('compra de pacotes e livro de saldos (T055/T056/T078)', () => {
     });
     const cases = isolationCases().filter((c) => c.domain === 'payments-package-purchase');
     assertIsolation(await runIsolationMatrix(cases));
+  });
+
+  it('atomicidade na aprovação e recuperação em retry: erro no crédito reverte approved → pending; approved com credited_account_id=NULL é recuperado exatamente 1 vez', async () => {
+    const owner = randomUUID();
+    const pkg = seedCatalogPackage(TENANT_A, BUSINESS_A, {
+      name: 'Pacote Atomicidade Pix',
+      sessions: 4,
+      price_cents: 16_000n,
+      validity_days: 45,
+    });
+    const res = await app.inject({
+      method: 'POST',
+      url: `/v1/consumer/packages/${pkg.package_id}/payments`,
+      headers: consumerHeaders(TENANT_A, owner, `idem_atomic_${randomUUID()}`),
+      payload: { method: 'pix' },
+    });
+    expect(res.statusCode).toBe(201);
+    const paymentId = res.json().payment_id as string;
+
+    // 1) Injected failure during credit rolls back payments_payment.state, outbox, and balance rows.
+    let expiredChecked = 0;
+    await expect(
+      handlePaymentApproved(
+        {
+          tenantDb: dbA,
+          provider,
+          isAppointmentExpired: async () => {
+            expiredChecked += 1;
+            return true;
+          },
+          creditPackageForPayment: async () => {
+            throw new Error('simulated credit failure');
+          },
+        },
+        {
+          tenantId: TENANT_A,
+          paymentId,
+          pspFeeCents: 100n,
+          occurredAt: new Date(),
+          correlationId: randomUUID(),
+        },
+      ),
+    ).rejects.toThrow('simulated credit failure');
+
+    // Package payments must never query appointment expiration.
+    expect(expiredChecked).toBe(0);
+
+    const afterRollback = await dbA
+      .selectFrom('payments_payment')
+      .select('state')
+      .where('id', '=', paymentId)
+      .executeTakeFirstOrThrow();
+    expect(afterRollback.state).toBe('pending');
+    expect(
+      await dbA
+        .selectFrom('payments_balance_account')
+        .select('account_id')
+        .where('purchase_payment_id', '=', paymentId)
+        .execute(),
+    ).toHaveLength(0);
+    expect(
+      await dbA
+        .selectFrom('payments_journal')
+        .select('id')
+        .where('reference_id', '=', paymentId)
+        .execute(),
+    ).toHaveLength(0);
+
+    // 2) Simulate already-approved package payment whose credit record was left NULL (crash recovery).
+    await dbA
+      .updateTable('payments_payment')
+      .set({ state: 'approved', last_psp_event_at: new Date() })
+      .where('id', '=', paymentId)
+      .execute();
+
+    const retry1 = await handlePaymentApproved(
+      { tenantDb: dbA, provider },
+      {
+        tenantId: TENANT_A,
+        paymentId,
+        pspFeeCents: 100n,
+        occurredAt: new Date(),
+        correlationId: randomUUID(),
+      },
+    );
+    expect(retry1.outcome).toBe('ignored_out_of_order');
+
+    const purchaseAfter = await dbA
+      .selectFrom('payments_package_purchase')
+      .select('credited_account_id')
+      .where('payment_id', '=', paymentId)
+      .executeTakeFirstOrThrow();
+    expect(purchaseAfter.credited_account_id).toBeTruthy();
+    const recoveredAccountId = String(purchaseAfter.credited_account_id);
+
+    const accounts = await dbA
+      .selectFrom('payments_balance_account')
+      .select(['account_id', 'balance'])
+      .where('purchase_payment_id', '=', paymentId)
+      .execute();
+    expect(accounts).toHaveLength(1);
+    expect(accounts[0]!.account_id).toBe(recoveredAccountId);
+    expect(Number(accounts[0]!.balance)).toBe(4);
+    expect(await outboxEventsForAccount(recoveredAccountId, 'payments.balance.changed.v1')).toHaveLength(1);
+
+    // 3) Second retry after credited_account_id is populated does not duplicate account, entry, or event.
+    const retry2 = await handlePaymentApproved(
+      { tenantDb: dbA, provider },
+      {
+        tenantId: TENANT_A,
+        paymentId,
+        pspFeeCents: 100n,
+        occurredAt: new Date(),
+        correlationId: randomUUID(),
+      },
+    );
+    expect(retry2.outcome).toBe('ignored_out_of_order');
+    expect(
+      await dbA
+        .selectFrom('payments_balance_account')
+        .select('account_id')
+        .where('purchase_payment_id', '=', paymentId)
+        .execute(),
+    ).toHaveLength(1);
+    expect(
+      await dbA
+        .selectFrom('payments_balance_entry')
+        .select('entry_id')
+        .where('account_id', '=', recoveredAccountId)
+        .where('type', '=', 'credit')
+        .execute(),
+    ).toHaveLength(1);
+    expect(await outboxEventsForAccount(recoveredAccountId, 'payments.balance.changed.v1')).toHaveLength(1);
   });
 });

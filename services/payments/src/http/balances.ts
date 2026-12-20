@@ -171,13 +171,13 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
     const idemKeyRaw = req.headers['idempotency-key'];
     const idempotencyKey = typeof idemKeyRaw === 'string' ? idemKeyRaw.trim() : '';
     if (!idempotencyKey || idempotencyKey.length > 128) {
-      throw new AppError('platform.validation', 422);
+      throw new AppError('platform.validation_failed', 422);
     }
 
     const paramsParsed = buyPackageParams.safeParse(req.params);
-    if (!paramsParsed.success) throw new AppError('platform.validation', 422);
+    if (!paramsParsed.success) throw new AppError('platform.validation_failed', 422);
     const bodyParsed = buyPackageBody.safeParse(req.body);
-    if (!bodyParsed.success) throw new AppError('platform.validation', 422);
+    if (!bodyParsed.success) throw new AppError('platform.validation_failed', 422);
 
     const body = bodyParsed.data;
     const reqId = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'] : req.id;

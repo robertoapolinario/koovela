@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { creditPackage, type BalanceState } from './ledger.ts';
 
 const DAY_MS = 86_400_000;
@@ -29,24 +29,28 @@ export interface CreditPackageForPaymentInput {
   readonly paymentId: string;
   readonly now?: Date | undefined;
   readonly correlationId?: string | undefined;
+  /** Em retries de pagamento já `approved`, evita leituras/gravações extras quando já creditado. */
+  readonly onlyIfUncredited?: boolean | undefined;
 }
 
 /**
  * Credita as sessões congeladas em `payments_package_purchase` quando o pagamento de pacote é
- * aprovado (cartão síncrono ou webhook assíncrono do Pix).
+ * aprovado (cartão síncrono ou webhook assíncrono do Pix). Aceita `trx` para rodar na mesma
+ * transação da transição de `payments_payment.state = 'approved'`.
  *
  * Módulo separado de `purchase.ts` para evitar ciclo (`purchase -> checkout -> on-approved`).
  * 100% idempotente via `ux_balance_purchase` em `payments_balance_account`.
- * Tolera `ER_NO_SUCH_TABLE` em bancos legados sem a migração `0019`.
+ * Tolera apenas `ER_NO_SUCH_TABLE` em bancos legados sem a migração `0019`; qualquer outro erro é
+ * propagado para reverter/retentar a transação.
  */
 export async function creditPackageForPayment(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  db: Kysely<any>,
+  dbOrTrx: Kysely<any> | Transaction<any>,
   input: CreditPackageForPaymentInput,
 ): Promise<BalanceState | null> {
   let purchase: PackagePurchaseRow | undefined;
   try {
-    purchase = (await db
+    purchase = (await dbOrTrx
       .selectFrom('payments_package_purchase')
       .selectAll()
       .where('payment_id', '=', input.paymentId)
@@ -57,6 +61,7 @@ export async function creditPackageForPayment(
   }
 
   if (!purchase) return null;
+  if (purchase.credited_account_id && input.onlyIfUncredited) return null;
 
   const now = input.now ?? new Date();
   const validityDays = purchase.validity_days === null || purchase.validity_days === undefined
@@ -66,7 +71,7 @@ export async function creditPackageForPayment(
     ? new Date(now.getTime() + validityDays * DAY_MS)
     : null;
 
-  const state = await creditPackage(db, {
+  const state = await creditPackage(dbOrTrx, {
     tenantId: input.tenantId,
     consumerId: purchase.consumer_id,
     businessId: purchase.business_id,
@@ -80,7 +85,7 @@ export async function creditPackageForPayment(
   });
 
   if (!purchase.credited_account_id) {
-    await db
+    await dbOrTrx
       .updateTable('payments_package_purchase')
       .set({ credited_account_id: state.account_id })
       .where('payment_id', '=', purchase.payment_id)

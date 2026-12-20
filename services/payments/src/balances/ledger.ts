@@ -273,54 +273,62 @@ export interface CreditPackageInput {
  * O mesmo pagamento credita uma vez só: a corrida entre duas entregas cai na chave única
  * `ux_balance_purchase` e a perdedora devolve a conta já criada.
  */
-export async function creditPackage(db: Db, input: CreditPackageInput): Promise<BalanceState> {
+export async function creditPackage(dbOrTrx: Db | Trx, input: CreditPackageInput): Promise<BalanceState> {
   if (!Number.isInteger(input.sessions) || input.sessions < 1) throw new AppError('payments.balance_invalid', 422);
   const now = input.now ?? new Date();
   const actor = input.actorId ? { type: 'user' as const, id: input.actorId } : { type: 'system' as const, id: 'payments' };
   const existing = async (): Promise<BalanceState | null> => {
-    const row = (await db.selectFrom('payments_balance_account').selectAll().where('purchase_payment_id', '=', input.purchasePaymentId).executeTakeFirst()) as
-      | BalanceAccountRow
-      | undefined;
+    const row = (await dbOrTrx
+      .selectFrom('payments_balance_account')
+      .selectAll()
+      .where('purchase_payment_id', '=', input.purchasePaymentId)
+      .executeTakeFirst()) as BalanceAccountRow | undefined;
     return row ? stateOf(row) : null;
   };
   const found = await existing();
   if (found) return found;
   const accountId = randomUUID();
-  try {
-    await db.transaction().execute(async (trx) => {
-      await trx
-        .insertInto('payments_balance_account')
-        .values({
-          account_id: accountId,
-          consumer_id: input.consumerId,
-          business_id: input.businessId,
-          product_kind: 'session_package',
-          package_version_id: input.packageVersionId,
-          scope_branch_id: input.scopeBranchId,
-          purchase_payment_id: input.purchasePaymentId,
-          expires_at: input.expiresAt,
-          balance: input.sessions,
-          reserved: 0,
-          created_at: now,
-          updated_at: now,
-        })
-        .execute();
-      await writeEntry(trx, { accountId, type: 'credit', quantity: input.sessions, reason: 'package_purchase', now });
-      await emitBalanceChanged(trx, {
-        tenantId: input.tenantId,
-        accountId,
-        consumerId: input.consumerId,
-        businessId: input.businessId,
-        entryType: 'credit',
-        quantity: input.sessions,
+  const runCredit = async (trx: Trx): Promise<void> => {
+    await trx
+      .insertInto('payments_balance_account')
+      .values({
+        account_id: accountId,
+        consumer_id: input.consumerId,
+        business_id: input.businessId,
+        product_kind: 'session_package',
+        package_version_id: input.packageVersionId,
+        scope_branch_id: input.scopeBranchId,
+        purchase_payment_id: input.purchasePaymentId,
+        expires_at: input.expiresAt,
         balance: input.sessions,
         reserved: 0,
-        expiresAt: input.expiresAt,
-        actor,
-        correlationId: input.correlationId,
-        now,
-      });
+        created_at: now,
+        updated_at: now,
+      })
+      .execute();
+    await writeEntry(trx, { accountId, type: 'credit', quantity: input.sessions, reason: 'package_purchase', now });
+    await emitBalanceChanged(trx, {
+      tenantId: input.tenantId,
+      accountId,
+      consumerId: input.consumerId,
+      businessId: input.businessId,
+      entryType: 'credit',
+      quantity: input.sessions,
+      balance: input.sessions,
+      reserved: 0,
+      expiresAt: input.expiresAt,
+      actor,
+      correlationId: input.correlationId,
+      now,
     });
+  };
+  const inTransaction = 'isTransaction' in dbOrTrx && dbOrTrx.isTransaction;
+  try {
+    if (inTransaction) {
+      await runCredit(dbOrTrx as Trx);
+    } else {
+      await (dbOrTrx as Db).transaction().execute(runCredit);
+    }
   } catch (err) {
     const code = (err as { code?: string }).code;
     if (code !== 'ER_DUP_ENTRY' && code !== 'ER_LOCK_DEADLOCK') throw err;

@@ -51,7 +51,22 @@ export function httpCatalogPackageClient(opts: {
       const priceObj =
         body.price && typeof body.price === 'object' ? (body.price as Record<string, unknown>) : undefined;
       const rawPrice = priceObj?.amount_cents;
-      if (rawPrice === undefined || rawPrice === null || (typeof rawPrice !== 'string' && typeof rawPrice !== 'number' && typeof rawPrice !== 'bigint')) {
+      let priceCents: bigint;
+      if (typeof rawPrice === 'bigint') {
+        if (rawPrice < 0n) throw new AppError('platform.dependency_unavailable', 503);
+        priceCents = rawPrice;
+      } else if (typeof rawPrice === 'number') {
+        if (!Number.isSafeInteger(rawPrice) || rawPrice < 0) {
+          throw new AppError('platform.dependency_unavailable', 503);
+        }
+        priceCents = BigInt(rawPrice);
+      } else if (typeof rawPrice === 'string') {
+        const trimmed = rawPrice.trim();
+        if (!/^\d+$/.test(trimmed)) {
+          throw new AppError('platform.dependency_unavailable', 503);
+        }
+        priceCents = BigInt(trimmed);
+      } else {
         throw new AppError('platform.dependency_unavailable', 503);
       }
       const rawScope = body.scope;
@@ -67,7 +82,7 @@ export function httpCatalogPackageClient(opts: {
         business_id: typeof body.business_id === 'string' ? body.business_id : '',
         name: typeof body.name === 'string' ? body.name : '',
         sessions: Number(body.sessions),
-        price_cents: BigInt(String(rawPrice)),
+        price_cents: priceCents,
         scope_branch_id: null,
         ...(scope ? { scope } : {}),
         validity_days: typeof body.validity_days === 'number' ? body.validity_days : null,

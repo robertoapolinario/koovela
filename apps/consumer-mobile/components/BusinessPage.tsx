@@ -124,11 +124,9 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
             <Text style={s.groupTitle}>{t('payments.balances_title')}</Text>
             {balances.map((b) => (
               <View key={b.account_id} style={s.contentNoPad} testID="my-balance">
-                {b.package_name ? (
-                  <Text style={s.rowText} testID="my-balance-name">
-                    {b.package_name}
-                  </Text>
-                ) : null}
+                <Text style={s.rowText} testID="my-balance-name">
+                  {b.package_name?.trim() || t('payments.balances_package_default')}
+                </Text>
                 <Text style={s.rowText} testID="my-balance-available">
                   {t('payments.balances_available', { available: b.available, balance: b.balance })}
                 </Text>

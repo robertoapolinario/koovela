@@ -75,12 +75,13 @@ it('C04 exibe nome do pacote, disponíveis, reservadas, usadas e validade', asyn
   const items = await screen.findAllByTestId('my-balance');
   expect(items).toHaveLength(2);
 
-  expect(screen.getByTestId('my-balance-name')).toHaveTextContent('Pacote 5 Escovas');
+  expect(screen.getAllByTestId('my-balance-name')[0]).toHaveTextContent('Pacote 5 Escovas');
   expect(screen.getAllByTestId('my-balance-available')[0]).toHaveTextContent('3 de 4 sessões disponíveis');
   expect(screen.getAllByTestId('my-balance-reserved')[0]).toHaveTextContent('Reservadas: 1');
   expect(screen.getAllByTestId('my-balance-used')[0]).toHaveTextContent('Usadas: 1');
   expect(screen.getAllByTestId('my-balance-expiry')[0]).toHaveTextContent('Vencem em 30/06/2027');
 
+  expect(screen.getAllByTestId('my-balance-name')[1]).toHaveTextContent('Pacote de sessões');
   expect(screen.getAllByTestId('my-balance-available')[1]).toHaveTextContent('2 de 2 sessões disponíveis');
   expect(screen.getAllByTestId('my-balance-reserved')[1]).toHaveTextContent('Reservadas: 0');
   expect(screen.getAllByTestId('my-balance-used')[1]).toHaveTextContent('Usadas: 0');

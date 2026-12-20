@@ -91,6 +91,7 @@ export interface OnApprovedDeps {
     trx: Transaction<any>,
     entry: ImmutableJournalEntry,
   ) => Promise<string>;
+  readonly creditPackageForPayment?: typeof creditPackageForPayment | undefined;
 }
 
 export interface HandlePaymentApprovedInput {
@@ -125,6 +126,7 @@ export async function handlePaymentApproved(
   }
 
   const persistJournal = deps.persistJournalEntry ?? defaultPersistJournalEntry;
+  const creditPkg = deps.creditPackageForPayment ?? creditPackageForPayment;
 
   const txOutcome = await deps.tenantDb.transaction().execute(async (trx) => {
     let query = trx
@@ -157,7 +159,17 @@ export async function handlePaymentApproved(
     const currentState = String(row.state);
 
     // Out-of-order & terminal state guard: never regress refunded/expired/voided/charged_back or re-approve.
+    // For already-approved package payments, recover missing credits atomically inside the transaction.
     if (TERMINAL_OR_APPROVED_STATES.has(currentState)) {
+      if (currentState === 'approved' && String(row.kind) === 'package') {
+        await creditPkg(trx, {
+          tenantId: input.tenantId,
+          paymentId,
+          now: input.occurredAt,
+          correlationId: input.correlationId,
+          onlyIfUncredited: true,
+        });
+      }
       return { kind: 'ignored_out_of_order' as const, paymentId };
     }
 
@@ -172,7 +184,7 @@ export async function handlePaymentApproved(
     const amountCents = BigInt(row.amount_cents);
     const pspPaymentRef = String(row.psp_payment_ref ?? input.pspPaymentRef ?? '');
 
-    if (deps.isAppointmentExpired && (await deps.isAppointmentExpired(appointmentId))) {
+    if (String(row.kind) !== 'package' && deps.isAppointmentExpired && (await deps.isAppointmentExpired(appointmentId))) {
       return {
         kind: 'late_payment' as const,
         paymentId,
@@ -246,6 +258,15 @@ export async function handlePaymentApproved(
       },
     });
 
+    if (String(row.kind) === 'package') {
+      await creditPkg(trx, {
+        tenantId: input.tenantId,
+        paymentId,
+        now: input.occurredAt,
+        correlationId: input.correlationId,
+      });
+    }
+
     return {
       kind: 'approved' as const,
       paymentId,
@@ -280,15 +301,6 @@ export async function handlePaymentApproved(
 
   if (txOutcome.kind === 'ignored_out_of_order') {
     return { outcome: 'ignored_out_of_order', paymentId: txOutcome.paymentId };
-  }
-
-  if (txOutcome.paymentKind === 'package') {
-    await creditPackageForPayment(deps.tenantDb, {
-      tenantId: input.tenantId,
-      paymentId: txOutcome.paymentId,
-      now: input.occurredAt,
-      correlationId: input.correlationId,
-    });
   }
 
   // SC-002: da aprovação no PSP até a confirmação gravada aqui (o agendamento confirma pelo evento).
