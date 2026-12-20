@@ -22,11 +22,11 @@ import {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const proposeBodySchema = z.strictObject({
-  take_rate_bps: z.number().int().min(0).max(5000),
+  take_rate_bps: z.number().int().min(0).max(10_000),
   booking_fee_cents: z.number().int().min(0),
-  idle_fee_bps: z.number().int().min(0).max(5000),
+  idle_fee_bps: z.number().int().min(0).max(10_000),
   valid_from: z.string().datetime(),
-  justification: z.string().trim().min(5).max(500).optional(),
+  justification: z.string().trim().min(1).max(500).optional(),
 });
 
 const approveParamsSchema = z.object({
@@ -35,7 +35,7 @@ const approveParamsSchema = z.object({
 
 const approveBodySchema = z
   .strictObject({
-    justification: z.string().trim().min(5).max(500).optional(),
+    justification: z.string().trim().min(1).max(500).optional(),
   })
   .optional();
 

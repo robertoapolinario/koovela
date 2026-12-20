@@ -376,7 +376,7 @@ paths:
             schema:
               type: object
               properties:
-                justification: { type: string, minLength: 5, maxLength: 500 }
+                justification: { type: string, minLength: 1, maxLength: 500 }
       responses:
         '200':
           description: Versão aprovada e apta a entrar em vigor a partir de valid_from
@@ -629,19 +629,19 @@ components:
       type: object
       required: [take_rate_bps, booking_fee_cents, idle_fee_bps, valid_from]
       properties:
-        take_rate_bps: { type: integer, minimum: 0, maximum: 5000 }
+        take_rate_bps: { type: integer, minimum: 0, maximum: 10000 }
         booking_fee_cents: { type: integer, minimum: 0 }
-        idle_fee_bps: { type: integer, minimum: 0, maximum: 5000 }
+        idle_fee_bps: { type: integer, minimum: 0, maximum: 10000 }
         valid_from: { type: string, format: date-time }
-        justification: { type: string, minLength: 5, maxLength: 500 }
+        justification: { type: string, minLength: 1, maxLength: 500 }
     FeeConfigVersion:
       type: object
       required: [id, take_rate_bps, booking_fee_cents, idle_fee_bps, valid_from, approved_by_first, approved_by_second, status, created_at]
       properties:
         id: { type: string }
-        take_rate_bps: { type: integer, minimum: 0, maximum: 5000 }
+        take_rate_bps: { type: integer, minimum: 0, maximum: 10000 }
         booking_fee_cents: { type: integer, minimum: 0 }
-        idle_fee_bps: { type: integer, minimum: 0, maximum: 5000 }
+        idle_fee_bps: { type: integer, minimum: 0, maximum: 10000 }
         valid_from: { type: string, format: date-time }
         approved_by_first: { type: string }
         approved_by_second: { type: [string, 'null'] }

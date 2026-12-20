@@ -98,10 +98,10 @@ export default function PaymentsFeeConfigPage() {
 
     if (
       parsedTake === null ||
-      parsedTake > 5000 ||
+      parsedTake > 10_000 ||
       parsedBooking === null ||
       parsedIdle === null ||
-      parsedIdle > 5000 ||
+      parsedIdle > 10_000 ||
       !parsedDate ||
       Number.isNaN(parsedDate.getTime())
     ) {
@@ -162,7 +162,7 @@ export default function PaymentsFeeConfigPage() {
             label={t('admin.fee_config.take_rate_bps')}
             type="number"
             min={0}
-            max={5000}
+            max={10000}
             required
             value={takeRateBps}
             onChange={(e) => setTakeRateBps(e.target.value)}
@@ -179,7 +179,7 @@ export default function PaymentsFeeConfigPage() {
             label={t('admin.fee_config.idle_fee_bps')}
             type="number"
             min={0}
-            max={5000}
+            max={10000}
             required
             value={idleFeeBps}
             onChange={(e) => setIdleFeeBps(e.target.value)}

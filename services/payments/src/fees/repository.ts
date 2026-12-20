@@ -12,7 +12,7 @@ import {
 } from './config.ts';
 
 const PAYMENTS_DOMAIN = 'payments';
-const MAX_BPS = 5000;
+const MAX_BPS = 10_000;
 const MAX_INT32_BIGINT = 2_147_483_647n;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -49,15 +49,15 @@ export function validateFeeConfigVersion(config: FeeConfigVersion): void {
   if (config.approvedByFirst === config.approvedBySecond) {
     throw new DualApprovalRequiredError();
   }
-  if (!Number.isInteger(config.takeRateBps) || config.takeRateBps < 0 || config.takeRateBps > 5000) {
-    throw new Error('takeRateBps must be an integer between 0 and 5000');
+  if (!Number.isInteger(config.takeRateBps) || config.takeRateBps < 0 || config.takeRateBps > 10_000) {
+    throw new Error('takeRateBps must be an integer between 0 and 10000');
   }
   const bookingCents = readBookingFeeCents(config.bookingFeeCents);
   if (bookingCents === null || bookingCents < 0n) {
     throw new Error('bookingFeeCents must be a non-negative Money (bigint)');
   }
-  if (!Number.isInteger(config.idleFeeBps) || config.idleFeeBps < 0 || config.idleFeeBps > 5000) {
-    throw new Error('idleFeeBps must be an integer between 0 and 5000');
+  if (!Number.isInteger(config.idleFeeBps) || config.idleFeeBps < 0 || config.idleFeeBps > 10_000) {
+    throw new Error('idleFeeBps must be an integer between 0 and 10000');
   }
 }
 

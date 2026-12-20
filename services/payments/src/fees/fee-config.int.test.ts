@@ -313,4 +313,38 @@ describe('fee config persistence & dual approval (T013/T071)', () => {
     expect(listBody.versions.map((v: { id: string }) => v.id)).toEqual([v2Id, v1Id]);
     expect(listBody.active.id).toBe(v1Id);
   });
+
+  it('valida bps no intervalo matemático 0..10000 e aceita justification curta não vazia', async () => {
+    const tooHighRes = await app.inject({
+      method: 'PUT',
+      url: '/v1/admin/payments/fee-config',
+      headers: adminHeaders(ADMIN_A, 'finance_ops'),
+      payload: {
+        take_rate_bps: 10001,
+        booking_fee_cents: 0,
+        idle_fee_bps: 0,
+        valid_from: '2030-01-01T00:00:00.000Z',
+      },
+    });
+    expect(tooHighRes.statusCode).toBe(422);
+
+    const overFiftyPctRes = await app.inject({
+      method: 'PUT',
+      url: '/v1/admin/payments/fee-config',
+      headers: adminHeaders(ADMIN_A, 'finance_ops'),
+      payload: {
+        take_rate_bps: 6000,
+        booking_fee_cents: 0,
+        idle_fee_bps: 6000,
+        valid_from: '2030-01-01T00:00:00.000Z',
+        justification: 'ok',
+      },
+    });
+    expect(overFiftyPctRes.statusCode, overFiftyPctRes.body).toBe(200);
+    expect(overFiftyPctRes.json()).toMatchObject({
+      take_rate_bps: 6000,
+      idle_fee_bps: 6000,
+      status: 'pending_approval',
+    });
+  });
 });
