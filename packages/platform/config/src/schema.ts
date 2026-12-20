@@ -482,6 +482,12 @@ export const keys = {
     description: 'Segredo de assinatura de webhooks do PSP',
     secret: true,
   },
+  PSP_KOOVELA_RECIPIENT_REF: {
+    schema: z.string().min(1).optional(),
+    group: 'payments',
+    description: 'Identificador do recebedor da Koovela no PSP para o split das taxas',
+    example: 'koovela_platform',
+  },
 } as const satisfies Record<string, KeySpec>;
 
 export type KeyName = keyof typeof keys;

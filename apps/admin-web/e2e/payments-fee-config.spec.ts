@@ -140,7 +140,7 @@ test('G26: exibe campos vazios de propósito, publica nova versão, bloqueia mes
   await page.getByRole('button', { name: 'Publicar para aprovação' }).click();
 
   await expect(page.getByText('Versão publicada e aguardando segunda aprovação.')).toBeVisible();
-  await expect(page.getByText('Aguardando segunda aprovação')).toBeVisible();
+  await expect(page.getByText('Aguardando segunda aprovação', { exact: true })).toBeVisible();
   expect(state.proposals).toHaveLength(1);
   expect(state.proposals[0]).toMatchObject({
     take_rate_bps: 650,
