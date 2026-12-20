@@ -1,6 +1,11 @@
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
-import { listSavedCards, removeSavedCard, type SavedCard } from '@koovela/sdk/payments';
+import {
+  listSavedCards,
+  removeSavedCard,
+  revokeRecurringCardConsent,
+  type SavedCard,
+} from '@koovela/sdk/payments';
 import { LinkButton } from '@koovela/ui-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -19,7 +24,9 @@ export default function ConsumerSavedCardsMobile() {
   const [cards, setCards] = useState<SavedCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -44,6 +51,7 @@ export default function ConsumerSavedCardsMobile() {
   async function handleRemove(cardId: string) {
     setRemovingId(cardId);
     setNotice(null);
+    setError(null);
     try {
       const r = await removeSavedCard(cardId);
       if (r.status === 204) {
@@ -52,6 +60,29 @@ export default function ConsumerSavedCardsMobile() {
       }
     } finally {
       setRemovingId(null);
+    }
+  }
+
+  async function handleRevokeRecurring(cardId: string) {
+    setRevokingId(cardId);
+    setNotice(null);
+    setError(null);
+    try {
+      const r = await revokeRecurringCardConsent(cardId);
+      if (r.status === 200) {
+        setCards((prev) =>
+          prev.map((card) =>
+            card.card_id === cardId ? { ...card, consent_recurring_at: null } : card,
+          ),
+        );
+        setNotice(t('payments.consent_recurring_revoked'));
+      } else {
+        setError(t('payments.saved_cards_revoke_recurring_error'));
+      }
+    } catch {
+      setError(t('payments.saved_cards_revoke_recurring_error'));
+    } finally {
+      setRevokingId(null);
     }
   }
 
@@ -65,6 +96,11 @@ export default function ConsumerSavedCardsMobile() {
         {notice ? (
           <Text style={s.small} testID="c10-notice">
             {notice}
+          </Text>
+        ) : null}
+        {error ? (
+          <Text style={s.error} testID="c10-error">
+            {error}
           </Text>
         ) : null}
 
@@ -102,15 +138,28 @@ export default function ConsumerSavedCardsMobile() {
                       <Text style={s.small}>{t('payments.saved_cards_consent_recurring')}</Text>
                     ) : null}
                   </View>
-                  <LinkButton
-                    label={
-                      removingId === card.card_id
-                        ? t('payments.saved_cards_removing')
-                        : t('payments.saved_cards_remove_btn')
-                    }
-                    onPress={() => void handleRemove(card.card_id)}
-                    testID={`c10-remove-${card.card_id}`}
-                  />
+                  <View style={s.actions}>
+                    {card.consent_recurring_at ? (
+                      <LinkButton
+                        label={
+                          revokingId === card.card_id
+                            ? t('payments.saved_cards_revoking_recurring')
+                            : t('payments.saved_cards_revoke_recurring_btn')
+                        }
+                        onPress={() => void handleRevokeRecurring(card.card_id)}
+                        testID={`c10-revoke-recurring-${card.card_id}`}
+                      />
+                    ) : null}
+                    <LinkButton
+                      label={
+                        removingId === card.card_id
+                          ? t('payments.saved_cards_removing')
+                          : t('payments.saved_cards_remove_btn')
+                      }
+                      onPress={() => void handleRemove(card.card_id)}
+                      testID={`c10-remove-${card.card_id}`}
+                    />
+                  </View>
                 </View>
               );
             })}
@@ -130,5 +179,6 @@ const s = StyleSheet.create({
   card: { backgroundColor: c.surface.card, borderWidth: 1, borderColor: c.border.default, borderRadius: 18, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   flex: { flex: 1, gap: 4 },
+  actions: { alignItems: 'flex-end', gap: 4 },
   rowText: { fontFamily: fontFamilyFor(400), fontSize: 15, lineHeight: 22, color: c.text.primary },
 });
