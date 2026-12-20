@@ -15,12 +15,16 @@ export interface PaymentsIsolationSeed {
   /** Conta de sessões de pacote e o dono dela. */
   readonly balanceAccountId: string;
   readonly balanceConsumerId: string;
+  /** Pacote de sessões e consumidor para compra online (opcional para compatibilidade). */
+  readonly packageId?: string | undefined;
+  readonly packageConsumerId?: string | undefined;
 }
 
 export interface PaymentsIsolationDeps {
   readonly app: FastifyInstance;
   readonly gatewayToken: string;
   readonly serviceToken: string;
+  readonly includePackagePurchase?: boolean | undefined;
   seedPayments(): Promise<PaymentsIsolationSeed>;
 }
 
@@ -74,6 +78,21 @@ export function registerPaymentsIsolationCases(d: PaymentsIsolationDeps): void {
     ],
   ];
 
+  if (d.includePackagePurchase) {
+    cases.push([
+      'POST /v1/consumer/packages/{id}/payments',
+      (s) => ({
+        method: 'POST',
+        url: `/v1/consumer/packages/${s.packageId}/payments`,
+        headers: {
+          ...consumerHeaders(d.gatewayToken, s.packageConsumerId ?? s.balanceConsumerId),
+          'idempotency-key': `iso_pkg_${newId()}`,
+        },
+        payload: { method: 'pix' },
+      }),
+    ]);
+  }
+
   for (const [name, request] of cases) {
     registerIsolationCase<PaymentsIsolationSeed>({
       domain: 'payments',
@@ -86,4 +105,35 @@ export function registerPaymentsIsolationCases(d: PaymentsIsolationDeps): void {
       },
     });
   }
+}
+
+export interface PackagePurchaseIsolationSeed {
+  readonly packageId: string;
+  readonly consumerId: string;
+}
+
+/** Caso isolado de `POST /v1/consumer/packages/{id}/payments` (tenant A → B = 404; REQ-PAG-080). */
+export function registerPackagePurchaseIsolationCase(d: {
+  readonly app: FastifyInstance;
+  readonly gatewayToken: string;
+  seedPackage(): Promise<PackagePurchaseIsolationSeed>;
+}): void {
+  registerIsolationCase<PackagePurchaseIsolationSeed>({
+    domain: 'payments-package-purchase',
+    name: 'spec 012: POST /v1/consumer/packages/{id}/payments de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedPackage(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'POST',
+        url: `/v1/consumer/packages/${s.packageId}/payments`,
+        headers: {
+          ...consumerHeaders(d.gatewayToken, s.consumerId),
+          'idempotency-key': `iso_pkg_${newId()}`,
+        },
+        payload: { method: 'pix' },
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
 }

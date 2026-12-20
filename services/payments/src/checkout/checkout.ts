@@ -125,6 +125,12 @@ export interface CheckoutDeps {
     platformDb: Kysely<any>,
     input: SaveCardContractInput,
   ) => Promise<SavedCardViewContract>;
+  /** Hook opcional executado logo após persistir o pagamento (ex.: compra de pacote, T056/T078). */
+  readonly onPaymentPersisted?: (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    dbOrTrx: Kysely<any> | Transaction<any>,
+    paymentId: string,
+  ) => Promise<void>;
 }
 
 export interface PayAppointmentInput {
@@ -469,6 +475,10 @@ export async function payAppointment(
             })
             .execute();
 
+          if (deps.onPaymentPersisted) {
+            await deps.onPaymentPersisted(trx, paymentId);
+          }
+
           await enqueue(trx as never, PAYMENTS_DOMAIN, PAYMENTS_EXCHANGE, {
             event_id: randomUUID(),
             event_type: 'payments.payment.approved.v1',
@@ -596,6 +606,10 @@ export async function payAppointment(
 
           if (input.splitInput) {
             await savePaymentSplitContext(deps.tenantDb, paymentId, input.splitInput);
+          }
+
+          if (deps.onPaymentPersisted) {
+            await deps.onPaymentPersisted(deps.tenantDb, paymentId);
           }
 
           return {
@@ -730,6 +744,10 @@ export async function payAppointment(
 
       if (input.splitInput) {
         await savePaymentSplitContext(deps.tenantDb, paymentId, input.splitInput);
+      }
+
+      if (deps.onPaymentPersisted) {
+        await deps.onPaymentPersisted(deps.tenantDb, paymentId);
       }
 
       let finalState: PayAppointmentResult['state'] = 'pending';

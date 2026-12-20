@@ -11,6 +11,7 @@ import { balancesDailyJob } from './balances/expiring-soon-job.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
 import { registerFinanceRoutes } from './http/finance.ts';
 import { reconciliationDailyJob } from './reconciliation/job.ts';
+import { httpCatalogPackageClient, type CatalogPackagePort } from './clients/catalog.ts';
 import { httpSchedulingClient, type SchedulingPort } from './clients/scheduling.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
@@ -36,6 +37,8 @@ export interface PaymentsPluginOptions {
   readonly payAppointment?: CheckoutRouteOptions['payAppointment'] | undefined;
   /** Contexto de pagamento do agendamento na 009 (T028); padrão: cliente HTTP com `SCHEDULING_SERVICE_TOKEN`. */
   readonly scheduling?: SchedulingPort | undefined;
+  /** Pacotes de sessões no catálogo 006 (T056/T078); padrão: cliente HTTP com `CATALOG_SERVICE_TOKEN`. */
+  readonly catalog?: CatalogPackagePort | undefined;
   readonly webhookStore?: WebhookEventStore | undefined;
   readonly webhookSecret?: (() => string) | undefined;
   readonly onEvent?: ((event: WebhookEvent) => Promise<void>) | undefined;
@@ -175,6 +178,14 @@ export const paymentsPlugin = fp(
         token: () => process.env.SCHEDULING_SERVICE_TOKEN,
       });
 
+    // Catálogo (006): dados congeláveis de pacotes de sessões no checkout (T056/T078).
+    const catalog =
+      opts.catalog ??
+      httpCatalogPackageClient({
+        baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
+        token: () => process.env.CATALOG_SERVICE_TOKEN,
+      });
+
     const seenWebhooks = new Set<string>();
     const webhookStore: WebhookEventStore = opts.webhookStore ?? {
       hasProcessed: async (id) => seenWebhooks.has(id),
@@ -260,8 +271,13 @@ export const paymentsPlugin = fp(
 
       registerBalanceRoutes(app, {
         tenantDb,
+        ...(platformDb ? { platformDb } : {}),
+        provider,
+        catalog,
         gatewayToken,
         serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+        isPaymentsEnabled: opts.isPaymentsEnabled,
+        isCheckoutKillActive: opts.isCheckoutKillActive,
       });
 
       if (platformDb) {
@@ -310,6 +326,9 @@ export * from './http/webhooks.ts';
 export * from './on-site/on-site.ts';
 export * from './checkout/payment-request.ts';
 export * from './balances/ledger.ts';
+export * from './balances/operations.ts';
+export * from './balances/purchase.ts';
+export * from './clients/catalog.ts';
 export * from './http/balances.ts';
 export * from './http/on-site.ts';
 export * from './fees/execute.ts';

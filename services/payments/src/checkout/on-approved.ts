@@ -3,6 +3,7 @@ import { money, type Money } from '@koovela/platform-money';
 import { enqueue } from '@koovela/platform-outbox';
 import type { PaymentProvider } from '@koovela/platform-payments';
 import type { Kysely, Transaction } from 'kysely';
+import { creditPackageForPayment } from '../balances/credit-on-payment.ts';
 import { buildJournalEntry, type ImmutableJournalEntry } from '../ledger/journal.ts';
 import { handleLatePayment } from './late-payment.ts';
 import { confirmDurationMs, splitFailuresTotal } from '../metrics.ts';
@@ -132,6 +133,7 @@ export async function handlePaymentApproved(
         'id',
         'appointment_id',
         'appointment_ref',
+        'kind',
         'method',
         'state',
         'amount_cents',
@@ -244,7 +246,12 @@ export async function handlePaymentApproved(
       },
     });
 
-    return { kind: 'approved' as const, paymentId, method: String(row.method) };
+    return {
+      kind: 'approved' as const,
+      paymentId,
+      method: String(row.method),
+      paymentKind: String(row.kind),
+    };
   });
 
   if (txOutcome.kind === 'late_payment') {
@@ -273,6 +280,15 @@ export async function handlePaymentApproved(
 
   if (txOutcome.kind === 'ignored_out_of_order') {
     return { outcome: 'ignored_out_of_order', paymentId: txOutcome.paymentId };
+  }
+
+  if (txOutcome.paymentKind === 'package') {
+    await creditPackageForPayment(deps.tenantDb, {
+      tenantId: input.tenantId,
+      paymentId: txOutcome.paymentId,
+      now: input.occurredAt,
+      correlationId: input.correlationId,
+    });
   }
 
   // SC-002: da aprovação no PSP até a confirmação gravada aqui (o agendamento confirma pelo evento).
