@@ -17,6 +17,8 @@ channels:
       balanceChanged: { $ref: '#/components/messages/BalanceChanged' }
       balanceExpiringSoon: { $ref: '#/components/messages/BalanceExpiringSoon' }
       cardConsentRevoked: { $ref: '#/components/messages/CardConsentRevoked' }
+      cardAttemptsLimited: { $ref: '#/components/messages/CardAttemptsLimited' }
+      paymentRequestCreated: { $ref: '#/components/messages/PaymentRequestCreated' }
       reconciliationMismatch: { $ref: '#/components/messages/ReconciliationMismatch' }
 operations:
   publishPaymentsEvents:
@@ -97,3 +99,42 @@ components:
     ReconciliationMismatch:
       name: payments.reconciliation.mismatch.v1
       payload: { type: object, properties: { tenant_id: { type: string, format: uuid }, data: { type: object, properties: { issue_id: { type: string, format: uuid }, kind: { type: string } } } } }
+    CardAttemptsLimited:
+      name: payments.card_attempts.limited.v1
+      summary: Limite de recusas de cartão atingido (6ª tentativa em 1 h; REQ-PAG-025) — consumido pela 021
+      payload:
+        type: object
+        required: [event_id, event_type, version, tenant_id, occurred_at, data]
+        properties:
+          event_id: { type: string, format: uuid }
+          event_type: { type: string, const: payments.card_attempts.limited.v1 }
+          version: { type: integer }
+          tenant_id: { type: string, format: uuid }
+          occurred_at: { type: string, format: date-time }
+          actor: { type: object, properties: { id: { type: string }, type: { type: string } } }
+          correlation_id: { type: string }
+          data:
+            type: object
+            required: [consumer_id, refused_count, limit, window_seconds]
+            properties:
+              consumer_id: { type: string }
+              device_hash: { type: [string, 'null'] }
+              ip_hash: { type: [string, 'null'] }
+              refused_count: { type: integer }
+              limit: { type: integer }
+              window_seconds: { type: integer }
+    PaymentRequestCreated:
+      name: payments.payment_request.created.v1
+      summary: Pedido de pagamento do restante ou diferença do "a partir de" (REQ-PAG-026) — consumido pela 011
+      payload:
+        type: object
+        required: [event_type, tenant_id, request_id, appointment_id, kind, amount_cents, pay_path, occurred_at]
+        properties:
+          event_type: { type: string, const: payments.payment_request.created.v1 }
+          tenant_id: { type: string, format: uuid }
+          request_id: { type: string }
+          appointment_id: { type: string, format: uuid }
+          kind: { type: string, enum: [remainder, difference] }
+          amount_cents: { type: integer }
+          pay_path: { type: string }
+          occurred_at: { type: string, format: date-time }

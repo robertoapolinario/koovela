@@ -972,6 +972,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "consumer.card.remove"
   },
   {
+    "method": "POST",
+    "path": "/v1/consumer/cards/{card_id}/revoke-recurring-consent",
+    "action": "consumer.card.remove"
+  },
+  {
     "method": "GET",
     "path": "/v1/consumer/balances",
     "action": "consumer.balance.list"
@@ -990,6 +995,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "GET",
     "path": "/v1/consumer/payment-requests/{request_id}",
     "action": "consumer.payment_request.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/payment-requests/{request_id}/payments",
+    "action": "consumer.payment.create"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/payees",
+    "action": "payments.payee.register"
   },
   {
     "method": "POST",
@@ -1020,6 +1035,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/tenant/payment-requests",
     "action": "payments.payment_request.create"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/chargebacks",
+    "action": "payments.finance.read"
   },
   {
     "method": "GET",

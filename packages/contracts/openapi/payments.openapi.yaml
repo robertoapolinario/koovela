@@ -32,6 +32,8 @@ paths:
                 saved_card_id: { type: string, format: uuid }
                 save_card: { type: boolean }
                 consent_fee_on_saved_card: { type: boolean, description: Autorização para multa no cartão salvo (política 010) }
+                consent_recurring: { type: boolean, description: Autorização para cobrança recorrente de séries (013) }
+                card_metadata: { $ref: '#/components/schemas/CardMetadata' }
       responses:
         '201':
           content:
@@ -61,6 +63,23 @@ paths:
       parameters: [ { name: card_id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses:
         '204': { description: Removido (token apagado no PSP) }
+  /v1/consumer/cards/{card_id}/revoke-recurring-consent:
+    post:
+      operationId: revokeRecurringCardConsent
+      tags: [client]
+      x-koovela-action: consumer.card.remove
+      parameters:
+        - { name: card_id, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 64 } }
+      responses:
+        '200':
+          description: Consentimento de cobrança recorrente revogado (emite payments.card_consent.revoked.v1)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RevokeRecurringConsentResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/consumer/balances:
     get:
       operationId: listMyBalancesLegacy
@@ -136,13 +155,61 @@ paths:
   /v1/consumer/payment-requests/{request_id}:
     get:
       operationId: getPaymentRequest
+      tags: [client]
       x-koovela-action: consumer.payment_request.read
-      parameters: [ { name: request_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      parameters: [ { name: request_id, in: path, required: true, schema: { type: string } } ]
       responses:
-        '200': { description: Restante ou diferença do "a partir de" a pagar pelo app }
+        '200':
+          description: Restante ou diferença do "a partir de" a pagar pelo app
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/consumer/payment-requests/{request_id}/payments:
+    post:
+      operationId: payPaymentRequest
+      tags: [client]
+      x-koovela-action: consumer.payment.create
+      parameters:
+        - { name: request_id, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 64 } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayPaymentRequestInput' }
+      responses:
+        '201':
+          description: Pagamento do pedido iniciado (Pix pendente ou cartão aprovado)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentRequestPayment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /v1/tenant/payees:
+    get:
+      operationId: listPayees
+      tags: [client]
+      x-koovela-action: payments.payee.register
+      summary: Lista recebedores do tenant (colaborador vê apenas o próprio)
+      responses:
+        '200':
+          description: Lista de recebedores e estados de verificação no PSP
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayeeList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
     post:
       operationId: registerPayee
+      tags: [client]
       x-koovela-action: payments.payee.register
       summary: Recebedor do negócio (level=business) ou do colaborador (level=professional, pelo próprio colaborador)
       requestBody:
@@ -153,22 +220,50 @@ paths:
               type: object
               required: [level, owner_ref, bank_account]
               properties:
-                level: { type: string, enum: [business, professional] }
-                owner_ref: { type: string, format: uuid }
-                bank_account: { type: object, properties: { bank: { type: string }, agency: { type: string }, account: { type: string }, type: { type: string, enum: [checking, savings, payment] } } }
+                level: { type: string, enum: [business, branch, professional] }
+                owner_ref: { type: string }
+                holder_kind: { type: string, enum: [pf, pj] }
+                holder_name: { type: string, minLength: 2 }
+                holder_document: { type: string, minLength: 11, maxLength: 18 }
+                bank_account: { $ref: '#/components/schemas/BankAccountInput' }
                 documents: { type: array, items: { type: string, description: media_id } }
       responses:
-        '201': { description: under_review no PSP }
+        '201':
+          description: under_review no PSP
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayeeCreatedResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/tenant/payees/{payee_id}/bank-account:
     put:
       operationId: changeBankAccount
+      tags: [client]
       x-koovela-action: payments.payee.change_bank_account
-      parameters: [ { name: payee_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      parameters: [ { name: payee_id, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bank_account: { $ref: '#/components/schemas/BankAccountInput' }
       responses:
-        '200': { description: Step-up exigido; nova verificação; auditado; aviso ao Proprietário }
+        '200':
+          description: Step-up exigido; nova verificação; auditado; aviso ao Proprietário
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayeeBankAccountChangedResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/tenant/appointments/{appointment_id}/on-site-payments:
     post:
       operationId: recordOnSitePayment
+      tags: [client]
       x-koovela-action: payments.on_site.record
       parameters:
         - { name: appointment_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -182,16 +277,33 @@ paths:
               required: [method, amount]
               properties:
                 method: { type: string, enum: [on_site_cash, on_site_card_terminal, on_site_pix, on_site_other] }
+                branch_id: { type: string, format: uuid }
                 amount: { $ref: '#/components/schemas/Money' }
       responses:
-        '201': { description: Registrado (sem PSP nem split; conta para comissão e financeiro) }
+        '201':
+          description: Registrado (sem PSP nem split; conta para comissão e financeiro)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnSitePaymentResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/tenant/payments/{payment_id}/void:
     post:
       operationId: voidOnSitePayment
+      tags: [client]
       x-koovela-action: payments.on_site.void
-      parameters: [ { name: payment_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      parameters: [ { name: payment_id, in: path, required: true, schema: { type: string } } ]
       responses:
-        '200': { description: 'Anulado (equipe em 24 h; depois só Proprietário), auditado' }
+        '200':
+          description: 'Anulado (equipe em 24 h; depois só Proprietário), auditado'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoidOnSitePaymentResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/tenant/payments/{payment_id}/refunds:
     post:
       operationId: manualRefund
@@ -225,6 +337,7 @@ paths:
   /v1/tenant/payment-requests:
     post:
       operationId: createPaymentRequest
+      tags: [client]
       x-koovela-action: payments.payment_request.create
       requestBody:
         content:
@@ -234,10 +347,35 @@ paths:
               required: [appointment_id, kind, amount]
               properties:
                 appointment_id: { type: string, format: uuid }
+                consumer_id: { type: string, format: uuid }
                 kind: { type: string, enum: [remainder, difference] }
                 amount: { $ref: '#/components/schemas/Money' }
       responses:
-        '201': { description: Pedido enviado ao consumidor (011) }
+        '201':
+          description: Pedido enviado ao consumidor (011)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/chargebacks:
+    get:
+      operationId: listTenantChargebacks
+      tags: [client]
+      x-koovela-action: payments.finance.read
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [opened, evidence_submitted, won, lost] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Lista de chargebacks do próprio tenant (P21)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChargebackList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/tenant/finance/summary:
     get:
       operationId: financeSummary
@@ -481,6 +619,7 @@ paths:
       security: []
       parameters: [ { name: provider, in: path, required: true, schema: { type: string } } ]
       responses:
+        '200': { description: Assinatura verificada; deduplicado por psp_event_id (resposta atual do runtime) }
         '204': { description: Assinatura verificada; deduplicado por psp_event_id }
 components:
   parameters:
@@ -704,3 +843,112 @@ components:
         versions:
           type: array
           items: { $ref: '#/components/schemas/FeeConfigVersion' }
+    CardMetadata:
+      type: object
+      required: [brand, last4, exp_month, exp_year]
+      properties:
+        brand: { type: string, minLength: 1, maxLength: 32 }
+        last4: { type: string, pattern: '^[0-9]{4}$' }
+        exp_month: { type: integer, minimum: 1, maximum: 12 }
+        exp_year: { type: integer, minimum: 2020, maximum: 2100 }
+    RevokeRecurringConsentResponse:
+      type: object
+      required: [card_id, consent, revoked]
+      properties:
+        card_id: { type: string }
+        consent: { type: string, const: recurring }
+        revoked: { type: boolean }
+    BankAccountInput:
+      type: object
+      properties:
+        bank: { type: string }
+        bank_code: { type: string, minLength: 3, maxLength: 8 }
+        agency: { type: string }
+        branch: { type: string, minLength: 1, maxLength: 10 }
+        account: { type: string }
+        account_digit: { type: string, maxLength: 4 }
+        type: { type: string, enum: [checking, savings, payment] }
+    PayeeState:
+      type: string
+      enum: [under_review, active, rejected, blocked, payouts_held]
+    PayeeItem:
+      type: object
+      required: [id, level, owner_ref, psp_recipient_ref, state, reject_reason, verified_at]
+      properties:
+        id: { type: string }
+        level: { type: string, enum: [business, branch, professional] }
+        owner_ref: { type: string }
+        psp_recipient_ref: { type: string }
+        state: { $ref: '#/components/schemas/PayeeState' }
+        reject_reason: { type: [string, 'null'] }
+        verified_at: { type: [string, 'null'], format: date-time }
+    PayeeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PayeeItem' }
+    PayeeCreatedResponse:
+      type: object
+      required: [payee_id, state, psp_recipient_ref]
+      properties:
+        payee_id: { type: string }
+        state: { $ref: '#/components/schemas/PayeeState' }
+        psp_recipient_ref: { type: string }
+    PayeeBankAccountChangedResponse:
+      type: object
+      required: [payee_id, state]
+      properties:
+        payee_id: { type: string }
+        state: { $ref: '#/components/schemas/PayeeState' }
+    OnSitePaymentResponse:
+      type: object
+      required: [payment_id, appointment_id, state, method, amount, origin]
+      properties:
+        payment_id: { type: string }
+        appointment_id: { type: string }
+        state: { type: string, const: approved }
+        method: { type: string, enum: [on_site_cash, on_site_card_terminal, on_site_pix, on_site_other] }
+        amount: { $ref: '#/components/schemas/Money' }
+        origin: { type: string, const: off_platform }
+        replayed: { type: boolean }
+    VoidOnSitePaymentResponse:
+      type: object
+      required: [payment_id, voided_at, voided_by]
+      properties:
+        payment_id: { type: string }
+        voided_at: { type: string, format: date-time }
+        voided_by: { type: string }
+    PaymentRequest:
+      type: object
+      required: [request_id, appointment_id, kind, state, amount, pay_path]
+      properties:
+        request_id: { type: string }
+        appointment_id: { type: string }
+        kind: { type: string, enum: [remainder, difference] }
+        state: { type: string, enum: [pending, paid, cancelled] }
+        amount: { $ref: '#/components/schemas/Money' }
+        pay_path: { type: string }
+    PayPaymentRequestInput:
+      type: object
+      required: [method]
+      properties:
+        method: { type: string, enum: [pix, card] }
+        card_token: { type: string, minLength: 1, maxLength: 256 }
+        saved_card_id: { type: string, minLength: 1, maxLength: 64 }
+        save_card: { type: boolean }
+        consent_fee_on_saved_card: { type: boolean }
+        consent_recurring: { type: boolean }
+        card_metadata: { $ref: '#/components/schemas/CardMetadata' }
+    PaymentRequestPayment:
+      type: object
+      required: [request_id, payment_id, state, method, amount]
+      properties:
+        request_id: { type: string }
+        payment_id: { type: string }
+        state: { type: string, enum: [pending, unknown, approved, failed, refused, expired, partially_refunded, refunded, charged_back] }
+        method: { type: string, enum: [pix, card] }
+        amount: { $ref: '#/components/schemas/Money' }
+        pix: { type: object, properties: { qr_code_svg: { type: string }, copy_paste: { type: string }, expires_at: { type: string, format: date-time } } }
+        replayed: { type: boolean }
