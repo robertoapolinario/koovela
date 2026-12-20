@@ -187,8 +187,11 @@ export interface PayPaymentRequestInput {
 }
 
 /**
- * Pays a pending remainder/difference payment request idempotently via `payAppointment`
- * and atomically transitions `payments_payment_request` to `paid` with `payment_id`/`paid_at` (REQ-PAG-026).
+ * Pays a pending remainder/difference payment request idempotently via `payAppointment` (REQ-PAG-026).
+ *
+ * Only links `payment_id` on creation (preserving `state = 'pending'` and `paid_at = null` while Pix is
+ * `pending` or on PSP timeout `unknown`). Transition to `state = 'paid'` and `paid_at` happens atomically
+ * inside `handlePaymentApproved` (sync card approval, async Pix webhook, or `unknown` reconciliation).
  */
 export async function payPaymentRequest(
   deps: PayPaymentRequestDeps,
@@ -208,15 +211,24 @@ export async function payPaymentRequest(
     throw new AppError('payments.not_found', 404);
   }
 
-  // If already paid, allow idempotent replay for the exact same Idempotency-Key.
-  if (reqRow.state === 'paid' && reqRow.payment_id) {
+  let previousRetryablePaymentId: string | null = null;
+  if (reqRow.payment_id) {
     const existingPay = await deps.tenantDb
       .selectFrom('payments_payment')
-      .select(['id', 'state', 'method', 'amount_cents', 'currency', 'psp_payment_ref', 'saved_card_id'])
+      .select([
+        'id',
+        'state',
+        'method',
+        'amount_cents',
+        'currency',
+        'psp_payment_ref',
+        'saved_card_id',
+        'idempotency_key',
+      ])
       .where('id', '=', String(reqRow.payment_id))
-      .where('idempotency_key', '=', input.idempotencyKey)
       .executeTakeFirst();
-    if (existingPay) {
+
+    if (existingPay && String(existingPay.idempotency_key) === input.idempotencyKey) {
       return {
         request_id: String(reqRow.id),
         payment_id: String(existingPay.id),
@@ -231,6 +243,23 @@ export async function payPaymentRequest(
         replayed: true,
       };
     }
+
+    if (reqRow.state === 'paid') {
+      throw new AppError('payments.payment_request_already_paid', 409);
+    }
+
+    if (reqRow.state === 'pending' && existingPay) {
+      const prevState = String(existingPay.state);
+      if (prevState === 'pending' || prevState === 'unknown') {
+        throw new AppError('payments.payment_request_pending', 409);
+      }
+      if (prevState === 'approved' || prevState === 'partially_refunded' || prevState === 'refunded') {
+        throw new AppError('payments.payment_request_already_paid', 409);
+      }
+      // refused / expired: allow a new payment attempt and relink `payment_id`.
+      previousRetryablePaymentId = String(existingPay.id);
+    }
+  } else if (reqRow.state === 'paid') {
     throw new AppError('payments.payment_request_already_paid', 409);
   }
 
@@ -289,12 +318,15 @@ export async function payPaymentRequest(
         : {}),
       buildAndPersistSplit,
       onPaymentPersisted: async (dbOrTrx, paymentId) => {
-        const upd = await dbOrTrx
+        let updQ = dbOrTrx
           .updateTable('payments_payment_request')
-          .set({ state: 'paid', payment_id: paymentId, paid_at: now })
+          .set({ payment_id: paymentId })
           .where('id', '=', input.requestId)
-          .where('state', '=', 'pending')
-          .executeTakeFirst();
+          .where('state', '=', 'pending');
+        updQ = previousRetryablePaymentId
+          ? updQ.where('payment_id', '=', previousRetryablePaymentId)
+          : updQ.where('payment_id', 'is', null);
+        const upd = await updQ.executeTakeFirst();
         if (Number(upd.numUpdatedRows ?? 0n) === 0) {
           throw new AppError('payments.payment_request_already_paid', 409);
         }

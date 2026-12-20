@@ -1,8 +1,10 @@
 import { loadKeys } from '@koovela/platform-config';
 import { redisSnapshotSource, ServerFlags, type SnapshotSource } from '@koovela/platform-flags';
+import { createLogger } from '@koovela/platform-logger';
 import { Redis } from 'ioredis';
 
 const NULL_SOURCE: SnapshotSource = { get: async () => null };
+const flagLog = createLogger({ service: 'payments-flags', level: 'info' });
 
 let sharedFlags: ServerFlags | undefined;
 let redisClient: Redis | undefined;
@@ -18,13 +20,16 @@ function initRedisFlags(): void {
       maxRetriesPerRequest: 2,
       lazyConnect: true,
     });
-    const envName = String(KOOVELA_ENV ?? 'local');
+    const envName = String(KOOVELA_ENV);
     sharedFlags = new ServerFlags(redisSnapshotSource(redisClient as never, envName), {
       pollMs: 30_000,
     });
     sharedFlags.start();
-  } catch {
-    // Without valid Redis config, stay on safe defaults from flags.yaml.
+  } catch (err) {
+    flagLog.warn(
+      { err: err instanceof Error ? err.name : 'unknown_error' },
+      'falha ao inicializar flags do payments no Redis; mantendo valores seguros de flags.yaml',
+    );
   }
 }
 

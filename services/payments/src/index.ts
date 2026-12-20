@@ -22,7 +22,7 @@ import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
 import { registerRefundRoutes } from './http/refunds.ts';
 import { createPaymentWebhookEventHandler, registerWebhookRoutes } from './http/webhooks.ts';
-import { sharedPaymentsFlags } from './release-flag.ts';
+import { closePaymentsFlags, sharedPaymentsFlags } from './release-flag.ts';
 import { buildAndPersistSplit } from './split/build.ts';
 import { sharedSpaces } from './tenant-db.ts';
 import { createKyselyWebhookStore } from './webhooks/kysely-stores.ts';
@@ -220,6 +220,11 @@ export const paymentsPlugin = fp(
         process.env.KOOVELA_ENV !== 'local' &&
         process.env.KOOVELA_ENV !== 'test');
     const flags = useSharedFlags ? (opts.flags ?? sharedPaymentsFlags()) : undefined;
+    if (useSharedFlags && !opts.flags) {
+      app.addHook('onClose', async () => {
+        await closePaymentsFlags();
+      });
+    }
     const isPaymentsEnabled =
       opts.isPaymentsEnabled ??
       (flags

@@ -6,6 +6,7 @@ import {
   type PaymentProvider,
 } from '@koovela/platform-payments';
 import type { Kysely } from 'kysely';
+import { markPaymentRequestPaidForPayment } from './on-approved.ts';
 import { appointmentOf, forAppointment } from './payment-appointment.ts';
 
 export const DEFAULT_UNKNOWN_ALERT_THRESHOLD_MS = 15 * 60_000;
@@ -135,6 +136,7 @@ export async function reconcileUnknownPayments(
       'id',
       'appointment_id',
       'appointment_ref',
+      'kind',
       'psp_payment_ref',
       'idempotency_key',
       'unknown_since',
@@ -197,6 +199,10 @@ export async function reconcileUnknownPayments(
                 .where('id', '=', paymentId)
                 .where('state', '=', 'unknown')
                 .execute();
+              const kind = String(row.kind ?? '');
+              if (kind === 'remainder' || kind === 'difference') {
+                await markPaymentRequestPaidForPayment(deps.tenantDb, paymentId, statusRes.occurredAt);
+              }
             }
             resolved += 1;
             terminalHandled = true;

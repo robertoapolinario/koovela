@@ -24,6 +24,10 @@ const ON_SITE_METHODS = new Set([
 ]);
 /** Contas do livro que o estabelecimento e os profissionais têm a receber do PSP (sinal negativo = devido). */
 const PAYABLE_ACCOUNTS = ['merchant_payable', 'professional_payable', 'professional_pending'];
+/** Contas debitadas em `refund_settled` que reduzem o valor a receber do estabelecimento/profissional. */
+const REFUND_REVERSAL_ACCOUNTS = [...PAYABLE_ACCOUNTS, 'payee_payout_debt'];
+/** Contas do livro que registram retenção/perda de chargeback (`chargebacks.ts`). */
+const CHARGEBACK_IMPACT_ACCOUNTS = ['chargeback_reserve', 'chargeback_loss'];
 const MAX_ROWS = 10_000;
 
 export interface FinanceSummaryInput {
@@ -191,7 +195,7 @@ export async function financeSummary(db: Db, input: FinanceSummaryInput): Promis
       .where('r.payment_id', 'in', part)
       .where('r.state', '=', 'settled')
       .where('j.kind', '=', 'refund_settled')
-      .where('p.account_code', 'in', PAYABLE_ACCOUNTS)
+      .where('p.account_code', 'in', REFUND_REVERSAL_ACCOUNTS)
       .execute();
     for (const r of refundReversals) {
       payableByPayment.set(
@@ -200,6 +204,9 @@ export async function financeSummary(db: Db, input: FinanceSummaryInput): Promis
       );
     }
 
+    // `chargebacks.ts` lança `chargeback_opened` (+reserve / -psp_receivable), `chargeback_won`
+    // (-reserve / +psp_receivable) e `chargeback_lost` (-reserve / +loss). Somando `chargeback_reserve`
+    // + `chargeback_loss`: opened = +cb, won = 0 (reverte), lost = +cb (permanece abatido).
     const chargebackReversals = await db
       .selectFrom('payments_chargeback as c')
       .innerJoin('payments_journal as j', 'j.reference_id', 'c.id')
@@ -207,7 +214,7 @@ export async function financeSummary(db: Db, input: FinanceSummaryInput): Promis
       .select(['c.payment_id', 'p.amount_cents'])
       .where('c.payment_id', 'in', part)
       .where('j.kind', 'in', ['chargeback_opened', 'chargeback_won', 'chargeback_lost'])
-      .where('p.account_code', 'in', PAYABLE_ACCOUNTS)
+      .where('p.account_code', 'in', CHARGEBACK_IMPACT_ACCOUNTS)
       .execute();
     for (const r of chargebackReversals) {
       payableByPayment.set(

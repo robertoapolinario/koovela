@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto';
+import { loadKeys } from '@koovela/platform-config';
 import { decrypt, encrypt, isEnvelope, kekFrom, randomDek, type Keyring } from '@koovela/platform-crypto';
 
 /**
- * Cifra por campo de dados pessoais/bancários de `payments_payee` (CONST IV; T017/T073):
+ * Cifra por campo de dados pessoais/bancários de `payments_payee` (CONST IV/XII; T017/T073):
  * AES-256-GCM envelope (`kv<v>.<nonce>.<ct>`) via `@koovela/platform-crypto`, amarrado por AAD
  * à coluna correspondente (`payments_payee.holder_document`, `payments_payee.bank_account`,
  * `payments_payee.pending_bank_account`).
  *
- * Sem chave hardcoded: usa `CRYPTO_KEK_REF` (Vault) ou `CRYPTO_KEK_LOCAL` (somente `local`/`test`).
- * Em `local`/`test` sem variáveis configuradas (ex.: testes unitários/Testcontainers isolados), gera
- * uma chave efêmera aleatória por processo via `randomDek()`. Em qualquer outro ambiente, falha fechado.
+ * Lê `CRYPTO_KEK_REF`, `CRYPTO_KEK_LOCAL` e `KOOVELA_ENV` exclusivamente via `loadKeys` (padrão de
+ * `identity`, `scheduling`, `tenancy` e `backoffice`). Falha fechado sempre que `KOOVELA_ENV` estiver
+ * indefinida/inválida ou fora de `local`/`test` sem `CRYPTO_KEK_REF` (nunca assume `'local'` nem gera
+ * chave efêmera se `KOOVELA_ENV` não for explicitamente `'local'` ou `'test'`).
  */
 export type PayeeEncryptedColumn =
   | 'payments_payee.holder_document'
@@ -19,14 +21,13 @@ export type PayeeEncryptedColumn =
 let ephemeralTestKek: Buffer | undefined;
 
 function resolveKek(): Buffer {
-  const ref = process.env.CRYPTO_KEK_REF;
-  const local = process.env.CRYPTO_KEK_LOCAL;
-  const env = process.env.KOOVELA_ENV ?? 'local';
+  const cfg = loadKeys(['CRYPTO_KEK_REF', 'CRYPTO_KEK_LOCAL', 'KOOVELA_ENV']);
+  const env = String(cfg.KOOVELA_ENV);
 
-  if (ref || local) {
+  if (cfg.CRYPTO_KEK_REF || cfg.CRYPTO_KEK_LOCAL) {
     return kekFrom({
-      CRYPTO_KEK_REF: ref,
-      CRYPTO_KEK_LOCAL: local,
+      CRYPTO_KEK_REF: cfg.CRYPTO_KEK_REF,
+      CRYPTO_KEK_LOCAL: cfg.CRYPTO_KEK_LOCAL,
       KOOVELA_ENV: env,
     });
   }

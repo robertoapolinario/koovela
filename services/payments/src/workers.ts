@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { loadKeys } from '@koovela/platform-config';
 import { createLogger } from '@koovela/platform-logger';
 import { relayOnce, type Envelope, type Publisher, type Topology } from '@koovela/platform-outbox';
 import { FakePaymentProvider, type PaymentProvider } from '@koovela/platform-payments';
@@ -27,6 +28,25 @@ const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
 
 const workerLog = createLogger({ service: 'payments-workers', level: 'info' });
+
+/**
+ * Resolve o provedor PSP para consumidores e jobs de worker. Nunca instancia `FakePaymentProvider`
+ * silenciosamente fora de `local`/`test` (segue o padrão seguro de `reconciliationDailyJob`).
+ */
+export function resolveWorkerProvider(
+  factory?: () => PaymentProvider | null,
+): PaymentProvider | null {
+  if (factory) return factory();
+  try {
+    const { KOOVELA_ENV } = loadKeys(['KOOVELA_ENV']);
+    if (KOOVELA_ENV === 'local' || KOOVELA_ENV === 'test') {
+      return new FakePaymentProvider();
+    }
+  } catch {
+    // Missing/invalid KOOVELA_ENV fails closed: never fall back to fake PSP.
+  }
+  return null;
+}
 
 const missingTable = (e: unknown): boolean => {
   if (!e || typeof e !== 'object') return false;
@@ -150,7 +170,7 @@ export const policyFeeTopology: Topology = {
 export function policyFeeConsumer(
   deps: {
     readonly spaces?: () => PaymentsSpaces;
-    readonly provider?: () => PaymentProvider;
+    readonly provider?: () => PaymentProvider | null;
   } = {},
 ) {
   return {
@@ -158,8 +178,12 @@ export function policyFeeConsumer(
     async handle(platformDb: Db, env: Envelope): Promise<unknown> {
       const tenantId = env.tenant_id;
       if (!tenantId) return 'ignored_no_tenant';
+      const provider = resolveWorkerProvider(deps.provider);
+      if (!provider) {
+        workerLog.warn({ event_type: env.event_type }, 'policyFeeConsumer sem PSP configurado fora de local/test');
+        throw new Error('payments.psp_provider_not_configured');
+      }
       const spaces = (deps.spaces ?? sharedSpaces)();
-      const provider = deps.provider ? deps.provider() : new FakePaymentProvider();
       return handlePolicyFeeChanged(
         {
           tenantDb: spaces.tenant(tenantId),
@@ -185,7 +209,7 @@ export const appointmentCancelledTopology: Topology = {
 export function appointmentCancelledConsumer(
   deps: {
     readonly spaces?: () => PaymentsSpaces;
-    readonly provider?: () => PaymentProvider;
+    readonly provider?: () => PaymentProvider | null;
   } = {},
 ) {
   return {
@@ -197,9 +221,16 @@ export function appointmentCancelledConsumer(
       if (!tenantId || !appointmentId) return 'ignored';
 
       const spaces = (deps.spaces ?? sharedSpaces)();
-      const provider = deps.provider ? deps.provider() : new FakePaymentProvider();
 
       if (env.event_type === 'scheduling.appointment.cancelled_by_business.v1') {
+        const provider = resolveWorkerProvider(deps.provider);
+        if (!provider) {
+          workerLog.warn(
+            { event_type: env.event_type },
+            'appointmentCancelledConsumer sem PSP configurado fora de local/test',
+          );
+          throw new Error('payments.psp_provider_not_configured');
+        }
         return refundAppointmentDepositOnCancel(
           { tenantDb: spaces.tenant(tenantId), provider },
           {
@@ -221,6 +252,15 @@ export function appointmentCancelledConsumer(
         data.fee_applied === false;
       if (!isFreeCancel) {
         return 'deferred_to_policy_fee';
+      }
+
+      const provider = resolveWorkerProvider(deps.provider);
+      if (!provider) {
+        workerLog.warn(
+          { event_type: env.event_type },
+          'appointmentCancelledConsumer sem PSP configurado fora de local/test',
+        );
+        throw new Error('payments.psp_provider_not_configured');
       }
 
       return refundAppointmentDepositOnCancel(
@@ -310,7 +350,7 @@ export function fraudActionConsumer(
 export function reconcileUnknownPaymentsJob(
   opts: {
     readonly spaces?: () => PaymentsSpaces;
-    readonly provider?: () => PaymentProvider;
+    readonly provider?: () => PaymentProvider | null;
     readonly scheduling?: () => SchedulingPort | undefined;
     readonly now?: () => Date;
   } = {},
@@ -319,9 +359,13 @@ export function reconcileUnknownPaymentsJob(
     name: 'payments-reconcile-unknown',
     everyMs: MINUTE_MS,
     run: async (db) => {
+      const provider = resolveWorkerProvider(opts.provider);
+      if (!provider) {
+        workerLog.warn({}, 'reconcileUnknownPaymentsJob ignorado: PSP não configurado fora de local/test');
+        return 0;
+      }
       const tenantIds = await listPaymentTenantIds(db, 200, 0);
       const spaces = (opts.spaces ?? sharedSpaces)();
-      const provider = opts.provider ? opts.provider() : new FakePaymentProvider();
       const scheduling = opts.scheduling ? opts.scheduling() : undefined;
       const now = opts.now ? opts.now() : new Date();
       let resolvedTotal = 0;

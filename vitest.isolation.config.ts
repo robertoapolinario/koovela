@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   test: {
+    env: { KOOVELA_ENV: 'test' },
     include: ['**/*.isolation.int.test.ts'],
     exclude: ['**/node_modules/**', 'specs/**', 'bkp/**'],
     testTimeout: 180_000,

@@ -79,6 +79,9 @@ function requireStaffActor(
     throw new AppError('platform.unauthorized', 401);
   }
   const roles = trustedRoles(req.headers, gatewayToken);
+  if (actor.kind === 'support' || Boolean(actor.support_session_id) || roles.includes('support')) {
+    throw new AppError('platform.forbidden', 403);
+  }
   const matchedRole = roles.find((r) => allowedRoles.includes(r));
   if (!matchedRole) {
     throw new AppError('platform.forbidden', 403);
