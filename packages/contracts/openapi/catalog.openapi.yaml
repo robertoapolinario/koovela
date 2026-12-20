@@ -793,6 +793,9 @@ components:
       properties:
         package_id: { type: string, format: uuid }
         package_version_id: { type: string, format: uuid }
+        business_id: { type: string, format: uuid }
+        name: { type: string }
+        state: { type: string, enum: [active, inactive, archived] }
         item_kind: { type: string, enum: [service, combo] }
         item_id: { type: string, format: uuid }
         item_version_id: { type: string, format: uuid }

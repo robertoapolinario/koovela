@@ -96,7 +96,43 @@ paths:
                         balance: { type: integer, minimum: 0 }
                         reserved: { type: integer, minimum: 0 }
                         available: { type: integer, minimum: 0 }
+                        used: { type: integer, minimum: 0, description: 'Sessões já consumidas (soma dos lançamentos consume)' }
+                        package_name: { type: [string, 'null'], description: 'Nome congelado do pacote na compra' }
                         expires_at: { type: string, format: date-time, nullable: true }
+  /v1/consumer/packages/{package_id}/payments:
+    post:
+      operationId: buyPackage
+      tags: [client]
+      x-koovela-action: consumer.payment.create
+      parameters:
+        - { name: package_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method]
+              properties:
+                method: { type: string, enum: [pix, card] }
+                branch_id: { type: string, format: uuid, description: 'Filial da compra (obrigatória para pacotes com escopo purchase_branch)' }
+                card_token: { type: string, description: Token do PSP (novo) }
+                saved_card_id: { type: string, format: uuid }
+                save_card: { type: boolean }
+                consent_fee_on_saved_card: { type: boolean }
+      responses:
+        '201':
+          description: Compra de pacote iniciada (Pix pendente ou cartão aprovado com crédito automático)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackagePurchasePayment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'payments.not_found (pacote inexistente, inativo ou indisponível para compra online)' }
+        '422': { description: 'platform.validation_failed ou payments.online_not_allowed' }
+        '429': { description: payments.card_attempts_limited }
+        '503': { description: 'payments.fee_config_missing ou payments.psp_unavailable' }
   /v1/consumer/payment-requests/{request_id}:
     get:
       operationId: getPaymentRequest
@@ -559,6 +595,16 @@ components:
         method: { type: string }
         amount: { $ref: '#/components/schemas/Money' }
         pix: { type: object, properties: { qr_code_svg: { type: string }, copy_paste: { type: string }, expires_at: { type: string, format: date-time } } }
+    PackagePurchasePayment:
+      type: object
+      required: [payment_id, state, method, amount]
+      properties:
+        payment_id: { type: string }
+        state: { type: string, enum: [pending, unknown, approved, failed, expired, partially_refunded, refunded, charged_back] }
+        method: { type: string, enum: [pix, card] }
+        amount: { $ref: '#/components/schemas/Money' }
+        pix: { type: object, properties: { qr_code_svg: { type: string }, copy_paste: { type: string }, expires_at: { type: string, format: date-time } } }
+        credited_account_id: { type: [string, 'null'], format: uuid }
     SavedCard:
       type: object
       required: [card_id, brand, last4, exp_month, exp_year, is_expired]

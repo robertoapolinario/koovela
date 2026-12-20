@@ -982,6 +982,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "consumer.balance.list"
   },
   {
+    "method": "POST",
+    "path": "/v1/consumer/packages/{package_id}/payments",
+    "action": "consumer.payment.create"
+  },
+  {
     "method": "GET",
     "path": "/v1/consumer/payment-requests/{request_id}",
     "action": "consumer.payment_request.read"
