@@ -161,6 +161,91 @@ describe('Pro mobile payee screen (T019/T080)', () => {
     expect(await screen.findByTestId('pro-payee-error')).toHaveTextContent(/segundo fator/i);
   });
 
+  it('filtra estritamente por owner_ref === professional_id quando há múltiplos recebedores professional', async () => {
+    const OTHER_PRO_ID = '01950000-0000-7000-8000-000000000099';
+    jest.spyOn(paymentsSdk, 'listPayees').mockResolvedValueOnce({
+      status: 200,
+      headers: new Headers(),
+      data: {
+        items: [
+          {
+            id: 'pay_other',
+            level: 'professional',
+            owner_ref: OTHER_PRO_ID,
+            psp_recipient_ref: 'rcpt_other',
+            state: 'blocked',
+            reject_reason: null,
+            verified_at: null,
+          },
+          {
+            id: 'pay_mine',
+            level: 'professional',
+            owner_ref: PRO_ID,
+            psp_recipient_ref: 'rcpt_mine',
+            state: 'active',
+            reject_reason: null,
+            verified_at: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+      },
+    } as never);
+
+    await render(<ProPayeeScreen />);
+    expect(await screen.findByTestId('pro-payee-state')).toHaveTextContent('Ativo');
+
+    // Quando não há recebedor do próprio colaborador, mostra formulário de cadastro (nunca o de outro).
+    jest.spyOn(paymentsSdk, 'listPayees').mockResolvedValueOnce({
+      status: 200,
+      headers: new Headers(),
+      data: {
+        items: [
+          {
+            id: 'pay_other',
+            level: 'professional',
+            owner_ref: OTHER_PRO_ID,
+            psp_recipient_ref: 'rcpt_other',
+            state: 'blocked',
+            reject_reason: null,
+            verified_at: null,
+          },
+        ],
+      },
+    } as never);
+
+    await render(<ProPayeeScreen />);
+    expect(await screen.findByTestId('pro-payee-holder-document')).toBeTruthy();
+    expect(screen.queryByTestId('pro-payee-status-card')).toBeNull();
+  });
+
+  it('exibe erro e limpa recebedor quando getMyProProfile ou listPayees falha/retorna 403', async () => {
+    jest.spyOn(workforceSdk, 'getMyProProfile').mockResolvedValueOnce({
+      status: 403,
+      headers: new Headers(),
+      data: { code: 'authz.forbidden' },
+    } as never);
+    jest.spyOn(paymentsSdk, 'listPayees').mockResolvedValueOnce({
+      status: 200,
+      headers: new Headers(),
+      data: {
+        items: [
+          {
+            id: 'pay_other',
+            level: 'professional',
+            owner_ref: PRO_ID,
+            psp_recipient_ref: 'rcpt_other',
+            state: 'active',
+            reject_reason: null,
+            verified_at: null,
+          },
+        ],
+      },
+    } as never);
+
+    await render(<ProPayeeScreen />);
+    expect(await screen.findByTestId('pro-payee-error')).toHaveTextContent(/recebedor/i);
+    expect(screen.queryByTestId('pro-payee-status-card')).toBeNull();
+  });
+
   it('K05 exibe link para /profile/payee e navega ao pressionar', async () => {
     const pushSpy = jest.spyOn(router, 'push').mockImplementation(() => undefined);
 

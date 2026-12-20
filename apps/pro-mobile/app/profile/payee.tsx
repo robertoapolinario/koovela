@@ -56,16 +56,21 @@ export default function ProPayeeScreen() {
         getMyProProfile().catch(() => undefined),
         listPayees().catch(() => undefined),
       ]);
+      const resolvedProId = profileRes?.status === 200 ? profileRes.data.professional_id : '';
+      setProfessionalId(resolvedProId);
       if (profileRes?.status === 200) {
-        setProfessionalId(profileRes.data.professional_id);
         setHolderName((prev) => prev || profileRes.data.display_name);
       }
-      if (payeesRes?.status === 200 && Array.isArray(payeesRes.data?.items)) {
-        const current = payeesRes.data.items.find((item) => item.level === 'professional') ?? null;
-        setPayee(current);
-      } else if (payeesRes && payeesRes.status >= 400) {
+      if (!profileRes || profileRes.status !== 200 || !payeesRes || payeesRes.status !== 200) {
+        setPayee(null);
         setErrorMessage(t('payments.payee.load_error'));
+        return;
       }
+      const items = Array.isArray(payeesRes.data?.items) ? payeesRes.data.items : [];
+      const current = resolvedProId
+        ? (items.find((item) => item.level === 'professional' && item.owner_ref === resolvedProId) ?? null)
+        : null;
+      setPayee(current);
     } finally {
       setLoading(false);
     }
