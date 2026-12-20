@@ -76,13 +76,21 @@ function useVisit(slug: string, branch: string | null) {
   }, [slug, branch]);
 }
 
-type Balance = { readonly account_id: string; readonly balance: number; readonly reserved: number; readonly available: number; readonly expires_at: string | null };
+type Balance = {
+  readonly account_id: string;
+  readonly balance: number;
+  readonly reserved: number;
+  readonly available: number;
+  readonly used?: number | undefined;
+  readonly package_name?: string | null | undefined;
+  readonly expires_at: string | null;
+};
 const shortDate = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
 
 /**
- * Saldos de sessões do consumidor neste estabelecimento (spec 012 US8, T058; tela nova sem código no
- * protótipo, na página do estabelecimento por decisão do Roberto de 2026-12-17). Sem sessão ou sem
- * saldo, não aparece nada.
+ * Saldos de sessões do consumidor neste estabelecimento (spec 012 US8, T058/T079; tela W04/W07,
+ * na página do estabelecimento por decisão do Roberto de 2026-12-17). Sem sessão ou sem saldo, não
+ * aparece nada.
  */
 function MyBalances({ slug }: { readonly slug: string }) {
   const [items, setItems] = useState<readonly Balance[]>([]);
@@ -98,8 +106,11 @@ function MyBalances({ slug }: { readonly slug: string }) {
       <ul className="kv-plain kv-stack">
         {items.map((b) => (
           <li key={b.account_id} className="kv-cell-text" data-testid="my-balance">
-            <strong>{t('payments.balances_available', { available: b.available, balance: b.balance })}</strong>
-            <small>{b.expires_at ? t('payments.balances_expires', { date: shortDate(b.expires_at) }) : t('payments.balances_no_expiry')}</small>
+            {b.package_name ? <strong data-testid="my-balance-name">{b.package_name}</strong> : null}
+            <strong data-testid="my-balance-available">{t('payments.balances_available', { available: b.available, balance: b.balance })}</strong>
+            <small data-testid="my-balance-reserved">{t('payments.balances_reserved', { count: b.reserved })}</small>
+            {typeof b.used === 'number' ? <small data-testid="my-balance-used">{t('payments.balances_used', { count: b.used })}</small> : null}
+            <small data-testid="my-balance-expiry">{b.expires_at ? t('payments.balances_expires', { date: shortDate(b.expires_at) }) : t('payments.balances_no_expiry')}</small>
           </li>
         ))}
       </ul>
