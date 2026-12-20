@@ -22,6 +22,7 @@ import {
 import { ownedBy, savedCardOwner } from './cards.ts';
 import { hasUnknownPaymentForAppointment, type PspCircuitBreaker } from './unknown-state.ts';
 import { paymentAppointment } from './payment-appointment.ts';
+import { savePaymentSplitContext } from './split-context.ts';
 
 const PAYMENTS_DOMAIN = 'payments';
 const PAYMENTS_EXCHANGE = 'payments.events';
@@ -593,6 +594,10 @@ export async function payAppointment(
             })
             .execute();
 
+          if (input.splitInput) {
+            await savePaymentSplitContext(deps.tenantDb, paymentId, input.splitInput);
+          }
+
           return {
             status: 201,
             body: {
@@ -722,6 +727,10 @@ export async function payAppointment(
           unknown_since: null,
         })
         .execute();
+
+      if (input.splitInput) {
+        await savePaymentSplitContext(deps.tenantDb, paymentId, input.splitInput);
+      }
 
       let finalState: PayAppointmentResult['state'] = 'pending';
 

@@ -9,8 +9,10 @@ import { z } from 'zod';
 import { assertCardAttemptAllowed, recordRefusedCardAttempt } from '../checkout/attempt-limit.ts';
 import { getUsableSavedCard, listSavedCards, removeSavedCard } from '../checkout/cards.ts';
 import { payAppointment as runPayAppointment } from '../checkout/checkout.ts';
+import { resolveCheckoutSplitPlan } from '../checkout/split-context.ts';
 import { checkoutTotal } from '../metrics.ts';
 import type { SchedulingPort } from '../clients/scheduling.ts';
+import { buildAndPersistSplit } from '../split/build.ts';
 
 const payAppointmentParamsSchema = z.object({
   appointment_id: z.uuid(),
@@ -109,8 +111,19 @@ async function checkoutFromAppointment(
   if (!ctx || ctx.consumer_id !== input.consumerId) throw new AppError('payments.not_found', 404);
   if (ctx.state !== 'PENDENTE_PAGAMENTO') throw new AppError('payments.appointment_not_payable', 409);
 
+  const tenantDb = opts.tenantDb(input.tenantId);
+  const splitPlan = await resolveCheckoutSplitPlan(
+    { tenantDb, platformDb: opts.platformDb },
+    { businessId: ctx.business_id, amountCents: ctx.amount_due_cents },
+  );
+
   const result = await runPayAppointment(
-    { tenantDb: opts.tenantDb(input.tenantId), platformDb: opts.platformDb, provider: opts.provider },
+    {
+      tenantDb,
+      platformDb: opts.platformDb,
+      provider: opts.provider,
+      buildAndPersistSplit,
+    },
     {
       tenantId: input.tenantId,
       appointmentId: input.appointmentId,
@@ -126,6 +139,7 @@ async function checkoutFromAppointment(
       ...(input.saveCard !== undefined ? { saveCard: input.saveCard } : {}),
       ...(input.consentFeeOnSavedCard !== undefined ? { consentFeeOnSavedCard: input.consentFeeOnSavedCard } : {}),
       ...(ctx.hold_expires_at ? { holdExpiresAt: new Date(ctx.hold_expires_at) } : {}),
+      ...(splitPlan ? { splits: splitPlan.pspSplits, splitInput: splitPlan.splitInput } : {}),
       deviceHash: input.deviceHash ?? null,
       ipHash: input.ipHash ?? null,
       correlationId: input.correlationId,

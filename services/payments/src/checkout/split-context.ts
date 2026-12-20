@@ -1,0 +1,296 @@
+import { computeSplit, SplitExceedsNetError } from '@koovela/domain-split';
+import { AppError } from '@koovela/platform-errors';
+import { money } from '@koovela/platform-money';
+import type { SplitRule } from '@koovela/platform-payments';
+import type { Kysely, Transaction } from 'kysely';
+import { MissingFeeConfigError } from '../fees/config.ts';
+import { isMysqlMissingTableError, loadActiveFeeConfig } from '../fees/repository.ts';
+import { extractMoneyCents } from '../ledger/persist.ts';
+import { payeeOwnerIs } from '../payees/payees.ts';
+import type { Money } from '@koovela/platform-money';
+
+/**
+ * Matches Worker A's `BuildSplitInput` contract in SCOPE.md.
+ */
+export interface SplitContextInput {
+  readonly feeConfigVersionId: string;
+  readonly takeRateBps: number;
+  readonly bookingFeeCents: Money;
+  readonly idleFeeBps?: number;
+  readonly professionalId?: string | null;
+  readonly professionalHasActivePayee?: boolean;
+  readonly commissionCents?: Money;
+  readonly commissionRuleVersionId?: string | null;
+  readonly isHealthVertical?: boolean;
+  readonly businessPayeeId: string;
+  readonly professionalPayeeId?: string | null;
+}
+
+const DEFAULT_KOOVELA_RECIPIENT_REF = 'koovela_platform';
+
+interface SerializedSplitContext {
+  readonly feeConfigVersionId: string;
+  readonly takeRateBps: number;
+  readonly bookingFeeCents: string;
+  readonly idleFeeBps?: number | undefined;
+  readonly professionalId?: string | null | undefined;
+  readonly professionalHasActivePayee?: boolean | undefined;
+  readonly commissionCents?: string | undefined;
+  readonly commissionRuleVersionId?: string | null | undefined;
+  readonly isHealthVertical?: boolean | undefined;
+  readonly businessPayeeId: string;
+  readonly professionalPayeeId?: string | null | undefined;
+}
+
+export interface CheckoutSplitPlan {
+  readonly feeConfigVersionId: string;
+  readonly pspSplits: readonly SplitRule[];
+  readonly splitInput: SplitContextInput;
+}
+
+export interface ResolveCheckoutSplitPlanDeps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly tenantDb: Kysely<any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly platformDb: Kysely<any>;
+  readonly koovelaRecipientRef?: string | undefined;
+}
+
+export interface ResolveCheckoutSplitPlanInput {
+  readonly businessId: string;
+  readonly amountCents: bigint;
+  readonly now?: Date | undefined;
+}
+
+export function serializeSplitContext(ctx: SplitContextInput): string {
+  const payload: SerializedSplitContext = {
+    feeConfigVersionId: ctx.feeConfigVersionId,
+    takeRateBps: ctx.takeRateBps,
+    bookingFeeCents: extractMoneyCents(ctx.bookingFeeCents).toString(),
+    ...(ctx.idleFeeBps !== undefined ? { idleFeeBps: ctx.idleFeeBps } : {}),
+    ...(ctx.professionalId !== undefined ? { professionalId: ctx.professionalId } : {}),
+    ...(ctx.professionalHasActivePayee !== undefined
+      ? { professionalHasActivePayee: ctx.professionalHasActivePayee }
+      : {}),
+    ...(ctx.commissionCents !== undefined
+      ? { commissionCents: extractMoneyCents(ctx.commissionCents).toString() }
+      : {}),
+    ...(ctx.commissionRuleVersionId !== undefined
+      ? { commissionRuleVersionId: ctx.commissionRuleVersionId }
+      : {}),
+    ...(ctx.isHealthVertical !== undefined ? { isHealthVertical: ctx.isHealthVertical } : {}),
+    businessPayeeId: ctx.businessPayeeId,
+    ...(ctx.professionalPayeeId !== undefined
+      ? { professionalPayeeId: ctx.professionalPayeeId }
+      : {}),
+  };
+  return JSON.stringify(payload);
+}
+
+export function deserializeSplitContext(raw: unknown): SplitContextInput {
+  const parsed = (
+    typeof raw === 'string' ? JSON.parse(raw) : raw
+  ) as Partial<SerializedSplitContext>;
+
+  if (
+    !parsed ||
+    typeof parsed.feeConfigVersionId !== 'string' ||
+    typeof parsed.takeRateBps !== 'number' ||
+    typeof parsed.bookingFeeCents !== 'string' ||
+    typeof parsed.businessPayeeId !== 'string'
+  ) {
+    throw new Error('Invalid persisted payment split context');
+  }
+
+  return {
+    feeConfigVersionId: parsed.feeConfigVersionId,
+    takeRateBps: parsed.takeRateBps,
+    bookingFeeCents: money(BigInt(parsed.bookingFeeCents)),
+    ...(parsed.idleFeeBps !== undefined ? { idleFeeBps: parsed.idleFeeBps } : {}),
+    ...(parsed.professionalId !== undefined ? { professionalId: parsed.professionalId } : {}),
+    ...(parsed.professionalHasActivePayee !== undefined
+      ? { professionalHasActivePayee: parsed.professionalHasActivePayee }
+      : {}),
+    ...(parsed.commissionCents !== undefined
+      ? { commissionCents: money(BigInt(parsed.commissionCents)) }
+      : {}),
+    ...(parsed.commissionRuleVersionId !== undefined
+      ? { commissionRuleVersionId: parsed.commissionRuleVersionId }
+      : {}),
+    ...(parsed.isHealthVertical !== undefined ? { isHealthVertical: parsed.isHealthVertical } : {}),
+    businessPayeeId: parsed.businessPayeeId,
+    ...(parsed.professionalPayeeId !== undefined
+      ? { professionalPayeeId: parsed.professionalPayeeId }
+      : {}),
+  };
+}
+
+/**
+ * Persists the frozen split context alongside a payment so async approvals (Pix webhooks or
+ * unknown-state reconciliation) can compute and store the final split with the actual PSP fee.
+ */
+export async function savePaymentSplitContext(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  dbOrTrx: Kysely<any> | Transaction<any>,
+  paymentId: string,
+  splitInput: SplitContextInput,
+): Promise<void> {
+  const contextJson = serializeSplitContext(splitInput);
+  try {
+    await dbOrTrx
+      .insertInto('payments_payment_split_context')
+      .ignore()
+      .values({
+        payment_id: paymentId,
+        context_json: contextJson,
+      })
+      .execute();
+  } catch (err) {
+    if (isMysqlMissingTableError(err)) {
+      return;
+    }
+    throw err;
+  }
+}
+
+/**
+ * Loads the frozen split context persisted at checkout time for a payment, if present.
+ */
+export async function loadPaymentSplitContext(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  dbOrTrx: Kysely<any> | Transaction<any>,
+  paymentId: string,
+): Promise<SplitContextInput | undefined> {
+  try {
+    const row = await dbOrTrx
+      .selectFrom('payments_payment_split_context')
+      .select(['context_json'])
+      .where('payment_id', '=', paymentId)
+      .executeTakeFirst();
+    if (!row || row.context_json === null || row.context_json === undefined) {
+      return undefined;
+    }
+    return deserializeSplitContext(row.context_json);
+  } catch (err) {
+    if (isMysqlMissingTableError(err)) {
+      return undefined;
+    }
+    throw err;
+  }
+}
+
+/**
+ * Resolves the PSP split rules and frozen split context for an online checkout using the active
+ * dual-approved fee config from `koovela_platform.payments_fee_config_version` (T013/T023/T028/T029).
+ *
+ * - If `payments_fee_config_version` does not exist in `platformDb` (legacy tests without `0003`), returns `null`.
+ * - If the table exists but has no active dual-approved version, throws `503 payments.fee_config_missing` (no hardcoded defaults, REQ-PAG-044).
+ */
+export async function resolveCheckoutSplitPlan(
+  deps: ResolveCheckoutSplitPlanDeps,
+  input: ResolveCheckoutSplitPlanInput,
+): Promise<CheckoutSplitPlan | null> {
+  if (input.amountCents <= 0n) {
+    return null;
+  }
+
+  const now = input.now ?? new Date();
+  let activeFee;
+  try {
+    activeFee = await loadActiveFeeConfig(deps.platformDb, now);
+  } catch (err) {
+    if (isMysqlMissingTableError(err)) {
+      return null;
+    }
+    if (err instanceof MissingFeeConfigError) {
+      throw new AppError('payments.fee_config_missing', 503);
+    }
+    throw err;
+  }
+
+  const payeeRow = await deps.tenantDb
+    .selectFrom('payments_payee')
+    .select(['id', 'psp_recipient_ref', 'state'])
+    .where('level', '=', 'business')
+    .where(payeeOwnerIs(input.businessId))
+    .where('state', 'in', ['active', 'payouts_held'])
+    .orderBy('created_at', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
+  if (!payeeRow) {
+    // Let payAppointment's payee gate fail with 422 payments.online_not_allowed.
+    return null;
+  }
+
+  const businessPayeeId = String(payeeRow.id);
+  const businessPspRecipientRef = String(payeeRow.psp_recipient_ref);
+  const koovelaRecipientRef =
+    deps.koovelaRecipientRef ??
+    (process.env.PSP_KOOVELA_RECIPIENT_REF?.trim() || DEFAULT_KOOVELA_RECIPIENT_REF);
+
+  let computed;
+  try {
+    computed = computeSplit({
+      grossCents: input.amountCents,
+      pspFeeCents: 0n,
+      takeRateBps: activeFee.takeRateBps,
+      bookingFeeCents: activeFee.bookingFeeCents.cents,
+      idleFeeBps: 0,
+      commissionCents: 0n,
+      businessPayeeId,
+    });
+  } catch (err) {
+    if (err instanceof SplitExceedsNetError) {
+      throw new AppError('payments.split_exceeds_net', 422);
+    }
+    throw err;
+  }
+
+  let koovelaTotalCents = 0n;
+  let businessTotalCents = 0n;
+  for (const part of computed.parts) {
+    if (
+      part.party === 'koovela_take' ||
+      part.party === 'koovela_booking_fee' ||
+      part.party === 'koovela_idle_fee'
+    ) {
+      koovelaTotalCents += part.amountCents;
+    } else if (part.party === 'business') {
+      businessTotalCents += part.amountCents;
+    }
+  }
+
+  const pspSplits: SplitRule[] = [];
+  if (koovelaTotalCents > 0n) {
+    pspSplits.push({
+      pspRecipientRef: koovelaRecipientRef,
+      amountCents: money(koovelaTotalCents),
+    });
+  }
+  if (businessTotalCents > 0n) {
+    pspSplits.push({
+      pspRecipientRef: businessPspRecipientRef,
+      amountCents: money(businessTotalCents),
+    });
+  }
+
+  const pspSum = pspSplits.reduce((acc, s) => acc + s.amountCents.cents, 0n);
+  if (pspSum !== input.amountCents) {
+    throw new Error(`PSP split sum (${pspSum}) does not equal gross amount (${input.amountCents})`);
+  }
+
+  const splitInput: SplitContextInput = {
+    feeConfigVersionId: activeFee.id,
+    takeRateBps: activeFee.takeRateBps,
+    bookingFeeCents: activeFee.bookingFeeCents,
+    idleFeeBps: 0,
+    businessPayeeId,
+  };
+
+  return {
+    feeConfigVersionId: activeFee.id,
+    pspSplits,
+    splitInput,
+  };
+}

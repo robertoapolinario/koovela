@@ -728,6 +728,22 @@
       "appointment_not_payable": {
         "title": "Agendamento sem pagamento pendente",
         "detail": "Este agendamento não está aguardando pagamento."
+      },
+      "fee_config_missing": {
+        "title": "Taxas da Koovela não configuradas",
+        "detail": "Não existe uma versão de taxas aprovada e vigente para concluir o pagamento."
+      },
+      "fee_config_already_approved": {
+        "title": "Versão já aprovada",
+        "detail": "Esta versão de taxas já recebeu a segunda aprovação."
+      },
+      "dual_approval_same_actor": {
+        "title": "Aprovação dupla exige outro operador",
+        "detail": "Quem criou a versão não pode aprová-la."
+      },
+      "split_exceeds_net": {
+        "title": "Taxas excedem o valor do pagamento",
+        "detail": "O valor das taxas configuradas ultrapassa o líquido disponível para este pagamento."
       }
     },
     "series": {
@@ -1459,6 +1475,35 @@
         "refund_amount_mismatch": "Valor de estorno diferente",
         "chargeback_missing_locally": "Chargeback do extrato sem registro na Koovela"
       }
+    },
+    "fee_config": {
+      "title": "Taxas da Koovela",
+      "page_title": "Taxas da Koovela · Back-office Koovela",
+      "new_version": "Nova versão",
+      "take_rate_bps": "Take rate (bps)",
+      "booking_fee_cents": "Taxa por agendamento (centavos)",
+      "idle_fee_bps": "Taxa do horário ocioso (bps)",
+      "valid_from": "Vigente a partir de",
+      "publish_for_approval": "Publicar para aprovação",
+      "versions": "Versões",
+      "pending_approval": "Aguardando segunda aprovação",
+      "approve": "Aprovar",
+      "active_since": "Vigente desde {{date}}",
+      "active_badge": "Vigente",
+      "approved_badge": "Aprovada",
+      "note": "Quem criou a versão não pode aprová-la. Os valores ficam vazios aqui de propósito: vêm da configuração vigente.",
+      "empty": "Nenhuma versão de taxas cadastrada ainda.",
+      "published_ok": "Versão publicada e aguardando segunda aprovação.",
+      "approved_ok": "Versão aprovada com sucesso.",
+      "load_error": "Não foi possível carregar as versões de taxas.",
+      "publish_error": "Não foi possível publicar a nova versão de taxas.",
+      "approve_error": "Não foi possível aprovar esta versão.",
+      "same_actor_error": "Quem criou a versão não pode aprová-la.",
+      "already_approved_error": "Esta versão já foi aprovada.",
+      "invalid_fields": "Preencha todos os campos com valores válidos.",
+      "bps_value": "{{value}} bps",
+      "first_approver": "Criada por",
+      "second_approver": "Aprovada por"
     }
   },
   "tenant": {

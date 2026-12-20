@@ -16,6 +16,7 @@ import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
 import { registerRefundRoutes } from './http/refunds.ts';
 import { createPaymentWebhookEventHandler, registerWebhookRoutes } from './http/webhooks.ts';
+import { buildAndPersistSplit } from './split/build.ts';
 import { sharedSpaces } from './tenant-db.ts';
 import type { WebhookEventStore } from './webhooks/receiver.ts';
 
@@ -164,7 +165,15 @@ export const paymentsPlugin = fp(
     const tenantDb = opts.tenantDb ?? (opts.db ? (tenantId: string) => sharedSpaces().tenant(tenantId) : undefined);
     const platformDb = opts.platformDb ?? opts.db;
 
-    registerAdminFeeRoutes(app, { gatewayToken });
+    registerAdminFeeRoutes(app, { gatewayToken, platformDb });
+
+    // Agenda (009): contexto de pagamento no checkout (T028), atraso no webhook (REQ-PAG-023) e métricas mensais (REQ-PAG-073).
+    const scheduling =
+      opts.scheduling ??
+      httpSchedulingClient({
+        baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
+        token: () => process.env.SCHEDULING_SERVICE_TOKEN,
+      });
 
     const seenWebhooks = new Set<string>();
     const webhookStore: WebhookEventStore = opts.webhookStore ?? {
@@ -196,10 +205,20 @@ export const paymentsPlugin = fp(
             return;
           }
 
+          const resolvedTenant = resolvedTenantId;
           const handler = createPaymentWebhookEventHandler({
-            tenantDb: tenantDb(resolvedTenantId),
+            tenantDb: tenantDb(resolvedTenant),
             provider,
-            resolveTenantId: () => resolvedTenantId,
+            resolveTenantId: () => resolvedTenant,
+            buildAndPersistSplit,
+            isAppointmentExpired: async (appointmentId) => {
+              try {
+                const ctx = await scheduling.getPaymentContext(resolvedTenant, appointmentId);
+                return ctx?.state === 'EXPIRADO';
+              } catch {
+                return false;
+              }
+            },
           });
           await handler(event);
         }
@@ -213,14 +232,6 @@ export const paymentsPlugin = fp(
       webhookSecret,
       ...(onEvent ? { onEvent } : {}),
     });
-
-    // Agenda (009): contexto de pagamento no checkout (T028) e estados nas métricas mensais (REQ-PAG-073).
-    const scheduling =
-      opts.scheduling ??
-      httpSchedulingClient({
-        baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
-        token: () => process.env.SCHEDULING_SERVICE_TOKEN,
-      });
 
     if (tenantDb) {
       registerPayeeRoutes(app, {
@@ -285,6 +296,9 @@ export const domainModule: DomainModule = {
 export * from './ledger/journal.js';
 export * from './webhooks/receiver.js';
 export * from './fees/config.js';
+export * from './fees/actor-ref.ts';
+export * from './fees/repository.ts';
+export * from './checkout/split-context.ts';
 export * from './events.js';
 export * from './payees/payees.ts';
 export * from './http/payees.ts';

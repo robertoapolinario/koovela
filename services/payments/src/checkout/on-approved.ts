@@ -7,6 +7,9 @@ import { buildJournalEntry, type ImmutableJournalEntry } from '../ledger/journal
 import { handleLatePayment } from './late-payment.ts';
 import { confirmDurationMs, splitFailuresTotal } from '../metrics.ts';
 import { appointmentOf } from './payment-appointment.ts';
+import { loadPaymentSplitContext, type SplitContextInput } from './split-context.ts';
+
+export type { SplitContextInput };
 
 const PAYMENTS_DOMAIN = 'payments';
 const PAYMENTS_EXCHANGE = 'payments.events';
@@ -58,23 +61,6 @@ async function defaultPersistJournalEntry(
   }
 
   return journalId;
-}
-
-/**
- * Matches Worker A's `BuildSplitInput` contract in SCOPE.md.
- */
-export interface SplitContextInput {
-  readonly feeConfigVersionId: string;
-  readonly takeRateBps: number;
-  readonly bookingFeeCents: Money;
-  readonly idleFeeBps?: number;
-  readonly professionalId?: string | null;
-  readonly professionalHasActivePayee?: boolean;
-  readonly commissionCents?: Money;
-  readonly commissionRuleVersionId?: string | null;
-  readonly isHealthVertical?: boolean;
-  readonly businessPayeeId: string;
-  readonly professionalPayeeId?: string | null;
 }
 
 export interface BuildSplitContractInput extends SplitContextInput {
@@ -208,10 +194,14 @@ export async function handlePaymentApproved(
       .execute();
 
     if (amountCents > 0n) {
-      if (deps.buildAndPersistSplit && input.splitInput) {
+      const resolvedSplitInput =
+        deps.buildAndPersistSplit
+          ? (input.splitInput ?? (await loadPaymentSplitContext(trx, paymentId)))
+          : undefined;
+      if (deps.buildAndPersistSplit && resolvedSplitInput) {
         try {
           await deps.buildAndPersistSplit(trx, {
-            ...input.splitInput,
+            ...resolvedSplitInput,
             paymentId,
             grossCents: money(amountCents),
             pspFeeCents: money(pspFeeCents),

@@ -331,11 +331,61 @@ paths:
         '409': { description: payments.reconciliation_issue_closed }
         '422': { description: platform.validation_failed }
   /v1/admin/payments/fee-config:
+    get:
+      operationId: listFeeConfigVersions
+      tags: [client]
+      x-koovela-action: payments.fee_config.update
+      description: Lista a versão vigente aprovada e o histórico de versões de taxas da Koovela (G26; REQ-PAG-044)
+      responses:
+        '200':
+          description: Versão vigente (ou null) e todas as versões ordenadas por vigência
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeConfigVersionList' }
+        '403': { $ref: '#/components/responses/Problem' }
     put:
       operationId: setFeeConfig
+      tags: [client]
       x-koovela-action: payments.fee_config.update
+      description: Publica uma nova versão de taxas aguardando segunda aprovação de outro operador (G26; REQ-PAG-044)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeeConfigProposalInput' }
       responses:
-        '200': { description: Nova versão de take rate e taxas (sem valor fixo no código) }
+        '200':
+          description: Nova versão de take rate e taxas registrada como pending_approval (sem valor fixo no código)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeConfigVersion' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/admin/payments/fee-config/{version_id}/approve:
+    post:
+      operationId: approveFeeConfigVersion
+      tags: [client]
+      x-koovela-action: payments.fee_config.update
+      description: Registra a segunda aprovação (por operador distinto do criador) de uma versão de taxas (G26; REQ-PAG-044)
+      parameters:
+        - { name: version_id, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 36 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                justification: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Versão aprovada e apta a entrar em vigor a partir de valid_from
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeConfigVersion' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /v1/admin/payments/{payment_id}/refunds:
     post:
       operationId: adminManualRefund
@@ -575,3 +625,36 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/ChargebackItem' }
+    FeeConfigProposalInput:
+      type: object
+      required: [take_rate_bps, booking_fee_cents, idle_fee_bps, valid_from]
+      properties:
+        take_rate_bps: { type: integer, minimum: 0, maximum: 10000 }
+        booking_fee_cents: { type: integer, minimum: 0 }
+        idle_fee_bps: { type: integer, minimum: 0, maximum: 10000 }
+        valid_from: { type: string, format: date-time }
+        justification: { type: string, minLength: 1, maxLength: 500 }
+    FeeConfigVersion:
+      type: object
+      required: [id, take_rate_bps, booking_fee_cents, idle_fee_bps, valid_from, approved_by_first, approved_by_second, status, created_at]
+      properties:
+        id: { type: string }
+        take_rate_bps: { type: integer, minimum: 0, maximum: 10000 }
+        booking_fee_cents: { type: integer, minimum: 0 }
+        idle_fee_bps: { type: integer, minimum: 0, maximum: 10000 }
+        valid_from: { type: string, format: date-time }
+        approved_by_first: { type: string }
+        approved_by_second: { type: [string, 'null'] }
+        status: { type: string, enum: [pending_approval, approved] }
+        created_at: { type: string, format: date-time }
+    FeeConfigVersionList:
+      type: object
+      required: [active, versions]
+      properties:
+        active:
+          oneOf:
+            - { $ref: '#/components/schemas/FeeConfigVersion' }
+            - { type: 'null' }
+        versions:
+          type: array
+          items: { $ref: '#/components/schemas/FeeConfigVersion' }
