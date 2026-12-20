@@ -52,6 +52,7 @@ export class FakePaymentProvider implements PaymentProvider {
   private nextRefundBehavior: FakeRefundBehavior = 'normal';
   private readonly payments = new Map<string, CreatePaymentResult>();
   private readonly paymentsByRef = new Map<string, GetPaymentStatusResult>();
+  private readonly statusByIdempotencyKey = new Map<string, GetPaymentStatusResult>();
   private readonly refunds = new Map<string, RefundPaymentResult>();
   private readonly deletedCardTokens = new Set<string>();
   private readonly amountsByRef = new Map<string, Money>();
@@ -83,6 +84,23 @@ export class FakePaymentProvider implements PaymentProvider {
         occurredAt,
       });
     }
+  }
+
+  /** Simula pagamento criado no PSP após timeout usando a mesma chave de idempotência (T066). */
+  setPaymentStatusByIdempotencyKey(
+    idempotencyKey: string,
+    pspPaymentRef: string,
+    status: PaymentStatus,
+    pspFeeCents?: Money,
+  ): void {
+    const entry: GetPaymentStatusResult = {
+      pspPaymentRef,
+      status,
+      ...(pspFeeCents !== undefined ? { pspFeeCents } : {}),
+      occurredAt: new Date(),
+    };
+    this.statusByIdempotencyKey.set(idempotencyKey, entry);
+    this.paymentsByRef.set(pspPaymentRef, entry);
   }
 
   /** Teste da conciliação: troca ou acrescenta uma linha do extrato. */
@@ -175,6 +193,14 @@ export class FakePaymentProvider implements PaymentProvider {
       throw new Error(`FakePaymentProvider: payment not found (${pspPaymentRef})`);
     }
     return found;
+  }
+
+  async getPaymentStatusByIdempotencyKey(idempotencyKey: string): Promise<GetPaymentStatusResult | null> {
+    const explicit = this.statusByIdempotencyKey.get(idempotencyKey);
+    if (explicit) return explicit;
+    const created = this.payments.get(idempotencyKey);
+    if (!created) return null;
+    return this.paymentsByRef.get(created.pspPaymentRef) ?? null;
   }
 
   async deleteCardToken(pspToken: string): Promise<void> {

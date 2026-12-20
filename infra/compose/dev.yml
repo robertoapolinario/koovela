@@ -163,7 +163,7 @@ services:
     environment:
       <<: *node-env
       KOOVELA_PROCESS: core
-      KOOVELA_DOMAINS: platform
+      KOOVELA_DOMAINS: platform,payments
     healthcheck:
       <<: *health-http
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8080/livez').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
@@ -175,7 +175,7 @@ services:
     environment:
       <<: *node-env
       KOOVELA_PROCESS: workers
-      KOOVELA_DOMAINS: platform
+      KOOVELA_DOMAINS: platform,payments
     healthcheck:
       <<: *health-http
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8080/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]

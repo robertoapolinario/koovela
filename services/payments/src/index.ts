@@ -1,5 +1,9 @@
-import type { DomainModule } from '@koovela/platform-runtime';
+import { randomUUID } from 'node:crypto';
+import type { ServerFlags } from '@koovela/platform-flags';
+import { createLogger } from '@koovela/platform-logger';
+import { enqueue } from '@koovela/platform-outbox';
 import { FakePaymentProvider, type PaymentProvider, type WebhookEvent } from '@koovela/platform-payments';
+import type { DomainModule } from '@koovela/platform-runtime';
 import { parseSchemaName } from '@koovela/platform-tenancy';
 import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
@@ -7,6 +11,7 @@ import { sql, type Kysely } from 'kysely';
 import { registerAdminFeeRoutes } from './http/admin-fees.ts';
 import { registerBalanceRoutes, registerRecurringConsentRoute } from './http/balances.ts';
 import { findRecurringConsent } from './checkout/cards.ts';
+import { PspCircuitBreaker } from './checkout/unknown-state.ts';
 import { balancesDailyJob } from './balances/expiring-soon-job.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
 import { registerFinanceRoutes } from './http/finance.ts';
@@ -17,9 +22,22 @@ import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
 import { registerRefundRoutes } from './http/refunds.ts';
 import { createPaymentWebhookEventHandler, registerWebhookRoutes } from './http/webhooks.ts';
+import { sharedPaymentsFlags } from './release-flag.ts';
 import { buildAndPersistSplit } from './split/build.ts';
 import { sharedSpaces } from './tenant-db.ts';
+import { createKyselyWebhookStore } from './webhooks/kysely-stores.ts';
 import type { WebhookEventStore } from './webhooks/receiver.ts';
+import {
+  appointmentCancelledConsumer,
+  fraudActionConsumer,
+  paymentsTenantOutboxRelay,
+  policyFeeConsumer,
+  reconcileUnknownPaymentsJob,
+  savedCardsAnonymizeJob,
+} from './workers.ts';
+
+const webhookLog = createLogger({ service: 'payments-webhooks', level: 'info' });
+const UNRESOLVED_WEBHOOK_CACHE_LIMIT = 10_000;
 
 export interface PaymentsPluginOptions {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,11 +47,13 @@ export interface PaymentsPluginOptions {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly platformDb?: Kysely<any> | undefined;
   readonly provider?: PaymentProvider | undefined;
+  readonly circuitBreaker?: PspCircuitBreaker | undefined;
+  readonly flags?: ServerFlags | undefined;
   readonly gatewayToken?: (() => string | undefined) | undefined;
   /** Credencial da API interna `/v1/internal/payments` (saldos de sessões para a 009). */
   readonly serviceToken?: (() => string | undefined) | undefined;
-  readonly isPaymentsEnabled?: (() => boolean) | undefined;
-  readonly isCheckoutKillActive?: (() => boolean) | undefined;
+  readonly isPaymentsEnabled?: ((tenantId?: string) => boolean) | undefined;
+  readonly isCheckoutKillActive?: ((tenantId?: string) => boolean) | undefined;
   readonly payAppointment?: CheckoutRouteOptions['payAppointment'] | undefined;
   /** Contexto de pagamento do agendamento na 009 (T028); padrão: cliente HTTP com `SCHEDULING_SERVICE_TOKEN`. */
   readonly scheduling?: SchedulingPort | undefined;
@@ -186,39 +206,70 @@ export const paymentsPlugin = fp(
         token: () => process.env.CATALOG_SERVICE_TOKEN,
       });
 
-    const seenWebhooks = new Set<string>();
-    const webhookStore: WebhookEventStore = opts.webhookStore ?? {
-      hasProcessed: async (id) => seenWebhooks.has(id),
+    const circuitBreaker = opts.circuitBreaker ?? new PspCircuitBreaker();
+    const flags = opts.flags ?? sharedPaymentsFlags();
+    const isPaymentsEnabled =
+      opts.isPaymentsEnabled ??
+      ((tenantId?: string) => flags.isEnabled('payments.enabled', tenantId ? { tenantId } : {}));
+    const isCheckoutKillActive =
+      opts.isCheckoutKillActive ??
+      ((tenantId?: string) => !flags.isEnabled('payments.checkout_kill', tenantId ? { tenantId } : {}));
+
+    const unresolvedWebhooks = new Set<string>();
+    const unresolvedWebhookStore: WebhookEventStore = {
+      hasProcessed: async (id) => unresolvedWebhooks.has(id),
       markProcessed: async (event: WebhookEvent) => {
-        seenWebhooks.add(event.pspEventId);
+        if (unresolvedWebhooks.size >= UNRESOLVED_WEBHOOK_CACHE_LIMIT) {
+          const oldest = unresolvedWebhooks.values().next().value;
+          if (oldest !== undefined) unresolvedWebhooks.delete(oldest);
+        }
+        unresolvedWebhooks.add(event.pspEventId);
       },
     };
     const webhookSecret = opts.webhookSecret ?? (() => process.env.PSP_WEBHOOK_SECRET ?? '');
 
     const schemaLookupDb = opts.db ?? platformDb;
+
+    const resolveWebhookTenant = async (event: WebhookEvent): Promise<string | undefined> => {
+      const rawTenantId = event.payload.tenantId ?? event.payload.tenant_id;
+      const explicit =
+        typeof rawTenantId === 'string' && rawTenantId.trim().length > 0
+          ? rawTenantId.trim()
+          : undefined;
+      if (explicit) return explicit;
+      if (tenantDb && schemaLookupDb) {
+        return resolveTenantIdFromSchemas(schemaLookupDb, tenantDb, event.payload);
+      }
+      return undefined;
+    };
+
+    const webhookStore: WebhookEventStore = opts.webhookStore ?? unresolvedWebhookStore;
+    const storeForEvent =
+      !opts.webhookStore && tenantDb
+        ? async (event: WebhookEvent): Promise<WebhookEventStore> => {
+            const resolvedTenantId = await resolveWebhookTenant(event);
+            if (!resolvedTenantId) {
+              webhookLog.warn(
+                { psp_event_id: event.pspEventId, event_type: event.type },
+                'webhook sem tenant resolvido; deduplicação em memória limitada',
+              );
+              return unresolvedWebhookStore;
+            }
+            return createKyselyWebhookStore(tenantDb(resolvedTenantId));
+          }
+        : undefined;
+
     const defaultOnEvent = tenantDb
       ? async (event: WebhookEvent): Promise<void> => {
-          const rawTenantId = event.payload.tenantId ?? event.payload.tenant_id;
-          let resolvedTenantId =
-            typeof rawTenantId === 'string' && rawTenantId.trim().length > 0
-              ? rawTenantId.trim()
-              : undefined;
-
-          if (!resolvedTenantId && schemaLookupDb) {
-            resolvedTenantId = await resolveTenantIdFromSchemas(
-              schemaLookupDb,
-              tenantDb,
-              event.payload,
-            );
-          }
-
+          const resolvedTenantId = await resolveWebhookTenant(event);
           if (!resolvedTenantId) {
             return;
           }
 
           const resolvedTenant = resolvedTenantId;
+          const tdb = tenantDb(resolvedTenant);
           const handler = createPaymentWebhookEventHandler({
-            tenantDb: tenantDb(resolvedTenant),
+            tenantDb: tdb,
             provider,
             resolveTenantId: () => resolvedTenant,
             buildAndPersistSplit,
@@ -228,6 +279,76 @@ export const paymentsPlugin = fp(
                 return ctx?.state === 'EXPIRADO';
               } catch {
                 return false;
+              }
+            },
+            gatherEvidence: async ({ tenantId, paymentId, appointmentId }) => {
+              const payment = await tdb
+                .selectFrom('payments_payment')
+                .select(['id', 'kind', 'method', 'amount_cents', 'branch_id', 'created_at'])
+                .where('id', '=', paymentId)
+                .executeTakeFirst();
+              let schedulingRef: Record<string, unknown> | null = null;
+              try {
+                const ctx = await scheduling.getPaymentContext(tenantId, appointmentId);
+                if (ctx) {
+                  schedulingRef = {
+                    appointment_id: ctx.appointment_id,
+                    state: ctx.state,
+                    branch_id: ctx.branch_id,
+                  };
+                }
+              } catch {
+                // Keep evidence gathering non-blocking when scheduling (009/010) is unavailable.
+              }
+              return {
+                payment_id: paymentId,
+                appointment_id: appointmentId,
+                ...(payment
+                  ? {
+                      payment_kind: String(payment.kind),
+                      payment_method: String(payment.method),
+                      amount_cents: Number(payment.amount_cents),
+                      branch_id: payment.branch_id ? String(payment.branch_id) : null,
+                      payment_created_at: payment.created_at
+                        ? new Date(payment.created_at as string | Date).toISOString()
+                        : null,
+                    }
+                  : {}),
+                ...(schedulingRef ? { scheduling_context: schedulingRef } : {}),
+              };
+            },
+            onChargebackOpened: async (info) => {
+              try {
+                await enqueue(tdb as never, 'payments', 'payments.events', {
+                  event_id: randomUUID(),
+                  event_type: 'payments.chargeback.notify_requested.v1',
+                  version: 1,
+                  tenant_id: info.tenantId,
+                  occurred_at: new Date().toISOString(),
+                  actor: { id: 'payments-webhooks', type: 'system' },
+                  correlation_id: randomUUID(),
+                  data: {
+                    chargeback_id: info.chargebackId,
+                    payment_id: info.paymentId,
+                    appointment_id: info.appointmentId,
+                    amount_cents: Number(info.amountCents),
+                    due_at: info.dueAt ? info.dueAt.toISOString() : null,
+                    reason_code: info.reasonCode,
+                  },
+                });
+              } catch (err) {
+                const code = (err as { code?: unknown } | null)?.code;
+                if (code !== 'ER_NO_SUCH_TABLE' && code !== 'ER_BAD_DB_ERROR') {
+                  webhookLog.warn(
+                    {
+                      err,
+                      tenant_id: info.tenantId,
+                      chargeback_id: info.chargebackId,
+                      payment_id: info.paymentId,
+                    },
+                    'falha ao enfileirar aviso de chargeback aberto',
+                  );
+                }
               }
             },
           });
@@ -240,6 +361,7 @@ export const paymentsPlugin = fp(
     registerWebhookRoutes(app, {
       provider,
       store: webhookStore,
+      ...(storeForEvent ? { storeForEvent } : {}),
       webhookSecret,
       ...(onEvent ? { onEvent } : {}),
     });
@@ -253,6 +375,12 @@ export const paymentsPlugin = fp(
 
       registerOnSiteRoutes(app, {
         tenantDb,
+        ...(platformDb ? { platformDb } : {}),
+        provider,
+        scheduling,
+        circuitBreaker,
+        isPaymentsEnabled,
+        isCheckoutKillActive,
         gatewayToken,
       });
 
@@ -274,10 +402,11 @@ export const paymentsPlugin = fp(
         ...(platformDb ? { platformDb } : {}),
         provider,
         catalog,
+        circuitBreaker,
         gatewayToken,
         serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
-        isPaymentsEnabled: opts.isPaymentsEnabled,
-        isCheckoutKillActive: opts.isCheckoutKillActive,
+        isPaymentsEnabled,
+        isCheckoutKillActive,
       });
 
       if (platformDb) {
@@ -289,9 +418,10 @@ export const paymentsPlugin = fp(
           tenantDb,
           platformDb,
           provider,
+          circuitBreaker,
           gatewayToken,
-          isPaymentsEnabled: opts.isPaymentsEnabled,
-          isCheckoutKillActive: opts.isCheckoutKillActive,
+          isPaymentsEnabled,
+          isCheckoutKillActive,
           payAppointment: opts.payAppointment,
           scheduling,
         });
@@ -306,7 +436,18 @@ export const domainModule: DomainModule = {
   database: 'koovela_platform',
   plugin: paymentsPlugin,
   hasOutbox: false,
-  jobs: [balancesDailyJob(), reconciliationDailyJob()],
+  extraRelay: paymentsTenantOutboxRelay(),
+  consumers: [
+    policyFeeConsumer(),
+    appointmentCancelledConsumer(),
+    fraudActionConsumer(),
+  ],
+  jobs: [
+    balancesDailyJob(),
+    reconciliationDailyJob(),
+    reconcileUnknownPaymentsJob(),
+    savedCardsAnonymizeJob(),
+  ],
 };
 
 export * from './ledger/journal.js';
@@ -316,7 +457,10 @@ export * from './fees/actor-ref.ts';
 export * from './fees/repository.ts';
 export * from './checkout/split-context.ts';
 export * from './events.js';
+export * from './payees/crypto.ts';
 export * from './payees/payees.ts';
+export * from './release-flag.ts';
+export * from './workers.ts';
 export * from './http/payees.ts';
 export * from './http/admin-fees.ts';
 export * from './checkout/cards.ts';
