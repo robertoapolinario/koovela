@@ -1047,8 +1047,18 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "payments.reconciliation.close"
   },
   {
+    "method": "GET",
+    "path": "/v1/admin/payments/fee-config",
+    "action": "payments.fee_config.update"
+  },
+  {
     "method": "PUT",
     "path": "/v1/admin/payments/fee-config",
+    "action": "payments.fee_config.update"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/payments/fee-config/{version_id}/approve",
     "action": "payments.fee_config.update"
   },
   {
