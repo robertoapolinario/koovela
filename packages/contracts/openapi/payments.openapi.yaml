@@ -197,7 +197,7 @@ paths:
     get:
       operationId: listPayees
       tags: [client]
-      x-koovela-action: payments.payee.register
+      x-koovela-action: payments.payee.read
       summary: Lista recebedores do tenant (colaborador vê apenas o próprio)
       responses:
         '200':
@@ -363,7 +363,7 @@ paths:
     get:
       operationId: listTenantChargebacks
       tags: [client]
-      x-koovela-action: payments.finance.read
+      x-koovela-action: payments.tenant_chargebacks.read
       parameters:
         - { name: state, in: query, schema: { type: string, enum: [opened, evidence_submitted, won, lost] } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }

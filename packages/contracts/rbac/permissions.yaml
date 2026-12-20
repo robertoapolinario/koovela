@@ -652,6 +652,7 @@ actions:
   consumer.balance.list: { spec: '012', scope: self, description: 'Listar saldos de sessões do consumidor', cells: { consumer: allow_scoped } }
   consumer.payment_request.read: { spec: '012', scope: self, description: 'Ler pedido de pagamento do consumidor', cells: { consumer: allow_scoped } }
   payments.payee.register: { spec: '012', scope: network, audit_category: financial, sensitive: true, description: 'Cadastrar recebedor (O05)', cells: { owner: allow, professional: allow_scoped } }
+  payments.payee.read: { spec: '012', scope: network, description: 'Listar recebedores do estabelecimento ou do próprio colaborador (O05/KD7)', cells: { owner: allow, manager: allow, professional: allow_scoped, finance_ops: allow } }
   payments.payee.change_bank_account: { spec: '012', scope: network, audit_category: financial, sensitive: true, description: 'Trocar conta bancária do recebedor (O05)', cells: { owner: allow, professional: allow_scoped } }
   payments.on_site.record: { spec: '012', scope: branch, audit_category: financial, description: 'Registrar pagamento no local (KD8)', cells: { receptionist: allow_scoped, professional: allow_scoped, manager: allow_scoped, owner: allow } }
   payments.on_site.void: { spec: '012', scope: branch, audit_category: financial, description: 'Anulação de pagamento no local (até 24h equipe; >24h proprietário)', cells: { receptionist: allow_scoped, professional: allow_scoped, manager: allow_scoped, owner: allow } }
@@ -662,6 +663,7 @@ actions:
   payments.reconciliation.read: { spec: '012', scope: platform, description: 'Listar divergências de conciliação (G08)', cells: { finance_ops: allow } }
   payments.reconciliation.close: { spec: '012', scope: platform, audit_category: financial, sensitive: true, justification_required: true, description: 'Encerrar divergência de conciliação (G08)', cells: { finance_ops: allow } }
   payments.chargebacks.read: { spec: '012', scope: platform, description: 'Listar chargebacks por tenant (G08)', cells: { finance_ops: allow } }
+  payments.tenant_chargebacks.read: { spec: '012', scope: network, description: 'Listar chargebacks do estabelecimento (P21)', cells: { owner: allow, finance_ops: allow } }
   internal.payments.balance.write: { spec: '012', scope: internal, audit_category: financial, description: 'Operação interna de saldo de sessões', cells: {} }
   internal.payments.card_consent.read: { spec: '012', scope: internal, description: 'Consentimento recorrente do cartão salvo, para a 013 (somente leitura)', cells: {} }
   internal.payments.metrics.read: { spec: '012', scope: internal, description: 'Métricas mensais de pagamentos', cells: {} }

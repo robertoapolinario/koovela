@@ -1004,7 +1004,7 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   {
     "method": "GET",
     "path": "/v1/tenant/payees",
-    "action": "payments.payee.register"
+    "action": "payments.payee.read"
   },
   {
     "method": "POST",
@@ -1039,7 +1039,7 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   {
     "method": "GET",
     "path": "/v1/tenant/chargebacks",
-    "action": "payments.finance.read"
+    "action": "payments.tenant_chargebacks.read"
   },
   {
     "method": "GET",

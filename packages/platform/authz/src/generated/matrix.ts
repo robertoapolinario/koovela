@@ -1785,6 +1785,17 @@ export const matrix: Matrix = {
         "professional": "allow_scoped"
       }
     },
+    "payments.payee.read": {
+      "spec": "012",
+      "scope": "network",
+      "description": "Listar recebedores do estabelecimento ou do próprio colaborador (O05/KD7)",
+      "cells": {
+        "owner": "allow",
+        "manager": "allow",
+        "professional": "allow_scoped",
+        "finance_ops": "allow"
+      }
+    },
     "payments.payee.change_bank_account": {
       "spec": "012",
       "scope": "network",
@@ -1892,6 +1903,15 @@ export const matrix: Matrix = {
       "scope": "platform",
       "description": "Listar chargebacks por tenant (G08)",
       "cells": {
+        "finance_ops": "allow"
+      }
+    },
+    "payments.tenant_chargebacks.read": {
+      "spec": "012",
+      "scope": "network",
+      "description": "Listar chargebacks do estabelecimento (P21)",
+      "cells": {
+        "owner": "allow",
         "finance_ops": "allow"
       }
     },
@@ -2199,6 +2219,7 @@ export type ActionId =
   | 'consumer.balance.list'
   | 'consumer.payment_request.read'
   | 'payments.payee.register'
+  | 'payments.payee.read'
   | 'payments.payee.change_bank_account'
   | 'payments.on_site.record'
   | 'payments.on_site.void'
@@ -2209,6 +2230,7 @@ export type ActionId =
   | 'payments.reconciliation.read'
   | 'payments.reconciliation.close'
   | 'payments.chargebacks.read'
+  | 'payments.tenant_chargebacks.read'
   | 'internal.payments.balance.write'
   | 'internal.payments.card_consent.read'
   | 'internal.payments.metrics.read'
