@@ -17,6 +17,15 @@ export const ON_SITE_METHODS: readonly OnSiteMethod[] = [
 ];
 
 const VOID_WINDOW_MS = 24 * 60 * 60 * 1000;
+const PAYMENTS_EXCHANGE = 'payments.events';
+
+function isMissingColumnError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const rec = err as { code?: unknown; errno?: unknown; cause?: unknown };
+  if (rec.code === 'ER_BAD_FIELD_ERROR' || rec.errno === 1054) return true;
+  if (rec.cause && rec.cause !== err) return isMissingColumnError(rec.cause);
+  return false;
+}
 
 function generateId(prefix: string): string {
   const hex = randomUUID().replace(/-/g, '');
@@ -26,7 +35,7 @@ function generateId(prefix: string): string {
 
 export interface OnSiteActor {
   readonly id: string;
-  readonly profile: 'owner' | 'manager' | 'receptionist' | 'professional';
+  readonly profile: 'owner' | 'manager' | 'receptionist' | 'professional' | 'finance_ops';
   readonly ip: string;
   readonly requestId: string;
   readonly correlationId: string;
@@ -35,6 +44,7 @@ export interface OnSiteActor {
 export interface RecordOnSitePaymentInput {
   readonly tenantId: string;
   readonly appointmentId: string;
+  readonly branchId?: string | null | undefined;
   readonly idempotencyKey: string;
   readonly method: OnSiteMethod;
   readonly amountCents: bigint;
@@ -95,21 +105,32 @@ export async function recordOnSitePayment(
     const paymentId = generateId('pay');
     const dbMethod = input.method === 'on_site_card_terminal' ? 'on_site_terminal' : input.method;
 
-    await trx
-      .insertInto('payments_payment')
-      .values({
-        id: paymentId,
-        ...paymentAppointment(input.appointmentId),
-        kind: 'full',
-        method: dbMethod,
-        on_site_method: input.method,
-        amount_cents: input.amountCents.toString(),
-        psp_fee_cents: '0',
-        currency: 'BRL',
-        state: 'approved',
-        idempotency_key: input.idempotencyKey,
-      })
-      .execute();
+    const baseValues = {
+      id: paymentId,
+      ...paymentAppointment(input.appointmentId),
+      kind: 'full',
+      method: dbMethod,
+      on_site_method: input.method,
+      amount_cents: input.amountCents.toString(),
+      psp_fee_cents: '0',
+      currency: 'BRL',
+      state: 'approved',
+      idempotency_key: input.idempotencyKey,
+    };
+
+    if (input.branchId) {
+      try {
+        await trx
+          .insertInto('payments_payment')
+          .values({ ...baseValues, branch_id: input.branchId })
+          .execute();
+      } catch (err) {
+        if (!isMissingColumnError(err)) throw err;
+        await trx.insertInto('payments_payment').values(baseValues).execute();
+      }
+    } else {
+      await trx.insertInto('payments_payment').values(baseValues).execute();
+    }
 
     const journal = buildJournalEntry({
       kind: 'onsite_recorded',
@@ -122,7 +143,7 @@ export async function recordOnSitePayment(
     await persistJournalEntry(trx, journal);
 
     await record(trx as never, 'payments', {
-      category: 'tenant_admin',
+      category: 'financial',
       action: 'payments.on_site.record',
       result: 'allowed',
       actor: { id: input.actor.id, profile: input.actor.profile },
@@ -138,7 +159,7 @@ export async function recordOnSitePayment(
       .values({
         event_id: randomUUID(),
         event_type: 'payments.payment.approved.v1',
-        exchange: 'koovela.events',
+        exchange: PAYMENTS_EXCHANGE,
         routing_key: 'payments.payment.approved.v1',
         payload: JSON.stringify({
           event_type: 'payments.payment.approved.v1',
@@ -192,7 +213,7 @@ export async function voidOnSitePayment(
   return db.transaction().execute(async (trx) => {
     const row = await trx
       .selectFrom('payments_payment')
-      .select(['id', 'method', 'on_site_method', 'amount_cents', 'created_at', 'voided_at'])
+      .select(['id', 'appointment_id', 'appointment_ref', 'method', 'on_site_method', 'amount_cents', 'created_at', 'voided_at'])
       .where('id', '=', input.paymentId)
       .forUpdate()
       .executeTakeFirst();
@@ -210,13 +231,18 @@ export async function voidOnSitePayment(
 
     const createdAt = new Date(row.created_at as string | Date);
     const elapsedMs = now.getTime() - createdAt.getTime();
-    if (elapsedMs > VOID_WINDOW_MS && input.actor.profile !== 'owner') {
+    if (
+      elapsedMs > VOID_WINDOW_MS &&
+      input.actor.profile !== 'owner' &&
+      input.actor.profile !== 'finance_ops'
+    ) {
       throw new AppError('payments.void_owner_only', 403);
     }
 
     await trx
       .updateTable('payments_payment')
       .set({
+        state: 'voided',
         voided_at: now,
         voided_by: input.actor.id,
       })
@@ -235,7 +261,7 @@ export async function voidOnSitePayment(
     await persistJournalEntry(trx, journal);
 
     await record(trx as never, 'payments', {
-      category: 'tenant_admin',
+      category: 'financial',
       action: 'payments.on_site.void',
       result: 'allowed',
       actor: { id: input.actor.id, profile: input.actor.profile },
@@ -245,6 +271,27 @@ export async function voidOnSitePayment(
       requestId: input.actor.requestId,
       correlationId: input.actor.correlationId,
     });
+
+    await trx
+      .insertInto('payments_outbox')
+      .values({
+        event_id: randomUUID(),
+        event_type: 'payments.payment.voided.v1',
+        exchange: PAYMENTS_EXCHANGE,
+        routing_key: 'payments.payment.voided.v1',
+        payload: JSON.stringify({
+          event_type: 'payments.payment.voided.v1',
+          tenant_id: input.tenantId,
+          payment_id: input.paymentId,
+          appointment_id: appointmentOf(row),
+          method: effectiveMethod,
+          amount_cents: Number(amountCents),
+          voided_at: now.toISOString(),
+          voided_by_role: input.actor.profile,
+        }),
+        headers: JSON.stringify({ 'x-tenant-id': input.tenantId }),
+      })
+      .execute();
 
     return {
       payment_id: input.paymentId,

@@ -1537,13 +1537,23 @@
       "payments": "Pagamentos",
       "methods": {
         "pix": "Pix",
+        "card": "Cartão",
         "credit_card": "Cartão de crédito",
         "debit_card": "Cartão de débito",
         "cash": "Dinheiro",
-        "pos": "Maquininha"
+        "pos": "Maquininha",
+        "on_site_cash": "Dinheiro (no local)",
+        "on_site_card_terminal": "Maquininha (no local)",
+        "on_site_terminal": "Maquininha (no local)",
+        "on_site_pix": "Pix (no local)",
+        "on_site_other": "Outro (no local)"
       },
       "parties": {
         "koovela": "Koovela",
+        "koovela_take": "Taxa Koovela",
+        "koovela_booking_fee": "Taxa por agendamento",
+        "koovela_idle_fee": "Taxa de horário ocioso",
+        "business": "Estabelecimento",
         "merchant": "Estabelecimento",
         "professional": "Profissional"
       },

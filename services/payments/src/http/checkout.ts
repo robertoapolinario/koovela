@@ -7,9 +7,15 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { assertCardAttemptAllowed, recordRefusedCardAttempt } from '../checkout/attempt-limit.ts';
-import { getUsableSavedCard, listSavedCards, removeSavedCard } from '../checkout/cards.ts';
+import {
+  getUsableSavedCard,
+  listSavedCards,
+  removeSavedCard,
+  revokeRecurringConsent,
+} from '../checkout/cards.ts';
 import { payAppointment as runPayAppointment } from '../checkout/checkout.ts';
 import { resolveCheckoutSplitPlan } from '../checkout/split-context.ts';
+import type { PspCircuitBreaker } from '../checkout/unknown-state.ts';
 import { checkoutTotal } from '../metrics.ts';
 import type { SchedulingPort } from '../clients/scheduling.ts';
 import { buildAndPersistSplit } from '../split/build.ts';
@@ -25,6 +31,15 @@ const payAppointmentBodySchema = z
     saved_card_id: z.string().min(1).max(64).optional(),
     save_card: z.boolean().optional(),
     consent_fee_on_saved_card: z.boolean().optional(),
+    consent_recurring: z.boolean().optional(),
+    card_metadata: z
+      .strictObject({
+        brand: z.string().min(1).max(32),
+        last4: z.string().regex(/^\d{4}$/),
+        exp_month: z.number().int().min(1).max(12),
+        exp_year: z.number().int().min(2020).max(2100),
+      })
+      .optional(),
   })
   .superRefine((val, ctx) => {
     if (val.method === 'card' && !val.card_token && !val.saved_card_id) {
@@ -73,6 +88,13 @@ export interface PayAppointmentHttpInput {
   readonly savedCardId?: string | undefined;
   readonly saveCard?: boolean | undefined;
   readonly consentFeeOnSavedCard?: boolean | undefined;
+  readonly consentRecurring?: boolean | undefined;
+  readonly cardMetadata?: {
+    readonly brand: string;
+    readonly last4: string;
+    readonly expMonth: number;
+    readonly expYear: number;
+  } | undefined;
   readonly deviceHash?: string | null | undefined;
   readonly ipHash?: string | null | undefined;
   readonly requestId: string;
@@ -85,9 +107,10 @@ export interface CheckoutRouteOptions {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly platformDb: Kysely<any>;
   readonly provider: PaymentProvider;
+  readonly circuitBreaker?: PspCircuitBreaker | undefined;
   readonly gatewayToken: () => string | undefined;
-  readonly isPaymentsEnabled?: (() => boolean) | undefined;
-  readonly isCheckoutKillActive?: (() => boolean) | undefined;
+  readonly isPaymentsEnabled?: ((tenantId?: string) => boolean) | undefined;
+  readonly isCheckoutKillActive?: ((tenantId?: string) => boolean) | undefined;
   readonly payAppointment?: ((input: PayAppointmentHttpInput) => Promise<PaymentHttpResponse>) | undefined;
   /**
    * Contexto do agendamento na 009 (T028): com ele, o checkout cobra o valor do agendamento e grava o
@@ -122,6 +145,7 @@ async function checkoutFromAppointment(
       tenantDb,
       platformDb: opts.platformDb,
       provider: opts.provider,
+      ...(opts.circuitBreaker ? { circuitBreaker: opts.circuitBreaker } : {}),
       buildAndPersistSplit,
     },
     {
@@ -138,6 +162,8 @@ async function checkoutFromAppointment(
       ...(input.savedCardId !== undefined ? { savedCardId: input.savedCardId } : {}),
       ...(input.saveCard !== undefined ? { saveCard: input.saveCard } : {}),
       ...(input.consentFeeOnSavedCard !== undefined ? { consentFeeOnSavedCard: input.consentFeeOnSavedCard } : {}),
+      ...(input.consentRecurring !== undefined ? { consentRecurring: input.consentRecurring } : {}),
+      ...(input.cardMetadata !== undefined ? { cardMetadata: input.cardMetadata } : {}),
       ...(ctx.hold_expires_at ? { holdExpiresAt: new Date(ctx.hold_expires_at) } : {}),
       ...(splitPlan ? { splits: splitPlan.pspSplits, splitInput: splitPlan.splitInput } : {}),
       deviceHash: input.deviceHash ?? null,
@@ -257,10 +283,10 @@ export function registerCheckoutRoutes(app: FastifyInstance, opts: CheckoutRoute
   app.post('/v1/consumer/appointments/:appointment_id/payments', async (req, reply) => {
     const actor = requireConsumerActor(req, opts.gatewayToken(), true);
 
-    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled()) {
+    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled(actor.tenantId)) {
       throw new AppError('payments.disabled', 403);
     }
-    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive()) {
+    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive(actor.tenantId)) {
       throw new AppError('payments.psp_unavailable', 503);
     }
 
@@ -291,6 +317,15 @@ export function registerCheckoutRoutes(app: FastifyInstance, opts: CheckoutRoute
       savedCardId: body.saved_card_id,
       saveCard: body.save_card,
       consentFeeOnSavedCard: body.consent_fee_on_saved_card,
+      consentRecurring: body.consent_recurring,
+      cardMetadata: body.card_metadata
+        ? {
+            brand: body.card_metadata.brand,
+            last4: body.card_metadata.last4,
+            expMonth: body.card_metadata.exp_month,
+            expYear: body.card_metadata.exp_year,
+          }
+        : undefined,
       deviceHash: actor.deviceHash,
       ipHash: actor.ipHash,
       requestId: actor.requestId,
@@ -332,5 +367,25 @@ export function registerCheckoutRoutes(app: FastifyInstance, opts: CheckoutRoute
       cardId: paramsParsed.data.card_id,
     });
     return reply.status(204).send();
+  });
+
+  app.post('/v1/consumer/cards/:card_id/revoke-recurring-consent', async (req, reply) => {
+    const actor = requireConsumerActor(req, opts.gatewayToken(), true);
+    const paramsParsed = removeCardParamsSchema.safeParse(req.params);
+    if (!paramsParsed.success) {
+      throw new AppError('platform.validation', 422);
+    }
+
+    await revokeRecurringConsent(opts.platformDb, opts.tenantDb(actor.tenantId as string), {
+      tenantId: actor.tenantId as string,
+      consumerId: actor.consumerId,
+      cardId: paramsParsed.data.card_id,
+      correlationId: actor.correlationId,
+    });
+    return reply.status(200).send({
+      card_id: paramsParsed.data.card_id,
+      consent: 'recurring',
+      revoked: true,
+    });
   });
 }

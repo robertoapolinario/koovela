@@ -5,7 +5,8 @@ import type { SchedulingPort } from '../clients/scheduling.ts';
 type Db = Kysely<any>;
 
 const RECEIVED_STATES = ['approved', 'partially_refunded', 'refunded', 'charged_back'];
-const ONLINE_METHODS = ['pix', 'credit_card', 'debit_card'];
+const ONLINE_METHODS = ['pix', 'card', 'credit_card', 'debit_card'];
+const KOOVELA_PARTIES = ['koovela', 'koovela_take', 'koovela_booking_fee', 'koovela_idle_fee'];
 
 export interface MonthlyPaymentMetrics {
   readonly month: string;
@@ -46,6 +47,7 @@ export async function monthlyMetrics(
   const base = db
     .selectFrom('payments_payment')
     .where('state', 'in', RECEIVED_STATES)
+    .where('voided_at', 'is', null)
     .where('created_at', '>=', start)
     .where('created_at', '<', end);
 
@@ -65,9 +67,10 @@ export async function monthlyMetrics(
     .innerJoin('payments_split_part as p', 'p.split_id', 's.id')
     .innerJoin('payments_payment as pay', 'pay.id', 's.payment_id')
     .select(sql<string>`COALESCE(SUM(p.amount_cents), 0)`.as('koovela'))
-    .where('p.party', '=', 'koovela')
+    .where('p.party', 'in', KOOVELA_PARTIES)
     .where('p.status', '!=', 'voided')
     .where('pay.state', 'in', RECEIVED_STATES)
+    .where('pay.voided_at', 'is', null)
     .where('pay.created_at', '>=', start)
     .where('pay.created_at', '<', end)
     .executeTakeFirstOrThrow();
@@ -98,14 +101,15 @@ async function completedPaidAppointments(
   if (!getStates || !opts.tenantId) return null;
   const rows = await db
     .selectFrom('payments_payment')
-    .select('appointment_ref')
+    .select(sql<string>`COALESCE(appointment_ref, appointment_id)`.as('appt_id'))
     .distinct()
     .where('state', 'in', RECEIVED_STATES)
-    .where('appointment_ref', 'is not', null)
+    .where('voided_at', 'is', null)
+    .where(sql<boolean>`COALESCE(appointment_ref, appointment_id) IS NOT NULL`)
     .where('created_at', '>=', start)
     .where('created_at', '<', end)
     .execute();
-  const ids = rows.map((r) => String(r.appointment_ref));
+  const ids = rows.map((r) => String(r.appt_id));
   let completed = 0;
   for (let i = 0; i < ids.length; i += STATES_BATCH) {
     const states = await getStates.call(

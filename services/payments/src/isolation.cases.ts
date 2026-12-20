@@ -32,7 +32,7 @@ const staffHeaders = (gw: string) => {
   const tenantId = currentTenant() as string;
   return {
     [GATEWAY_TOKEN_HEADER]: gw,
-    [ACTOR_HEADER]: encodeActor({ kind: 'staff', subject_id: newId(), session_id: newId(), auth_time: 0, tenant_id: tenantId }),
+    [ACTOR_HEADER]: encodeActor({ kind: 'staff', subject_id: newId(), session_id: newId(), auth_time: Math.floor(Date.now() / 1000), tenant_id: tenantId }),
     [TENANT_HEADER]: tenantId,
     [ROLES_HEADER]: 'owner',
   };
@@ -130,6 +130,146 @@ export function registerPackagePurchaseIsolationCase(d: {
         headers: {
           ...consumerHeaders(d.gatewayToken, s.consumerId),
           'idempotency-key': `iso_pkg_${newId()}`,
+        },
+        payload: { method: 'pix' },
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
+}
+
+export interface ConvergePaymentsIsolationSeed {
+  readonly financeDate: string;
+  readonly onlinePaymentId: string;
+  readonly chargebackId: string;
+  readonly appointmentId: string;
+  readonly appointmentConsumerId: string;
+  readonly paymentRequestId: string;
+  readonly requestConsumerId: string;
+}
+
+/**
+ * Casos adicionais de isolamento (T059/T084; REQ-PAG-080):
+ * - GET /v1/tenant/finance/summary (coleção escopada por tenant);
+ * - POST /v1/tenant/payments/:payment_id/refunds (404 entre tenants);
+ * - POST /v1/consumer/appointments/:appointment_id/payments (404 entre tenants);
+ * - GET /v1/tenant/chargebacks (coleção escopada por tenant);
+ * - POST /v1/consumer/payment-requests/:request_id/payments (404 entre tenants).
+ */
+export function registerConvergePaymentsIsolationCases(d: {
+  readonly app: FastifyInstance;
+  readonly gatewayToken: string;
+  seedConverge(): Promise<ConvergePaymentsIsolationSeed>;
+}): void {
+  const freshStaffHeaders = (gw: string) => {
+    const tenantId = currentTenant() as string;
+    return {
+      [GATEWAY_TOKEN_HEADER]: gw,
+      [ACTOR_HEADER]: encodeActor({
+        kind: 'staff',
+        subject_id: newId(),
+        session_id: newId(),
+        auth_time: Math.floor(Date.now() / 1000),
+        tenant_id: tenantId,
+      }),
+      [TENANT_HEADER]: tenantId,
+      [ROLES_HEADER]: 'owner',
+    };
+  };
+
+  registerIsolationCase<ConvergePaymentsIsolationSeed>({
+    domain: 'payments-converge',
+    name: 'spec 012: GET /v1/tenant/finance/summary de outro tenant',
+    kind: 'cacheRead',
+    seed: () => d.seedConverge(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'GET',
+        url: `/v1/tenant/finance/summary?from=${s.financeDate}&to=${s.financeDate}`,
+        headers: freshStaffHeaders(d.gatewayToken),
+      });
+      if (res.statusCode !== 200) {
+        return { kind: 'cacheRead', value: undefined };
+      }
+      const body = res.json() as { payments?: Array<{ payment_id?: string }> };
+      const match = body.payments?.find((p) => p.payment_id === s.onlinePaymentId);
+      return { kind: 'cacheRead', value: match };
+    },
+  });
+
+  registerIsolationCase<ConvergePaymentsIsolationSeed>({
+    domain: 'payments-converge',
+    name: 'spec 012: POST /v1/tenant/payments/{id}/refunds de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedConverge(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'POST',
+        url: `/v1/tenant/payments/${s.onlinePaymentId}/refunds`,
+        headers: {
+          ...freshStaffHeaders(d.gatewayToken),
+          'idempotency-key': `iso_ref_${newId()}`,
+        },
+        payload: {
+          amount: { amount_cents: 1000, currency: 'BRL' },
+          reason: 'Teste de isolamento de estorno manual',
+        },
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
+
+  registerIsolationCase<ConvergePaymentsIsolationSeed>({
+    domain: 'payments-converge',
+    name: 'spec 012: POST /v1/consumer/appointments/{id}/payments de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedConverge(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'POST',
+        url: `/v1/consumer/appointments/${s.appointmentId}/payments`,
+        headers: {
+          ...consumerHeaders(d.gatewayToken, s.appointmentConsumerId),
+          'idempotency-key': `iso_chk_${newId()}`,
+        },
+        payload: { method: 'pix' },
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
+
+  registerIsolationCase<ConvergePaymentsIsolationSeed>({
+    domain: 'payments-converge',
+    name: 'spec 012: GET /v1/tenant/chargebacks de outro tenant',
+    kind: 'cacheRead',
+    seed: () => d.seedConverge(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'GET',
+        url: '/v1/tenant/chargebacks',
+        headers: freshStaffHeaders(d.gatewayToken),
+      });
+      if (res.statusCode !== 200) {
+        return { kind: 'cacheRead', value: undefined };
+      }
+      const body = res.json() as { items?: Array<{ id?: string }> };
+      const match = body.items?.find((c) => c.id === s.chargebackId);
+      return { kind: 'cacheRead', value: match };
+    },
+  });
+
+  registerIsolationCase<ConvergePaymentsIsolationSeed>({
+    domain: 'payments-converge',
+    name: 'spec 012: POST /v1/consumer/payment-requests/{id}/payments de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedConverge(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'POST',
+        url: `/v1/consumer/payment-requests/${s.paymentRequestId}/payments`,
+        headers: {
+          ...consumerHeaders(d.gatewayToken, s.requestConsumerId),
+          'idempotency-key': `iso_prq_${newId()}`,
         },
         payload: { method: 'pix' },
       });
