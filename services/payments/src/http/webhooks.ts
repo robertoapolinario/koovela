@@ -197,6 +197,7 @@ export function createPaymentWebhookEventHandler(
           state: suffix,
           rejectReason,
           correlationId,
+          releasePendingSplits: true,
         });
       }
     }
@@ -208,6 +209,7 @@ export function registerWebhookRoutes(
   opts: {
     readonly provider: PaymentProvider;
     readonly store: WebhookEventStore;
+    readonly storeForEvent?: (event: WebhookEvent) => Promise<WebhookEventStore>;
     readonly webhookSecret: () => string;
     readonly onEvent?: (event: WebhookEvent) => Promise<void>;
   },
@@ -221,6 +223,7 @@ export function registerWebhookRoutes(
       const result = await receivePspWebhook({
         provider: opts.provider,
         store: opts.store,
+        ...(opts.storeForEvent ? { storeForEvent: opts.storeForEvent } : {}),
         rawBody,
         signature: sig,
         secret: opts.webhookSecret(),

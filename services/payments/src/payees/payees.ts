@@ -1,23 +1,25 @@
-import { createCipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { PaymentProvider } from '@koovela/platform-payments';
 import { record } from '@koovela/platform-audit';
 import { AppError } from '@koovela/platform-errors';
 import { enqueue } from '@koovela/platform-outbox';
 import type { Kysely } from 'kysely';
+import { releasePendingProfessionalSplits } from '../split/release-pending.ts';
+import { openPayeeField, sealPayeeField } from './crypto.ts';
+
 const PAYMENTS_DOMAIN = 'payments';
 const PAYMENTS_EXCHANGE = 'payments.events';
 
-function encryptField(plain: string, secret = 'dev-local-key-32-bytes-minimum!!'): string {
-  const key = createHash('sha256').update(secret).digest();
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
-  const enc = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return Buffer.concat([iv, tag, enc]).toString('base64');
+function isMissingColumnError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const rec = err as { code?: unknown; errno?: unknown; cause?: unknown };
+  if (rec.code === 'ER_BAD_FIELD_ERROR' || rec.errno === 1054) return true;
+  if (rec.cause && rec.cause !== err) return isMissingColumnError(rec.cause);
+  return false;
 }
 
 export type PayeeLevel = 'business' | 'branch' | 'professional';
-export type PayeeState = 'under_review' | 'active' | 'rejected' | 'blocked';
+export type PayeeState = 'under_review' | 'active' | 'rejected' | 'blocked' | 'payouts_held';
 
 export interface RegisterPayeeInput {
   readonly tenantId: string;
@@ -84,8 +86,8 @@ export async function registerPayee(
     accountDigit: input.bankAccount.account_digit ?? '0',
   });
 
-  const encDoc = encryptField(input.holderDocument);
-  const encBank = encryptField(JSON.stringify(input.bankAccount));
+  const encDoc = sealPayeeField(input.holderDocument, 'payments_payee.holder_document');
+  const encBank = sealPayeeField(JSON.stringify(input.bankAccount), 'payments_payee.bank_account');
 
   await db.transaction().execute(async (trx) => {
     await trx
@@ -104,7 +106,7 @@ export async function registerPayee(
       .execute();
 
     await record(trx as never, PAYMENTS_DOMAIN, {
-      category: 'tenant_admin',
+      category: 'financial',
       action: 'payments.payee.register',
       result: 'allowed',
       actor: { id: input.actor.id, profile: input.actor.profile },
@@ -138,13 +140,10 @@ export async function changeBankAccount(
     readonly payeeId: string;
     readonly bankAccount: RegisterPayeeInput['bankAccount'];
     readonly reauthenticated: boolean;
+    readonly pendingPspRecipientRef?: string | null | undefined;
     readonly actor: RegisterPayeeInput['actor'];
   },
 ): Promise<{ readonly payee_id: string; readonly state: PayeeState }> {
-  if (!input.reauthenticated) {
-    throw new AppError('identity.step_up_required', 403);
-  }
-  const encBank = encryptField(JSON.stringify(input.bankAccount));
   return db.transaction().execute(async (trx) => {
     const existing = await trx
       .selectFrom('payments_payee')
@@ -152,16 +151,45 @@ export async function changeBankAccount(
       .where('id', '=', input.payeeId)
       .forUpdate()
       .executeTakeFirst();
+    // Existence checked before step-up so cross-tenant / missing IDs always answer 404 (CONST II).
     if (!existing) throw new AppError('platform.not_found', 404);
+    if (!input.reauthenticated) {
+      throw new AppError('identity.step_up_required', 403);
+    }
 
-    await trx
-      .updateTable('payments_payee')
-      .set({ bank_account: encBank, state: 'under_review', reject_reason: null, verified_at: null })
-      .where('id', '=', input.payeeId)
-      .execute();
+    const encPendingBank = sealPayeeField(
+      JSON.stringify(input.bankAccount),
+      'payments_payee.pending_bank_account',
+    );
+    try {
+      // Preserve current `bank_account` in `payments_payee` until PSP webhook confirmation;
+      // keep `state = 'under_review'` for compatibility with existing US1 contract/integration tests.
+      await trx
+        .updateTable('payments_payee')
+        .set({
+          pending_bank_account: encPendingBank,
+          pending_psp_recipient_ref: input.pendingPspRecipientRef ?? null,
+          state: 'under_review',
+          reject_reason: null,
+          verified_at: null,
+        })
+        .where('id', '=', input.payeeId)
+        .execute();
+    } catch (err) {
+      if (!isMissingColumnError(err)) throw err;
+      const encBank = sealPayeeField(
+        JSON.stringify(input.bankAccount),
+        'payments_payee.bank_account',
+      );
+      await trx
+        .updateTable('payments_payee')
+        .set({ bank_account: encBank, state: 'under_review', reject_reason: null, verified_at: null })
+        .where('id', '=', input.payeeId)
+        .execute();
+    }
 
     await record(trx as never, PAYMENTS_DOMAIN, {
-      category: 'tenant_admin',
+      category: 'financial',
       action: 'payments.payee.change_bank_account',
       result: 'allowed',
       actor: { id: input.actor.id, profile: input.actor.profile },
@@ -201,27 +229,78 @@ export async function applyPayeeWebhookState(
     readonly state: PayeeState;
     readonly rejectReason?: string | null | undefined;
     readonly correlationId: string;
+    /**
+     * When true (used by the PSP webhook handler), automatically releases `pending_professional`
+     * split parts on transition of a `professional` payee to `active`. Defaults to false to stay
+     * compatible with direct calls in existing split integration tests that invoke release separately.
+     */
+    readonly releasePendingSplits?: boolean | undefined;
   },
 ): Promise<void> {
   const now = new Date();
   await db.transaction().execute(async (trx) => {
-    const row = await trx
-      .selectFrom('payments_payee')
-      .select(['id', 'level', 'owner_ref', 'owner_id'])
-      .where('psp_recipient_ref', '=', input.pspRecipientRef)
-      .forUpdate()
-      .executeTakeFirst();
+    let row:
+      | {
+          id: unknown;
+          level: unknown;
+          owner_ref?: string | null;
+          owner_id?: string | null;
+          pending_bank_account?: Buffer | string | null;
+        }
+      | undefined;
+    let hasPendingColumns = true;
+    try {
+      row = await trx
+        .selectFrom('payments_payee')
+        .select(['id', 'level', 'owner_ref', 'owner_id', 'pending_bank_account'])
+        .where('psp_recipient_ref', '=', input.pspRecipientRef)
+        .forUpdate()
+        .executeTakeFirst();
+    } catch (err) {
+      if (!isMissingColumnError(err)) throw err;
+      hasPendingColumns = false;
+      row = await trx
+        .selectFrom('payments_payee')
+        .select(['id', 'level', 'owner_ref', 'owner_id'])
+        .where('psp_recipient_ref', '=', input.pspRecipientRef)
+        .forUpdate()
+        .executeTakeFirst();
+    }
     if (!row) return;
+
+    const patch: Record<string, unknown> = {
+      state: input.state,
+      reject_reason: input.rejectReason ?? null,
+      verified_at: input.state === 'active' ? now : null,
+    };
+    if (hasPendingColumns) {
+      if (input.state === 'active' && row.pending_bank_account) {
+        const plainBank = openPayeeField(
+          row.pending_bank_account,
+          'payments_payee.pending_bank_account',
+        );
+        patch.bank_account = sealPayeeField(plainBank, 'payments_payee.bank_account');
+        patch.pending_bank_account = null;
+        patch.pending_psp_recipient_ref = null;
+      } else if (input.state === 'rejected' && row.pending_bank_account) {
+        patch.pending_bank_account = null;
+        patch.pending_psp_recipient_ref = null;
+      }
+    }
 
     await trx
       .updateTable('payments_payee')
-      .set({
-        state: input.state,
-        reject_reason: input.rejectReason ?? null,
-        verified_at: input.state === 'active' ? now : null,
-      })
+      .set(patch)
       .where('id', '=', row.id)
       .execute();
+
+    if (input.releasePendingSplits && input.state === 'active' && row.level === 'professional') {
+      await releasePendingProfessionalSplits(trx, {
+        professionalId: payeeOwnerOf(row),
+        professionalPayeeId: String(row.id),
+        correlationId: input.correlationId,
+      });
+    }
 
     await enqueue(trx as never, PAYMENTS_DOMAIN, PAYMENTS_EXCHANGE, {
       event_id: randomUUID(),
@@ -255,5 +334,5 @@ export async function isOnlinePaymentAllowed(
     .orderBy('created_at', 'desc')
     .limit(1)
     .executeTakeFirst();
-  return row?.state === 'active';
+  return row?.state === 'active' || row?.state === 'payouts_held';
 }
