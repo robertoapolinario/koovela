@@ -231,7 +231,7 @@ describe('T082/T083 Consumer Mobile — payment-request e revogação recorrente
     expect(await screen.findByTestId('prq-mob-pix-copy-paste')).toHaveTextContent(`pix-${REQ_ID}`);
 
     await act(async () => {
-      router.replace(`/booking/payment-request/${REQ_2}` as never);
+      router.setParams({ id: REQ_2 } as never);
     });
     expect(await screen.findByTestId('prq-mob-amount')).toHaveTextContent(/95,00/);
     expect(screen.queryByTestId('prq-mob-pix-copy-paste')).toBeNull();
