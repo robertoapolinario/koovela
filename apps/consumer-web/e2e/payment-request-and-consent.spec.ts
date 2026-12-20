@@ -134,6 +134,76 @@ test('pagamento-pedido Cartão envia apenas card_token (zero PAN/CVV) e trata 40
   await expectNoA11yViolations(page);
 });
 
+test('pagamento-pedido rotaciona Idempotency-Key e limpa estado ao trocar requestId', async ({ page }) => {
+  const REQ_2 = 'req_000002_0000002_0000002';
+  const keys: string[] = [];
+
+  await page.route('**/v1/**', async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const key = `${req.method()} ${url.pathname}`;
+
+    if (key === 'GET /v1/consumer/cards') {
+      return route.fulfill({ status: 200, json: { cards: [] } });
+    }
+    if (key === `GET /v1/consumer/payment-requests/${REQ_ID}` || key === `GET /v1/consumer/payment-requests/${REQ_2}`) {
+      const id = url.pathname.split('/').pop()!;
+      return route.fulfill({
+        status: 200,
+        json: {
+          request_id: id,
+          appointment_id: APPT_ID,
+          kind: 'remainder',
+          state: 'pending',
+          amount: { amount_cents: id === REQ_2 ? 9500 : 6500, currency: 'BRL' },
+          pay_path: `/pagamento-pedido/${id}`,
+        },
+      });
+    }
+    if (req.method() === 'POST' && url.pathname.startsWith('/v1/consumer/payment-requests/')) {
+      const id = url.pathname.split('/')[4]!;
+      keys.push(req.headers()['idempotency-key'] ?? '');
+      return route.fulfill({
+        status: 201,
+        json: {
+          request_id: id,
+          payment_id: `pay_${id}`,
+          state: 'pending',
+          method: 'pix',
+          amount: { amount_cents: id === REQ_2 ? 9500 : 6500, currency: 'BRL' },
+          pix: {
+            qr_code_svg: SAMPLE_QR_SVG,
+            copy_paste: `pix-${id}`,
+            expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+          },
+        },
+      });
+    }
+    return route.fulfill({ status: 200, json: {} });
+  });
+
+  await page.goto(`/pagamento-pedido/${REQ_ID}`);
+  await expect(page.getByTestId('payment-request-amount')).toContainText('65,00');
+  await page.getByTestId('prq-generate-pix-btn').click();
+  await expect(page.getByTestId('prq-pix-copy-paste')).toHaveValue(`pix-${REQ_ID}`);
+
+  // Navegação client-side (mesma instância de componente) para outro requestId.
+  await page.evaluate((nextPath) => {
+    window.history.pushState({}, '', nextPath);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, `/pagamento-pedido/${REQ_2}`);
+  await expect(page.getByTestId('payment-request-amount')).toContainText('95,00');
+  await expect(page.getByTestId('prq-pix-details')).toHaveCount(0);
+
+  await page.getByTestId('prq-generate-pix-btn').click();
+  await expect(page.getByTestId('prq-pix-copy-paste')).toHaveValue(`pix-${REQ_2}`);
+
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBeTruthy();
+  expect(keys[0]).not.toBe(keys[1]);
+});
+
 test('W23 revoga consentimento recorrente apenas em cartões com recorrência ativa (axe AA)', async ({ page }) => {
   let revokeCalled = false;
 

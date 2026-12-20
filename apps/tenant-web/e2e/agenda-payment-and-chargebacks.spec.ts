@@ -133,3 +133,53 @@ test('P21 exibe seção de chargebacks carregada pela API (axe AA)', async ({ pa
   await expect(page.getByTestId('finance-chargebacks')).toContainText('Em aberto');
   await expectNoA11yViolations(page);
 });
+
+test('P21 exibe erro de chargebacks quando a API falha com 500 ou rede (axe AA)', async ({ page }) => {
+  await page.route('**://api.koovela.localhost*/**', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === '/v1/flags') {
+      return route.fulfill({ json: { version: 'v1', flags: { 'payments.enabled': true } } });
+    }
+    if (pathname === '/v1/tenant/support-sessions/active') {
+      return route.fulfill({ json: { session: null } });
+    }
+    if (pathname === '/v1/tenant/businesses') {
+      return route.fulfill({ json: { items: [] } });
+    }
+    if (pathname === '/v1/tenant/terms') {
+      return route.fulfill({ json: { items: [] } });
+    }
+    if (pathname === '/v1/tenant/finance/summary') {
+      return route.fulfill({
+        json: {
+          from: '2026-12-01',
+          to: '2026-12-31',
+          totals: {
+            received_cents: 0,
+            to_receive_cents: 0,
+            psp_fees_cents: 0,
+            koovela_fees_cents: 0,
+            refunds_cents: 0,
+            chargebacks_cents: 0,
+            payments: 0,
+          },
+          by_method: [],
+          by_branch: [],
+          payments: [],
+          truncated: false,
+        },
+      });
+    }
+    if (pathname === '/v1/tenant/chargebacks') {
+      return route.abort('failed');
+    }
+    return route.fulfill({ json: { status: 'ok', version: 'e2e', checked_at: '2026-12-20T12:00:00.000Z', checks: [], flags: {} } });
+  });
+
+  await page.goto('/finance');
+  await expect(page.locator('[data-screen-code="P21"]')).toBeVisible();
+  await expect(page.getByTestId('finance-chargebacks').getByRole('alert')).toContainText(
+    'Não foi possível carregar os chargebacks.',
+  );
+  await expectNoA11yViolations(page);
+});

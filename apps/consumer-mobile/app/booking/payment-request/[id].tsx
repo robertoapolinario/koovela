@@ -104,7 +104,26 @@ export default function ConsumerPaymentRequestMobile() {
   const [payment, setPayment] = useState<PaymentRequestPayment | null>(null);
   const [pixSecondsLeft, setPixSecondsLeft] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const pixKeyRef = useRef(makeIdempotencyKey());
+  const pixKeyRef = useRef<{ requestId: string; key: string }>({
+    requestId,
+    key: makeIdempotencyKey(),
+  });
+
+  const getPixIdempotencyKey = () => {
+    if (pixKeyRef.current.requestId !== requestId) {
+      pixKeyRef.current = { requestId, key: makeIdempotencyKey() };
+    }
+    return pixKeyRef.current.key;
+  };
+
+  useEffect(() => {
+    pixKeyRef.current = { requestId, key: makeIdempotencyKey() };
+    setRequest(null);
+    setPayment(null);
+    setPixSecondsLeft(null);
+    setErrorMsg(null);
+    setNotFound(false);
+  }, [requestId]);
 
   const loadRequest = useCallback(async () => {
     if (!requestId) {
@@ -225,7 +244,7 @@ export default function ConsumerPaymentRequestMobile() {
       const res = await payPaymentRequest(
         requestId,
         { method: 'pix' },
-        { headers: { 'Idempotency-Key': pixKeyRef.current } },
+        { headers: { 'Idempotency-Key': getPixIdempotencyKey() } },
       );
       if (res.status === 201) {
         setPayment(res.data);

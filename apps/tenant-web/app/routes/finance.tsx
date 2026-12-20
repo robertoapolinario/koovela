@@ -155,8 +155,8 @@ export default function FinancePage() {
     const r = await listTenantChargebacks({ limit: 50 }).catch(() => undefined);
     if (r?.status === 200 && Array.isArray(r.data?.items)) {
       setChargebacks(r.data.items);
-    } else if (r && r.status !== 403) {
-      setChargebacksError(problemDetail(r.data, t('tenant.finance.chargebacks.error')));
+    } else if (!r || r.status !== 403) {
+      setChargebacksError(problemDetail(r?.data, t('tenant.finance.chargebacks.error')));
     }
   }, []);
 

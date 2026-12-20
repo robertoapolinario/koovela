@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import * as paymentsSdk from '@koovela/sdk/payments';
 import ConsumerSavedCardsMobile from '../app/perfil/pagamentos.tsx';
@@ -180,6 +181,69 @@ describe('T082/T083 Consumer Mobile — payment-request e revogação recorrente
       await fireEvent.press(await screen.findByTestId('prq-mob-generate-pix-btn'));
     });
     expect(await screen.findByTestId('prq-mob-error')).toHaveTextContent(/Limite de tentativas/i);
+  });
+
+  it('payment-request rotaciona Idempotency-Key e limpa estado ao trocar requestId', async () => {
+    const REQ_2 = 'req_000002_0000002_0000002';
+    jest.spyOn(paymentsSdk, 'listSavedCards').mockResolvedValue({
+      status: 200,
+      headers: new Headers(),
+      data: { cards: [] },
+    } as never);
+    jest.spyOn(paymentsSdk, 'getPaymentRequest').mockImplementation(async (id: string) => ({
+      status: 200,
+      headers: new Headers(),
+      data: {
+        request_id: id,
+        appointment_id: APPT_ID,
+        kind: 'remainder',
+        state: 'pending',
+        amount: { amount_cents: id === REQ_2 ? 9500 : 6500, currency: 'BRL' },
+        pay_path: `/pagamento-pedido/${id}`,
+      },
+    }) as never);
+
+    const idemKeys: string[] = [];
+    jest.spyOn(paymentsSdk, 'payPaymentRequest').mockImplementation(async (id, _body, opts) => {
+      idemKeys.push((opts?.headers as Record<string, string>)['Idempotency-Key']!);
+      return {
+        status: 201,
+        headers: new Headers(),
+        data: {
+          request_id: id,
+          payment_id: `pay_${id}`,
+          state: 'pending',
+          method: 'pix',
+          amount: { amount_cents: id === REQ_2 ? 9500 : 6500, currency: 'BRL' },
+          pix: {
+            copy_paste: `pix-${id}`,
+            expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+          },
+        },
+      } as never;
+    });
+
+    await renderRouter('app', { initialUrl: `/booking/payment-request/${REQ_ID}` });
+    expect(await screen.findByTestId('prq-mob-amount')).toHaveTextContent(/65,00/);
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('prq-mob-generate-pix-btn'));
+    });
+    expect(await screen.findByTestId('prq-mob-pix-copy-paste')).toHaveTextContent(`pix-${REQ_ID}`);
+
+    await act(async () => {
+      router.replace(`/booking/payment-request/${REQ_2}` as never);
+    });
+    expect(await screen.findByTestId('prq-mob-amount')).toHaveTextContent(/95,00/);
+    expect(screen.queryByTestId('prq-mob-pix-copy-paste')).toBeNull();
+
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('prq-mob-generate-pix-btn'));
+    });
+    expect(await screen.findByTestId('prq-mob-pix-copy-paste')).toHaveTextContent(`pix-${REQ_2}`);
+    expect(idemKeys).toHaveLength(2);
+    expect(idemKeys[0]).toBeTruthy();
+    expect(idemKeys[1]).toBeTruthy();
+    expect(idemKeys[0]).not.toBe(idemKeys[1]);
   });
 
   it('C10 revoga consentimento recorrente apenas em cartões com recorrência ativa', async () => {

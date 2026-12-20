@@ -67,7 +67,29 @@ export default function PaymentRequestPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
 
-  const pixIdemKeyRef = useRef<string>(nextIdempotencyKey());
+  const pixIdemKeyRef = useRef<{ requestId: string; key: string }>({
+    requestId,
+    key: nextIdempotencyKey(),
+  });
+
+  const getPixIdempotencyKey = () => {
+    if (pixIdemKeyRef.current.requestId !== requestId) {
+      pixIdemKeyRef.current = { requestId, key: nextIdempotencyKey() };
+    }
+    return pixIdemKeyRef.current.key;
+  };
+
+  useEffect(() => {
+    pixIdemKeyRef.current = { requestId, key: nextIdempotencyKey() };
+    setRequest(null);
+    setPayment(null);
+    setPixSecondsLeft(null);
+    setCopiedNotice(null);
+    setErrorMessage(null);
+    setErrorCode(null);
+    setNotFound(false);
+    setLoadError(null);
+  }, [requestId]);
 
   const loadRequest = useCallback(async () => {
     if (!requestId) {
@@ -200,7 +222,7 @@ export default function PaymentRequestPage() {
       const res = await payPaymentRequest(
         requestId,
         { method: 'pix' },
-        { headers: { 'Idempotency-Key': pixIdemKeyRef.current } },
+        { headers: { 'Idempotency-Key': getPixIdempotencyKey() } },
       );
       if (res.status === 201) {
         setPayment(res.data);
