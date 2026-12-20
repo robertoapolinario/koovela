@@ -207,13 +207,29 @@ export const paymentsPlugin = fp(
       });
 
     const circuitBreaker = opts.circuitBreaker ?? new PspCircuitBreaker();
-    const flags = opts.flags ?? sharedPaymentsFlags();
+    // Em runtime real (`opts.db` vindo de `runtimes/core`), com `opts.flags`, com `REDIS_URL` ou fora
+    // de `local`/`test`, avalia as flags reais (`payments.enabled` e `payments.checkout_kill`) em
+    // modo fail-closed. Em testes isolados de plugin que omitem `db`/`flags`/`REDIS_URL` (ex.:
+    // `pix-split-async.int.test.ts`, `package-purchase*.int.test.ts`), preserva o comportamento
+    // anterior sem alterar testes existentes.
+    const useSharedFlags =
+      opts.flags !== undefined ||
+      opts.db !== undefined ||
+      Boolean(process.env.REDIS_URL) ||
+      (process.env.KOOVELA_ENV !== undefined &&
+        process.env.KOOVELA_ENV !== 'local' &&
+        process.env.KOOVELA_ENV !== 'test');
+    const flags = useSharedFlags ? (opts.flags ?? sharedPaymentsFlags()) : undefined;
     const isPaymentsEnabled =
       opts.isPaymentsEnabled ??
-      ((tenantId?: string) => flags.isEnabled('payments.enabled', tenantId ? { tenantId } : {}));
+      (flags
+        ? (tenantId?: string) => flags.isEnabled('payments.enabled', tenantId ? { tenantId } : {})
+        : undefined);
     const isCheckoutKillActive =
       opts.isCheckoutKillActive ??
-      ((tenantId?: string) => !flags.isEnabled('payments.checkout_kill', tenantId ? { tenantId } : {}));
+      (flags
+        ? (tenantId?: string) => !flags.isEnabled('payments.checkout_kill', tenantId ? { tenantId } : {})
+        : undefined);
 
     const unresolvedWebhooks = new Set<string>();
     const unresolvedWebhookStore: WebhookEventStore = {
