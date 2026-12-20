@@ -49,7 +49,7 @@ export async function notifyExpiringSoon(db: Db, input: { readonly tenantId: str
         .values({
           event_id: randomUUID(),
           event_type: eventType,
-          exchange: 'koovela.events',
+          exchange: 'payments.events',
           routing_key: eventType,
           payload: JSON.stringify({
             event_type: eventType,

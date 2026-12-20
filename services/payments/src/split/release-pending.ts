@@ -24,6 +24,14 @@ export class InactiveProfessionalPayeeError extends Error {
   }
 }
 
+function isMissingColumnError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const rec = err as { code?: unknown; errno?: unknown; cause?: unknown };
+  if (rec.code === 'ER_BAD_FIELD_ERROR' || rec.errno === 1054) return true;
+  if (rec.cause && rec.cause !== err) return isMissingColumnError(rec.cause);
+  return false;
+}
+
 function asBigIntMoney(cents: bigint): Money {
   return cents as unknown as Money;
 }
@@ -57,14 +65,32 @@ export async function releasePendingProfessionalSplits(
     ),
   );
 
-  const pendingParts = await trx
-    .selectFrom('payments_split_part')
-    .select(['id', 'split_id', 'payee_id', 'amount_cents'])
-    .where('party', '=', 'professional')
-    .where('status', '=', 'pending_professional')
-    .where('payee_id', 'in', matchPayeeIds)
-    .forUpdate()
-    .execute();
+  let pendingParts;
+  try {
+    pendingParts = await trx
+      .selectFrom('payments_split_part')
+      .select(['id', 'split_id', 'payee_id', 'amount_cents', 'professional_id'])
+      .where('party', '=', 'professional')
+      .where('status', '=', 'pending_professional')
+      .where((eb) =>
+        eb.or([
+          eb('professional_id', '=', input.professionalId),
+          eb('payee_id', 'in', matchPayeeIds),
+        ]),
+      )
+      .forUpdate()
+      .execute();
+  } catch (err) {
+    if (!isMissingColumnError(err)) throw err;
+    pendingParts = await trx
+      .selectFrom('payments_split_part')
+      .select(['id', 'split_id', 'payee_id', 'amount_cents'])
+      .where('party', '=', 'professional')
+      .where('status', '=', 'pending_professional')
+      .where('payee_id', 'in', matchPayeeIds)
+      .forUpdate()
+      .execute();
+  }
 
   if (pendingParts.length === 0) {
     return Object.freeze({

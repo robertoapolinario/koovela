@@ -384,3 +384,41 @@ export async function revokeRecurringConsent(
     },
   });
 }
+
+export const SAVED_CARD_ANONYMIZE_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+/**
+ * Anonimiza cartões salvos removidos há >= 30 dias (CONST IV; data-model.md):
+ * limpa `psp_card_token`, `brand`, `last4` e validade (`exp_month`/`exp_year`), mantendo
+ * apenas o registro mínimo sem dado sensível para rastreabilidade.
+ */
+export async function anonymizeRemovedSavedCards(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  platformDb: Kysely<any>,
+  now: Date = new Date(),
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - SAVED_CARD_ANONYMIZE_DAYS * DAY_MS);
+  const res = await platformDb
+    .updateTable('payments_saved_card')
+    .set({
+      psp_card_token: '',
+      brand: '',
+      last4: '0000',
+      exp_month: 0,
+      exp_year: 0,
+    })
+    .where('removed_at', 'is not', null)
+    .where('removed_at', '<=', cutoff)
+    .where((eb) =>
+      eb.or([
+        eb('psp_card_token', '!=', ''),
+        eb('brand', '!=', ''),
+        eb('last4', '!=', '0000'),
+        eb('exp_month', '!=', 0),
+        eb('exp_year', '!=', 0),
+      ]),
+    )
+    .executeTakeFirst();
+  return Number(res.numUpdatedRows ?? 0n);
+}

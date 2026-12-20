@@ -75,6 +75,11 @@ const chargebacksQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
 
+const tenantChargebacksQuerySchema = z.object({
+  state: z.enum(['opened', 'evidence_submitted', 'won', 'lost']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
 export interface RefundRouteOptions {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly tenantDb: (tenantId: string) => Kysely<any>;
@@ -276,6 +281,41 @@ export function registerRefundRoutes(app: FastifyInstance, opts: RefundRouteOpti
       }
 
       const items = await listChargebacks(opts.tenantDb(qParsed.data.tenant_id), {
+        state: qParsed.data.state,
+        limit: qParsed.data.limit,
+      });
+      return { items };
+    });
+
+    scoped.get('/v1/tenant/chargebacks', async (req) => {
+      const gwToken = opts.gatewayToken();
+      const actor = trustedActor(req.headers, gwToken);
+      if (!actor) {
+        throw new AppError('platform.unauthorized', 401);
+      }
+
+      const headerTenantId = trustedTenant(req.headers, gwToken);
+      const roles = trustedRoles(req.headers, gwToken);
+      const isSupportSession =
+        actor.kind === 'support' || Boolean(actor.support_session_id) || roles.includes('support');
+
+      if (
+        isSupportSession ||
+        (!roles.includes('owner') && !roles.includes('finance_ops'))
+      ) {
+        throw new AppError('authz.forbidden', 403);
+      }
+
+      if (!headerTenantId || !actor.tenant_id || actor.tenant_id !== headerTenantId) {
+        throw new AppError('platform.unauthorized', 401);
+      }
+
+      const qParsed = tenantChargebacksQuerySchema.safeParse(req.query);
+      if (!qParsed.success) {
+        throw new AppError('platform.validation', 422);
+      }
+
+      const items = await listChargebacks(opts.tenantDb(headerTenantId), {
         state: qParsed.data.state,
         limit: qParsed.data.limit,
       });

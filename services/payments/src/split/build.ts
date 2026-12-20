@@ -64,6 +64,14 @@ export interface BuildSplitResult {
   readonly zeroAmount: boolean;
 }
 
+function isMissingColumnError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const rec = err as { code?: unknown; errno?: unknown; cause?: unknown };
+  if (rec.code === 'ER_BAD_FIELD_ERROR' || rec.errno === 1054) return true;
+  if (rec.cause && rec.cause !== err) return isMissingColumnError(rec.cause);
+  return false;
+}
+
 function generateId(prefix: string): string {
   const hex = randomUUID().replace(/-/g, '');
   // 26 chars (CHAR(26)), segmented with '_' so max consecutive digits <= 7 (never triggers audit PII digit heuristic).
@@ -111,9 +119,7 @@ export function resolveDiscountBase(input: {
 
 function resolvePersistedPayeeId(part: SplitPart): string | null {
   if (part.party === 'professional' && part.status === 'pending_professional') {
-    if (part.professionalId && part.professionalId.length <= 26) {
-      return part.professionalId;
-    }
+    return part.professionalId && part.professionalId.length <= 26 ? part.professionalId : null;
   }
   return part.payeeId;
 }
@@ -144,13 +150,18 @@ export async function persistComputedSplit(
 ): Promise<BuildSplitResult> {
   const splitId = generateId('spl');
 
+  const legacyCommissionVersionId =
+    params.commissionRuleVersionId && params.commissionRuleVersionId.length <= 26
+      ? params.commissionRuleVersionId
+      : null;
+
   await trx
     .insertInto('payments_split')
     .values({
       id: splitId,
       payment_id: params.paymentId,
       fee_config_version_id: params.feeConfigVersionId,
-      commission_version_id: params.commissionRuleVersionId ?? null,
+      commission_version_id: legacyCommissionVersionId,
       net_cents: params.netCents.toString(),
     })
     .execute();
@@ -167,17 +178,35 @@ export async function persistComputedSplit(
     const partId = generateId('spp');
     const storedPayeeId = resolvePersistedPayeeId(part);
 
-    await trx
-      .insertInto('payments_split_part')
-      .values({
-        id: partId,
-        split_id: splitId,
-        party: part.party,
-        payee_id: storedPayeeId,
-        amount_cents: part.amountCents.toString(),
-        status: part.status,
-      })
-      .execute();
+    try {
+      await trx
+        .insertInto('payments_split_part')
+        .values({
+          id: partId,
+          split_id: splitId,
+          party: part.party,
+          payee_id: storedPayeeId,
+          amount_cents: part.amountCents.toString(),
+          status: part.status,
+          professional_id: part.professionalId ?? null,
+          step_index: part.stepIndex ?? null,
+          commission_rule_version_id: part.commissionRuleVersionId ?? null,
+        })
+        .execute();
+    } catch (err) {
+      if (!isMissingColumnError(err)) throw err;
+      await trx
+        .insertInto('payments_split_part')
+        .values({
+          id: partId,
+          split_id: splitId,
+          party: part.party,
+          payee_id: storedPayeeId,
+          amount_cents: part.amountCents.toString(),
+          status: part.status,
+        })
+        .execute();
+    }
 
     persistedParts.push(
       Object.freeze({

@@ -385,6 +385,45 @@ async function defaultSaveCard(
   };
 }
 
+async function emitCardAttemptsLimitedEvent(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  tenantDb: Kysely<any>,
+  input: {
+    readonly tenantId: string;
+    readonly consumerId: string;
+    readonly deviceHash?: string | null | undefined;
+    readonly ipHash?: string | null | undefined;
+    readonly correlationId: string;
+    readonly now: Date;
+    readonly count: number;
+  },
+): Promise<void> {
+  try {
+    await enqueue(tenantDb as never, PAYMENTS_DOMAIN, PAYMENTS_EXCHANGE, {
+      event_id: randomUUID(),
+      event_type: 'payments.card_attempts.limited.v1',
+      version: 1,
+      tenant_id: input.tenantId,
+      occurred_at: input.now.toISOString(),
+      actor: { id: input.consumerId, type: 'user' },
+      correlation_id: input.correlationId,
+      data: {
+        consumer_id: input.consumerId,
+        device_hash: input.deviceHash ?? null,
+        ip_hash: input.ipHash ?? null,
+        refused_count: input.count,
+        limit: DEFAULT_CARD_ATTEMPT_LIMIT,
+        window_seconds: Math.floor(DEFAULT_CARD_ATTEMPT_WINDOW_MS / 1000),
+      },
+    });
+  } catch (err) {
+    const code = (err as { code?: unknown } | null)?.code;
+    if (code !== 'ER_NO_SUCH_TABLE' && code !== 'ER_BAD_DB_ERROR') {
+      throw err;
+    }
+  }
+}
+
 /**
  * Initiates an online checkout payment (Pix or credit card à vista) for an appointment (T028).
  */
@@ -531,12 +570,27 @@ export async function payAppointment(
       if (input.method === 'card') {
         const assertAllowed = deps.assertCardAttemptAllowed ?? defaultAssertCardAttemptAllowed;
         if (deps.platformDb) {
-          await assertAllowed(deps.platformDb, {
-            consumerId: input.consumerId,
-            deviceHash: input.deviceHash ?? null,
-            ipHash: input.ipHash ?? null,
-            now,
-          });
+          try {
+            await assertAllowed(deps.platformDb, {
+              consumerId: input.consumerId,
+              deviceHash: input.deviceHash ?? null,
+              ipHash: input.ipHash ?? null,
+              now,
+            });
+          } catch (err) {
+            if (err instanceof AppError && err.code === 'payments.card_attempts_limited') {
+              await emitCardAttemptsLimitedEvent(deps.tenantDb, {
+                tenantId: input.tenantId,
+                consumerId: input.consumerId,
+                deviceHash: input.deviceHash ?? null,
+                ipHash: input.ipHash ?? null,
+                correlationId: input.correlationId,
+                now,
+                count: DEFAULT_CARD_ATTEMPT_LIMIT + 1,
+              });
+            }
+            throw err;
+          }
         }
 
         if (input.savedCardId) {
@@ -663,12 +717,23 @@ export async function payAppointment(
 
         if (input.method === 'card' && deps.platformDb) {
           const recordRefused = deps.recordRefusedCardAttempt ?? defaultRecordRefusedCardAttempt;
-          await recordRefused(deps.platformDb, {
+          const refusedCount = await recordRefused(deps.platformDb, {
             consumerId: input.consumerId,
             deviceHash: input.deviceHash ?? null,
             ipHash: input.ipHash ?? null,
             now,
           });
+          if (refusedCount > DEFAULT_CARD_ATTEMPT_LIMIT) {
+            await emitCardAttemptsLimitedEvent(deps.tenantDb, {
+              tenantId: input.tenantId,
+              consumerId: input.consumerId,
+              deviceHash: input.deviceHash ?? null,
+              ipHash: input.ipHash ?? null,
+              correlationId: input.correlationId,
+              now,
+              count: refusedCount,
+            });
+          }
         }
 
         return {

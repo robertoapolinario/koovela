@@ -71,6 +71,7 @@ export async function receivePspWebhook(params: {
   signature: string;
   secret: string;
   store: WebhookEventStore;
+  storeForEvent?: (event: WebhookEvent) => Promise<WebhookEventStore>;
   onEvent: (event: WebhookEvent) => Promise<void>;
 }): Promise<{ deduplicated: boolean; event: WebhookEvent }> {
   const valid = params.provider.verifyWebhookSignature(
@@ -83,11 +84,12 @@ export async function receivePspWebhook(params: {
   }
 
   const event = params.provider.parseWebhookEvent(params.rawBody);
-  if (await params.store.hasProcessed(event.pspEventId)) {
+  const store = params.storeForEvent ? await params.storeForEvent(event) : params.store;
+  if (await store.hasProcessed(event.pspEventId)) {
     return { deduplicated: true, event };
   }
 
   await params.onEvent(event);
-  await params.store.markProcessed(event);
+  await store.markProcessed(event);
   return { deduplicated: false, event };
 }

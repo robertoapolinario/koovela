@@ -7,6 +7,7 @@ import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { applyBalanceOp, listConsumerBalances, type BalanceOpInput, type BalanceState } from '../balances/ledger.ts';
 import { buyPackage as runBuyPackage } from '../balances/purchase.ts';
+import type { PspCircuitBreaker } from '../checkout/unknown-state.ts';
 import type { CatalogPackagePort } from '../clients/catalog.ts';
 import { checkoutTotal } from '../metrics.ts';
 
@@ -57,10 +58,11 @@ export interface BalanceRouteOptions {
   readonly platformDb?: Kysely<any> | undefined;
   readonly provider?: PaymentProvider | undefined;
   readonly catalog?: CatalogPackagePort | undefined;
+  readonly circuitBreaker?: PspCircuitBreaker | undefined;
   readonly gatewayToken: () => string | undefined;
   readonly serviceToken: () => string | undefined;
-  readonly isPaymentsEnabled?: (() => boolean) | undefined;
-  readonly isCheckoutKillActive?: (() => boolean) | undefined;
+  readonly isPaymentsEnabled?: ((tenantId?: string) => boolean) | undefined;
+  readonly isCheckoutKillActive?: ((tenantId?: string) => boolean) | undefined;
   /** Injeção para o teste de contrato; padrão: o livro de saldos no banco do tenant. */
   readonly ops?: BalanceOps | undefined;
   readonly buyPackage?: ((input: BuyPackageHttpInput) => Promise<BuyPackageHttpResponse>) | undefined;
@@ -161,10 +163,10 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
     if (!actor || !tenantId) throw new AppError('platform.unauthorized', 401);
     if (actor.kind !== 'consumer' || !trustedRoles(req.headers, gw).includes('consumer')) throw new AppError('platform.forbidden', 403);
 
-    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled()) {
+    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled(tenantId)) {
       throw new AppError('payments.disabled', 403);
     }
-    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive()) {
+    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive(tenantId)) {
       throw new AppError('payments.psp_unavailable', 503);
     }
 
@@ -214,8 +216,11 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
             platformDb: opts.platformDb,
             provider: opts.provider,
             catalog: opts.catalog,
-            isPaymentsEnabled: opts.isPaymentsEnabled,
-            isCheckoutKillActive: opts.isCheckoutKillActive,
+            ...(opts.circuitBreaker ? { circuitBreaker: opts.circuitBreaker } : {}),
+            ...(opts.isPaymentsEnabled ? { isPaymentsEnabled: () => opts.isPaymentsEnabled!(tenantId) } : {}),
+            ...(opts.isCheckoutKillActive
+              ? { isCheckoutKillActive: () => opts.isCheckoutKillActive!(tenantId) }
+              : {}),
           },
           callInput,
         );

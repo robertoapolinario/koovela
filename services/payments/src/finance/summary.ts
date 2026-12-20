@@ -7,8 +7,27 @@ type Db = Kysely<any>;
 
 const DAY_MS = 86_400_000;
 const RECEIVED_STATES = ['approved', 'partially_refunded', 'refunded', 'charged_back'];
+const KOOVELA_PARTIES = new Set([
+  'koovela',
+  'koovela_take',
+  'koovela_booking_fee',
+  'koovela_idle_fee',
+]);
+const ON_SITE_METHODS = new Set([
+  'cash',
+  'pos',
+  'on_site_cash',
+  'on_site_card_terminal',
+  'on_site_terminal',
+  'on_site_pix',
+  'on_site_other',
+]);
 /** Contas do livro que o estabelecimento e os profissionais têm a receber do PSP (sinal negativo = devido). */
 const PAYABLE_ACCOUNTS = ['merchant_payable', 'professional_payable', 'professional_pending'];
+/** Contas debitadas em `refund_settled` que reduzem o valor a receber do estabelecimento/profissional. */
+const REFUND_REVERSAL_ACCOUNTS = [...PAYABLE_ACCOUNTS, 'payee_payout_debt'];
+/** Contas do livro que registram retenção/perda de chargeback (`chargebacks.ts`). */
+const CHARGEBACK_IMPACT_ACCOUNTS = ['chargeback_reserve', 'chargeback_loss'];
 const MAX_ROWS = 10_000;
 
 export interface FinanceSummaryInput {
@@ -122,6 +141,7 @@ export async function financeSummary(db: Db, input: FinanceSummaryInput): Promis
       'psp_fee_cents',
     ])
     .where('state', 'in', RECEIVED_STATES)
+    .where('voided_at', 'is', null)
     .where('created_at', '>=', start)
     .where('created_at', '<', end);
   if (input.branchIds !== null) q = q.where('branch_id', 'in', [...input.branchIds]);
@@ -162,6 +182,44 @@ export async function financeSummary(db: Db, input: FinanceSummaryInput): Promis
       payableByPayment.set(
         r.reference_id,
         (payableByPayment.get(r.reference_id) ?? 0n) + BigInt(r.amount_cents),
+      );
+    }
+
+    // Deduct settled refund and chargeback ledger reversals linked to these payments (no double-subtraction
+    // when a refund row has no journal entry, preserving reconciliation.int.test.ts).
+    const refundReversals = await db
+      .selectFrom('payments_refund as r')
+      .innerJoin('payments_journal as j', 'j.reference_id', 'r.id')
+      .innerJoin('payments_posting as p', 'p.journal_id', 'j.id')
+      .select(['r.payment_id', 'p.amount_cents'])
+      .where('r.payment_id', 'in', part)
+      .where('r.state', '=', 'settled')
+      .where('j.kind', '=', 'refund_settled')
+      .where('p.account_code', 'in', REFUND_REVERSAL_ACCOUNTS)
+      .execute();
+    for (const r of refundReversals) {
+      payableByPayment.set(
+        r.payment_id,
+        (payableByPayment.get(r.payment_id) ?? 0n) + BigInt(r.amount_cents),
+      );
+    }
+
+    // `chargebacks.ts` lança `chargeback_opened` (+reserve / -psp_receivable), `chargeback_won`
+    // (-reserve / +psp_receivable) e `chargeback_lost` (-reserve / +loss). Somando `chargeback_reserve`
+    // + `chargeback_loss`: opened = +cb, won = 0 (reverte), lost = +cb (permanece abatido).
+    const chargebackReversals = await db
+      .selectFrom('payments_chargeback as c')
+      .innerJoin('payments_journal as j', 'j.reference_id', 'c.id')
+      .innerJoin('payments_posting as p', 'p.journal_id', 'j.id')
+      .select(['c.payment_id', 'p.amount_cents'])
+      .where('c.payment_id', 'in', part)
+      .where('j.kind', 'in', ['chargeback_opened', 'chargeback_won', 'chargeback_lost'])
+      .where('p.account_code', 'in', CHARGEBACK_IMPACT_ACCOUNTS)
+      .execute();
+    for (const r of chargebackReversals) {
+      payableByPayment.set(
+        r.payment_id,
+        (payableByPayment.get(r.payment_id) ?? 0n) + BigInt(r.amount_cents),
       );
     }
   }
@@ -213,11 +271,12 @@ export async function financeSummary(db: Db, input: FinanceSummaryInput): Promis
     const id = String(p.id);
     const split = splitByPayment.get(id) ?? [];
     const koovela = split
-      .filter((s) => s.party === 'koovela')
+      .filter((s) => KOOVELA_PARTIES.has(s.party))
       .reduce((a, s) => a + s.amount_cents, 0n);
     const amount = BigInt(p.amount_cents);
     const pspFee = BigInt(p.psp_fee_cents ?? 0);
-    const payable = -(payableByPayment.get(id) ?? 0n);
+    const isOnSite = ON_SITE_METHODS.has(String(p.method));
+    const payable = isOnSite ? 0n : -(payableByPayment.get(id) ?? 0n);
     const branch = p.branch_id ?? null;
     add(p.method, branch, (t) => {
       t.received_cents += amount;
@@ -266,10 +325,16 @@ export async function financeSummary(db: Db, input: FinanceSummaryInput): Promis
 
 const METHOD_LABEL: Readonly<Record<string, string>> = {
   pix: 'Pix',
+  card: 'Cartão',
   credit_card: 'Cartão de crédito',
   debit_card: 'Cartão de débito',
   cash: 'Dinheiro',
   pos: 'Maquininha',
+  on_site_cash: 'Dinheiro (no local)',
+  on_site_card_terminal: 'Maquininha (no local)',
+  on_site_terminal: 'Maquininha (no local)',
+  on_site_pix: 'Pix (no local)',
+  on_site_other: 'Outro (no local)',
 };
 
 const reais = (cents: bigint) => Number(cents) / 100;

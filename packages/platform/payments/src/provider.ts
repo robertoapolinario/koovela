@@ -128,6 +128,7 @@ export interface PaymentProvider {
   createRecipient(input: CreateRecipientInput): Promise<CreateRecipientResult>;
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
   getPaymentStatus(pspPaymentRef: string): Promise<GetPaymentStatusResult>;
+  getPaymentStatusByIdempotencyKey?(idempotencyKey: string): Promise<GetPaymentStatusResult | null>;
   deleteCardToken(pspToken: string): Promise<void>;
   refundPayment(input: RefundPaymentInput): Promise<RefundPaymentResult>;
   /** Extrato do período [from, to) para a conciliação diária (REQ-PAG-072). */

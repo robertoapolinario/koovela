@@ -6,6 +6,7 @@ import {
   type PaymentProvider,
 } from '@koovela/platform-payments';
 import type { Kysely } from 'kysely';
+import { markPaymentRequestPaidForPayment } from './on-approved.ts';
 import { appointmentOf, forAppointment } from './payment-appointment.ts';
 
 export const DEFAULT_UNKNOWN_ALERT_THRESHOLD_MS = 15 * 60_000;
@@ -131,7 +132,16 @@ export async function reconcileUnknownPayments(
 
   const rows = await deps.tenantDb
     .selectFrom('payments_payment')
-    .select(['id', 'appointment_id', 'appointment_ref', 'psp_payment_ref', 'unknown_since', 'created_at'])
+    .select([
+      'id',
+      'appointment_id',
+      'appointment_ref',
+      'kind',
+      'psp_payment_ref',
+      'idempotency_key',
+      'unknown_since',
+      'created_at',
+    ])
     .where('state', '=', 'unknown')
     .orderBy('unknown_since', 'asc')
     .limit(limit)
@@ -144,54 +154,76 @@ export async function reconcileUnknownPayments(
     const paymentId = String(row.id);
     const appointmentId = appointmentOf(row);
     const pspPaymentRef = row.psp_payment_ref ? String(row.psp_payment_ref) : null;
+    const idempotencyKey = row.idempotency_key ? String(row.idempotency_key) : null;
     const unknownSince = row.unknown_since ? new Date(row.unknown_since) : new Date(row.created_at);
 
     let terminalHandled = false;
 
-    if (pspPaymentRef) {
+    if (pspPaymentRef || (idempotencyKey && deps.provider.getPaymentStatusByIdempotencyKey)) {
       try {
-        const statusRes = await deps.provider.getPaymentStatus(pspPaymentRef);
-        if (statusRes.status === 'approved') {
-          if (deps.onApproved) {
-            await deps.onApproved({
-              tenantId: deps.tenantId,
-              paymentId,
-              pspPaymentRef,
-              pspFeeCents: statusRes.pspFeeCents?.cents ?? 0n,
-              occurredAt: statusRes.occurredAt,
-              correlationId,
-            });
-          } else {
+        const statusRes = pspPaymentRef
+          ? await deps.provider.getPaymentStatus(pspPaymentRef)
+          : await deps.provider.getPaymentStatusByIdempotencyKey!(idempotencyKey!);
+        if (!statusRes) {
+          // PSP has no record yet for this idempotency key; keep unknown and check alert threshold.
+        } else {
+          const resolvedRef = statusRes.pspPaymentRef;
+          if (!pspPaymentRef && resolvedRef) {
+            await deps.tenantDb
+              .updateTable('payments_payment')
+              .set({ psp_payment_ref: resolvedRef })
+              .where('id', '=', paymentId)
+              .where('psp_payment_ref', 'is', null)
+              .execute();
+          }
+          if (statusRes.status === 'approved') {
+            if (deps.onApproved) {
+              await deps.onApproved({
+                tenantId: deps.tenantId,
+                paymentId,
+                pspPaymentRef: resolvedRef,
+                pspFeeCents: statusRes.pspFeeCents?.cents ?? 0n,
+                occurredAt: statusRes.occurredAt,
+                correlationId,
+              });
+            } else {
+              await deps.tenantDb
+                .updateTable('payments_payment')
+                .set({
+                  state: 'approved',
+                  psp_payment_ref: resolvedRef,
+                  psp_fee_cents: (statusRes.pspFeeCents?.cents ?? 0n).toString(),
+                  last_psp_event_at: statusRes.occurredAt,
+                  unknown_since: null,
+                })
+                .where('id', '=', paymentId)
+                .where('state', '=', 'unknown')
+                .execute();
+              const kind = String(row.kind ?? '');
+              if (kind === 'remainder' || kind === 'difference') {
+                await markPaymentRequestPaidForPayment(deps.tenantDb, paymentId, statusRes.occurredAt);
+              }
+            }
+            resolved += 1;
+            terminalHandled = true;
+          } else if (statusRes.status === 'refused' || statusRes.status === 'expired') {
             await deps.tenantDb
               .updateTable('payments_payment')
               .set({
-                state: 'approved',
-                psp_fee_cents: (statusRes.pspFeeCents?.cents ?? 0n).toString(),
+                state: statusRes.status,
+                psp_payment_ref: resolvedRef,
                 last_psp_event_at: statusRes.occurredAt,
                 unknown_since: null,
               })
               .where('id', '=', paymentId)
               .where('state', '=', 'unknown')
               .execute();
+            if (statusRes.status === 'refused') {
+              await deps.onRefused?.(paymentId);
+            }
+            resolved += 1;
+            terminalHandled = true;
           }
-          resolved += 1;
-          terminalHandled = true;
-        } else if (statusRes.status === 'refused' || statusRes.status === 'expired') {
-          await deps.tenantDb
-            .updateTable('payments_payment')
-            .set({
-              state: statusRes.status,
-              last_psp_event_at: statusRes.occurredAt,
-              unknown_since: null,
-            })
-            .where('id', '=', paymentId)
-            .where('state', '=', 'unknown')
-            .execute();
-          if (statusRes.status === 'refused') {
-            await deps.onRefused?.(paymentId);
-          }
-          resolved += 1;
-          terminalHandled = true;
         }
       } catch (err) {
         if (!(err instanceof PspTimeoutError) && !(err instanceof PspUnavailableError)) {

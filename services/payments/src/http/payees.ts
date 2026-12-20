@@ -14,6 +14,18 @@ const bankAccountSchema = z.object({
   type: z.enum(['checking', 'savings']),
 });
 
+const STEP_UP_MAX_AGE_SECONDS = 300;
+
+function isStepUpFresh(authTime: number, now: Date): boolean {
+  const nowSec = Math.floor(now.getTime() / 1000);
+  return (
+    typeof authTime === 'number' &&
+    Number.isFinite(authTime) &&
+    authTime > 0 &&
+    nowSec - authTime <= STEP_UP_MAX_AGE_SECONDS
+  );
+}
+
 function requirePayeeActor(req: FastifyRequest, gatewayToken: string | undefined, allowedRoles: readonly string[]) {
   const actor = trustedActor(req.headers, gatewayToken);
   const tenantId = trustedTenant(req.headers, gatewayToken);
@@ -21,7 +33,9 @@ function requirePayeeActor(req: FastifyRequest, gatewayToken: string | undefined
     throw new AppError('platform.unauthorized', 401);
   }
   const roles = trustedRoles(req.headers, gatewayToken);
-  if (!roles.some((r) => allowedRoles.includes(r))) {
+  const isSupportSession =
+    actor.kind === 'support' || Boolean(actor.support_session_id) || roles.includes('support');
+  if (isSupportSession || !roles.some((r) => allowedRoles.includes(r))) {
     throw new AppError('platform.forbidden', 403);
   }
   const reqId = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'] : req.id;
@@ -29,6 +43,8 @@ function requirePayeeActor(req: FastifyRequest, gatewayToken: string | undefined
   return {
     tenantId,
     actorId: actor.subject_id,
+    authTime: actor.auth_time,
+    roles,
     profile: (roles.includes('owner') ? 'owner' : 'professional') as 'owner' | 'professional',
     ip: req.ip,
     requestId: reqId,
@@ -43,6 +59,7 @@ export function registerPayeeRoutes(
     readonly tenantDb: (tenantId: string) => Kysely<any>;
     readonly provider: PaymentProvider;
     readonly gatewayToken: () => string | undefined;
+    readonly now?: (() => Date) | undefined;
   },
 ): void {
   app.post('/v1/tenant/payees', async (req, reply) => {
@@ -59,6 +76,11 @@ export function registerPayeeRoutes(
       .safeParse(req.body);
     if (!parsed.success) throw new AppError('platform.validation', 422);
     const body = parsed.data;
+
+    // Professional can only register their own professional-level payee.
+    if (!actor.roles.includes('owner') && (body.level !== 'professional' || body.owner_ref !== actor.actorId)) {
+      throw new AppError('platform.forbidden', 403);
+    }
 
     const res = await registerPayee(opts.tenantDb(actor.tenantId), opts.provider, {
       tenantId: actor.tenantId,
@@ -87,9 +109,25 @@ export function registerPayeeRoutes(
     const bParsed = z.object({ bank_account: bankAccountSchema }).safeParse(req.body);
     if (!bParsed.success) throw new AppError('platform.validation', 422);
     const body = bParsed.data;
-    const reauth = req.headers['x-reauthenticated'] === 'true';
+    const db = opts.tenantDb(actor.tenantId);
 
-    return changeBankAccount(opts.tenantDb(actor.tenantId), {
+    // Professional can only update their own professional-level payee (404 first for tenant isolation).
+    if (!actor.roles.includes('owner')) {
+      const target = await db
+        .selectFrom('payments_payee')
+        .select(['id', 'level', 'owner_ref', 'owner_id'])
+        .where('id', '=', p.payee_id)
+        .executeTakeFirst();
+      if (!target) throw new AppError('platform.not_found', 404);
+      if (target.level !== 'professional' || payeeOwnerOf(target) !== actor.actorId) {
+        throw new AppError('platform.forbidden', 403);
+      }
+    }
+
+    const now = opts.now ? opts.now() : new Date();
+    const reauth = isStepUpFresh(actor.authTime, now);
+
+    return changeBankAccount(db, {
       tenantId: actor.tenantId,
       payeeId: p.payee_id,
       bankAccount: body.bank_account,
@@ -111,7 +149,11 @@ export function registerPayeeRoutes(
       .selectFrom('payments_payee')
       .select(['id', 'level', 'owner_ref', 'owner_id', 'psp_recipient_ref', 'state', 'reject_reason', 'verified_at'])
       .execute();
+    const canViewAll = actor.roles.some((r) => r === 'owner' || r === 'manager' || r === 'finance_ops');
+    const filtered = canViewAll
+      ? rows
+      : rows.filter((r) => r.level === 'professional' && payeeOwnerOf(r) === actor.actorId);
     // O contrato segue com `owner_ref`: vem da coluna nova (36) ou da antiga (26), sem expor `owner_id`.
-    return { items: rows.map(({ owner_id, ...r }) => ({ ...r, owner_ref: payeeOwnerOf({ owner_id, owner_ref: r.owner_ref }) })) };
+    return { items: filtered.map(({ owner_id, ...r }) => ({ ...r, owner_ref: payeeOwnerOf({ owner_id, owner_ref: r.owner_ref }) })) };
   });
 }

@@ -109,6 +109,37 @@ export interface HandlePaymentApprovedResult {
   readonly paymentId?: string;
 }
 
+const PAYMENT_REQUEST_KINDS = new Set(['remainder', 'difference']);
+
+function isMissingTableErr(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = (err as { code?: unknown }).code;
+  return code === 'ER_NO_SUCH_TABLE' || code === 'ER_BAD_DB_ERROR';
+}
+
+/**
+ * Marks a linked `payments_payment_request` as `paid` atomically once its payment is approved
+ * (sync card approval, async Pix webhook, or `unknown` reconciliation). Safely ignores missing
+ * table errors for legacy test schemas without migration `0009`.
+ */
+export async function markPaymentRequestPaidForPayment(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  dbOrTrx: Kysely<any>,
+  paymentId: string,
+  paidAt: Date,
+): Promise<void> {
+  try {
+    await dbOrTrx
+      .updateTable('payments_payment_request')
+      .set({ state: 'paid', paid_at: paidAt })
+      .where('payment_id', '=', paymentId)
+      .where('state', '=', 'pending')
+      .execute();
+  } catch (err) {
+    if (!isMissingTableErr(err)) throw err;
+  }
+}
+
 /**
  * Handles payment approval (from webhook, synchronous card approval, or unknown-state reconciliation).
  * - Locks `payments_payment FOR UPDATE`.
@@ -265,6 +296,8 @@ export async function handlePaymentApproved(
         now: input.occurredAt,
         correlationId: input.correlationId,
       });
+    } else if (PAYMENT_REQUEST_KINDS.has(String(row.kind))) {
+      await markPaymentRequestPaidForPayment(trx, paymentId, input.occurredAt);
     }
 
     return {
