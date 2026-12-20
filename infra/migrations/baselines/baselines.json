@@ -87,8 +87,8 @@
   },
   {
     "domain": "payments",
-    "version": 20,
-    "phase": "expand",
+    "version": 22,
+    "phase": "migrate",
     "migrations": [
       {
         "version": 1,
@@ -185,6 +185,18 @@
         "name": "0020_converge_expand",
         "phase": "expand",
         "checksum": "d3f9383e7c5fced97079aaa3cad7a74f64ce2f2d913c94d439dd96b02b1218a7"
+      },
+      {
+        "version": 21,
+        "name": "0021_migrate_payment_appointment_ref",
+        "phase": "migrate",
+        "checksum": "37dbc9819177411e47cc8d98524c3e11105aed874dedf32220e397c5ce4fa17d"
+      },
+      {
+        "version": 22,
+        "name": "0022_migrate_payee_owner_id",
+        "phase": "migrate",
+        "checksum": "9995e30ecba67b37c509693545b41721de1766b168b2d9dedee23cacfbda7e34"
       }
     ],
     "appendOnly": [
@@ -234,7 +246,7 @@
       "CREATE TABLE `payments_split` (\n  `id` char(26) NOT NULL,\n  `payment_id` char(26) NOT NULL,\n  `fee_config_version_id` char(26) NOT NULL,\n  `commission_version_id` char(26) DEFAULT NULL,\n  `net_cents` bigint NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `payment_id` (`payment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_split_part` (\n  `id` char(26) NOT NULL,\n  `split_id` char(26) NOT NULL,\n  `party` varchar(20) NOT NULL,\n  `payee_id` char(26) DEFAULT NULL,\n  `amount_cents` bigint NOT NULL,\n  `status` varchar(20) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `professional_id` char(36) DEFAULT NULL,\n  `step_index` int DEFAULT NULL,\n  `commission_rule_version_id` char(36) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `idx_split_part_pending_pro` (`professional_id`,`status`),\n  CONSTRAINT `payments_split_part_chk_2` CHECK ((`amount_cents` >= 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
     ],
-    "checksum": "21fe4cd9200a8a7c273ae8d7ac5fbc9c2ddb7ed79784e7a47505a4cc3b0f10c9"
+    "checksum": "9f716c1c342289738b33e916384a0e2de539361e4ea8f066c9666070fb4243e3"
   },
   {
     "domain": "scheduling",
