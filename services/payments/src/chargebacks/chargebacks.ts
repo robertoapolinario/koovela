@@ -4,6 +4,7 @@ import { enqueue } from '@koovela/platform-outbox';
 import type { Kysely, Transaction } from 'kysely';
 import { buildJournalEntry, type ImmutableJournalEntry } from '../ledger/journal.ts';
 import { persistJournalEntry } from '../ledger/persist.ts';
+import { chargebacksTotal } from '../metrics.ts';
 import { appointmentOf } from '../checkout/payment-appointment.ts';
 
 const PAYMENTS_DOMAIN = 'payments';
@@ -464,6 +465,7 @@ export async function handleChargebackWebhookEvent(
     await deps.onChargebackOpened(openedNotification);
   }
 
+  chargebacksTotal.add(1, { event: input.eventType, outcome: result.outcome });
   return result;
 }
 
