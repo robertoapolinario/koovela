@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { getMyProProfile, updateMyProProfile, type SelfProProfile } from '@koovela/sdk/workforce';
+import { router, type Href } from 'expo-router';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
@@ -59,6 +60,16 @@ export default function ProfileScreen() {
             <Text style={s.btnText}>{t('workforce.save_profile')}</Text>
           </Pressable>
         </View>
+        <View style={s.card}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/profile/payee' as Href)}
+            style={s.linkBtn}
+            testID="row-pro-payee"
+          >
+            <Text style={s.linkText}>{t('payments.payee.profile_link')}</Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -76,4 +87,6 @@ const s = StyleSheet.create({
   consent: { fontFamily: fontFamilyFor(400), flex: 1, fontSize: 13, color: c.text.secondary },
   btn: { backgroundColor: c.surface.brand, borderRadius: 10, padding: 12, alignItems: 'center' },
   btnText: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text.primary },
+  linkBtn: { minHeight: 44, justifyContent: 'center' },
+  linkText: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text.brand },
 });

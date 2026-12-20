@@ -2,7 +2,13 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { t } from '@koovela/i18n';
 import { evaluateFlagsForClient } from '@koovela/sdk/backoffice';
 import { getActiveSupportSession } from '@koovela/sdk/identity';
-import { financeSummary, type FinanceSummary, type FinanceTotals } from '@koovela/sdk/payments';
+import {
+  financeSummary,
+  listTenantChargebacks,
+  type ChargebackItem,
+  type FinanceSummary,
+  type FinanceTotals,
+} from '@koovela/sdk/payments';
 import { Alert, Button, EmptyState, Field, Skeleton } from '@koovela/ui-web';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
 import { RefundAction } from '../components/payments/RefundAction.tsx';
@@ -94,6 +100,8 @@ export default function FinancePage() {
   const [period, setPeriod] = useState(monthBounds);
   const [branchId, setBranchId] = useState('');
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [chargebacks, setChargebacks] = useState<readonly ChargebackItem[]>([]);
+  const [chargebacksError, setChargebacksError] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const [exporting, setExporting] = useState(false);
@@ -142,8 +150,21 @@ export default function FinancePage() {
     else setError(problemDetail(r?.data, t('tenant.finance.error')));
   }, [params]);
 
+  const loadChargebacks = useCallback(async () => {
+    setChargebacksError(undefined);
+    const r = await listTenantChargebacks({ limit: 50 }).catch(() => undefined);
+    if (r?.status === 200 && Array.isArray(r.data?.items)) {
+      setChargebacks(r.data.items);
+    } else if (!r || r.status !== 403) {
+      setChargebacksError(problemDetail(r?.data, t('tenant.finance.chargebacks.error')));
+    }
+  }, []);
+
   useEffect(() => {
-    if (paymentsEnabled) void load();
+    if (paymentsEnabled) {
+      void load();
+      void loadChargebacks();
+    }
     // Carrega ao abrir; depois, só pelo botão "Atualizar" (o período muda em dois campos).
   }, [paymentsEnabled]);
 
@@ -329,6 +350,39 @@ export default function FinancePage() {
               </section>
             </>
           ) : null}
+
+          <section className="kv-panel kv-stack" aria-labelledby="chargebacks-section-title" data-testid="finance-chargebacks">
+            <h2 id="chargebacks-section-title">{t('tenant.finance.chargebacks.title')}</h2>
+            {chargebacksError ? <Alert tone="error" title={chargebacksError} /> : null}
+            {!chargebacksError && chargebacks.length === 0 ? (
+              <p className="kv-muted">{t('tenant.finance.chargebacks.empty')}</p>
+            ) : chargebacks.length > 0 ? (
+              <div className="kv-table-wrap">
+                <table className="kv-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('tenant.finance.chargebacks.payment')}</th>
+                      <th scope="col" className="kv-num">{t('tenant.finance.chargebacks.amount')}</th>
+                      <th scope="col">{t('tenant.finance.chargebacks.reason')}</th>
+                      <th scope="col">{t('tenant.finance.chargebacks.due_at')}</th>
+                      <th scope="col">{t('tenant.finance.chargebacks.state')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {chargebacks.map((cb) => (
+                      <tr key={cb.id}>
+                        <td>{cb.payment_id}</td>
+                        <td className="kv-num">{money(cb.amount_cents)}</td>
+                        <td>{cb.reason_code ?? '—'}</td>
+                        <td>{cb.due_at ? date.format(new Date(cb.due_at)) : '—'}</td>
+                        <td>{t(`tenant.finance.chargebacks.states.${cb.state}`)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </section>
 
           <section className="kv-panel kv-stack" aria-labelledby="refund-section-title">
             <h2 id="refund-section-title">{t('tenant.finance.refund_section')}</h2>

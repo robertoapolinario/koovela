@@ -18,6 +18,7 @@ import { registerFinanceRoutes } from './http/finance.ts';
 import { reconciliationDailyJob } from './reconciliation/job.ts';
 import { httpCatalogPackageClient, type CatalogPackagePort } from './clients/catalog.ts';
 import { httpSchedulingClient, type SchedulingPort } from './clients/scheduling.ts';
+import { httpWorkforceSelfClient, type WorkforceSelfPort } from './clients/workforce.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
 import { registerRefundRoutes } from './http/refunds.ts';
@@ -59,6 +60,8 @@ export interface PaymentsPluginOptions {
   readonly scheduling?: SchedulingPort | undefined;
   /** Pacotes de sessões no catálogo 006 (T056/T078); padrão: cliente HTTP com `CATALOG_SERVICE_TOKEN`. */
   readonly catalog?: CatalogPackagePort | undefined;
+  /** Identidade canônica `professional_id` do colaborador autenticado via 007 (`GET /v1/pro/profile`). */
+  readonly workforce?: WorkforceSelfPort | undefined;
   readonly webhookStore?: WebhookEventStore | undefined;
   readonly webhookSecret?: (() => string) | undefined;
   readonly onEvent?: ((event: WebhookEvent) => Promise<void>) | undefined;
@@ -204,6 +207,13 @@ export const paymentsPlugin = fp(
       httpCatalogPackageClient({
         baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
         token: () => process.env.CATALOG_SERVICE_TOKEN,
+      });
+
+    // Workforce (007): resolve `professional_id` canônico do colaborador autenticado nas rotas de recebedor.
+    const workforce =
+      opts.workforce ??
+      httpWorkforceSelfClient({
+        baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
       });
 
     const circuitBreaker = opts.circuitBreaker ?? new PspCircuitBreaker();
@@ -392,6 +402,7 @@ export const paymentsPlugin = fp(
         tenantDb,
         provider,
         gatewayToken,
+        workforce,
       });
 
       registerOnSiteRoutes(app, {

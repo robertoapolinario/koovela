@@ -4,6 +4,7 @@ import { trustedActor, trustedRoles, trustedTenant } from '@koovela/platform-ten
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
+import type { WorkforceSelfPort } from '../clients/workforce.ts';
 import { changeBankAccount, payeeOwnerOf, registerPayee } from '../payees/payees.ts';
 
 const bankAccountSchema = z.object({
@@ -58,10 +59,21 @@ export function registerPayeeRoutes(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     readonly tenantDb: (tenantId: string) => Kysely<any>;
     readonly provider: PaymentProvider;
+    readonly workforce?: WorkforceSelfPort | undefined;
     readonly gatewayToken: () => string | undefined;
     readonly now?: (() => Date) | undefined;
   },
 ): void {
+  const resolveOwnProfessionalId = async (
+    req: FastifyRequest,
+    actor: { readonly tenantId: string; readonly actorId: string },
+  ): Promise<string | null> => {
+    if (!opts.workforce) return actor.actorId;
+    return opts.workforce.getOwnProfessionalId({
+      tenantId: actor.tenantId,
+      headers: req.headers,
+    });
+  };
   app.post('/v1/tenant/payees', async (req, reply) => {
     const actor = requirePayeeActor(req, opts.gatewayToken(), ['owner', 'professional']);
     const parsed = z
@@ -78,8 +90,14 @@ export function registerPayeeRoutes(
     const body = parsed.data;
 
     // Professional can only register their own professional-level payee.
-    if (!actor.roles.includes('owner') && (body.level !== 'professional' || body.owner_ref !== actor.actorId)) {
-      throw new AppError('platform.forbidden', 403);
+    if (!actor.roles.includes('owner')) {
+      if (body.level !== 'professional') {
+        throw new AppError('platform.forbidden', 403);
+      }
+      const ownProId = await resolveOwnProfessionalId(req, actor);
+      if (ownProId === null || body.owner_ref !== ownProId) {
+        throw new AppError('platform.forbidden', 403);
+      }
     }
 
     const res = await registerPayee(opts.tenantDb(actor.tenantId), opts.provider, {
@@ -119,7 +137,11 @@ export function registerPayeeRoutes(
         .where('id', '=', p.payee_id)
         .executeTakeFirst();
       if (!target) throw new AppError('platform.not_found', 404);
-      if (target.level !== 'professional' || payeeOwnerOf(target) !== actor.actorId) {
+      if (target.level !== 'professional') {
+        throw new AppError('platform.forbidden', 403);
+      }
+      const ownProId = await resolveOwnProfessionalId(req, actor);
+      if (ownProId === null || payeeOwnerOf(target) !== ownProId) {
         throw new AppError('platform.forbidden', 403);
       }
     }
@@ -150,9 +172,13 @@ export function registerPayeeRoutes(
       .select(['id', 'level', 'owner_ref', 'owner_id', 'psp_recipient_ref', 'state', 'reject_reason', 'verified_at'])
       .execute();
     const canViewAll = actor.roles.some((r) => r === 'owner' || r === 'manager' || r === 'finance_ops');
-    const filtered = canViewAll
-      ? rows
-      : rows.filter((r) => r.level === 'professional' && payeeOwnerOf(r) === actor.actorId);
+    let filtered = rows;
+    if (!canViewAll) {
+      const ownProId = await resolveOwnProfessionalId(req, actor);
+      filtered = ownProId
+        ? rows.filter((r) => r.level === 'professional' && payeeOwnerOf(r) === ownProId)
+        : [];
+    }
     // O contrato segue com `owner_ref`: vem da coluna nova (36) ou da antiga (26), sem expor `owner_id`.
     return { items: filtered.map(({ owner_id, ...r }) => ({ ...r, owner_ref: payeeOwnerOf({ owner_id, owner_ref: r.owner_ref }) })) };
   });

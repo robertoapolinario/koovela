@@ -25,6 +25,8 @@ export default [
     route('perfil/notificacoes', 'routes/perfil.notificacoes.tsx', { id: 'W20-notificacoes' }),
     // T032 (spec 012): W20 — Meios de pagamento (cartões salvos).
     route('perfil/pagamentos', 'routes/perfil.pagamentos.tsx', { id: 'W23' }),
+    // T082 (spec 012): Pagamento de pedido de restante/diferença (sem quadro próprio no Figma).
+    route('pagamento-pedido/:requestId', 'routes/pagamento-pedido.tsx', { id: 'W24-payment-request' }),
   ]),
   // T031 (spec 011): Link de gestão sem login.
   route('a/:token', 'routes/a.$token.tsx', { id: 'W30' }),

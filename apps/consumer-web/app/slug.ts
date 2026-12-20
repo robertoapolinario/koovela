@@ -16,6 +16,8 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'perfil', 'confirmar-email',
   // spec 005: rotas técnicas e de cadastro (o registro global de slugs também as reserva)
   'businesses', 'public', 'v1', 'criar-conta', 'confirmar-conta', 'onboarding',
+  // spec 012: pagamento de pedido do restante/diferença
+  'pagamento-pedido',
 ]);
 
 /**

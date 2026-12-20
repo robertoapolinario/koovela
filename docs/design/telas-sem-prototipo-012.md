@@ -14,5 +14,6 @@ As telas abaixo ainda não têm frame próprio no Figma e precisam de desenho an
 
 | Tela | Tarefa | Base no protótipo | Situação no código |
 |---|---|---|---|
-| Cadastro de recebedor do colaborador | `T019` | O05 (dados bancários do negócio) | Rota web existente em `apps/tenant-web/app/routes/pro/profile-payee.tsx`; tela mobile em `apps/pro-mobile/app/profile/payee.tsx` pendente de desenho no Figma e implementação |
+| Cadastro de recebedor do colaborador | `T019` | O05 (dados bancários do negócio) | Rota web existente em `apps/tenant-web/app/routes/pro/profile-payee.tsx` (KD7, ligação SDK pendente de atualização do teste stub em `onboarding-payee.spec.ts`); tela mobile implementada em `apps/pro-mobile/app/profile/payee.tsx` (pendente de desenho próprio no Figma) |
+| Pagamento de pedido do restante/diferença (consumidor web e mobile) | `T082` | W13 / C11 (checkout) | Implementado em `apps/consumer-web/app/routes/pagamento-pedido.tsx` (`/pagamento-pedido/:requestId`) e `apps/consumer-mobile/app/booking/payment-request/[id].tsx`; pendente de quadro próprio no Figma |
 | Saldo de sessões de pacotes no perfil do consumidor | `T058` | Perfil do consumidor (M1 / D1) | Pendente (issue #92). Precisa de uma projeção global dos saldos; na v1, o saldo aparece na página de cada estabelecimento |

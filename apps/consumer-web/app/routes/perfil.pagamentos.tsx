@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '@koovela/i18n';
-import { listSavedCards, removeSavedCard, type SavedCard } from '@koovela/sdk/payments';
+import {
+  listSavedCards,
+  removeSavedCard,
+  revokeRecurringCardConsent,
+  type SavedCard,
+} from '@koovela/sdk/payments';
 import { Button } from '@koovela/ui-web';
 
 export function meta() {
@@ -16,7 +21,9 @@ export default function ConsumerSavedCardsWeb() {
   const [cards, setCards] = useState<SavedCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -41,6 +48,7 @@ export default function ConsumerSavedCardsWeb() {
   async function handleRemove(cardId: string) {
     setRemovingId(cardId);
     setNotice(null);
+    setError(null);
     try {
       const r = await removeSavedCard(cardId);
       if (r.status === 204) {
@@ -49,6 +57,27 @@ export default function ConsumerSavedCardsWeb() {
       }
     } finally {
       setRemovingId(null);
+    }
+  }
+
+  async function handleRevokeRecurring(cardId: string) {
+    setRevokingId(cardId);
+    setNotice(null);
+    setError(null);
+    try {
+      const r = await revokeRecurringCardConsent(cardId);
+      if (r.status === 200) {
+        setCards((prev) =>
+          prev.map((c) => (c.card_id === cardId ? { ...c, consent_recurring_at: null } : c)),
+        );
+        setNotice(t('payments.consent_recurring_revoked'));
+      } else {
+        setError(t('payments.saved_cards_revoke_recurring_error'));
+      }
+    } catch {
+      setError(t('payments.saved_cards_revoke_recurring_error'));
+    } finally {
+      setRevokingId(null);
     }
   }
 
@@ -61,6 +90,11 @@ export default function ConsumerSavedCardsWeb() {
         {notice ? (
           <p role="status" aria-live="polite" data-testid="saved-cards-notice">
             {notice}
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="kv-danger" data-testid="saved-cards-error">
+            {error}
           </p>
         ) : null}
 
@@ -103,15 +137,30 @@ export default function ConsumerSavedCardsWeb() {
                       ) : null}
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={removingId === card.card_id}
-                    onClick={() => void handleRemove(card.card_id)}
-                    data-testid={`remove-card-${card.card_id}`}
-                  >
-                    {removingId === card.card_id ? t('payments.saved_cards_removing') : t('payments.saved_cards_remove_btn')}
-                  </Button>
+                  <div className="kv-row">
+                    {card.consent_recurring_at ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={revokingId === card.card_id}
+                        onClick={() => void handleRevokeRecurring(card.card_id)}
+                        data-testid={`revoke-recurring-${card.card_id}`}
+                      >
+                        {revokingId === card.card_id
+                          ? t('payments.saved_cards_revoking_recurring')
+                          : t('payments.saved_cards_revoke_recurring_btn')}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={removingId === card.card_id}
+                      onClick={() => void handleRemove(card.card_id)}
+                      data-testid={`remove-card-${card.card_id}`}
+                    >
+                      {removingId === card.card_id ? t('payments.saved_cards_removing') : t('payments.saved_cards_remove_btn')}
+                    </Button>
+                  </div>
                 </li>
               );
             })}
