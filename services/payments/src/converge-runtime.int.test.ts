@@ -37,12 +37,15 @@ import { up as up0020 } from '../migrations/0020_converge_expand.ts';
 import { handleChargebackWebhookEvent } from './chargebacks/chargebacks.ts';
 import { saveCard } from './checkout/cards.ts';
 import { payAppointment } from './checkout/checkout.ts';
+import { handlePaymentApproved } from './checkout/on-approved.ts';
 import { createPaymentRequest } from './checkout/payment-request.ts';
 import { reconcileUnknownPayments } from './checkout/unknown-state.ts';
 import { monthlyMetrics } from './finance/metrics.ts';
 import { financeSummary } from './finance/summary.ts';
 import { createPaymentWebhookEventHandler } from './http/webhooks.ts';
 import { paymentsPlugin } from './index.ts';
+import { buildJournalEntry } from './ledger/journal.ts';
+import { persistJournalEntry } from './ledger/persist.ts';
 import { recordOnSitePayment, voidOnSitePayment } from './on-site/on-site.ts';
 import { isPayeeEnvelope, openPayeeField } from './payees/crypto.ts';
 import {
@@ -52,6 +55,7 @@ import {
   registerPayee,
 } from './payees/payees.ts';
 import { generateReconciliationId } from './reconciliation/run.ts';
+import { executeManualRefund } from './refunds/manual.ts';
 import { buildAndPersistSplit } from './split/build.ts';
 import { buildComboStepSplit } from './split/combo-steps.ts';
 import { savedCardsAnonymizeJob } from './workers.ts';
@@ -429,13 +433,194 @@ describe('convergência runtime 3A da spec 012', () => {
       .executeTakeFirst();
     expect(voidEvt).toMatchObject({ exchange: 'payments.events', event_type: 'payments.payment.voided.v1' });
 
+    // Legacy voided row: state stays 'approved' while voided_at IS NOT NULL (exercises .where('voided_at', 'is', null)).
+    const legacyVoidId = `pay_${randomUUID().replace(/-/g, '').slice(0, 6)}_lvoid01_0000001`;
+    await tenantDb
+      .insertInto('payments_payment')
+      .values({
+        id: legacyVoidId,
+        appointment_id: `apt_lvoid_26_00000000001`,
+        appointment_ref: null,
+        consumer_id: randomUUID(),
+        branch_id: branchId,
+        kind: 'full',
+        method: 'pix',
+        state: 'approved',
+        amount_cents: '7500',
+        psp_fee_cents: '0',
+        idempotency_key: `fin_lvoid_${legacyVoidId}`,
+        psp_payment_ref: `psp_${legacyVoidId}`,
+        last_psp_event_at: at,
+        voided_at: new Date(at.getTime() + 30_000),
+        created_at: at,
+      })
+      .execute();
+
     const sum = await financeSummary(tenantDb, { from: day, to: day, branchIds: [branchId] });
-    // received = 10_000 (card) + 4_000 (on_site_cash), voided 9_000 excluded.
+    // received = 10_000 (card) + 4_000 (on_site_cash), voided 9_000 AND legacy approved+voided_at 7_500 excluded.
     expect(sum.totals.received_cents).toBe(14_000n);
     // koovela_fees = 500 + 200 + 100 = 800.
     expect(sum.totals.koovela_fees_cents).toBe(800n);
     // to_receive = 10_000 - 300 - 800 = 8_900 (on_site_cash 4_000 excluded!).
     expect(sum.totals.to_receive_cents).toBe(8_900n);
+
+    // Chargeback opened -> reduces to_receive_cents; chargeback won -> restores to_receive_cents.
+    const cbRef1 = `chb_fin_win_${randomUUID()}`;
+    await handleChargebackWebhookEvent(
+      { tenantDb },
+      {
+        tenantId: TENANT_ID,
+        eventType: 'chargeback.opened',
+        occurredAt: new Date(at.getTime() + 120_000),
+        correlationId: randomUUID(),
+        payload: { paymentId: cardPayId, pspChargebackRef: cbRef1, amountCents: 3_000, reasonCode: 'dispute' },
+      },
+    );
+    const sumAfterCbOpen = await financeSummary(tenantDb, { from: day, to: day, branchIds: [branchId] });
+    expect(sumAfterCbOpen.totals.to_receive_cents).toBe(5_900n);
+
+    await handleChargebackWebhookEvent(
+      { tenantDb },
+      {
+        tenantId: TENANT_ID,
+        eventType: 'chargeback.won',
+        occurredAt: new Date(at.getTime() + 180_000),
+        correlationId: randomUUID(),
+        payload: { paymentId: cardPayId, pspChargebackRef: cbRef1 },
+      },
+    );
+    const sumAfterCbWon = await financeSummary(tenantDb, { from: day, to: day, branchIds: [branchId] });
+    expect(sumAfterCbWon.totals.to_receive_cents).toBe(8_900n);
+
+    // Second chargeback opened + lost -> stays permanently deducted from to_receive_cents.
+    const cbRef2 = `chb_fin_lost_${randomUUID()}`;
+    await handleChargebackWebhookEvent(
+      { tenantDb },
+      {
+        tenantId: TENANT_ID,
+        eventType: 'chargeback.opened',
+        occurredAt: new Date(at.getTime() + 240_000),
+        correlationId: randomUUID(),
+        payload: { paymentId: cardPayId, pspChargebackRef: cbRef2, amountCents: 2_000, reasonCode: 'fraud' },
+      },
+    );
+    await handleChargebackWebhookEvent(
+      { tenantDb },
+      {
+        tenantId: TENANT_ID,
+        eventType: 'chargeback.lost',
+        occurredAt: new Date(at.getTime() + 300_000),
+        correlationId: randomUUID(),
+        payload: { paymentId: cardPayId, pspChargebackRef: cbRef2 },
+      },
+    );
+    const sumAfterCbLost = await financeSummary(tenantDb, { from: day, to: day, branchIds: [branchId] });
+    expect(sumAfterCbLost.totals.to_receive_cents).toBe(6_900n);
+
+    // Normal settled refund journal (`merchant_payable` reversal) reduces to_receive_cents.
+    const normRefundId = `rfd_${randomUUID().replace(/-/g, '').slice(0, 6)}_norm001_0000001`;
+    await tenantDb
+      .insertInto('payments_refund')
+      .values({
+        id: normRefundId,
+        payment_id: cardPayId,
+        origin: 'policy',
+        state: 'settled',
+        amount_cents: '1000',
+        reason: 'Estorno normal de teste',
+        actor_id: ownerActor.id,
+        created_at: at,
+      })
+      .execute();
+    await tenantDb.transaction().execute((trx) =>
+      persistJournalEntry(
+        trx,
+        buildJournalEntry({
+          kind: 'refund_settled',
+          referenceId: normRefundId,
+          postings: [
+            { accountCode: 'psp_receivable', amountCents: -1_000n as unknown as ReturnType<typeof money> },
+            { accountCode: 'merchant_payable', amountCents: 1_000n as unknown as ReturnType<typeof money> },
+          ],
+        }),
+      ),
+    );
+    const sumAfterNormRefund = await financeSummary(tenantDb, { from: day, to: day, branchIds: [branchId] });
+    expect(sumAfterNormRefund.totals.to_receive_cents).toBe(5_900n);
+
+    // Manual settled refund with `payee_payout_debt` also reduces to_receive_cents.
+    const debtBizPayeeId = `pay_${randomUUID().replace(/-/g, '').slice(0, 6)}_dbiz001_0000001`;
+    const debtPayId = `pay_${randomUUID().replace(/-/g, '').slice(0, 6)}_debt001_0000001`;
+    const debtProvider = new FakePaymentProvider();
+    const debtPsp = await debtProvider.createPayment({
+      idempotencyKey: `fin_debt_${debtPayId}`,
+      amountCents: money(5_000n),
+      method: 'credit_card',
+      cardToken: 'tok_ok',
+      splits: [],
+    });
+    await tenantDb
+      .insertInto('payments_payment')
+      .values({
+        id: debtPayId,
+        appointment_id: null,
+        appointment_ref: randomUUID(),
+        consumer_id: randomUUID(),
+        branch_id: branchId,
+        kind: 'full',
+        method: 'card',
+        state: 'approved',
+        amount_cents: '5000',
+        psp_fee_cents: '100',
+        idempotency_key: `fin_debt_${debtPayId}`,
+        psp_payment_ref: debtPsp.pspPaymentRef,
+        last_psp_event_at: at,
+        created_at: at,
+      })
+      .execute();
+    await tenantDb.transaction().execute((trx) =>
+      buildAndPersistSplit(trx, {
+        paymentId: debtPayId,
+        grossCents: money(5_000n),
+        pspFeeCents: money(100n),
+        feeConfigVersionId: `fcv_${randomUUID().replace(/-/g, '').slice(0, 6)}_dbt0001_0000001`,
+        takeRateBps: 0,
+        bookingFeeCents: money(0n),
+        businessPayeeId: debtBizPayeeId,
+      }),
+    );
+    const refundAt = new Date(at.getTime() + 360_000);
+    await executeManualRefund(
+      { tenantDb, provider: debtProvider, now: () => refundAt },
+      {
+        tenantId: TENANT_ID,
+        paymentId: debtPayId,
+        amountCents: money(2_000n),
+        reason: 'Estorno com débito de repasse',
+        idempotencyKey: `rfd_debt_${randomUUID()}`,
+        actor: {
+          ...ownerActor,
+          authTime: Math.floor(refundAt.getTime() / 1000),
+          isSupportSession: false,
+        },
+      },
+    );
+    // Align refund created_at to the queried day so refund totals stay consistent.
+    await tenantDb
+      .updateTable('payments_refund')
+      .set({ created_at: at })
+      .where('payment_id', '=', debtPayId)
+      .execute();
+    const debtPosting = await tenantDb
+      .selectFrom('payments_posting')
+      .select(['account_code', 'amount_cents'])
+      .where('account_code', '=', 'payee_payout_debt')
+      .executeTakeFirst();
+    expect(debtPosting).toBeDefined();
+    expect(BigInt(debtPosting!.amount_cents)).toBe(1_960n);
+    const sumAfterDebtRefund = await financeSummary(tenantDb, { from: day, to: day, branchIds: [branchId] });
+    // cardPayId remaining: 5_900; debtPayId payable 4_900 - payout_debt reversal floor(2_000 * 4_900 / 5_000) = 1_960 -> 2_940; total = 8_840.
+    expect(sumAfterDebtRefund.totals.to_receive_cents).toBe(5_900n + 2_940n);
 
     const metrics = await monthlyMetrics(tenantDb, '2026-11', {
       tenantId: TENANT_ID,
@@ -445,8 +630,8 @@ describe('convergência runtime 3A da spec 012', () => {
         },
       },
     });
-    expect(metrics.gmv_cents).toBe(14_000n);
-    expect(metrics.online_gmv_cents).toBe(10_000n);
+    expect(metrics.gmv_cents).toBe(19_000n);
+    expect(metrics.online_gmv_cents).toBe(15_000n);
     expect(metrics.koovela_fees_cents).toBe(800n);
     expect(metrics.completed_paid_appointments).toBe(1);
   });
@@ -674,6 +859,123 @@ describe('convergência runtime 3A da spec 012', () => {
     });
     expect(prPay2.statusCode).toBe(201);
     expect(prPay2.json().payment_id).toBe(prPay1.json().payment_id);
+
+    // 2b. Pix pending payment-request MUST stay `pending` (paid_at null) until webhook `payment.approved`.
+    const prPix = await createPaymentRequest(tenantDb, {
+      tenantId: TENANT_ID,
+      appointmentId: randomUUID(),
+      consumerId,
+      kind: 'difference',
+      amountCents: 2_500n,
+      actor: ownerActor,
+    });
+    const prPixRes = await app.inject({
+      method: 'POST',
+      url: `/v1/consumer/payment-requests/${prPix.request_id}/payments`,
+      headers: {
+        ...authHeaders({ kind: 'consumer', subjectId: consumerId, roles: 'consumer' }),
+        'idempotency-key': `idem_pr_pix_${randomUUID()}`,
+      },
+      payload: { method: 'pix' },
+    });
+    expect(prPixRes.statusCode, prPixRes.body).toBe(201);
+    expect(prPixRes.json().state).toBe('pending');
+    const prPixBefore = await tenantDb
+      .selectFrom('payments_payment_request')
+      .select(['state', 'payment_id', 'paid_at'])
+      .where('id', '=', prPix.request_id)
+      .executeTakeFirstOrThrow();
+    expect(prPixBefore.state).toBe('pending');
+    expect(prPixBefore.payment_id).toBe(prPixRes.json().payment_id);
+    expect(prPixBefore.paid_at).toBeNull();
+
+    const whPix = createPaymentWebhookEventHandler({
+      tenantDb,
+      provider,
+      resolveTenantId: () => TENANT_ID,
+      buildAndPersistSplit,
+    });
+    await whPix({
+      pspEventId: `evt_pr_pix_${randomUUID()}`,
+      type: 'payment.approved',
+      occurredAt: new Date(),
+      payload: { pspPaymentRef: prPixRes.json().psp_payment_ref, pspFeeCents: 50 },
+    });
+    const prPixAfter = await tenantDb
+      .selectFrom('payments_payment_request')
+      .select(['state', 'paid_at'])
+      .where('id', '=', prPix.request_id)
+      .executeTakeFirstOrThrow();
+    expect(prPixAfter.state).toBe('paid');
+    expect(prPixAfter.paid_at).not.toBeNull();
+
+    // 2c. Timeout unknown payment-request MUST stay `pending` (paid_at null) until reconciled as approved.
+    const prUnk = await createPaymentRequest(tenantDb, {
+      tenantId: TENANT_ID,
+      appointmentId: randomUUID(),
+      consumerId,
+      kind: 'remainder',
+      amountCents: 1_800n,
+      actor: ownerActor,
+    });
+    const idemPrUnk = `idem_pr_unk_${randomUUID()}`;
+    provider.setNextPaymentBehavior('timeout');
+    const prUnkRes = await app.inject({
+      method: 'POST',
+      url: `/v1/consumer/payment-requests/${prUnk.request_id}/payments`,
+      headers: {
+        ...authHeaders({ kind: 'consumer', subjectId: consumerId, roles: 'consumer' }),
+        'idempotency-key': idemPrUnk,
+      },
+      payload: { method: 'pix' },
+    });
+    expect(prUnkRes.statusCode, prUnkRes.body).toBe(201);
+    expect(prUnkRes.json().state).toBe('unknown');
+    const prUnkBefore = await tenantDb
+      .selectFrom('payments_payment_request')
+      .select(['state', 'payment_id', 'paid_at'])
+      .where('id', '=', prUnk.request_id)
+      .executeTakeFirstOrThrow();
+    expect(prUnkBefore.state).toBe('pending');
+    expect(prUnkBefore.payment_id).toBe(prUnkRes.json().payment_id);
+    expect(prUnkBefore.paid_at).toBeNull();
+
+    provider.setPaymentStatusByIdempotencyKey(idemPrUnk, 'fake_pr_unk_resolved_1', 'approved', money(30n));
+    await reconcileUnknownPayments({
+      tenantDb,
+      provider,
+      tenantId: TENANT_ID,
+      onApproved: (approvedInput) =>
+        handlePaymentApproved({ tenantDb, provider, buildAndPersistSplit }, approvedInput),
+    });
+    const prUnkAfter = await tenantDb
+      .selectFrom('payments_payment_request')
+      .select(['state', 'paid_at'])
+      .where('id', '=', prUnk.request_id)
+      .executeTakeFirstOrThrow();
+    expect(prUnkAfter.state).toBe('paid');
+    expect(prUnkAfter.paid_at).not.toBeNull();
+
+    // 2d. On-site and void routes MUST reject support_session with 403.
+    const supHeaders = authHeaders({
+      kind: 'support',
+      subjectId: randomUUID(),
+      roles: 'owner,support',
+      supportSessionId: randomUUID(),
+    });
+    const supOnSite = await app.inject({
+      method: 'POST',
+      url: `/v1/tenant/appointments/${randomUUID()}/on-site-payments`,
+      headers: { ...supHeaders, 'idempotency-key': `idem_sup_os_${randomUUID()}` },
+      payload: { method: 'on_site_cash', amount: { amount_cents: 1_000, currency: 'BRL' } },
+    });
+    expect(supOnSite.statusCode).toBe(403);
+    const supVoid = await app.inject({
+      method: 'POST',
+      url: `/v1/tenant/payments/${prPay1.json().payment_id}/void`,
+      headers: supHeaders,
+    });
+    expect(supVoid.statusCode).toBe(403);
 
     // 3. Tenant chargebacks route + support_session blocked.
     await handleChargebackWebhookEvent(
