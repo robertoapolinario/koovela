@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@koovela/platform-config": "workspace:*",
-    "kysely": "0.29.9",
+    "kysely": "0.29.10",
     "mysql2": "3.24.6",
     "@koovela/platform-outbox": "workspace:*",
     "@koovela/platform-tenancy": "workspace:*"

@@ -21,6 +21,6 @@
     "@opentelemetry/resources": "3.1.1",
     "@opentelemetry/sdk-trace": "3.1.1",
     "@koovela/platform-logger": "workspace:*",
-    "fastify": "5.12.8"
+    "fastify": "5.12.10"
   }
 }
