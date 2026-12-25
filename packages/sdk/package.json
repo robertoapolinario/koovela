@@ -43,7 +43,7 @@
     "react": "19.3.0"
   },
   "devDependencies": {
-    "orval": "8.49.0",
+    "orval": "8.55.0",
     "@types/react": "19.3.3",
     "react": "19.3.0"
   }
