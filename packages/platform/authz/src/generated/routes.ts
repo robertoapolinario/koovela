@@ -1057,6 +1057,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "internal.payments.card_consent.read"
   },
   {
+    "method": "POST",
+    "path": "/v1/internal/payments/appointments/{appointment_id}/recurring-charge",
+    "action": "internal.payments.recurring_charge.create"
+  },
+  {
     "method": "GET",
     "path": "/v1/internal/payments/metrics",
     "action": "internal.payments.metrics.read"

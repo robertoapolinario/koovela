@@ -12,6 +12,7 @@ import {
 } from '../checkout/payment-request.ts';
 import type { PspCircuitBreaker } from '../checkout/unknown-state.ts';
 import type { SchedulingPort } from '../clients/scheduling.ts';
+import type { TenancyVerticalPort } from '../clients/tenancy.ts';
 import { recordOnSitePayment, voidOnSitePayment, type OnSiteActor } from '../on-site/on-site.ts';
 
 const appointmentParamsSchema = z.object({ appointment_id: z.uuid() });
@@ -120,6 +121,7 @@ export interface OnSiteRouteOptions {
   readonly platformDb?: Kysely<any> | undefined;
   readonly provider?: PaymentProvider | undefined;
   readonly scheduling?: SchedulingPort | undefined;
+  readonly tenancy?: TenancyVerticalPort | undefined;
   readonly circuitBreaker?: PspCircuitBreaker | undefined;
   readonly isPaymentsEnabled?: ((tenantId?: string) => boolean) | undefined;
   readonly isCheckoutKillActive?: ((tenantId?: string) => boolean) | undefined;
@@ -242,6 +244,7 @@ export function registerOnSiteRoutes(app: FastifyInstance, opts: OnSiteRouteOpti
           ...(opts.platformDb ? { platformDb: opts.platformDb } : {}),
           provider: opts.provider,
           ...(opts.scheduling ? { scheduling: opts.scheduling } : {}),
+          ...(opts.tenancy ? { tenancy: opts.tenancy } : {}),
           ...(opts.circuitBreaker ? { circuitBreaker: opts.circuitBreaker } : {}),
           ...(opts.isPaymentsEnabled ? { isPaymentsEnabled: opts.isPaymentsEnabled } : {}),
           ...(opts.isCheckoutKillActive ? { isCheckoutKillActive: opts.isCheckoutKillActive } : {}),

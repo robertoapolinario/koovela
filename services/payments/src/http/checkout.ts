@@ -18,6 +18,7 @@ import { resolveCheckoutSplitPlan } from '../checkout/split-context.ts';
 import type { PspCircuitBreaker } from '../checkout/unknown-state.ts';
 import { checkoutTotal } from '../metrics.ts';
 import type { SchedulingPort } from '../clients/scheduling.ts';
+import { healthLookup, type TenancyVerticalPort } from '../clients/tenancy.ts';
 import { buildAndPersistSplit } from '../split/build.ts';
 
 const payAppointmentParamsSchema = z.object({
@@ -117,6 +118,8 @@ export interface CheckoutRouteOptions {
    * pagamento. O plugin sempre o liga; sem ele (testes de contrato da rota), vale o caminho mínimo abaixo.
    */
   readonly scheduling?: SchedulingPort | undefined;
+  /** Vertical do negócio na 005 (REQ-PAG-046). O plugin sempre a liga fora de testes. */
+  readonly tenancy?: TenancyVerticalPort | undefined;
 }
 
 /**
@@ -136,7 +139,11 @@ async function checkoutFromAppointment(
 
   const tenantDb = opts.tenantDb(input.tenantId);
   const splitPlan = await resolveCheckoutSplitPlan(
-    { tenantDb, platformDb: opts.platformDb },
+    {
+      tenantDb,
+      platformDb: opts.platformDb,
+      isHealthBusiness: healthLookup(opts.tenancy, input.tenantId),
+    },
     { businessId: ctx.business_id, amountCents: ctx.amount_due_cents },
   );
 
