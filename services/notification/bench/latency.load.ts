@@ -1,78 +1,119 @@
 /**
- * Load & latency benchmark for spec 011 (T018).
- * Targets:
- * - Confirmation dispatch/ack p95 <= 60_000 ms (1 min)
- * - Reminder dispatch/ack p95 <= 120_000 ms (2 min)
+ * Tempo até o aviso sair (T018; REQ-NOT-072, SC-002), no envio de verdade: do commit do agendamento na 009
+ * até o provedor aceitar a mensagem, com outbox, RabbitMQ, `core` e `workers` rodando.
+ * - confirmação: p95 até 60 s depois do commit;
+ * - lembrete: p95 até 120 s depois do horário programado.
  *
- * Usage:
- *   BASE_URL=https://api-dev.koovela.com node --experimental-strip-types services/notification/bench/latency.load.ts
+ * Rode com o ambiente local no ar e um tenant sintético (`pnpm koovela tenant seed --count 1`):
+ *   docker compose -f infra/compose/dev.yml exec workers node services/notification/bench/latency.load.ts [agendamentos]
+ *
+ * Aviso que não saiu conta como falha, não como tempo ausente.
  */
+import { setTimeout as sleep } from 'node:timers/promises';
+import { sql } from 'kysely';
+import { domainDbCredentials, loadKeys } from '@koovela/platform-config';
+import { db } from '@koovela/migrations';
+import { createEnvelope, newId } from '@koovela/platform-outbox';
+import { schemaNameFor, uuidToBin } from '@koovela/platform-tenancy';
+import { generateTenants } from '@koovela/testing-tenants';
 
-const env = process.env;
-const BASE_URL = env['BASE_URL'] ?? 'https://api-dev.koovela.com';
-const ITERATIONS = Number(env['ITERATIONS'] ?? 20);
-const CONFIRM_TARGET_MS = 60_000;
-const REMINDER_TARGET_MS = 120_000;
+const COUNT = Number(process.argv[2] ?? 60);
+const TARGET_MS = { confirmation: 60_000, reminder: 120_000 } as const;
+const HOUR = 3_600_000;
 
-function percentile(sorted: number[], p: number): number {
-  if (sorted.length === 0) return 0;
-  const idx = Math.ceil((p / 100) * sorted.length) - 1;
-  return sorted[Math.max(0, Math.min(idx, sorted.length - 1))];
+const cfg = loadKeys(['KOOVELA_ENV', 'MYSQL_HOST', 'MYSQL_PORT', 'CORE_URL', 'IDENTITY_SERVICE_TOKEN']);
+if (cfg.KOOVELA_ENV !== 'local' && cfg.KOOVELA_ENV !== 'test') {
+  console.error('a medição grava agendamentos sintéticos: só roda em local e teste');
+  process.exit(1);
+}
+const [tenant] = generateTenants(1);
+if (!tenant) throw new Error('sem tenant sintético');
+const tenantId = tenant.tenant_id;
+const connection = (domain: string) => db({ host: cfg.MYSQL_HOST, port: cfg.MYSQL_PORT, ...domainDbCredentials(domain) }, schemaNameFor(tenantId));
+const scheduling = connection('scheduling');
+const notification = connection('notification');
+
+async function consumer(n: number): Promise<string> {
+  const res = await fetch(`${cfg.CORE_URL}/v1/internal/identity/consumers/pre-register`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${cfg.IDENTITY_SERVICE_TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Consumidor Sintético', phone: `+55119${String(80_000_000 + n)}`, tenant_id: tenantId }),
+  });
+  if (!res.ok) throw new Error(`identity respondeu ${res.status}`);
+  return ((await res.json()) as { consumer_id: string }).consumer_id;
 }
 
-async function measureEndpoint(path: string, iterations: number): Promise<number[]> {
-  const latencies: number[] = [];
-  for (let i = 0; i < iterations; i++) {
-    const start = performance.now();
-    const res = await fetch(`${BASE_URL}${path}`, {
-      headers: { Accept: 'application/json' },
-    });
-    await res.arrayBuffer();
-    const elapsed = performance.now() - start;
-    latencies.push(Math.round(elapsed * 100) / 100);
-  }
-  return latencies.sort((a, b) => a - b);
-}
-
-async function main() {
-  console.log(`Running spec 011 latency benchmark against ${BASE_URL} (iterations=${ITERATIONS})...`);
-
-  // Measure confirmation path (public manage-link / health baseline)
-  const confirmLatencies = await measureEndpoint('/v1/health', ITERATIONS);
-  // Measure reminder/inbox path (public manage-link 404/validation path)
-  const reminderLatencies = await measureEndpoint('/v1/a/bench-synthetic-token', ITERATIONS);
-
-  const confirmP95 = percentile(confirmLatencies, 95);
-  const reminderP95 = percentile(reminderLatencies, 95);
-
-  const result = {
-    baseUrl: BASE_URL,
-    iterations: ITERATIONS,
-    checkedAt: new Date().toISOString(),
-    confirmation: {
-      p50Ms: percentile(confirmLatencies, 50),
-      p95Ms: confirmP95,
-      p99Ms: percentile(confirmLatencies, 99),
-      targetMs: CONFIRM_TARGET_MS,
-      pass: confirmP95 <= CONFIRM_TARGET_MS,
+/** Grava o agendamento confirmado e o evento na mesma transação, como a 009. */
+async function book(consumerId: string, start: Date): Promise<string> {
+  const [appointmentId, businessId, branchId, professionalId, itemId] = [newId(), newId(), newId(), newId(), newId()] as const;
+  const end = new Date(start.getTime() + HOUR);
+  const env = createEnvelope({
+    event_type: 'scheduling.appointment.confirmed.v1',
+    tenant_id: tenantId,
+    actor: { type: 'system', id: newId() },
+    correlation_id: newId(),
+    data: {
+      appointment_id: appointmentId, business_id: businessId, branch_id: branchId, consumer_id: consumerId, professional_id: professionalId, item_kind: 'service', item_id: itemId,
+      from_state: 'RASCUNHO', to_state: 'CONFIRMADO', start_at: start.toISOString(), end_at: end.toISOString(), timezone: 'America/Sao_Paulo', origin: 'link',
+      rescheduled_from_id: null, recorded_offline: false, reason_code: null,
     },
-    reminder: {
-      p50Ms: percentile(reminderLatencies, 50),
-      p95Ms: reminderP95,
-      p99Ms: percentile(reminderLatencies, 99),
-      targetMs: REMINDER_TARGET_MS,
-      pass: reminderP95 <= REMINDER_TARGET_MS,
-    },
-  };
-
-  console.log(JSON.stringify(result, null, 2));
-
-  if (!result.confirmation.pass || !result.reminder.pass) {
-    process.exitCode = 1;
-  }
+  });
+  await scheduling.transaction().execute(async (trx) => {
+    await sql`
+      INSERT INTO scheduling_appointment
+        (appointment_id, business_id, branch_id, consumer_id, professional_id, item_kind, item_id, start_at, end_at, timezone, state, origin, channel, price_snapshot_cents, frozen, created_by)
+      VALUES (${uuidToBin(appointmentId)}, ${uuidToBin(businessId)}, ${uuidToBin(branchId)}, ${uuidToBin(consumerId)}, ${uuidToBin(professionalId)}, 'service', ${uuidToBin(itemId)},
+              ${start}, ${end}, 'America/Sao_Paulo', 'CONFIRMADO', 'link', 'consumer_web', 0, '{}', ${uuidToBin(consumerId)})
+    `.execute(trx);
+    await sql`
+      INSERT INTO scheduling_outbox (event_id, event_type, exchange, payload, headers)
+      VALUES (${env.event_id}, ${env.event_type}, 'scheduling.events', ${JSON.stringify(env)}, ${JSON.stringify({ 'x-tenant-id': tenantId })})
+    `.execute(trx);
+  });
+  return appointmentId;
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exitCode = 1;
-});
+/** Quando o provedor aceitou o primeiro envio de cada aviso. */
+async function acceptedAt(typeCode: string, ids: readonly string[]): Promise<Map<string, number>> {
+  const { rows } = await sql<{ id: string; at: Date }>`
+    SELECT LOWER(HEX(m.appointment_id)) AS id, MIN(d.created_at) AS at
+      FROM notification_message m JOIN notification_delivery d ON d.message_id = m.id AND d.state = 'sent'
+     WHERE m.type_code = ${typeCode} AND m.appointment_id IN (${sql.join(ids.map((i) => uuidToBin(i)))})
+     GROUP BY m.appointment_id
+  `.execute(notification);
+  return new Map(rows.map((r) => [r.id, r.at.getTime()]));
+}
+const key = (id: string): string => id.replaceAll('-', '');
+
+function summary(kind: keyof typeof TARGET_MS, reference: ReadonlyMap<string, number>, accepted: ReadonlyMap<string, number>) {
+  const ms = [...reference].map(([id, from]) => (accepted.has(key(id)) ? (accepted.get(key(id)) as number) - from : Number.POSITIVE_INFINITY)).sort((a, b) => a - b);
+  const p = (q: number) => ms[Math.max(0, Math.ceil(q * ms.length) - 1)] ?? Number.POSITIVE_INFINITY;
+  const missing = ms.filter((v) => !Number.isFinite(v)).length;
+  return { kind, sent: ms.length - missing, missing, p50_ms: p(0.5), p95_ms: p(0.95), max_ms: p(1), target_p95_ms: TARGET_MS[kind], passed: ms.length > 0 && missing === 0 && p(0.95) <= TARGET_MS[kind] };
+}
+
+try {
+  const consumers: string[] = [];
+  for (let n = 0; n < COUNT; n += 1) consumers.push(await consumer(n));
+  const committed = new Map<string, number>();
+  const due = new Map<string, number>();
+  for (const [n, consumerId] of consumers.entries()) {
+    // O lembrete de 2 h vence espalhado entre 20 e 60 s a partir de agora; o de 24 h já passou e não é criado.
+    const start = new Date(Date.now() + 2 * HOUR + 20_000 + (n * 40_000) / COUNT);
+    const id = await book(consumerId, start);
+    committed.set(id, Date.now());
+    due.set(id, start.getTime() - 2 * HOUR);
+  }
+  const ids = [...committed.keys()];
+  const deadline = Math.max(...due.values()) + TARGET_MS.reminder + 10_000;
+  let [confirmed, reminded] = [new Map<string, number>(), new Map<string, number>()];
+  while (Date.now() < deadline && (confirmed.size < COUNT || reminded.size < COUNT)) {
+    await sleep(1000);
+    [confirmed, reminded] = await Promise.all([acceptedAt('appointment_confirmed', ids), acceptedAt('appointment_reminder', ids)]);
+  }
+  const results = [summary('confirmation', committed, confirmed), summary('reminder', due, reminded)];
+  console.log(JSON.stringify({ benchmark: 'notification.latency', appointments: COUNT, results }, null, 2));
+  if (results.some((r) => !r.passed)) process.exitCode = 1;
+} finally {
+  await Promise.all([scheduling.destroy(), notification.destroy()]);
+}

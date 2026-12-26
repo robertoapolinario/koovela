@@ -1,0 +1,34 @@
+import { createLogger } from '@koovela/platform-logger';
+import type { Envelope } from '@koovela/platform-outbox';
+import type { DomainModule } from '@koovela/platform-runtime';
+import { deliverMessage, type DeliverDeps } from '../dispatch/deliver.ts';
+import { appointmentsTopology, applyAppointmentEvent } from './appointments.ts';
+import { applySeriesEvent, seriesTopology } from './series.ts';
+
+const log = createLogger({ service: 'notification', level: 'info' });
+
+type Consumer = NonNullable<DomainModule['consumers']>[number];
+
+/**
+ * Consumidores de `scheduling.events` (REQ-NOT-031). O aviso é gravado na transação do evento e enviado logo
+ * depois; se o envio não terminar, a tarefa `dispatch-due` continua dali, e o evento não volta para a fila.
+ */
+export function schedulingConsumers(deps: () => DeliverDeps): Consumer[] {
+  const handle =
+    (apply: (d: DeliverDeps, env: Envelope) => Promise<string | null>): Consumer['handle'] =>
+    async (_db, env) => {
+      const d = deps();
+      const messageId = await apply(d, env);
+      if (!messageId || !env.tenant_id) return 'applied';
+      try {
+        return await deliverMessage(d, env.tenant_id, messageId);
+      } catch (err) {
+        log.warn({ err, tenant_id: env.tenant_id, message_id: messageId }, 'envio interrompido; a tarefa periódica continua');
+        return 'queued';
+      }
+    };
+  return [
+    { topology: appointmentsTopology, handle: handle((d, env) => applyAppointmentEvent(d.spaces, env, d.now?.())) },
+    { topology: seriesTopology, handle: handle((d, env) => applySeriesEvent(d.spaces, env)) },
+  ];
+}

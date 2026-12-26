@@ -10,9 +10,9 @@ export function meta() {
 
 interface ManagedAppointment {
   appointment_id: string;
-  business_name: string;
-  branch_name?: string;
-  service_name: string;
+  business_name: string | null;
+  branch_name?: string | null;
+  service_name: string | null;
   professional_name?: string;
   starts_at: string;
   timezone: string;
@@ -148,7 +148,7 @@ export default function ManageLinkWeb() {
         {data ? (
           <section aria-labelledby="servico" className="kv-panel kv-stack">
             <div className="kv-row kv-manage-link-head">
-              <h2 id="servico">{data.service_name}</h2>
+              <h2 id="servico">{data.service_name ?? 'Seu atendimento'}</h2>
               {data.state === 'CANCELADO_USUARIO' ? (
                 <StatusBadge status="cancelled" />
               ) : data.attendance_confirmed ? (

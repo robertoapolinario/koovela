@@ -1,0 +1,69 @@
+/** O que o domínio lê dos outros pelas APIs internas. Nada disso é guardado: nome e contato só passam pelo envio. */
+export interface ConsumerContact {
+  readonly name: string;
+  readonly phone: string;
+  /** Só o e-mail confirmado (REQ-NOT-003). */
+  readonly email: string | null;
+  readonly pre_registered: boolean;
+}
+
+export interface BusinessView {
+  readonly business_id: string;
+  readonly name?: string | undefined;
+  readonly health_restrictions: boolean;
+  readonly branches: readonly { readonly branch_id: string; readonly name: string; readonly timezone: string; readonly address_full?: string | null | undefined }[];
+}
+
+export interface NotificationPorts {
+  /** `null`: a conta não existe mais ou foi desativada. */
+  contact(consumerId: string): Promise<ConsumerContact | null>;
+  businesses(tenantId: string): Promise<readonly BusinessView[]>;
+  itemName(input: { readonly tenantId: string; readonly branchId: string; readonly itemKind: string; readonly itemId: string; readonly at: Date }): Promise<string | null>;
+  /** Estado atual do agendamento na 009; `null` se ele não existe. */
+  appointmentState(tenantId: string, appointmentId: string): Promise<string | null>;
+}
+
+export interface HttpPortsOptions {
+  readonly baseUrl: string;
+  readonly tokens: { readonly identity?: string | undefined; readonly tenancy?: string | undefined; readonly catalog?: string | undefined; readonly scheduling?: string | undefined };
+  readonly fetch?: typeof fetch | undefined;
+}
+
+export function httpPorts(opts: HttpPortsOptions): NotificationPorts {
+  const f = opts.fetch ?? fetch;
+  async function call<T>(service: keyof HttpPortsOptions['tokens'], path: string, init: { readonly tenantId?: string; readonly body?: unknown } = {}): Promise<T | null> {
+    const token = opts.tokens[service];
+    if (!token) throw new Error(`credencial de serviço ausente: ${service}`);
+    const res = await f(`${opts.baseUrl}${path}`, {
+      method: init.body === undefined ? 'GET' : 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(init.tenantId ? { 'x-tenant-id': init.tenantId } : {}),
+        ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`${service} respondeu ${res.status}`);
+    return (await res.json()) as T;
+  }
+  return {
+    contact: (consumerId) => call<ConsumerContact>('identity', '/v1/internal/identity/consumers/contact', { body: { consumer_id: consumerId } }),
+    async businesses(tenantId) {
+      return (await call<{ items?: BusinessView[] }>('tenancy', '/v1/internal/tenancy/businesses/summary', { tenantId }))?.items ?? [];
+    },
+    async itemName({ tenantId, branchId, itemKind, itemId, at }) {
+      const query = new URLSearchParams({ branch_id: branchId, at: at.toISOString() }).toString();
+      const path = itemKind === 'combo' ? `combos/${itemId}/plan` : `services/${itemId}/version`;
+      return (await call<{ name?: string }>('catalog', `/v1/internal/catalog/${path}?${query}`, { tenantId }))?.name ?? null;
+    },
+    async appointmentState(tenantId, appointmentId) {
+      const r = await call<{ items: { appointment_id: string; state: string }[] }>('scheduling', '/v1/internal/scheduling/appointments/states', {
+        tenantId,
+        body: { appointment_ids: [appointmentId] },
+      });
+      return r?.items[0]?.state ?? null;
+    },
+  };
+}

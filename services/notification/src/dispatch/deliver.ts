@@ -1,0 +1,256 @@
+import type { Kysely } from 'kysely';
+import { createLogger } from '@koovela/platform-logger';
+import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
+import { NOTIFICATION_CATALOG, type NotificationChannel } from '../../seeds/catalog.ts';
+import { findAppointmentRef, visiblePlace } from '../appointment-view.ts';
+import type { ConsumerContact, NotificationPorts } from '../clients/ports.ts';
+import type { NotificationTenantDb } from '../db.ts';
+import { DeviceStore, type Device } from '../devices/devices.ts';
+import { InboxStore } from '../inbox/inbox.ts';
+import { DbManageLinkStore } from '../manage-link/db-manage-link.ts';
+import { claimMessage, finishMessage, markSending, recordDelivery, retryMessage, type ClaimedMessage } from '../messages/messages.ts';
+import { selectChannels } from '../policy/select.ts';
+import { DbPreferencesStore } from '../preferences/db-preferences.ts';
+import { signUnsubscribeLink } from '../preferences/unsubscribe.ts';
+import { loadSettings } from '../settings.ts';
+import { renderNotification } from '../templates/render.ts';
+import type { NotificationSpaces } from '../tenant-db.ts';
+import type { Senders } from './senders.ts';
+
+const log = createLogger({ service: 'notification', level: 'info' });
+
+export interface DeliverDeps {
+  readonly spaces: NotificationSpaces;
+  readonly ports: NotificationPorts;
+  readonly senders: Senders;
+  readonly links: {
+    /** Base do link de gestão, sem barra no fim: `{base}/{token}`. */
+    readonly manage: string;
+    /** Página das séries do consumidor (ação "encerrar sem custo", D59). */
+    readonly series: string;
+    /** Base do descadastro; sem ela ou sem o segredo, o e-mail sai sem o link. */
+    readonly unsubscribe?: string | undefined;
+  };
+  readonly unsubscribeSecret?: string | undefined;
+  readonly now?: (() => Date) | undefined;
+}
+
+export type DeliverResult = 'sent' | 'inbox_only' | 'skipped' | 'retry' | 'failed' | 'not_claimed';
+type Channel = Exclude<NotificationChannel, 'inbox' | 'whatsapp'> | 'browser';
+
+interface Prepared {
+  readonly contact: ConsumerContact;
+  readonly devices: readonly Device[];
+  readonly channels: readonly Channel[];
+  compose(channel: Channel | 'inbox', manageUrl?: string): { subject: string; text: string; html: string };
+  /** Emite um link novo para os canais que abrem sem login (REQ-NOT-020). */
+  manageUrl(): Promise<string | undefined>;
+}
+
+const SMS_MAX = 160;
+const SERIES = 'series_';
+
+/** Data e hora no fuso da filial (REQ-NOT-011), ex.: "15/12 às 14:00". */
+export function localDateTime(at: Date, timezone: string): string {
+  const parts = new Intl.DateTimeFormat('pt-BR', { timeZone: timezone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);
+  const p = (type: string) => parts.find((x) => x.type === type)?.value ?? '';
+  return `${p('day')}/${p('month')} às ${p('hour')}:${p('minute')}`;
+}
+
+const brl = (cents: string): string => `R$ ${BigInt(cents) / 100n},${String(BigInt(cents) % 100n).padStart(2, '0')}`;
+
+/** Envia uma mensagem da fila: confere o estado atual, monta o texto, grava na central e usa o primeiro canal que aceitar. */
+export async function deliverMessage(deps: DeliverDeps, tenantId: string, messageId: string): Promise<DeliverResult> {
+  const now = deps.now ?? (() => new Date());
+  const db = deps.spaces.tenant(tenantId);
+  const message = await claimMessage(db, messageId, now());
+  if (!message) return 'not_claimed';
+
+  let prepared: Prepared | null;
+  let link: string | undefined;
+  try {
+    prepared = await prepare(deps, db, tenantId, message);
+    if (!prepared) {
+      await finishMessage(db, message.id, 'skipped');
+      return 'skipped';
+    }
+    const { subject, text } = prepared.compose('inbox');
+    await new InboxStore(deps.spaces.global).add({ id: message.id, consumerId: message.consumerId, tenantId, typeCode: message.typeCode, title: subject, body: text });
+    if (prepared.channels.some((c) => c === 'sms' || c === 'email')) link = await prepared.manageUrl();
+  } catch (err) {
+    log.warn({ err, tenant_id: tenantId, message_id: message.id, type_code: message.typeCode, attempt: message.attempts }, 'aviso não preparado');
+    return (await retryMessage(db, message, now())) === 'queued' ? 'retry' : 'failed';
+  }
+
+  if (prepared.channels.length === 0) {
+    await finishMessage(db, message.id, 'sent');
+    return 'inbox_only';
+  }
+  if (!(await markSending(db, message, now()))) return 'not_claimed';
+  for (const channel of prepared.channels) {
+    if (await sendBy(deps, db, message, prepared, channel, link)) {
+      await finishMessage(db, message.id, 'sent');
+      return 'sent';
+    }
+  }
+  return (await retryMessage(db, message, now())) === 'queued' ? 'retry' : 'failed';
+}
+
+async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tenantId: string, message: ClaimedMessage): Promise<Prepared | null> {
+  const { context, consumerId, appointmentId } = message;
+  if (appointmentId && context.valid_states) {
+    const state = await deps.ports.appointmentState(tenantId, appointmentId);
+    if (state === null || !context.valid_states.includes(state)) return null;
+  }
+  const contact = await deps.ports.contact(consumerId);
+  if (!contact) return null;
+
+  const [settings, devices, ref] = await Promise.all([
+    loadSettings(db),
+    new DeviceStore(deps.spaces.global).listActive(consumerId),
+    appointmentId ? findAppointmentRef(db, appointmentId) : undefined,
+  ]);
+  const { business, branch, timezone, health, discreet, itemName } = await visiblePlace(deps.ports, settings, tenantId, ref);
+  const businessName = business?.name ?? 'seu estabelecimento';
+
+  const when = ref && !message.typeCode.startsWith(SERIES) ? ref.start_at : context.at ? new Date(context.at) : undefined;
+  const isSeries = message.typeCode.startsWith(SERIES);
+  const priceText =
+    !health && context.previous_price_cents !== undefined && context.new_price_cents !== undefined && context.previous_price_cents !== context.new_price_cents
+      ? `Preço: de ${brl(context.previous_price_cents)} para ${brl(context.new_price_cents)}.`
+      : undefined;
+  const typeCode = message.typeCode === 'appointment_confirmed' && contact.pre_registered && (await isFirstNotice(db, message)) ? 'pre_registered_first_notice' : message.typeCode;
+  const isPlaceAndNote = typeCode === 'appointment_confirmed' || typeCode === 'appointment_reminder';
+
+  const entry = NOTIFICATION_CATALOG.find((e) => e.code === message.typeCode);
+  if (!entry) throw new Error(`tipo de aviso fora do catálogo: ${message.typeCode}`);
+  const chosen = await new DbPreferencesStore(deps.spaces.global).get(consumerId, entry.group);
+  const wants = (c: Channel) => chosen.includes(c) && Boolean(deps.senders[c]);
+  const pushTokens = devices.filter((d) => d.channel === 'push').map((d) => d.address);
+  const { allowedChannels } = selectChannels({
+    group: entry.group,
+    hasApp: pushTokens.length > 0,
+    isScheduling: Boolean(appointmentId),
+    destinations: {
+      ...(wants('push') ? { pushTokens } : {}),
+      ...(wants('sms') ? { sms: contact.phone } : {}),
+      ...(wants('email') && contact.email ? { email: contact.email, emailVerified: true } : {}),
+    },
+    whatsappEnabled: false,
+  });
+  const channels: Channel[] = allowedChannels.filter((c): c is 'push' | 'sms' | 'email' => c !== 'inbox' && c !== 'whatsapp' && entry.allowedChannels.includes(c));
+  if (wants('browser') && devices.some((d) => d.channel === 'browser')) channels.splice(channels[0] === 'push' ? 1 : 0, 0, 'browser');
+
+  return {
+    contact,
+    devices,
+    channels,
+    compose(channel, manageUrl) {
+      const short = channel === 'sms';
+      const rendered = renderNotification({
+        typeCode,
+        channel: channel === 'browser' ? 'push' : channel,
+        locale: 'pt-BR',
+        variables: {
+          consumerName: contact.name.split(' ')[0] ?? contact.name,
+          businessName,
+          serviceName: typeCode === 'pre_registered_first_notice' ? (itemName ?? 'um horário') : `${itemName ?? 'seu atendimento'} (${businessName})`,
+          ...(when ? { dateTime: localDateTime(when, timezone) } : {}),
+          ...(priceText ? { extraText: priceText } : {}),
+          // No SMS o link entra depois do corte, para nunca sair pela metade.
+          ...(manageUrl && !short ? { manageUrl } : {}),
+          ...(channel === 'email' && deps.links.unsubscribe && deps.unsubscribeSecret
+            ? { unsubscribeUrl: `${deps.links.unsubscribe}/${signUnsubscribeLink({ consumerId, group: entry.group, channel: 'email' }, deps.unsubscribeSecret)}` }
+            : {}),
+        },
+        ...(isPlaceAndNote && !short && branch?.address_full ? { address: branch.address_full } : {}),
+        ...(isPlaceAndNote && !short && settings.shortNote ? { shortNote: settings.shortNote } : {}),
+        ...(discreet ? { isDiscreetService: true } : {}),
+        ...(health ? { isHealthCategory: true } : {}),
+      });
+      if (!short || !manageUrl) return rendered;
+      const tail = ` ${manageUrl}`;
+      return { ...rendered, text: `${rendered.text.slice(0, SMS_MAX - tail.length).trimEnd()}${tail}` };
+    },
+    async manageUrl() {
+      if (isSeries) return deps.links.series;
+      if (!ref || message.typeCode === 'appointment_cancelled') return undefined;
+      const { token } = await new DbManageLinkStore(deps.spaces).issue({ tenantId, appointmentId: binToUuid(ref.appointment_id), consumerId, appointmentAt: ref.start_at });
+      return `${deps.links.manage}/${token}`;
+    },
+  };
+}
+
+async function isFirstNotice(db: Kysely<NotificationTenantDb>, message: ClaimedMessage): Promise<boolean> {
+  const previous = await db
+    .selectFrom('notification_message')
+    .select('id')
+    .where('recipient_id', '=', uuidToBin(message.consumerId))
+    .where('state', '=', 'sent')
+    .where('id', '!=', uuidToBin(message.id))
+    .limit(1)
+    .executeTakeFirst();
+  return previous === undefined;
+}
+
+interface Attempt {
+  readonly provider: string;
+  readonly ok: boolean;
+  readonly ref?: string | undefined;
+  readonly reason?: string | undefined;
+}
+
+/** Tenta um canal e registra o resultado (REQ-NOT-060). `true` se algum destino do canal aceitou. */
+async function sendBy(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, message: ClaimedMessage, p: Prepared, channel: Channel, link: string | undefined): Promise<boolean> {
+  const content = p.compose(channel, channel === 'sms' || channel === 'email' ? link : undefined);
+  // O registro fica fora do `try` do provedor: um erro do banco não pode virar "canal recusou" e gerar outro envio.
+  const attempts = await callProvider(deps, message, p, channel, content);
+  for (const a of attempts) await recordDelivery(db, { messageId: message.id, channel, provider: a.provider, providerRef: a.ref, state: a.ok ? 'sent' : 'failed', failureReason: a.reason });
+  return attempts.some((a) => a.ok);
+}
+
+async function callProvider(deps: DeliverDeps, message: ClaimedMessage, p: Prepared, channel: Channel, { subject, text, html }: { subject: string; text: string; html: string }): Promise<Attempt[]> {
+  const { push, browser, sms, email } = deps.senders;
+  const stores = new DeviceStore(deps.spaces.global);
+  const guarded = async (provider: string, send: () => Promise<Attempt>): Promise<Attempt> => {
+    try {
+      return await send();
+    } catch (err) {
+      const reason = (err as { code?: string }).code ?? 'provider_error';
+      log.warn({ message_id: message.id, channel, provider, reason }, 'canal recusou o aviso');
+      return { provider, ok: false, reason };
+    }
+  };
+  const out: Attempt[] = [];
+  if (channel === 'push' && push) {
+    const data = { type_code: message.typeCode, ...(message.appointmentId ? { appointment_id: message.appointmentId } : {}) };
+    for (const device of p.devices.filter((d) => d.channel === 'push')) {
+      const a = await guarded('expo', async () => {
+        const r = await push.send({ token: device.address, title: subject, body: text, data });
+        return { provider: 'expo', ok: r.status === 'ok', ref: r.ticketId || undefined, reason: r.errorCode };
+      });
+      if (a.reason === 'DeviceNotRegistered') await stores.suspend('push', device.address, 'invalid_token');
+      out.push(a);
+    }
+  } else if (channel === 'browser' && browser) {
+    for (const device of p.devices.filter((d) => d.channel === 'browser')) {
+      const a = await guarded('webpush', async () => {
+        const r = await browser.send({ subscription: { endpoint: device.address, keys: { p256dh: device.keys.p256dh ?? '', auth: device.keys.auth ?? '' } }, title: subject, body: text });
+        return { provider: 'webpush', ok: r.status === 'ok', reason: r.invalidSubscription ? 'invalid_subscription' : r.status === 'ok' ? undefined : 'provider_error' };
+      });
+      if (a.reason === 'invalid_subscription') await stores.suspend('browser', device.address, 'invalid_token');
+      out.push(a);
+    }
+  } else if (channel === 'sms' && sms) {
+    out.push(
+      await guarded(sms.name, async () => {
+        const r = await sms.send({ to: p.contact.phone, body: text, ref: message.id });
+        return { provider: r.provider, ok: true, ref: r.providerMessageId };
+      }),
+    );
+  } else if (channel === 'email' && email && p.contact.email) {
+    const to = p.contact.email;
+    out.push(await guarded(email.name, async () => ({ provider: email.name, ok: true, ref: (await email.send({ to, subject, text, html, ref: message.id })).id })));
+  }
+  return out;
+}

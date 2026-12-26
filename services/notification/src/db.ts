@@ -43,6 +43,11 @@ export interface NotificationGlobalDb {
 
 /** Tabelas do domínio no schema do tenant (migração 0003). */
 export interface NotificationTenantDb {
+  notification_inbox: {
+    consumer: string;
+    event_id: string;
+    processed_at: Generated<Date>;
+  };
   notification_manage_link: {
     id: Buffer;
     appointment_id: Buffer;
@@ -60,7 +65,77 @@ export interface NotificationTenantDb {
     channel: string;
     confirmed_at: Generated<Date>;
   };
+  notification_settings: {
+    tenant_id: Buffer;
+    reminders: unknown;
+    quiet_start: Generated<string>;
+    quiet_end: Generated<string>;
+    short_note: string | null;
+    discreet_service_ids: unknown;
+    updated_at: Generated<Date>;
+  };
+  notification_message: {
+    id: Buffer;
+    idempotency_key: string;
+    type_code: string;
+    recipient_id: Buffer;
+    appointment_id: Buffer | null;
+    state: Generated<MessageState>;
+    context: unknown;
+    attempts: Generated<number>;
+    next_attempt_at: Date | null;
+    created_at: Generated<Date>;
+  };
+  notification_delivery: {
+    id: Buffer;
+    message_id: Buffer;
+    channel: string;
+    provider: string;
+    provider_ref: string | null;
+    state: string;
+    failure_reason: string | null;
+    cost_cents: Generated<number>;
+    created_at: Generated<Date>;
+    updated_at: Generated<Date>;
+  };
+  notification_scheduled_reminder: {
+    id: Buffer;
+    appointment_id: Buffer;
+    consumer_id: Buffer;
+    index: number;
+    due_at: Date;
+    state: Generated<'pending' | 'sent' | 'cancelled'>;
+    created_at: Generated<Date>;
+  };
+  notification_usage_daily: {
+    day: Date | string;
+    channel: string;
+    sent_count: Generated<number>;
+    cost_cents: Generated<number>;
+  };
+  notification_appointment_ref: {
+    appointment_id: Buffer;
+    consumer_id: Buffer;
+    business_id: Buffer;
+    branch_id: Buffer;
+    item_kind: string;
+    item_id: Buffer;
+    start_at: Date;
+    timezone: string;
+    state: string;
+    last_event_at: Date;
+  };
+  notification_series_ref: {
+    series_id: Buffer;
+    consumer_id: Buffer;
+  };
 }
+
+/**
+ * `queued` espera envio; `preparing` está sendo montada e volta para a fila se o processo cair; `sending` já
+ * pode ter saído pelo provedor e nunca é reenviada; `sent`, `failed` e `skipped` são finais.
+ */
+export type MessageState = 'queued' | 'preparing' | 'sending' | 'sent' | 'failed' | 'skipped';
 
 /** O mysql2 devolve `json` convertido; em dialeto que devolve texto, converte aqui. */
 export const fromJson = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
