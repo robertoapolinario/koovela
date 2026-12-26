@@ -25,7 +25,7 @@
   },
   "devDependencies": {
     "@koovela/migrations": "workspace:*",
-    "mysql2": "3.25.0",
+    "mysql2": "3.27.0",
     "amqplib": "2.4.2",
     "@types/amqplib": "2.2.1"
   }
