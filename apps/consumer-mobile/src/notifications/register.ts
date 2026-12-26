@@ -1,9 +1,8 @@
 import { apiBaseFromHost } from '@koovela/sdk';
 
 export interface RegisterDeviceInput {
+  /** Token de push do Expo deste aparelho. */
   token: string;
-  platform: 'expo_ios' | 'expo_android' | 'web_push';
-  app_version?: string;
 }
 
 /**
@@ -21,7 +20,7 @@ export async function registerConsumerPushDevice(
       method: 'POST',
       headers,
       credentials: 'include',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ channel: 'push', token: input.token }),
     });
     return res.ok;
   } catch {

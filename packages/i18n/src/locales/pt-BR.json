@@ -746,6 +746,20 @@
         "detail": "O valor das taxas configuradas ultrapassa o líquido disponível para este pagamento."
       }
     },
+    "notification": {
+      "essential_without_channel": {
+        "title": "Avisos essenciais precisam de um canal",
+        "detail": "Escolha pelo menos um canal. A central de avisos é o mínimo."
+      },
+      "manage_link_not_found": {
+        "title": "Link inválido ou expirado",
+        "detail": "Abra o link mais recente que você recebeu ou veja seus agendamentos na Koovela."
+      },
+      "unsubscribe_link_invalid": {
+        "title": "Link de descadastro inválido",
+        "detail": "Ajuste os canais em Perfil e notificações."
+      }
+    },
     "series": {
       "limit_reached": {
         "title": "Limite de séries atingido",

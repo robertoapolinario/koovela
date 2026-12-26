@@ -38,6 +38,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@koovela/gateway": "workspace:*",
     "@koovela/sdk": "workspace:*",
     "@koovela/testing": "workspace:*",
     "@koovela/testing-isolation": "workspace:*",

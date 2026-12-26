@@ -1,6 +1,14 @@
 /* eslint-disable i18next/no-literal-string */
 import { tokens } from '@koovela/design-tokens';
 import { apiBaseFromHost } from '@koovela/sdk';
+import {
+  applyPreferences,
+  PREFERENCE_SWITCHES,
+  preferencesBody,
+  type PreferenceGroup,
+  type PreferencesPayload,
+  type PreferenceSwitch,
+} from '@koovela/sdk/notification-preferences';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
@@ -9,37 +17,24 @@ import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 
-interface PrefGroup {
-  group: string;
-  label: string;
-  essential: boolean;
-  channels: {
-    in_app: boolean;
-    push: boolean;
-    sms: boolean;
-    email: boolean;
-    whatsapp: boolean;
-  };
-}
-
-const DEFAULT_GROUPS: PrefGroup[] = [
+const DEFAULT_GROUPS: PreferenceGroup[] = [
   {
-    group: 'scheduling',
+    group: 'essential',
     label: 'Agendamentos e confirmações',
-    essential: true,
-    channels: { in_app: true, push: true, sms: true, email: true, whatsapp: false },
+    channels: { push: true, sms: true, email: true, whatsapp: false },
+    browser: false,
   },
   {
     group: 'reminders',
     label: 'Lembretes de horário',
-    essential: true,
-    channels: { in_app: true, push: true, sms: true, email: false, whatsapp: false },
+    channels: { push: true, sms: true, email: true, whatsapp: false },
+    browser: false,
   },
   {
-    group: 'reviews',
+    group: 'post_service',
     label: 'Avaliações após atendimento',
-    essential: false,
-    channels: { in_app: true, push: true, sms: false, email: true, whatsapp: false },
+    channels: { push: true, sms: true, email: true, whatsapp: false },
+    browser: false,
   },
 ];
 
@@ -48,7 +43,7 @@ const DEFAULT_GROUPS: PrefGroup[] = [
  * Protótipo: Figma uHnkbY8CjhyvGU31WrpKN0 (C18).
  */
 export default function ConsumerNotificationPreferencesMobile() {
-  const [groups, setGroups] = useState<PrefGroup[]>(DEFAULT_GROUPS);
+  const [groups, setGroups] = useState<PreferenceGroup[]>(DEFAULT_GROUPS);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
@@ -57,23 +52,13 @@ export default function ConsumerNotificationPreferencesMobile() {
   useEffect(() => {
     void fetch(`${base}/v1/consumer/notification-preferences`, { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { groups?: PrefGroup[] } | null) => {
-        if (data?.groups && Array.isArray(data.groups)) setGroups(data.groups);
-      })
+      .then((data: PreferencesPayload | null) => setGroups((prev) => applyPreferences(prev, data)))
       .catch(() => {});
   }, [base]);
 
-  const toggleChannel = (
-    groupIdx: number,
-    channel: keyof PrefGroup['channels'],
-    value: boolean,
-  ) => {
+  const toggleChannel = (groupIdx: number, channel: PreferenceSwitch, value: boolean) => {
     setGroups((prev) =>
-      prev.map((g, idx) => {
-        if (idx !== groupIdx) return g;
-        if (g.essential && channel === 'in_app') return g;
-        return { ...g, channels: { ...g.channels, [channel]: value } };
-      }),
+      prev.map((g, idx) => (idx === groupIdx ? { ...g, channels: { ...g.channels, [channel]: value } } : g)),
     );
   };
 
@@ -85,7 +70,7 @@ export default function ConsumerNotificationPreferencesMobile() {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ groups }),
+        body: JSON.stringify(preferencesBody(groups)),
       });
       if (res.ok) setSavedMsg('Preferências salvas.');
     } finally {
@@ -106,7 +91,7 @@ export default function ConsumerNotificationPreferencesMobile() {
         {groups.map((g, idx) => (
           <View key={g.group} style={s.card}>
             <Text style={s.groupTitle}>{g.label}</Text>
-            {(['push', 'sms', 'email', 'whatsapp'] as const).map((ch) => (
+            {PREFERENCE_SWITCHES.map((ch) => (
               <View key={ch} style={s.row}>
                 <Text style={s.channelLabel}>{ch.toUpperCase()}</Text>
                 <Switch
