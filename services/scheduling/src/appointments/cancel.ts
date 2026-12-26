@@ -1,12 +1,14 @@
 import { AppError } from '@koovela/platform-errors';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { publishAgendaEvent } from '../agenda/stream.ts';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import { reachesBranch, type Caller } from '../context.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { releaseOccupancy } from '../occupancy/release.ts';
+import { policyConsequence } from '../policy/consequence.ts';
+import { applyPolicyFee, publishSlotFreedLate } from '../policy/fees.ts';
 import { resolveConsumerAppointmentTenant, updateConsumerAppointmentState } from '../projections/consumer-index.ts';
 import { decrementFutureCounter } from './counters.ts';
 import { transitionAppointment, type AppointmentRow } from './transition.ts';
@@ -33,7 +35,9 @@ export interface CancelInput {
 /**
  * Cancelamento transacional (`RASCUNHO` | `PENDENTE_PAGAMENTO` | `CONFIRMADO` → `CANCELADO_USUARIO` | `CANCELADO_ESTABELECIMENTO`)
  * (T020; REQ-AGE-014/034): trava a linha `FOR UPDATE`, exige motivo mínimo para a equipe, libera a ocupação e
- * decrementa o contador futuro se o estado anterior era `CONFIRMADO`.
+ * decrementa o contador futuro se o estado anterior era `CONFIRMADO`. Cancelamento tardio pelo consumidor aplica
+ * a multa da política congelada, também com sessão de pacote (REQ-POL-022; DF D58), e avisa a fila de espera do
+ * horário liberado (REQ-POL-028). Pelo estabelecimento nunca há multa (REQ-POL-026).
  */
 export async function cancelAppointment(deps: CancelDeps, input: CancelInput): Promise<AppointmentView> {
   const now = deps.now?.() ?? new Date();
@@ -114,6 +118,8 @@ export async function cancelAppointment(deps: CancelDeps, input: CancelInput): P
       correlationId: input.correlationId,
     });
 
+    if (wasConfirmed && input.actorType === 'consumer') await settleLateCancel(trx, { tenantId, row, actorId: input.actorId, correlationId: input.correlationId, now });
+
     // Ocorrência de série não conta no limite de futuros (REQ-SER-005), então não desconta.
     if (wasConfirmed && row.origin !== 'series') {
       await decrementFutureCounter(trx, {
@@ -161,4 +167,25 @@ export async function cancelAppointment(deps: CancelDeps, input: CancelInput): P
     { tenantId, row: result.updatedRow as AppointmentRow },
   );
   return buildAppointmentView(tenant, result.updatedRow as AppointmentRow, meta);
+}
+
+async function settleLateCancel(
+  trx: Transaction<SchedulingTenantDb>,
+  input: { readonly tenantId: string; readonly row: AppointmentRow; readonly actorId: string; readonly correlationId: string; readonly now: Date },
+): Promise<void> {
+  const { row, now } = input;
+  const ev = await policyConsequence(trx, row, now, 'cancel');
+  if (!ev || now.getTime() <= ev.deadline_free_at.getTime()) return;
+  const base = { tenantId: input.tenantId, appointmentId: binToUuid(row.appointment_id), branchId: binToUuid(row.branch_id), actorId: input.actorId, correlationId: input.correlationId };
+  await applyPolicyFee(trx, {
+    ...base,
+    businessId: binToUuid(row.business_id),
+    consumerId: binToUuid(row.consumer_id),
+    kind: 'late_cancel',
+    amountCents: ev.consequence.fee_cents,
+    form: ev.consequence.form,
+  });
+  if (new Date(row.start_at).getTime() > now.getTime()) {
+    await publishSlotFreedLate(trx, { ...base, professionalId: binToUuid(row.professional_id), startAt: new Date(row.start_at), endAt: new Date(row.end_at) });
+  }
 }

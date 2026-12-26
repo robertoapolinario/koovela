@@ -31,6 +31,18 @@ paths:
       x-koovela-action: consumer.series.list
       responses:
         '200': { description: 'Minhas séries com regra, próximas ocorrências, conflitos e ações' }
+  /v1/pro/series-marks:
+    get:
+      operationId: listMySeriesMarks
+      x-koovela-action: schedule.own.view
+      summary: Vezes de série na agenda do profissional autenticado (T048; REQ-SER-051)
+      responses:
+        '200':
+          description: Marca "série n/N" dos próprios agendamentos na janela da agenda (7 dias)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeriesMarkList' }
+        '404': { description: platform.not_found }
   /v1/tenant/series:
     get:
       operationId: listBranchSeries
@@ -57,6 +69,35 @@ paths:
                     appointment_id: { type: string, format: uuid }
       responses:
         '201': { description: Criada pela equipe }
+  /v1/tenant/series/settings:
+    get:
+      operationId: getSeriesSettings
+      x-koovela-action: scheduling.series.configure
+      summary: Configuração das séries do negócio (T047; só o Proprietário)
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Configuração vigente, com os padrões quando o negócio nunca configurou
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeriesSettings' }
+        '404': { description: platform.not_found }
+    put:
+      operationId: updateSeriesSettings
+      x-koovela-action: scheduling.series.configure
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SeriesSettingsInput' }
+      responses:
+        '200':
+          description: Configuração gravada; campo ausente mantém o valor atual
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeriesSettings' }
+        '404': { description: platform.not_found }
   /v1/series/{series_id}/occurrences/{sequence}/{action}:
     post:
       operationId: changeOccurrence
@@ -101,13 +142,45 @@ paths:
                 professional_id: { type: string, format: uuid }
                 from_sequence: { type: integer }
                 payment_mode: { type: string, enum: [deposit_per_occurrence, package, on_site] }
-                package_account_id: { type: string, format: uuid }
-                fees_ack: { type: boolean, description: 'end pelo consumidor: ciente do total de multas (REQ-SER-032)' }
+                package_account_id: { type: string, format: uuid, description: 'change-payment com package: obrigatório' }
+                authorize_auto_charge: { type: boolean, description: 'change-payment com deposit_per_occurrence: consentimento da cobrança automática (REQ-SER-003)' }
+                fees_ack: { type: boolean, description: 'pause e end pelo consumidor: ciente do total de multas (REQ-SER-032)' }
                 without_fees: { type: boolean, description: 'end sem custo, só depois do aviso de mudança de preço ou política e até a primeira vez com os termos novos (T040; DF D59); fora disso, 409 series.no_price_notice' }
       responses:
         '200': { description: Comando aplicado e registrado }
 components:
   schemas:
+    SeriesSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [business_id]
+      minProperties: 2
+      properties:
+        business_id: { type: string, format: uuid }
+        consumer_create_allowed: { type: boolean, description: O consumidor pode criar séries (REQ-SER-002) }
+        no_show_pause_threshold: { type: integer, minimum: 1, maximum: 5, description: Faltas seguidas até pausar a série (REQ-SER-043) }
+    SeriesSettings:
+      type: object
+      required: [business_id, consumer_create_allowed, no_show_pause_threshold, updated_at]
+      properties:
+        business_id: { type: string, format: uuid }
+        consumer_create_allowed: { type: boolean }
+        no_show_pause_threshold: { type: integer, minimum: 1, maximum: 5 }
+        updated_at: { type: [string, 'null'], format: date-time }
+    SeriesMarkList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [appointment_id, series_id, sequence, occurrence_count]
+            properties:
+              appointment_id: { type: string, format: uuid }
+              series_id: { type: string, format: uuid }
+              sequence: { type: integer, minimum: 1 }
+              occurrence_count: { type: [integer, 'null'], minimum: 2, maximum: 52, description: Total de vezes quando a série termina por quantidade }
     SeriesInput:
       type: object
       required: [frequency, ends, payment_mode]
@@ -146,3 +219,19 @@ components:
             notified_at: { type: string, format: date-time }
             new_terms_from: { type: string, format: date-time, description: 48 h depois do aviso; antes disso a vez com os termos novos não é criada }
             can_end_without_fees: { type: boolean }
+        display:
+          type: [object, 'null']
+          description: Só em "Minhas séries" (T048; REQ-SER-050)
+          required: [business_name, business_slug, service_name, professional_name, deposit]
+          properties:
+            business_name: { type: string }
+            business_slug: { type: string }
+            service_name: { type: string }
+            professional_name: { type: string }
+            deposit:
+              type: [object, 'null']
+              description: Sinal de cada vez pela política vigente
+              required: [amount_cents, currency]
+              properties:
+                amount_cents: { type: integer, minimum: 0 }
+                currency: { type: string, const: BRL }

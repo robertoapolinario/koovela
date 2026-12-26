@@ -274,6 +274,17 @@ export default function BookAppointment() {
                 </p>
               ) : null}
               <div className="kv-row">
+                <Button asChild variant="secondary" data-testid="booking-repeat">
+                  <a
+                    href={
+                      typeof window !== 'undefined'
+                        ? `${appOriginFromLocation(window.location)}/appointments/${confirmed.appointment_id}?repeat=1`
+                        : `/appointments/${confirmed.appointment_id}?repeat=1`
+                    }
+                  >
+                    {t('series.repeat_title')}
+                  </a>
+                </Button>
                 <a
                   className="kv-auth-link"
                   href={

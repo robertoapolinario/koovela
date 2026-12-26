@@ -1,4 +1,5 @@
 import type { MonthPosition, RecurrenceRule, SeriesEnds } from '@koovela/domain-recurrence';
+import type { Kysely, Transaction } from 'kysely';
 import type { SchedulingTenantDb } from '../db.ts';
 
 export type RuleVersionRow = SchedulingTenantDb['scheduling_series_rule_version'];
@@ -45,4 +46,15 @@ function newer(a: RuleVersionRow, b: RuleVersionRow): boolean {
   const tb = new Date(b.created_at).getTime();
   if (ta !== tb) return ta > tb;
   return Buffer.compare(a.rule_version_id, b.rule_version_id) > 0;
+}
+
+/** Regra vigente da série (a de maior sequência inicial). */
+export async function currentVersion(db: Kysely<SchedulingTenantDb> | Transaction<SchedulingTenantDb>, seriesBin: Buffer): Promise<RuleVersionRow> {
+  return (await db
+    .selectFrom('scheduling_series_rule_version')
+    .selectAll()
+    .where('series_id', '=', seriesBin)
+    .orderBy('valid_from_sequence', 'desc')
+    .limit(1)
+    .executeTakeFirstOrThrow()) as RuleVersionRow;
 }
