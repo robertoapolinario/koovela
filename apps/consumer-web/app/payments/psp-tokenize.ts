@@ -48,11 +48,11 @@ function parseExpiry(raw: string): { month: number; year: number } | null {
   return { month, year };
 }
 
-function randomTokenSuffix(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID().replace(/-/g, '').slice(0, 12);
-  }
-  return Math.random().toString(36).slice(2, 14);
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+
+/** Só letras: com dígitos, o sorteio pode repetir o CVV digitado, e o token pareceria carregar dado do cartão. */
+function randomTokenSuffix(length = 12): string {
+  return Array.from({ length }, () => LETTERS.charAt(Math.floor(Math.random() * LETTERS.length))).join('');
 }
 
 /**
