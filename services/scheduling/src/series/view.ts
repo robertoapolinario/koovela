@@ -1,7 +1,7 @@
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { Kysely } from 'kysely';
 import type { SchedulingTenantDb, SeriesOccurrenceState, SeriesState } from '../db.ts';
-import { versionFor, type RuleVersionRow } from './rule.ts';
+import { dateOnly, versionFor, type RuleVersionRow } from './rule.ts';
 import { canEndWithoutFees, newTermsFrom } from './price-change-notice.ts';
 
 export interface SeriesRuleView {
@@ -32,6 +32,8 @@ export interface SeriesView {
   readonly branch_id: string;
   readonly consumer_id: string;
   readonly professional_id: string | null;
+  /** Último dia do vínculo do profissional (REQ-SER-042): a equipe passa a série a outro ou a encerra. */
+  readonly professional_ends_on?: string | null;
   readonly item_kind: string;
   readonly item_id: string;
   readonly local_time: string;
@@ -81,6 +83,7 @@ export function buildSeriesView(series: SeriesRow, versions: readonly RuleVersio
     branch_id: binToUuid(series.branch_id),
     consumer_id: binToUuid(series.consumer_id),
     professional_id: v.professional_id ? binToUuid(v.professional_id) : null,
+    professional_ends_on: series.professional_ends_on ? dateOnly(series.professional_ends_on) : null,
     item_kind: v.item_kind,
     item_id: binToUuid(v.item_id),
     local_time: v.local_time,
