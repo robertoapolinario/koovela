@@ -1,0 +1,46 @@
+import { evaluatePolicy, type PolicyEvaluation } from '@koovela/domain-policy';
+import { binToUuid } from '@koovela/platform-tenancy';
+import type { Kysely, Transaction } from 'kysely';
+import { packageSessionOf } from '../appointments/package-sessions.ts';
+import { parseFrozen, type AppointmentRow } from '../appointments/transition.ts';
+import type { SchedulingTenantDb } from '../db.ts';
+import { getNoShowCounter } from './counter.ts';
+import { getActivePolicyVersionAt, getPolicyVersionById } from './versions.ts';
+
+/**
+ * Consequência da política congelada no agendamento (REQ-POL-022; sem versão congelada, a vigente agora). A
+ * mesma conta mostra o total antes e aplica a multa depois. Com sessão de pacote (DF D58), a falta só consome
+ * a sessão, e o cancelamento tardio devolve a sessão e mantém a multa em dinheiro.
+ */
+export async function policyConsequence(
+  db: Kysely<SchedulingTenantDb> | Transaction<SchedulingTenantDb>,
+  appt: AppointmentRow,
+  now: Date,
+  action: 'cancel' | 'no_show',
+): Promise<PolicyEvaluation | null> {
+  const frozen = parseFrozen(appt.frozen);
+  const businessId = binToUuid(appt.business_id);
+  const consumerId = binToUuid(appt.consumer_id);
+  const version =
+    typeof frozen.policy_version_id === 'string' ? await getPolicyVersionById(db, frozen.policy_version_id) : await getActivePolicyVersionAt(db, businessId, now);
+  if (!version) return null;
+  const counter = await getNoShowCounter(db, businessId, consumerId, now);
+  return evaluatePolicy(
+    version,
+    {
+      appointment_id: binToUuid(appt.appointment_id),
+      service_id: binToUuid(appt.item_id),
+      consumer_id: consumerId,
+      start_at: new Date(appt.start_at),
+      price_cents: BigInt(appt.price_snapshot_cents),
+      deposit_paid_cents: 0n,
+      reschedule_count: 0,
+      is_package: packageSessionOf(frozen) !== null,
+      is_health: false,
+      health_deposit_cents: null,
+    },
+    now,
+    { no_show_count_12m: counter.count_12m, has_recent_no_show_90d: counter.has_recent_90d, is_new_consumer: false },
+    action,
+  );
+}

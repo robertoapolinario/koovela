@@ -6,18 +6,28 @@ import {
   getMyAgenda,
   type StaffAppointmentDetail,
 } from '@koovela/sdk/appointments';
+import { listMySeriesMarks } from '@koovela/sdk/series';
 import { Button } from '@koovela/ui-web';
 
 const fmtDate = (iso: string, timeZone?: string) => new Date(iso).toLocaleString('pt-BR', timeZone ? { timeZone } : undefined);
+
+type SeriesMark = { readonly sequence: number; readonly occurrence_count: number | null };
+const MINUTE_MS = 60_000;
+
+const markText = (m: SeriesMark) => (m.occurrence_count ? t('series.mark_of', { n: m.sequence, total: m.occurrence_count }) : t('series.mark', { n: m.sequence }));
+/** "Escova · 40 min · série 3/10" (Figma KD1 199:5051). */
+const headline = (it: StaffAppointmentDetail, mark: SeriesMark | undefined) =>
+  [it.service_name, t('series.minutes', { n: Math.round((Date.parse(it.end_at) - Date.parse(it.start_at)) / MINUTE_MS) }), ...(mark ? [markText(mark)] : [])].join(' · ');
 
 export function meta() {
   return [{ title: 'Minha agenda · Profissional · Koovela' }];
 }
 
-/** KD1 · Agenda enxuta do colaborador (até 7 dias) e KD2 detalhe com check-in/out em /pro (Spec 009). */
+/** KD1 · Agenda enxuta do colaborador (até 7 dias) e KD2 detalhe com check-in/out em /pro (Spec 009), com a marca "série n/N" (Spec 013, T048). */
 export default function ProWebAgenda() {
   const [items, setItems] = useState<StaffAppointmentDetail[]>([]);
   const [selected, setSelected] = useState<StaffAppointmentDetail | null>(null);
+  const [marks, setMarks] = useState<ReadonlyMap<string, SeriesMark>>(new Map());
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -26,6 +36,9 @@ export default function ProWebAgenda() {
       setItems(r.data.items);
       setSyncedAt(r.data.synced_at);
     }
+    // A agenda não depende das séries: sem a marca, o atendimento segue igual.
+    const m = await listMySeriesMarks().catch(() => undefined);
+    if (m?.status === 200 && Array.isArray(m.data?.items)) setMarks(new Map(m.data.items.map((x) => [x.appointment_id, x])));
   }, []);
 
   useEffect(() => {
@@ -44,7 +57,7 @@ export default function ProWebAgenda() {
             <li key={it.appointment_id} className="kv-device">
               <div className="kv-row">
                 <div>
-                  <strong>{it.service_name}</strong> · {it.consumer_display_name ?? t('appointments.client_fallback')}
+                  <strong>{headline(it, marks.get(it.appointment_id))}</strong> · {it.consumer_display_name ?? t('appointments.client_fallback')}
                   <p className="kv-muted">
                     {fmtDate(it.start_at, it.timezone)} · {it.state}
                   </p>

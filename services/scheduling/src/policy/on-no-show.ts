@@ -1,11 +1,10 @@
-import { evaluatePolicy } from '@koovela/domain-policy';
 import type { Envelope, Topology } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import { SCHEDULING_EXCHANGE } from '../domain.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
-import { decrementNoShowCounter, getNoShowCounter, incrementNoShowCounter } from './counter.ts';
+import { policyConsequence } from './consequence.ts';
+import { decrementNoShowCounter, incrementNoShowCounter } from './counter.ts';
 import { applyPolicyFee, revertPolicyFee } from './fees.ts';
-import { getActivePolicyVersionAt } from './versions.ts';
 
 export const policyNoShowTopology: Topology = {
   exchange: SCHEDULING_EXCHANGE,
@@ -62,34 +61,10 @@ export function policyNoShowConsumer(spaces: () => SchedulingSpaces) {
         return 'reverted';
       }
 
-      const policyVer = await getActivePolicyVersionAt(tenant, businessId, now);
-
       await tenant.transaction().execute(async (trx) => {
         await incrementNoShowCounter(trx, businessId, consumerId, now);
-        if (!policyVer) return;
-        const counter = await getNoShowCounter(trx, businessId, consumerId, now);
-        const ev = evaluatePolicy(
-          policyVer,
-          {
-            appointment_id: appointmentId,
-            service_id: binToUuid(appt.item_id),
-            consumer_id: consumerId,
-            start_at: new Date(appt.start_at),
-            price_cents: BigInt(appt.price_snapshot_cents),
-            deposit_paid_cents: 0n,
-            reschedule_count: 0,
-            is_package: false,
-            is_health: false,
-            health_deposit_cents: null,
-          },
-          now,
-          {
-            no_show_count_12m: counter.count_12m,
-            has_recent_no_show_90d: counter.has_recent_90d,
-            is_new_consumer: false,
-          },
-          'no_show',
-        );
+        const ev = await policyConsequence(trx, appt, now, 'no_show');
+        if (!ev) return;
         if (ev.consequence.fee_cents > 0n) {
           await applyPolicyFee(trx, {
             tenantId: (env.tenant_id as string),
