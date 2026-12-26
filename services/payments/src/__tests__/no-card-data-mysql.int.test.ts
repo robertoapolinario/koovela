@@ -42,7 +42,7 @@ import { applyPayeeWebhookState, registerPayee } from '../payees/payees.ts';
 const TENANT_ID = '01900000-0000-7000-8000-0000000000d1';
 const GW = 'gw-nocard-secret';
 const RAW_PAN = '4111111111111111';
-const RAW_CVV = '739';
+const RAW_CVV = 'cvv-ficticio-739';
 
 let mysql: StartedMySqlContainer;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
