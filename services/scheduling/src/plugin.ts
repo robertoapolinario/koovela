@@ -16,6 +16,7 @@ import { staffAppointmentRoutes } from './http/staff-appointments.ts';
 import { sharedRedis } from './redis.ts';
 import { localPolicyPort } from './policy/port.ts';
 import {
+  flagsLoaded,
   releaseAppointmentsFromSnapshot,
   releaseFromSnapshot,
   releasePaymentsFromSnapshot,
@@ -55,6 +56,8 @@ const config = (): Cfg =>
     'PAYMENTS_SERVICE_TOKEN',
   ]) as Cfg);
 
+type FlagCheck = (ctx: { readonly tenantId?: string | undefined }) => boolean;
+
 /** Portas HTTP padrão do domínio, também usadas pelos jobs e consumidores do `workers` (ex.: séries, T008). */
 export function productionPorts(gatewayTokenOverride?: string): SchedulingPorts {
   const gatewayToken = () => gatewayTokenOverride ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined);
@@ -67,6 +70,31 @@ export function productionPorts(gatewayTokenOverride?: string): SchedulingPorts 
     identityToken: () => config().IDENTITY_SERVICE_TOKEN as string | undefined,
     paymentsToken: () => config().PAYMENTS_SERVICE_TOKEN as string | undefined,
   });
+}
+
+/**
+ * Portas dos jobs e consumidores no `workers`: as de produção mais a política local (010). Sem a política, a
+ * vez da série criada pelo `workers` congelaria `policy_version_id` nulo, e a comparação com a vez criada
+ * pela API geraria um aviso falso de mudança de política (spec 013, T046; REQ-SER-011/013).
+ */
+export function workerPorts(
+  spaces: () => SchedulingSpaces = sharedSpaces,
+  flags: { readonly policyOn: FlagCheck; readonly paymentsOn: FlagCheck; readonly loaded: () => Promise<void> } = {
+    policyOn: releasePolicyFromSnapshot(),
+    paymentsOn: releasePaymentsFromSnapshot(),
+    loaded: flagsLoaded,
+  },
+): SchedulingPorts {
+  const local = localPolicyPort({ spaces, policyOn: flags.policyOn, paymentsOn: flags.paymentsOn });
+  return {
+    ...productionPorts(),
+    policy: {
+      async getActivePolicyVersion(input) {
+        await flags.loaded();
+        return local.getActivePolicyVersion!(input);
+      },
+    },
+  };
 }
 
 export const schedulingPlugin = fp(

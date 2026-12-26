@@ -9,7 +9,7 @@ function endsOf(row: RuleVersionRow): SeriesEnds {
   return { kind: 'never' };
 }
 
-function dateOnly(v: unknown): string {
+export function dateOnly(v: unknown): string {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   return String(v).slice(0, 10);
 }
