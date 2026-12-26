@@ -34,6 +34,9 @@ export function localDefaults(): Record<string, string> {
     MYSQL_PASSWORD_CATALOG: pw(),
     MYSQL_PASSWORD_WORKFORCE: pw(),
     MYSQL_PASSWORD_SCHEDULING: pw(),
+    // specs 011 e 012: bancos das notificações e de pagamentos
+    MYSQL_PASSWORD_NOTIFICATION: pw(),
+    MYSQL_PASSWORD_PAYMENTS: pw(),
     AUDIT_SEAL_KEY_ID: 'koovela-dev',
     AUDIT_SEAL_SECRET: 'koovela-dev-audit-secret',
   };
