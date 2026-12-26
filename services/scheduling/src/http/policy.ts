@@ -3,6 +3,8 @@ import { AppError } from '@koovela/platform-errors';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { packageSessionOf } from '../appointments/package-sessions.ts';
+import { parseFrozen } from '../appointments/transition.ts';
 import { configurePolicy } from '../policy/configure.ts';
 import { getNoShowCounter } from '../policy/counter.ts';
 import { renderPolicyDisplayText } from '../policy/display-text.ts';
@@ -261,7 +263,7 @@ export function registerPolicyRoutes(
         price_cents: BigInt(appt.price_snapshot_cents),
         deposit_paid_cents: 0n,
         reschedule_count: 0,
-        is_package: false,
+        is_package: packageSessionOf(parseFrozen(appt.frozen)) !== null,
         is_health: false,
         health_deposit_cents: null,
       },

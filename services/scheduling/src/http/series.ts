@@ -8,10 +8,12 @@ import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import { resolveConsumerAppointmentTenant } from '../projections/consumer-index.ts';
 import { chooseAlternative, type OccurrenceActor } from '../series/choose-alternative.ts';
+import { changeSeriesPayment } from '../series/change-payment.ts';
 import { createSeries, type CreateSeriesInput } from '../series/create.ts';
 import { changeOccurrences, type ChangeScopeInput } from '../series/scope.ts';
 import { endSeries, pauseSeries, resumeSeries, transferProfessional } from '../series/lifecycle.ts';
 import type { MaterializerDeps } from '../series/materializer.ts';
+import type { PaymentChoice } from '../series/payment.ts';
 import { getSeriesSettings, updateSeriesSettings, type SeriesSettingsInput, type SeriesSettingsView } from '../series/settings.ts';
 import { listBranchSeries, listConsumerSeries, type SeriesView } from '../series/view.ts';
 import type { Caller } from '../context.ts';
@@ -48,6 +50,9 @@ const commandBody = z
     from_sequence: z.number().int().min(1).optional(),
     fees_ack: z.boolean().optional(),
     without_fees: z.boolean().optional(),
+    payment_mode: z.enum(['deposit_per_occurrence', 'package', 'on_site']).optional(),
+    package_account_id: uuid.optional(),
+    authorize_auto_charge: z.boolean().optional(),
   })
   .strict();
 
@@ -96,13 +101,15 @@ export interface SeriesOps {
 
 export interface SeriesCommandInput {
   readonly seriesId: string;
-  readonly command: 'pause' | 'resume' | 'end' | 'transfer-professional';
+  readonly command: 'pause' | 'resume' | 'end' | 'transfer-professional' | 'change-payment';
   readonly until?: string | undefined;
   readonly professionalId?: string | undefined;
   readonly fromSequence?: number | undefined;
   readonly feesAck?: boolean | undefined;
   /** `end` sem custo depois do aviso de mudança de preço ou política (T040; D59). */
   readonly withoutFees?: boolean | undefined;
+  /** `change-payment` (T043; REQ-SER-044). */
+  readonly payment?: PaymentChoice | undefined;
   readonly actor: OccurrenceActor;
   readonly correlationId: string;
 }
@@ -172,13 +179,15 @@ export function defaultSeriesOps(opts: SeriesRoutesOptions): SeriesOps {
       const base = { tenantId, seriesId: input.seriesId, actor: input.actor, correlationId: input.correlationId };
       switch (input.command) {
         case 'pause':
-          return pauseSeries(d, { ...base, until: input.until! });
+          return pauseSeries(d, { ...base, until: input.until!, feesAck: input.feesAck });
         case 'resume':
           return resumeSeries(d, base);
         case 'end':
           return endSeries(d, { ...base, feesAck: input.feesAck, withoutFees: input.withoutFees });
         case 'transfer-professional':
           return transferProfessional(d, { ...base, professionalId: input.professionalId!, fromSequence: input.fromSequence! });
+        case 'change-payment':
+          return changeSeriesPayment(d, { ...base, ...input.payment! });
       }
     },
   };
@@ -340,15 +349,17 @@ export function registerSeriesRoutes(app: FastifyInstance, opts: SeriesRoutesOpt
 
   /**
    * `seriesCommand` (spec 013 US4, T030; REQ-SER-040 a 042): pausar até uma data (≤ 90 dias), retomar,
-   * encerrar e passar a outro profissional (só a equipe). `change-payment` entra com o consentimento da 012.
+   * encerrar, trocar a forma de pagamento (REQ-SER-044) e passar a outro profissional (só a equipe).
    */
   app.post<{ Params: { series_id: string; command: string } }>('/v1/series/:series_id/:command', async (req, reply) => {
     const seriesId = parseWith(uuid, req.params.series_id, '/params/series_id');
-    const command = parseWith(z.enum(['pause', 'resume', 'end', 'transfer-professional']), req.params.command, '/params/command');
+    const command = parseWith(z.enum(['pause', 'resume', 'end', 'transfer-professional', 'change-payment']), req.params.command, '/params/command');
     const idem = parseWith(idemHeader, req.headers['idempotency-key'], '/headers/idempotency-key');
     const body = parseWith(commandBody, req.body ?? {}, '/body');
     if (command === 'pause' && !body.until) throw new AppError('series.pause_invalid', 422);
     if (command === 'transfer-professional' && (!body.professional_id || body.from_sequence === undefined)) throw new AppError('validation.failed', 400);
+
+    if (command === 'change-payment' && !body.payment_mode) throw new AppError('validation.failed', 400);
 
     const actor = trustedActor(req.headers, opts.gatewayToken());
     if (!actor) throw new AppError('platform.unauthorized', 401);
@@ -383,6 +394,9 @@ export function registerSeriesRoutes(app: FastifyInstance, opts: SeriesRoutesOpt
         fromSequence: body.from_sequence,
         feesAck: body.fees_ack,
         withoutFees: body.without_fees,
+        payment: body.payment_mode
+          ? { payment_mode: body.payment_mode, package_account_id: body.package_account_id, authorize_auto_charge: body.authorize_auto_charge }
+          : undefined,
         actor: who,
         correlationId,
       }),

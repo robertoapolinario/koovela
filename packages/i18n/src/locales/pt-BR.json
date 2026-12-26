@@ -2438,6 +2438,7 @@
     "resume": "Retomar",
     "end": "Encerrar série",
     "end_confirm": "Encerrar mesmo assim",
+    "pause_confirm": "Pausar mesmo assim",
     "ended_invite": "Esta série terminou. Para continuar, abra um agendamento e toque em \"Repetir\".",
     "pause_weeks": "Pausar {{n}} semanas",
     "manage_title": "Séries recorrentes",

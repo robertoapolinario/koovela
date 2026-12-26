@@ -130,8 +130,9 @@ paths:
                 professional_id: { type: string, format: uuid }
                 from_sequence: { type: integer }
                 payment_mode: { type: string, enum: [deposit_per_occurrence, package, on_site] }
-                package_account_id: { type: string, format: uuid }
-                fees_ack: { type: boolean, description: 'end pelo consumidor: ciente do total de multas (REQ-SER-032)' }
+                package_account_id: { type: string, format: uuid, description: 'change-payment com package: obrigatório' }
+                authorize_auto_charge: { type: boolean, description: 'change-payment com deposit_per_occurrence: consentimento da cobrança automática (REQ-SER-003)' }
+                fees_ack: { type: boolean, description: 'pause e end pelo consumidor: ciente do total de multas (REQ-SER-032)' }
                 without_fees: { type: boolean, description: 'end sem custo, só depois do aviso de mudança de preço ou política e até a primeira vez com os termos novos (T040; DF D59); fora disso, 409 series.no_price_notice' }
       responses:
         '200': { description: Comando aplicado e registrado }

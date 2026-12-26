@@ -21,6 +21,8 @@ const clean = (b: CommandBody) => ({
   ...(b.without_fees ? { without_fees: true } : {}),
 });
 type CommandBody = { until?: string | undefined; fees_ack?: boolean | undefined; without_fees?: boolean | undefined };
+/** Aviso de multa do comando recusado: confirmar a pausa nunca encerra a série, e o contrário também não. */
+type FeesWarning = { readonly seriesId: string; readonly cmd: 'pause' | 'end'; readonly until: string | undefined; readonly detail: string };
 type PriceNotice = { readonly notified_at: string; readonly new_terms_from: string; readonly can_end_without_fees: boolean } | null | undefined;
 const noticeOf = (s: SeriesItem): PriceNotice => (s as { price_notice?: PriceNotice }).price_notice;
 const PAUSED_STATES: readonly string[] = ['paused', 'paused_for_no_shows'];
@@ -40,7 +42,9 @@ export default function MySeries() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pauseUntil, setPauseUntil] = useState<Record<string, string>>({});
-  const [feesFor, setFeesFor] = useState<{ seriesId: string; detail: string } | null>(null);
+  const [feesFor, setFeesFor] = useState<FeesWarning | null>(null);
+  const pauseWarned = (seriesId: string, until: string | undefined) => feesFor?.cmd === 'pause' && feesFor.seriesId === seriesId && feesFor.until === until;
+  const endWarned = (seriesId: string) => feesFor?.cmd === 'end' && feesFor.seriesId === seriesId;
 
   const load = useCallback(async () => {
     const r = await listMySeries();
@@ -71,7 +75,7 @@ export default function MySeries() {
       const r = await seriesCommand(seriesId, cmd, clean(body), { headers: { 'Idempotency-Key': crypto.randomUUID() } });
       const problem = r.data as unknown as { code?: string; detail?: string } | undefined;
       if (r.status === 200) setFeesFor(null);
-      else if (problem?.code === FEES_ACK_CODE) setFeesFor({ seriesId, detail: problem.detail ?? '' });
+      else if (problem?.code === FEES_ACK_CODE && cmd !== 'resume') setFeesFor({ seriesId, cmd, until: body.until, detail: problem.detail ?? '' });
       else setError(problem?.detail ?? t(`series.${cmd}`));
       await load();
     } finally {
@@ -120,8 +124,8 @@ export default function MySeries() {
                       onChange={(e) => setPauseUntil({ ...pauseUntil, [s.series_id]: e.target.value })}
                     />
                   </label>
-                  <Button type="button" variant="secondary" disabled={busy || !pauseUntil[s.series_id]} onClick={() => void command(s.series_id, 'pause', { until: pauseUntil[s.series_id] })}>
-                    {t('series.pause')}
+                  <Button type="button" variant="secondary" disabled={busy || !pauseUntil[s.series_id]} data-testid="series-pause" onClick={() => void command(s.series_id, 'pause', { until: pauseUntil[s.series_id], fees_ack: pauseWarned(s.series_id, pauseUntil[s.series_id]) })}>
+                    {pauseWarned(s.series_id, pauseUntil[s.series_id]) ? t('series.pause_confirm') : t('series.pause')}
                   </Button>
                 </div>
               ) : null}
@@ -142,9 +146,9 @@ export default function MySeries() {
                     variant="secondary"
                     disabled={busy}
                     data-testid="series-end"
-                    onClick={() => void command(s.series_id, 'end', { fees_ack: feesFor?.seriesId === s.series_id })}
+                    onClick={() => void command(s.series_id, 'end', { fees_ack: endWarned(s.series_id) })}
                   >
-                    {feesFor?.seriesId === s.series_id ? t('series.end_confirm') : t('series.end')}
+                    {endWarned(s.series_id) ? t('series.end_confirm') : t('series.end')}
                   </Button>
                 </div>
               ) : null}

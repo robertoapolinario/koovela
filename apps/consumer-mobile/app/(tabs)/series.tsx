@@ -19,6 +19,8 @@ const clean = (b: CommandBody) => ({
   ...(b.fees_ack !== undefined ? { fees_ack: b.fees_ack } : {}),
   ...(b.without_fees ? { without_fees: true } : {}),
 });
+/** Aviso de multa do comando recusado: confirmar a pausa nunca encerra a série, e o contrário também não. */
+type FeesWarning = { readonly seriesId: string; readonly cmd: 'pause' | 'end'; readonly until: string | undefined; readonly detail: string };
 type PriceNotice = { readonly new_terms_from: string; readonly can_end_without_fees: boolean } | null | undefined;
 const noticeOf = (it: SeriesItem): PriceNotice => (it as { price_notice?: PriceNotice }).price_notice;
 const PAUSED_STATES: readonly string[] = ['paused', 'paused_for_no_shows'];
@@ -34,7 +36,9 @@ const untilInWeeks = (weeks: number) => new Date(Date.now() + weeks * 7 * DAY_MS
  */
 export default function ConsumerMobileSeries() {
   const [items, setItems] = useState<readonly SeriesItem[] | null>(null);
-  const [feesFor, setFeesFor] = useState<{ seriesId: string; detail: string } | null>(null);
+  const [feesFor, setFeesFor] = useState<FeesWarning | null>(null);
+  const pauseWarned = (seriesId: string, until: string | undefined) => feesFor?.cmd === 'pause' && feesFor.seriesId === seriesId && feesFor.until === until;
+  const endWarned = (seriesId: string) => feesFor?.cmd === 'end' && feesFor.seriesId === seriesId;
 
   const load = useCallback(() => {
     void listMySeries().then((r) => {
@@ -54,7 +58,7 @@ export default function ConsumerMobileSeries() {
     const r = await seriesCommand(seriesId, cmd, clean(body), { headers: { 'Idempotency-Key': key } });
     const problem = r.data as unknown as { code?: string; detail?: string } | undefined;
     if (r.status === 200) setFeesFor(null);
-    else if (problem?.code === FEES_ACK_CODE) setFeesFor({ seriesId, detail: problem.detail ?? '' });
+    else if (problem?.code === FEES_ACK_CODE && cmd !== 'resume') setFeesFor({ seriesId, cmd, until: body.until, detail: problem.detail ?? '' });
     load();
   }
 
@@ -93,8 +97,8 @@ export default function ConsumerMobileSeries() {
               ) : null}
               {it.state === 'active'
                 ? PAUSE_WEEKS.map((w) => (
-                    <Pressable key={w} accessibilityRole="button" style={s.option} onPress={() => void command(it.series_id, 'pause', { until: untilInWeeks(w) })} testID="c14-pause">
-                      <Text style={s.rowText}>{t('series.pause_weeks', { n: w })}</Text>
+                    <Pressable key={w} accessibilityRole="button" style={s.option} onPress={() => void command(it.series_id, 'pause', { until: untilInWeeks(w), fees_ack: pauseWarned(it.series_id, untilInWeeks(w)) })} testID="c14-pause">
+                      <Text style={s.rowText}>{pauseWarned(it.series_id, untilInWeeks(w)) ? t('series.pause_confirm') : t('series.pause_weeks', { n: w })}</Text>
                     </Pressable>
                   ))
                 : null}
@@ -113,10 +117,10 @@ export default function ConsumerMobileSeries() {
                   <Pressable
                     accessibilityRole="button"
                     style={s.option}
-                    onPress={() => void command(it.series_id, 'end', { fees_ack: feesFor?.seriesId === it.series_id })}
+                    onPress={() => void command(it.series_id, 'end', { fees_ack: endWarned(it.series_id) })}
                     testID="c14-end"
                   >
-                    <Text style={s.rowText}>{feesFor?.seriesId === it.series_id ? t('series.end_confirm') : t('series.end')}</Text>
+                    <Text style={s.rowText}>{endWarned(it.series_id) ? t('series.end_confirm') : t('series.end')}</Text>
                   </Pressable>
                 </View>
               ) : null}

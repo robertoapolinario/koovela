@@ -18,6 +18,7 @@ export function registerSeriesIsolationCases(d: SchedulingIsolationDeps): void {
   const commands: [string, (s: SchedulingIsolationSeed) => string, Record<string, unknown> | ((s: SchedulingIsolationSeed) => Record<string, unknown>), 'PUT'?][] = [
     ['POST /v1/series/{id}/pause', (s) => `/v1/series/${s.seriesId}/pause`, { until: '2026-08-20' }],
     ['POST /v1/series/{id}/occurrences/{sequence}/cancel', (s) => `/v1/series/${s.seriesId}/occurrences/1/cancel`, { scope: 'this' }],
+    ['POST /v1/series/{id}/change-payment', (s) => `/v1/series/${s.seriesId}/change-payment`, { payment_mode: 'on_site' }],
     ['PUT /v1/tenant/series/settings', () => '/v1/tenant/series/settings', (s) => ({ business_id: s.businessId, consumer_create_allowed: false }), 'PUT'],
   ];
   for (const [name, url, payload, method] of commands) {
