@@ -1560,6 +1560,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@koovela/gateway':
+        specifier: workspace:*
+        version: link:../gateway
       '@koovela/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk

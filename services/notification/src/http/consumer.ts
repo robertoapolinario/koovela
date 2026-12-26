@@ -1,29 +1,54 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { DeviceStore } from '../devices/devices.ts';
+import type { InboxStore } from '../inbox/inbox.ts';
+import { parseWith } from './problem.ts';
 
-const RegisterDeviceSchema = z.object({
-  channel: z.enum(['push', 'webpush']),
-  tokenOrEndpoint: z.string().min(1),
+/** Tamanho da coluna `token_or_endpoint`. */
+const MAX_ADDRESS = 512;
+
+const DeviceSchema = z.strictObject({
+  channel: z.enum(['push', 'browser']),
+  token: z.string().min(1).max(2048),
 });
+const PushTokenSchema = z.string().max(MAX_ADDRESS);
+/** Inscrição do Web Push como o navegador a serializa (`PushSubscription.toJSON()`). */
+const SubscriptionSchema = z.object({
+  endpoint: z.url({ protocol: /^https$/ }).max(MAX_ADDRESS),
+  keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+});
+const InboxQuerySchema = z.object({ cursor: z.uuid().optional() });
 
-export function registerConsumerRoutes(app: FastifyInstance): void {
-  const devices = new Map<string, Array<{ channel: string; tokenOrEndpoint: string }>>();
-  const inbox = new Map<string, Array<{ id: string; title: string; body: string; readAt: string | null }>>();
+export interface ConsumerRoutesDeps {
+  readonly devices: DeviceStore;
+  readonly inbox: InboxStore;
+  readonly caller: (req: FastifyRequest) => string;
+}
 
-  app.post('/v1/consumer/devices', async (request, reply) => {
-    const parsed = RegisterDeviceSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: 'invalid_device_payload' });
+export function registerConsumerRoutes(app: FastifyInstance, deps: ConsumerRoutesDeps): void {
+  app.post('/v1/consumer/devices', async (req, reply) => {
+    const consumerId = deps.caller(req);
+    const { channel, token } = parseWith(DeviceSchema, req.body, '/body');
+    if (channel === 'push') {
+      await deps.devices.register(consumerId, { channel, address: parseWith(PushTokenSchema, token, '/body/token') });
+    } else {
+      const sub = parseWith(SubscriptionSchema, parseJson(token), '/body/token');
+      await deps.devices.register(consumerId, { channel, address: sub.endpoint, keys: sub.keys });
     }
-    const consumerId = String(request.headers['x-consumer-id'] ?? 'anonymous');
-    const list = devices.get(consumerId) ?? [];
-    list.push(parsed.data);
-    devices.set(consumerId, list);
     return reply.code(201).send({ registered: true });
   });
 
-  app.get('/v1/consumer/inbox', async (request, reply) => {
-    const consumerId = String(request.headers['x-consumer-id'] ?? 'anonymous');
-    return reply.code(200).send({ items: inbox.get(consumerId) ?? [] });
+  app.get('/v1/consumer/inbox', async (req) => {
+    const consumerId = deps.caller(req);
+    const { cursor } = parseWith(InboxQuerySchema, req.query, '/query');
+    return deps.inbox.list(consumerId, { cursor });
   });
+}
+
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return undefined;
+  }
 }
