@@ -11,4 +11,5 @@ export const registry: Record<string, () => Promise<DomainModule>> = {
   scheduling: async () => (await import('@koovela/svc-scheduling')).domainModule,
   notification: async () => (await import('@koovela/svc-notification')).domainModule,
   payments: async () => (await import('@koovela/svc-payments')).domainModule,
+  engagement: async () => (await import('@koovela/svc-engagement')).domainModule,
 };
