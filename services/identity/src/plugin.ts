@@ -30,6 +30,7 @@ import { listTeam, removeMember, resolvePeople, revokeMemberSessions, revokeRole
 import { authzContextOf } from './authz/context.ts';
 import { publishProvisionalAudit, recordPrivileged } from './authz/privileged.ts';
 import { confirmEmail, getProfile, updateProfile } from './consumer/stage2.ts';
+import { getConsumerContact } from './consumer/contact.ts';
 import { preRegisterConsumer } from './consumer/pre-register.ts';
 import { lookupConsumerByPhone } from './consumer/lookup.ts';
 import { recordOtpRequest, registerSmsBudgetGauges, type SmsBudgetSource } from './metrics.ts';
@@ -201,6 +202,7 @@ export const identityPlugin = fp(
       service: {
         preRegister: async (input) => preRegisterConsumer({ db: opts.db, crypto: await crypto() }, input),
         lookupByPhone: async (input) => lookupConsumerByPhone({ db: opts.db, crypto: await crypto() }, input.phone),
+        consumerContact: async (id) => getConsumerContact({ db: opts.db, crypto: await crypto() }, id),
         bootstrapSre: async (i, audit) => createPlatformAdmin(await adminDeps(), { email: i.email, displayName: i.displayName, profile: 'sre', actorAccountId: null, audit }),
         exportProvisionalAudit: () => publishProvisionalAudit(opts.db),
         grantTenantOwner: async (i, audit) => grantTenantOwner({ db: opts.db, dropCache: (await teamDeps()).dropCache }, i, audit),
