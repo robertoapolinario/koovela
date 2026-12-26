@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { AppError } from '@koovela/platform-errors';
 import { PspUnavailableError, type PaymentProvider } from '@koovela/platform-payments';
 import { trustedActor, trustedRoles, trustedTenant, TENANT_HEADER } from '@koovela/platform-tenancy';
@@ -9,7 +9,9 @@ import { applyBalanceOp, listConsumerBalances, type BalanceOpInput, type Balance
 import { buyPackage as runBuyPackage } from '../balances/purchase.ts';
 import type { PspCircuitBreaker } from '../checkout/unknown-state.ts';
 import type { CatalogPackagePort } from '../clients/catalog.ts';
+import type { TenancyVerticalPort } from '../clients/tenancy.ts';
 import { checkoutTotal } from '../metrics.ts';
+import { parse, requireService } from './internal.ts';
 
 export interface BuyPackageHttpInput {
   readonly tenantId: string;
@@ -58,6 +60,7 @@ export interface BalanceRouteOptions {
   readonly platformDb?: Kysely<any> | undefined;
   readonly provider?: PaymentProvider | undefined;
   readonly catalog?: CatalogPackagePort | undefined;
+  readonly tenancy?: TenancyVerticalPort | undefined;
   readonly circuitBreaker?: PspCircuitBreaker | undefined;
   readonly gatewayToken: () => string | undefined;
   readonly serviceToken: () => string | undefined;
@@ -103,24 +106,6 @@ const buyPackageBody = z
 
 function sha256Hex(value: string): string {
   return createHash('sha256').update(value).digest('hex');
-}
-
-function tokensEqual(a: string, b: string): boolean {
-  const ab = Buffer.from(a);
-  const bb = Buffer.from(b);
-  return ab.length === bb.length && timingSafeEqual(ab, bb);
-}
-
-function requireService(req: FastifyRequest, expected: string | undefined): void {
-  const raw = req.headers.authorization;
-  const token = typeof raw === 'string' && raw.startsWith('Bearer ') ? raw.slice(7) : '';
-  if (!expected || !token || !tokensEqual(token, expected)) throw new AppError('platform.unauthorized', 401);
-}
-
-function parse<T>(schema: z.ZodType<T>, value: unknown): T {
-  const r = schema.safeParse(value);
-  if (!r.success) throw new AppError('validation.failed', 400);
-  return r.data;
 }
 
 /**
@@ -216,6 +201,7 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
             platformDb: opts.platformDb,
             provider: opts.provider,
             catalog: opts.catalog,
+            ...(opts.tenancy ? { tenancy: opts.tenancy } : {}),
             ...(opts.circuitBreaker ? { circuitBreaker: opts.circuitBreaker } : {}),
             ...(opts.isPaymentsEnabled ? { isPaymentsEnabled: () => opts.isPaymentsEnabled!(tenantId) } : {}),
             ...(opts.isCheckoutKillActive

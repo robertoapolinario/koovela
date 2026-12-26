@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { t } from '@koovela/i18n';
 import { Button, Field } from '@koovela/ui-web';
 import { getMyProProfile, updateMyProProfile, uploadMyProPhoto, type SelfProProfile } from '@koovela/sdk/workforce';
@@ -59,6 +60,7 @@ export default function ProProfilePage() {
       {notice ? <p role="status">{notice}</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       {profile ? <p className="kv-muted">{profile.display_name}</p> : null}
+      <Link to="/pro/profile/payee">{t('payments.payee.profile_link')}</Link>
 
       <form className="kv-panel kv-stack" onSubmit={saveProfile}>
         <label className="kv-field">

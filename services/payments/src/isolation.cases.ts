@@ -277,3 +277,35 @@ export function registerConvergePaymentsIsolationCases(d: {
     },
   });
 }
+
+export interface RecurringChargeIsolationSeed {
+  readonly appointmentId: string;
+  readonly savedCardId: string;
+}
+
+/** Caso isolado de `POST /v1/internal/payments/appointments/{id}/recurring-charge` (T088; REQ-PAG-080). */
+export function registerRecurringChargeIsolationCase(d: {
+  readonly app: FastifyInstance;
+  readonly serviceToken: string;
+  seedOccurrence(): Promise<RecurringChargeIsolationSeed>;
+}): void {
+  registerIsolationCase<RecurringChargeIsolationSeed>({
+    domain: 'payments-recurring-charge',
+    name: 'spec 012: POST /v1/internal/payments/appointments/{id}/recurring-charge de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedOccurrence(),
+    attempt: async (s) => {
+      const res = await d.app.inject({
+        method: 'POST',
+        url: `/v1/internal/payments/appointments/${s.appointmentId}/recurring-charge`,
+        headers: {
+          authorization: `Bearer ${d.serviceToken}`,
+          [TENANT_HEADER]: currentTenant() as string,
+          'idempotency-key': `${s.appointmentId}:recurring-charge`,
+        },
+        payload: { saved_card_id: s.savedCardId, series_id: newId() },
+      });
+      return { kind: 'endpoint', status: res.statusCode };
+    },
+  });
+}
