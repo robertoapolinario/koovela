@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import { handleProviderWebhook, verifyWebhookSignature, type ProviderWebhookEvent } from '../delivery/webhooks.js';
-import { DeliveryRecorder } from '../delivery/record.js';
+import { handleProviderWebhook, verifyWebhookSignature, type ProviderWebhookEvent } from '../delivery/webhooks.ts';
+import { DeliveryRecorder } from '../delivery/record.ts';
 
 export function registerWebhookRoutes(app: FastifyInstance, recorder: DeliveryRecorder, secret: string): void {
   app.post<{ Params: { provider: ProviderWebhookEvent['provider'] }; Body: Omit<ProviderWebhookEvent, 'provider'> }>(

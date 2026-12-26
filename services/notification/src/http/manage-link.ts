@@ -1,13 +1,46 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { ManageLinkStore } from '../manage-link/manage-link.js';
-import { ManageLinkActions } from '../manage-link/actions.js';
+import { AppError } from '@koovela/platform-errors';
+import { ManageLinkActions } from '../manage-link/actions.ts';
+import type { DbManageLinkStore } from '../manage-link/db-manage-link.ts';
+import type { ManageLinkStore } from '../manage-link/manage-link.ts';
+import { parseWith } from './problem.ts';
 
 const ManageOtpSchema = z.object({
   action: z.enum(['reschedule', 'cancel']),
   otpVerified: z.boolean(),
 });
 
+const ConfirmSchema = z.object({ channel: z.enum(['web_link', 'app_link']).default('web_link') }).default({ channel: 'web_link' });
+
+const linkNotFound = () => new AppError('notification.manage_link_not_found', 404);
+
+/**
+ * Link de gestão no endereço do contrato (REQ-NOT-020/021/023). Remarcar e cancelar
+ * (`/v1/a/{token}/{action}`) dependem do OTP da 003 e dos comandos da 009 e ainda não existem: a rota
+ * fica fora até conferir o código de verdade.
+ */
+export function registerAppointmentLinkRoutes(app: FastifyInstance, links: DbManageLinkStore): void {
+  app.get<{ Params: { token: string } }>('/v1/a/:token', async (req, reply) => {
+    const link = await links.open(req.params.token);
+    if (!link) throw linkNotFound();
+    void reply.header('cache-control', 'no-store');
+    return {
+      appointment_id: link.appointmentId,
+      expires_at: link.expiresAt.toISOString(),
+      attendance_confirmed: await links.isAttendanceConfirmed(link),
+    };
+  });
+
+  app.post<{ Params: { token: string } }>('/v1/a/:token/confirm-attendance', async (req) => {
+    const { channel } = parseWith(ConfirmSchema, req.body ?? undefined, '/body');
+    const c = await links.confirmAttendance(req.params.token, channel);
+    if (!c) throw linkNotFound();
+    return { appointment_id: c.appointmentId, attendance_confirmed: true, confirmed_at: c.confirmedAt.toISOString() };
+  });
+}
+
+/** Endereços anteriores ao contrato, mantidos só pelo teste T025. O domínio não os registra. */
 export function registerManageLinkRoutes(app: FastifyInstance, store: ManageLinkStore): void {
   const actions = new ManageLinkActions(store);
 

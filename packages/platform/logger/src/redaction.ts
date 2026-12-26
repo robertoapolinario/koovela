@@ -21,6 +21,8 @@ export const PII_PATTERNS: readonly [RegExp, string][] = [
   [/(?:\+?55[\s-]?)?\(?\b\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}\b/g, '[phone]'],
   // Bearer
   [/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [token]'],
+  // link de gestão e de descadastro (spec 011): quem tem o caminho age sem login
+  [/\/(a|unsubscribe)\/[A-Za-z0-9._-]{22,}/g, '/$1/[token]'],
 ];
 
 export function redactString(input: string): string {

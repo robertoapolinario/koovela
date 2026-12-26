@@ -1,5 +1,5 @@
-import type { NotificationDispatcher } from './dispatch.js';
-import type { ChannelDestinations } from '../policy/select.js';
+import type { NotificationDispatcher } from './dispatch.ts';
+import type { ChannelDestinations } from '../policy/select.ts';
 
 export interface DomainNotificationEvent {
   eventId: string;
