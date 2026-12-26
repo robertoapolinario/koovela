@@ -17,7 +17,7 @@ import {
   type RefundWebhookEventType,
   type RefundWebhookPayload,
   type WebhookEvent,
-} from './provider.js';
+} from './provider.ts';
 
 export type FakePaymentBehavior = 'normal' | 'timeout' | 'unavailable' | 'refused';
 export type FakeRefundBehavior = 'normal' | 'pending' | 'timeout' | 'unavailable';

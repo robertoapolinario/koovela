@@ -482,13 +482,13 @@ export const domainModule: DomainModule = {
   ],
 };
 
-export * from './ledger/journal.js';
-export * from './webhooks/receiver.js';
-export * from './fees/config.js';
+export * from './ledger/journal.ts';
+export * from './webhooks/receiver.ts';
+export * from './fees/config.ts';
 export * from './fees/actor-ref.ts';
 export * from './fees/repository.ts';
 export * from './checkout/split-context.ts';
-export * from './events.js';
+export * from './events.ts';
 export * from './payees/crypto.ts';
 export * from './payees/payees.ts';
 export * from './release-flag.ts';
