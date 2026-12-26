@@ -5,7 +5,7 @@ import { cancelAppointment } from '../appointments/cancel.ts';
 import type { SchedulingTenantDb, SeriesChangeKind, SeriesEndReason, SeriesState } from '../db.ts';
 import { actorUuid, requestUuid } from '../events.ts';
 import { seriesOccurrencesTotal } from '../metrics.ts';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { assertCanAct, type OccurrenceActor } from './choose-alternative.ts';
 import { publishOccurrenceEvent, publishSeriesEvent, recordSeriesChange, type SeriesActor, type SeriesEventType } from './events.ts';
 import { countsAsFuture, materializeSeries, type MaterializerDeps } from './materializer.ts';
@@ -40,33 +40,96 @@ async function loadFor(deps: MaterializerDeps, input: LifecycleInput): Promise<S
   return series;
 }
 
+interface TransitionTarget {
+  readonly state: SeriesState;
+  readonly from: readonly SeriesState[];
+  readonly kind: SeriesChangeKind;
+  readonly event: SeriesEventType;
+  readonly now: Date;
+}
+
+interface TransitionExtra {
+  readonly paused_from?: Date | null;
+  readonly paused_until?: Date | null;
+  readonly end_reason?: SeriesEndReason | null;
+  readonly consecutive_no_shows?: number;
+}
+
 /** Muda o estado, grava a mudança e publica o evento na mesma transação; `from` protege contra corrida. */
-async function transition(
-  deps: MaterializerDeps,
-  series: SeriesRow,
-  input: LifecycleInput,
-  to: { readonly state: SeriesState; readonly from: readonly SeriesState[]; readonly kind: SeriesChangeKind; readonly event: SeriesEventType; readonly now: Date },
-  extra: { readonly paused_from?: Date | null; readonly paused_until?: Date | null; readonly end_reason?: SeriesEndReason | null; readonly consecutive_no_shows?: number } = {},
-): Promise<boolean> {
-  return deps.tenant.transaction().execute(async (trx) => {
-    const r = await trx
-      .updateTable('scheduling_series')
-      .set({ state: to.state, updated_at: to.now, ...extra })
+async function transition(deps: MaterializerDeps, series: SeriesRow, input: LifecycleInput, to: TransitionTarget, extra: TransitionExtra = {}): Promise<boolean> {
+  return deps.tenant.transaction().execute((trx) => transitionIn(trx, series, input, to, extra));
+}
+
+/** `transition` na transação do chamador. */
+async function transitionIn(trx: Transaction<SchedulingTenantDb>, series: SeriesRow, input: LifecycleInput, to: TransitionTarget, extra: TransitionExtra = {}): Promise<boolean> {
+  const r = await trx
+    .updateTable('scheduling_series')
+    .set({ state: to.state, updated_at: to.now, ...extra })
+    .where('series_id', '=', series.series_id)
+    .where('state', 'in', [...to.from])
+    .executeTakeFirst();
+  if (Number(r.numUpdatedRows) === 0) return false;
+  const actor = seriesActorOf(input.actor);
+  await recordSeriesChange(trx, actor, { seriesId: input.seriesId, kind: to.kind, at: to.now });
+  const version = await currentVersion(trx, series.series_id);
+  await publishSeriesEvent(
+    trx,
+    to.event,
+    { seriesId: input.seriesId, consumerId: binToUuid(series.consumer_id), state: to.state, ruleVersionId: binToUuid(version.rule_version_id) },
+    { tenantId: input.tenantId, correlationId: input.correlationId, actor },
+  );
+  return true;
+}
+
+const SYSTEM: LifecycleActor = { kind: 'system' };
+
+/**
+ * Pacote esgotado ou consentimento de cobrança revogado (T044; REQ-SER-003/044): a série ativa espera o
+ * consumidor escolher outra forma de pagamento. As vezes já criadas ficam como estão.
+ */
+export async function awaitPayment(deps: MaterializerDeps, series: SeriesRow, input: { readonly tenantId: string; readonly correlationId: string }): Promise<boolean> {
+  const now = deps.now?.() ?? new Date();
+  return transition(
+    deps,
+    series,
+    { ...input, seriesId: binToUuid(series.series_id), actor: SYSTEM },
+    { state: 'awaiting_payment', from: ['active'], kind: 'await_payment', event: 'scheduling.series.awaiting_payment.v1', now },
+  );
+}
+
+/**
+ * Conta do consumidor excluída (T044; edge case da spec 013): encerra as séries dele com
+ * `consumer_deleted` na transação que cancela os agendamentos, antes do cancelamento, para que nenhuma vez
+ * nova seja criada. As vezes futuras sem agendamento saem da série.
+ */
+export async function endSeriesOfDeletedConsumer(
+  trx: Transaction<SchedulingTenantDb>,
+  input: { readonly tenantId: string; readonly consumerId: string; readonly correlationId: string; readonly now: Date },
+): Promise<number> {
+  const rows = await trx
+    .selectFrom('scheduling_series')
+    .selectAll()
+    .where('consumer_id', '=', uuidToBin(input.consumerId))
+    .where('state', '<>', 'ended')
+    .forUpdate()
+    .execute();
+  for (const series of rows) {
+    await trx
+      .updateTable('scheduling_series_occurrence')
+      .set({ state: 'skipped', skip_reason: 'conflict_unresolved', conflict_alternatives: null, updated_at: input.now })
       .where('series_id', '=', series.series_id)
-      .where('state', 'in', [...to.from])
-      .executeTakeFirst();
-    if (Number(r.numUpdatedRows) === 0) return false;
-    const actor = seriesActorOf(input.actor);
-    await recordSeriesChange(trx, actor, { seriesId: input.seriesId, kind: to.kind, at: to.now });
-    const version = await currentVersion(trx, series.series_id);
-    await publishSeriesEvent(
+      .where('planned_start', '>', input.now)
+      .where('state', 'in', ['in_conflict', 'planned'])
+      .execute();
+    await transitionIn(
       trx,
-      to.event,
-      { seriesId: input.seriesId, consumerId: binToUuid(series.consumer_id), state: to.state, ruleVersionId: binToUuid(version.rule_version_id) },
-      { tenantId: input.tenantId, correlationId: input.correlationId, actor },
+      series,
+      { tenantId: input.tenantId, seriesId: binToUuid(series.series_id), actor: SYSTEM, correlationId: input.correlationId },
+      { state: 'ended', from: ['active', 'paused', 'paused_for_no_shows', 'awaiting_payment'], kind: 'end', event: 'scheduling.series.ended.v1', now: input.now },
+      { end_reason: 'consumer_deleted', paused_from: null, paused_until: null },
     );
-    return true;
-  });
+  }
+  return rows.length;
 }
 
 /**

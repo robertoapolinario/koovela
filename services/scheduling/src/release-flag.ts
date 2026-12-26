@@ -4,21 +4,32 @@ import { sharedRedis } from './redis.ts';
 
 let sharedFlags: ServerFlags | undefined;
 let started = false;
+let firstLoad: Promise<void> = Promise.resolve();
 
 function getFlags(): ServerFlags | undefined {
   if (!started) {
     started = true;
-    void sharedRedis()
-      .then((redis) => {
+    firstLoad = sharedRedis()
+      .then(async (redis) => {
         sharedFlags = new ServerFlags(
           redisSnapshotSource(redis as never, String(loadKeys(['KOOVELA_ENV']).KOOVELA_ENV)),
           { pollMs: 30_000 },
         );
         sharedFlags.start();
+        await sharedFlags.refresh();
       })
       .catch(() => undefined);
   }
   return sharedFlags;
+}
+
+/**
+ * Espera a primeira leitura do snapshot. No `workers`, um evento pode chegar antes dela, e uma flag ainda
+ * não lida pareceria desligada. Com o Redis fora, segue com o valor seguro.
+ */
+export async function flagsLoaded(): Promise<void> {
+  getFlags();
+  await firstLoad;
 }
 
 /**

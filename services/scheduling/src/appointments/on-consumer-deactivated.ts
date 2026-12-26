@@ -3,6 +3,7 @@ import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import { IDENTITY_EXCHANGE } from '../domain.ts';
 import { releaseOccupancy } from '../occupancy/release.ts';
+import { endSeriesOfDeletedConsumer } from '../series/lifecycle.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { decrementFutureCounter } from './counters.ts';
 import { transitionAppointment, type AppointmentRow } from './transition.ts';
@@ -17,7 +18,7 @@ export const consumerDeactivatedTopology: Topology = {
 /**
  * Consumidor de exclusão/desativação de conta do consumidor (T061; LGPD):
  * limpa índice global em `koovela_projections`, anonimiza nome em cache nos tenants envolvidos,
- * remove notas não concluídas e cancela agendamentos em aberto liberando ocupações.
+ * remove notas não concluídas, encerra as séries (013) e cancela agendamentos em aberto liberando ocupações.
  */
 export function consumerDeactivatedConsumer(
   spaces: () => SchedulingSpaces,
@@ -48,14 +49,18 @@ export function consumerDeactivatedConsumer(
       const now = new Date();
       for (const tenantId of tenantIds) {
         const tenant = spaces().tenant(tenantId);
-        const inserted = await tenant
-          .insertInto('scheduling_inbox')
-          .values({ consumer: 'scheduling.consumer_deactivated', event_id: env.event_id })
-          .ignore()
-          .executeTakeFirst();
-        if (Number(inserted.numInsertedOrUpdatedRows ?? 0n) === 0) continue;
-
         await tenant.transaction().execute(async (trx) => {
+          // Marca de processado na mesma transação: se a limpeza falhar, a reentrega tenta de novo.
+          const inserted = await trx
+            .insertInto('scheduling_inbox')
+            .values({ consumer: 'scheduling.consumer_deactivated', event_id: env.event_id })
+            .ignore()
+            .executeTakeFirst();
+          if (Number(inserted.numInsertedOrUpdatedRows ?? 0n) === 0) return;
+
+          // Séries primeiro: o cancelamento das vezes não pode disparar a criação de outras (013, T044).
+          await endSeriesOfDeletedConsumer(trx, { tenantId, consumerId, correlationId: env.correlation_id, now });
+
           await trx
             .updateTable('scheduling_client_link')
             .set({ display_name_cache: 'Conta excluída', updated_at: now })

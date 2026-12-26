@@ -108,11 +108,14 @@ export async function priceNoticeGate(
 
   if (fresh?.price_notice_key !== key || !fresh.price_notice_at) {
     await deps.tenant.transaction().execute(async (trx) => {
-      await trx
+      // O evento de preço e o materializador podem chegar juntos: só um grava e publica este aviso.
+      const claimed = await trx
         .updateTable('scheduling_series')
         .set({ price_notice_key: key, price_notice_at: input.now, price_notice_applied_at: null, updated_at: input.now })
         .where('series_id', '=', input.series.series_id)
-        .execute();
+        .where((eb) => eb.or([eb('price_notice_key', 'is', null), eb('price_notice_key', '<>', key), eb('price_notice_at', 'is', null)]))
+        .executeTakeFirst();
+      if (Number(claimed.numUpdatedRows) === 0) return;
       await publishPriceChangeNotice(
         trx,
         {
