@@ -20,6 +20,7 @@ interface Pro {
 
 const STATES = ['active', 'paused', 'paused_for_no_shows', 'awaiting_payment', 'ended'] as const;
 const PAUSED_STATES: readonly string[] = ['paused', 'paused_for_no_shows'];
+const ACTIVE = 'active';
 const ALL = '';
 const DAY_MS = 86_400_000;
 /** Pausa rápida da equipe: 4 semanas (até 90 dias; REQ-SER-040). */
@@ -45,6 +46,8 @@ export default function SeriesManagement() {
   const [inConflict, setInConflict] = useState(false);
   const [pros, setPros] = useState<readonly Pro[]>([]);
   const [items, setItems] = useState<readonly SeriesItem[] | null>(null);
+  /** Horários fixos por profissional: séries ativas da filial, sem os filtros da lista (REQ-SER-051). */
+  const [fixed, setFixed] = useState<Readonly<Record<string, number>>>({});
   const [transferTo, setTransferTo] = useState<Record<string, { pro: string; from: string }>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,6 +72,12 @@ export default function SeriesManagement() {
       ...(inConflict ? { in_conflict: true } : {}),
     }).catch(() => undefined);
     setItems(r?.status === 200 ? (((r.data ?? {}) as { items?: SeriesItem[] }).items ?? []) : []);
+    const active = await listBranchSeries({ branch_id: branchId, state: ACTIVE }).catch(() => undefined);
+    const counts: Record<string, number> = {};
+    for (const s of active?.status === 200 ? (((active.data ?? {}) as { items?: SeriesItem[] }).items ?? []) : []) {
+      if (s.state === ACTIVE && s.professional_id) counts[s.professional_id] = (counts[s.professional_id] ?? 0) + 1;
+    }
+    setFixed(counts);
   }, [branchId, state, professionalId, inConflict]);
 
   useEffect(() => {
@@ -90,6 +99,8 @@ export default function SeriesManagement() {
   const idem = () => ({ headers: { 'Idempotency-Key': crypto.randomUUID() } });
   const proName = (id?: string | null) => pros.find((p) => p.professional_id === id)?.display_name ?? '';
 
+  const fixedPros = pros.filter((p) => fixed[p.professional_id]).sort((a, b) => (fixed[b.professional_id] ?? 0) - (fixed[a.professional_id] ?? 0));
+
   return (
     <section className="kv-panel kv-stack" data-screen-code="P06">
       <p>
@@ -97,7 +108,17 @@ export default function SeriesManagement() {
           {t('appointments.back_to_agenda')}
         </Link>
       </p>
-      <h1>{t('series.manage_title')}</h1>
+      <div className="kv-split">
+        <h1>{t('series.manage_title')}</h1>
+        <div className="kv-row">
+          <Button asChild variant="secondary" data-testid="series-settings-link">
+            <Link to="/series/settings">{t('series.settings_link')}</Link>
+          </Button>
+          <Button asChild variant="primary">
+            <Link to="/series/new">{t('series.new_short')}</Link>
+          </Button>
+        </div>
+      </div>
       {error ? <Alert tone="error" title={error} /> : null}
       <div className="kv-row" data-testid="series-filters">
         <label className="kv-field">
@@ -264,6 +285,19 @@ export default function SeriesManagement() {
           })}
         </ul>
       )}
+      {fixedPros.length > 0 ? (
+        <div className="kv-card kv-stack" data-testid="p06-fixed">
+          <h2>{t('series.fixed_title')}</h2>
+          <ul className="kv-plain kv-stack">
+            {fixedPros.map((p) => (
+              <li key={p.professional_id} className="kv-split">
+                <span>{p.display_name}</span>
+                <span>{fixed[p.professional_id] === 1 ? t('series.fixed_count_one') : t('series.fixed_count', { n: fixed[p.professional_id] ?? 0 })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { apiBaseFromHost } from '@koovela/sdk';
 import {
@@ -9,12 +9,15 @@ import {
   type Appointment,
 } from '@koovela/sdk/appointments';
 import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
+import { loadSeriesPackages, type SeriesPackage } from '@koovela/sdk/series-payment';
 import { Button } from '@koovela/ui-web';
 
 const FREQUENCIES: readonly SeriesInput['frequency'][] = ['weekly', 'every_2_weeks', 'every_3_weeks', 'every_4_weeks', 'monthly_by_weekday_position'];
 const ENDS: readonly SeriesInput['ends'][] = ['after_n', 'on_date', 'never'];
-/** Pacote entra com o livro de saldos da 012 (US8). */
-const PAYMENTS: readonly SeriesInput['payment_mode'][] = ['on_site', 'deposit_per_occurrence'];
+/** O pacote só aparece para quem tem sessões no estabelecimento (T048; REQ-SER-004). */
+const PAYMENTS: readonly SeriesInput['payment_mode'][] = ['on_site', 'deposit_per_occurrence', 'package'];
+/** Volta da confirmação (W10/W13) com o formulário de repetir já aberto. */
+const REPEAT_PARAM = 'repeat';
 
 const SCOPES = ['this', 'this_and_following', 'whole_series'] as const;
 type Scope = (typeof SCOPES)[number];
@@ -44,8 +47,10 @@ export function meta() {
 export default function AppointmentDetail() {
   const { appointment_id } = useParams();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [appt, setAppt] = useState<Appointment | null>(null);
   const [mode, setMode] = useState<'view' | 'reschedule' | 'cancel' | 'repeat'>('view');
+  const [packages, setPackages] = useState<readonly SeriesPackage[]>([]);
   const [series, setSeries] = useState<SeriesInput>({ frequency: 'weekly', ends: 'after_n', after_n: 10, payment_mode: 'on_site' });
   const [newStart, setNewStart] = useState('');
   const [cancelReason, setCancelReason] = useState('');
@@ -60,11 +65,15 @@ export default function AppointmentDetail() {
   const load = useCallback(async () => {
     if (!appointment_id) return;
     const r = await getMyAppointment(appointment_id);
-    if (r.status === 200) setAppt(r.data);
+    if (r.status === 200) {
+      setAppt(r.data);
+      if (params.get(REPEAT_PARAM) && r.data.state === 'CONFIRMADO') setMode('repeat');
+      if (r.data.business?.slug) void loadSeriesPackages(r.data.business.slug, t('series.package_choice')).then((all) => setPackages(all.filter((p) => p.available > 0)));
+    }
     const sr = await listMySeries().catch(() => null);
     const items = ((sr?.status === 200 ? sr.data : null) as { items?: Series[] } | null)?.items ?? [];
     setSeriesRef(findSeriesRef(items, appointment_id));
-  }, [appointment_id]);
+  }, [appointment_id, params]);
 
   async function doSeriesChange(action: 'reschedule' | 'cancel') {
     if (!seriesRef) return;
@@ -145,6 +154,12 @@ export default function AppointmentDetail() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function setPaymentMode(payment_mode: SeriesInput['payment_mode']) {
+    const { package_account_id: _account, authorize_auto_charge: _authorized, ...rest } = series;
+    const first = packages[0]?.account_id;
+    setSeries({ ...rest, payment_mode, ...(payment_mode === 'package' && first ? { package_account_id: first } : {}) });
   }
 
   async function doRepeat() {
@@ -288,15 +303,27 @@ export default function AppointmentDetail() {
             <select
               className="kv-input"
               value={series.payment_mode}
-              onChange={(e) => setSeries({ ...series, payment_mode: e.target.value as SeriesInput['payment_mode'] })}
+              onChange={(e) => setPaymentMode(e.target.value as SeriesInput['payment_mode'])}
             >
-              {PAYMENTS.map((v) => (
+              {PAYMENTS.filter((v) => v !== 'package' || packages.length > 0).map((v) => (
                 <option key={v} value={v}>
                   {t(`series.payment_${v}`)}
                 </option>
               ))}
             </select>
           </label>
+          {series.payment_mode === 'package' ? (
+            <label className="kv-field">
+              <span>{t('series.package_choice')}</span>
+              <select className="kv-input" value={series.package_account_id ?? ''} onChange={(e) => setSeries({ ...series, package_account_id: e.target.value })}>
+                {packages.map((p) => (
+                  <option key={p.account_id} value={p.account_id}>
+                    {t('series.package_option', { name: p.name, n: p.available })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           {series.payment_mode === 'deposit_per_occurrence' ? (
             <label className="kv-row">
               <input

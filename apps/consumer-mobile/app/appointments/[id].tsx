@@ -6,6 +6,7 @@ import {
   type Appointment,
 } from '@koovela/sdk/appointments';
 import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
+import { loadSeriesPackages, type SeriesPackage } from '@koovela/sdk/series-payment';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -24,13 +25,18 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
 
 /**
  * C12 · Detalhe do agendamento + C13 ações de cancelamento no app do consumidor (Spec 009), com "Repetir"
- * (Spec 013, T016): cria a série com a frequência escolhida, 10 vezes e pagamento no local; o restante da
- * regra (término, sinal) fica na tela web W11 até o protótipo do C12 trazer os campos.
+ * (Spec 013, T016/T048; Figma 199:1925): o botão abre a frequência e, para quem tem pacote no
+ * estabelecimento, a forma de pagamento. A série nasce com 10 vezes; o restante da regra (término, sinal)
+ * fica na tela web W11 até o protótipo do C12 trazer os campos.
  */
 export default function ConsumerMobileAppointmentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [appt, setAppt] = useState<Appointment | null>(null);
   const [repeat, setRepeat] = useState<SeriesInput['frequency'] | null>(null);
+  const [repeatOpen, setRepeatOpen] = useState(false);
+  const [packages, setPackages] = useState<readonly SeriesPackage[]>([]);
+  /** Conta do pacote que paga as vezes; nulo paga no local. */
+  const [packageId, setPackageId] = useState<string | null>(null);
   const [repeatError, setRepeatError] = useState<string | null>(null);
   const [seriesRef, setSeriesRef] = useState<{ seriesId: string; sequence: number } | null>(null);
   const [scope, setScope] = useState<Scope>('this');
@@ -39,7 +45,10 @@ export default function ConsumerMobileAppointmentDetail() {
   const load = useCallback(async () => {
     if (!id) return;
     const r = await getMyAppointment(String(id));
-    if (r.status === 200) setAppt(r.data);
+    if (r.status === 200) {
+      setAppt(r.data);
+      if (r.data.business?.slug) void loadSeriesPackages(r.data.business.slug, t('series.package_choice')).then((all) => setPackages(all.filter((p) => p.available > 0)));
+    }
     const sr = await listMySeries().catch(() => null);
     const items = ((sr?.status === 200 ? sr.data : null) as { items?: Series[] } | null)?.items ?? [];
     let ref: { seriesId: string; sequence: number } | null = null;
@@ -82,8 +91,8 @@ export default function ConsumerMobileAppointmentDetail() {
     setRepeatError(null);
     const r = await createSeriesFromAppointment(
       appt.appointment_id,
-      { frequency: repeat, ends: 'after_n', after_n: 10, payment_mode: 'on_site' },
-      { headers: { 'Idempotency-Key': `${appt.appointment_id}-${repeat}` } },
+      { frequency: repeat, ends: 'after_n', after_n: 10, ...(packageId ? { payment_mode: 'package', package_account_id: packageId } : { payment_mode: 'on_site' }) },
+      { headers: { 'Idempotency-Key': `${appt.appointment_id}-${repeat}-${packageId ?? 'on_site'}` } },
     );
     if (r.status === 201) router.push(SERIES_TAB);
     else setRepeatError((r.data as unknown as { detail?: string } | undefined)?.detail ?? t('series.repeat_title'));
@@ -114,7 +123,12 @@ export default function ConsumerMobileAppointmentDetail() {
             {t('appointments.address_value', { address: appt.branch.address_full })}
           </Text>
         ) : null}
-        {appt.state === 'CONFIRMADO' ? (
+        {appt.state === 'CONFIRMADO' && !repeatOpen ? (
+          <Pressable accessibilityRole="button" style={s.repeatBtn} onPress={() => setRepeatOpen(true)} testID="c12-repeat-open">
+            <Text style={s.repeatText}>{t('series.repeat_title')}</Text>
+          </Pressable>
+        ) : null}
+        {appt.state === 'CONFIRMADO' && repeatOpen ? (
           <View style={s.actions} testID="c12-repeat">
             <Text accessibilityRole="header" style={s.rowText}>
               {t('series.repeat_title')}
@@ -130,6 +144,30 @@ export default function ConsumerMobileAppointmentDetail() {
                 <Text style={s.rowText}>{t(`series.frequency_${f}`)}</Text>
               </Pressable>
             ))}
+            {packages.length > 0 ? (
+              <View accessibilityRole="radiogroup" accessibilityLabel={t('series.payment')} style={s.actions} testID="c12-repeat-payment">
+                <Text style={s.rowText}>{t('series.payment')}</Text>
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: packageId === null }}
+                  style={[s.option, packageId === null ? s.optionOn : null]}
+                  onPress={() => setPackageId(null)}
+                >
+                  <Text style={s.rowText}>{t('series.payment_on_site')}</Text>
+                </Pressable>
+                {packages.map((p) => (
+                  <Pressable
+                    key={p.account_id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: packageId === p.account_id }}
+                    style={[s.option, packageId === p.account_id ? s.optionOn : null]}
+                    onPress={() => setPackageId(p.account_id)}
+                  >
+                    <Text style={s.rowText}>{t('series.package_option', { name: p.name, n: p.available })}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             {repeatError ? (
               <Text accessibilityRole="alert" style={s.cancelText}>
                 {repeatError}
@@ -183,6 +221,8 @@ const s = StyleSheet.create({
   cancelText: { color: c.feedback.error.DEFAULT, fontFamily: fontFamilyFor(600) },
   option: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: c.border.default },
   optionOn: { borderColor: c.border.brand },
+  repeatBtn: { minHeight: 44, padding: 12, borderRadius: 999, borderWidth: 1, borderColor: c.border.input, alignItems: 'center', justifyContent: 'center' },
+  repeatText: { color: c.text.heading, fontFamily: fontFamilyFor(600) },
   primaryBtn: { padding: 12, borderRadius: 8, backgroundColor: c.surface.brand, alignItems: 'center' },
   primaryText: { color: c.text['on-brand'], fontFamily: fontFamilyFor(600) },
 });

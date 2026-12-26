@@ -432,6 +432,9 @@ export default function BookPayment() {
               <h2>{t('payments.confirmed_title')}</h2>
               <p>{t('payments.confirmed_detail')}</p>
               <div className="kv-row">
+                <Button asChild variant="secondary" data-testid="booking-repeat">
+                  <a href={`${appointmentDetailHref}?repeat=1`}>{t('series.repeat_title')}</a>
+                </Button>
                 <a className="kv-auth-link" href={appointmentDetailHref} data-testid="view-appointment-link">
                   {t('payments.view_appointment_btn')}
                 </a>

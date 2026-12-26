@@ -13,6 +13,8 @@ import { createSeries, type CreateSeriesInput } from '../series/create.ts';
 import { changeOccurrences, type ChangeScopeInput } from '../series/scope.ts';
 import { endSeries, pauseSeries, resumeSeries, transferProfessional } from '../series/lifecycle.ts';
 import type { MaterializerDeps } from '../series/materializer.ts';
+import { withDisplay, type SeriesListItem } from '../series/display.ts';
+import { listProfessionalSeriesMarks, type SeriesMarkView } from '../series/marks.ts';
 import type { PaymentChoice } from '../series/payment.ts';
 import { getSeriesSettings, updateSeriesSettings, type SeriesSettingsInput, type SeriesSettingsView } from '../series/settings.ts';
 import { listBranchSeries, listConsumerSeries, type SeriesView } from '../series/view.ts';
@@ -89,7 +91,7 @@ export interface SeriesSettingsOps {
 /** Operações da série usadas pelas rotas; injetáveis para o teste de contrato. */
 export interface SeriesOps {
   create(tenantId: string, input: CreateSeriesInput): Promise<SeriesView>;
-  listMine(consumerId: string): Promise<readonly SeriesView[]>;
+  listMine(consumerId: string): Promise<readonly SeriesListItem[]>;
   listBranch(tenantId: string, q: { branchId: string; state?: SeriesView['state'] | undefined; professionalId?: string | undefined; inConflict?: boolean | undefined }): Promise<readonly SeriesView[]>;
   resolveAppointmentTenant(consumerId: string, appointmentId: string): Promise<string | null>;
   /** Tenant da série do consumidor (projeção dos agendamentos da série). */
@@ -124,6 +126,8 @@ export interface SeriesRoutesOptions {
   readonly now?: (() => Date) | undefined;
   readonly ops?: SeriesOps | undefined;
   readonly settingsOps?: SeriesSettingsOps | undefined;
+  /** Marca "série n/N" na agenda do profissional (K01, KD1; T048). */
+  readonly listMarks?: ((caller: Caller) => Promise<readonly SeriesMarkView[]>) | undefined;
 }
 
 export function defaultSeriesOps(opts: SeriesRoutesOptions): SeriesOps {
@@ -147,10 +151,10 @@ export function defaultSeriesOps(opts: SeriesRoutesOptions): SeriesOps {
   return {
     create: (tenantId, input) => createSeries(deps(tenantId), input),
     async listMine(consumerId) {
-      const out: SeriesView[] = [];
+      const out: SeriesListItem[] = [];
       for (const tenantId of await consumerTenants(consumerId)) {
         if (!opts.releaseSeriesOn({ tenantId })) continue;
-        out.push(...(await listConsumerSeries(opts.spaces.tenant(tenantId), consumerId)));
+        out.push(...(await withDisplay(deps(tenantId), tenantId, await listConsumerSeries(opts.spaces.tenant(tenantId), consumerId))));
       }
       return out;
     },
@@ -205,12 +209,14 @@ function defaultSettingsOps(opts: SeriesRoutesOptions): SeriesSettingsOps {
  * Rotas de criação e listagem de séries (spec 013, T015; contrato series.openapi.yaml):
  * - `POST /v1/consumer/appointments/{appointment_id}/series` (`consumer.series.create`);
  * - `GET /v1/consumer/series` (`consumer.series.list`);
+ * - `GET /v1/pro/series-marks` (`schedule.own.view`): vezes de série na agenda do profissional (T048);
  * - `GET /v1/tenant/series` (`scheduling.series.read`) e `POST /v1/tenant/series` (`scheduling.series.create`);
  * - `GET` e `PUT /v1/tenant/series/settings` (`scheduling.series.configure`, só o Proprietário; T047).
  */
 export function registerSeriesRoutes(app: FastifyInstance, opts: SeriesRoutesOptions): void {
   const ops = opts.ops ?? defaultSeriesOps(opts);
   const settingsOps = opts.settingsOps ?? defaultSettingsOps(opts);
+  const listMarks = opts.listMarks ?? ((caller: Caller) => listProfessionalSeriesMarks(opts.spaces.tenant(caller.tenantId), caller, opts.now?.() ?? new Date()));
   const idemStore = createIdempotencyStore(opts.getRedis);
   const correlation = (req: FastifyRequest): string => currentContext()?.correlation_id ?? req.id;
 
@@ -240,6 +246,13 @@ export function registerSeriesRoutes(app: FastifyInstance, opts: SeriesRoutesOpt
   app.get('/v1/consumer/series', async (req) => {
     const consumerId = requireConsumer(req);
     return { items: await ops.listMine(consumerId) };
+  });
+
+  app.get('/v1/pro/series-marks', async (req) => {
+    const caller = tenantCaller(req, opts.gatewayToken());
+    assertRoles(caller, ['professional', 'receptionist', 'manager', 'owner', 'support']);
+    assertFlag(caller.tenantId);
+    return { items: await listMarks(caller) };
   });
 
   app.get('/v1/tenant/series', async (req) => {

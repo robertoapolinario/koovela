@@ -31,6 +31,18 @@ paths:
       x-koovela-action: consumer.series.list
       responses:
         '200': { description: 'Minhas séries com regra, próximas ocorrências, conflitos e ações' }
+  /v1/pro/series-marks:
+    get:
+      operationId: listMySeriesMarks
+      x-koovela-action: schedule.own.view
+      summary: Vezes de série na agenda do profissional autenticado (T048; REQ-SER-051)
+      responses:
+        '200':
+          description: Marca "série n/N" dos próprios agendamentos na janela da agenda (7 dias)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeriesMarkList' }
+        '404': { description: platform.not_found }
   /v1/tenant/series:
     get:
       operationId: listBranchSeries
@@ -155,6 +167,20 @@ components:
         consumer_create_allowed: { type: boolean }
         no_show_pause_threshold: { type: integer, minimum: 1, maximum: 5 }
         updated_at: { type: [string, 'null'], format: date-time }
+    SeriesMarkList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [appointment_id, series_id, sequence, occurrence_count]
+            properties:
+              appointment_id: { type: string, format: uuid }
+              series_id: { type: string, format: uuid }
+              sequence: { type: integer, minimum: 1 }
+              occurrence_count: { type: [integer, 'null'], minimum: 2, maximum: 52, description: Total de vezes quando a série termina por quantidade }
     SeriesInput:
       type: object
       required: [frequency, ends, payment_mode]
@@ -193,3 +219,19 @@ components:
             notified_at: { type: string, format: date-time }
             new_terms_from: { type: string, format: date-time, description: 48 h depois do aviso; antes disso a vez com os termos novos não é criada }
             can_end_without_fees: { type: boolean }
+        display:
+          type: [object, 'null']
+          description: Só em "Minhas séries" (T048; REQ-SER-050)
+          required: [business_name, business_slug, service_name, professional_name, deposit]
+          properties:
+            business_name: { type: string }
+            business_slug: { type: string }
+            service_name: { type: string }
+            professional_name: { type: string }
+            deposit:
+              type: [object, 'null']
+              description: Sinal de cada vez pela política vigente
+              required: [amount_cents, currency]
+              properties:
+                amount_cents: { type: integer, minimum: 0 }
+                currency: { type: string, const: BRL }
