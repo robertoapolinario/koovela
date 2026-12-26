@@ -1,9 +1,1 @@
 # Exceções do Trivy. Cada linha tem prazo (exp:) e motivo; vencido o prazo, a falha volta a barrar o CI.
-# CVE-2026-38754 (busybox, HIGH, DoS): correção 1.37.0-r33 ainda não publicada no Alpine 3.24 das imagens
-# nginx-unprivileged (admin-web, tenant-web, bi-placeholder). O busybox não fica exposto pelo nginx.
-# Aceite temporário autorizado pelo Roberto em 17/12/2026; o apk upgrade do build traz a r33 quando sair.
-CVE-2026-38754 exp:2026-12-24
-# CVE-2026-124747 (busybox, HIGH, estouro no wget ao retomar FTP): correção 1.37.0-r35 ainda não publicada no
-# Alpine 3.24 das imagens nginx-unprivileged (admin-web, tenant-web, bi-placeholder); o apk upgrade chega só à r32.
-# O nginx não usa o wget do busybox. Aceite temporário autorizado pelo Roberto em 18/12/2026.
-CVE-2026-124747 exp:2026-12-24

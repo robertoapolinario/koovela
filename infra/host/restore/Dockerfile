@@ -21,7 +21,7 @@ FROM mysql@sha256:0f51e63e537a1f176423fa03ef559aabe6fa4372a53160a44bc7e75da7d153
 COPY --from=tools /tmp/usr/bin/mysqlbinlog /usr/bin/mysqlbinlog
 # Correções do sistema (Trivy HIGH em curl, krb5, util-linux, libxml2) e fora o que a restauração não usa:
 # mysqlsh (Python embutido com CVEs) e gosu (só é usado quando o entrypoint roda como root).
-ARG DISTRO_PATCH_DATE=2026-12-19
+ARG DISTRO_PATCH_DATE=2026-12-26
 RUN : "${DISTRO_PATCH_DATE}" && microdnf -y update && microdnf clean all && rm -rf /usr/lib/mysqlsh /usr/bin/mysqlsh /usr/local/bin/gosu
 # Sem root (Trivy DS-0002): o entrypoint oficial do MySQL aceita rodar direto como o usuário mysql,
 # dono de /var/lib/mysql e /var/run/mysqld na imagem.
