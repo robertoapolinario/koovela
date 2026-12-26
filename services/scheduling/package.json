@@ -13,7 +13,8 @@
     "test:integration": "vitest run --config ../../vitest.integration.config.ts",
     "test:concurrency": "vitest run --config ../../vitest.integration.config.ts concurrency.int.test.ts combo.int.test.ts resource.int.test.ts no-redis.int.test.ts",
     "test:isolation": "vitest run --config ../../vitest.isolation.config.ts",
-    "bench": "node bench/availability.load.ts"
+    "bench": "node bench/availability.load.ts",
+    "bench:series": "node bench/series.load.ts"
   },
   "dependencies": {
     "@koovela/domain-appointment-state": "workspace:*",

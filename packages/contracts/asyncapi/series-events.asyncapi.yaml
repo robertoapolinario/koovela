@@ -4,7 +4,10 @@ info:
   version: 1.0.0
   description: >
     Outbox do scheduling → scheduling.events. Consome scheduling.appointment.* (009) para faltas seguidas e
-    renovação, workforce.availability.changed.v1 e workforce.engagement.ended.v1 (007), payments.balance.changed.v1 (012).
+    renovação, workforce.availability.changed.v1 e workforce.engagement.ended.v1 (007), payments.balance.changed.v1 e
+    payments.card_consent.revoked.v1 (012), identity.consumer.deactivated.v1 (003) e, para o aviso de mudança de preço ou política,
+    catalog.{service.changed,service.version_published,combo.changed,branch_availability.changed}.v1 (006) e
+    scheduling.policy.changed.v1 (010).
 defaultContentType: application/json
 channels:
   schedulingEvents:

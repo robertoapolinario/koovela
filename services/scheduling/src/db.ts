@@ -378,6 +378,8 @@ export interface SchedulingTenantDb {
     price_notice_key: string | null;
     price_notice_at: Date | null;
     price_notice_applied_at: Date | null;
+    /** Último dia do vínculo do profissional da série (T044; REQ-SER-042); nulo sem término. */
+    professional_ends_on: string | null;
     created_by: Buffer;
     created_by_kind: 'consumer' | 'staff';
     created_at: Date;

@@ -138,6 +138,7 @@ components:
               appointment_id: { type: [string, 'null'], format: uuid }
               alternatives: { type: array, maxItems: 3, items: { type: object, properties: { start: { type: string, format: date-time }, professional_id: { type: string, format: uuid } } } }
               conflict_deadline: { type: [string, 'null'], format: date-time }
+        professional_ends_on: { type: [string, 'null'], format: date, description: Último dia do vínculo do profissional da série (T044; REQ-SER-042); a equipe passa a série a outro profissional ou a encerra }
         price_notice:
           type: [object, 'null']
           description: Aviso de mudança de preço ou política (T040; DF D59)

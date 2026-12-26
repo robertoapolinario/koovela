@@ -13,10 +13,17 @@ import { listTenantIdsFromSchemata, schedulingTenantOutboxRelay } from './events
 import { checkDoubleBookingInvariants } from './invariants/double-booking-check.ts';
 import { checkAndRepairOrphanCells } from './maintenance/partitions.ts';
 import { expireOverdueHolds } from './occupancy/expire-holds.ts';
-import { productionPorts, schedulingPlugin as plugin } from './plugin.ts';
+import { schedulingPlugin as plugin, workerPorts } from './plugin.ts';
 import { consumerIndexAppointmentsConsumer, consumerIndexTenancyConsumer } from './projections/consumer-index.ts';
 import { sharedRedis } from './redis.ts';
 import { seriesConflictDeadlineJob } from './series/conflict-deadline.ts';
+import {
+  seriesCatalogConsumer,
+  seriesPaymentsConsumer,
+  seriesPolicyConsumer,
+  seriesPolicyEffectiveJob,
+  seriesWorkforceConsumer,
+} from './series/on-events.ts';
 import { seriesLifecycleJob, seriesMaterializeJob, seriesRenewalConsumer } from './series/runtime.ts';
 import { sharedSpaces } from './tenant-db.ts';
 
@@ -25,8 +32,8 @@ export { DOMAIN, SCHEDULING_EXCHANGE } from './domain.ts';
 export type { SchedulingGlobalDb, SchedulingProjectionsDb, SchedulingTenantDb } from './db.ts';
 
 const getCache = () => redisFreeTimeCache(() => sharedRedis().catch(() => null));
-let ports: ReturnType<typeof productionPorts> | undefined;
-const getPorts = () => (ports ??= productionPorts());
+let ports: ReturnType<typeof workerPorts> | undefined;
+const getPorts = () => (ports ??= workerPorts());
 
 export const domainModule: DomainModule = {
   name: DOMAIN,
@@ -44,11 +51,16 @@ export const domainModule: DomainModule = {
     paymentApprovedConsumer(sharedSpaces, getCache),
     seriesRenewalConsumer(sharedSpaces, getPorts, getCache),
     packageSessionsConsumer(getPorts),
+    seriesPaymentsConsumer(sharedSpaces, getPorts, getCache),
+    seriesWorkforceConsumer(sharedSpaces),
+    seriesCatalogConsumer(sharedSpaces, getPorts, getCache),
+    seriesPolicyConsumer(sharedSpaces, getPorts, getCache),
   ],
   jobs: [
     seriesMaterializeJob(sharedSpaces, getPorts, getCache),
     seriesConflictDeadlineJob(sharedSpaces),
     seriesLifecycleJob(sharedSpaces, getPorts, getCache),
+    seriesPolicyEffectiveJob(sharedSpaces, getPorts, getCache),
     {
       name: 'expire-holds',
       everyMs: 30_000,
