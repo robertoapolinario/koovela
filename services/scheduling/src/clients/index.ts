@@ -35,9 +35,9 @@ export interface PolicyPort {
 
 /**
  * Consentimento de cobrança recorrente no cartão salvo (012, `payments_saved_card.consent_recurring_at`),
- * exigido pela série com sinal por ocorrência (spec 013, REQ-SER-003).
+ * exigido pela série com sinal por ocorrência, e a cobrança desse sinal (spec 013, REQ-SER-003).
  */
-export type PaymentsConsentPort = Pick<PaymentsPort, 'getRecurringConsent'>;
+export type PaymentsConsentPort = Pick<PaymentsPort, 'getRecurringConsent' | 'createRecurringCharge'>;
 
 export interface LoyaltyPort {
   getActiveRuleVersion?(input: {

@@ -93,3 +93,33 @@ export async function refreshAlternatives(
     .where('state', '=', 'in_conflict')
     .execute();
 }
+
+/** Leva uma ocorrência que já existia para conflito, sem agendamento, com as alternativas do novo início. */
+export async function markConflict(
+  db: Transaction<SchedulingTenantDb> | Kysely<SchedulingTenantDb>,
+  input: {
+    readonly seriesBin: Buffer;
+    readonly sequence: number;
+    readonly ruleVersionId: Buffer;
+    readonly start: Date;
+    readonly alternatives: readonly StoredAlternative[];
+    readonly now: Date;
+  },
+): Promise<void> {
+  await db
+    .updateTable('scheduling_series_occurrence')
+    .set({
+      state: 'in_conflict',
+      appointment_id: null,
+      planned_start: input.start,
+      rule_version_id: input.ruleVersionId,
+      has_own_time: false,
+      conflict_alternatives: JSON.stringify(input.alternatives),
+      conflict_deadline: new Date(input.start.getTime() - CONFLICT_DEADLINE_MS),
+      deposit_charge: null,
+      updated_at: input.now,
+    })
+    .where('series_id', '=', input.seriesBin)
+    .where('sequence', '=', input.sequence)
+    .execute();
+}
