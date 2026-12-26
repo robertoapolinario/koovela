@@ -7,6 +7,7 @@ import {
   markAppointmentNoShow,
   type StaffAppointmentDetail,
 } from '@koovela/sdk/appointments';
+import { listMySeriesMarks } from '@koovela/sdk/series';
 import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -18,11 +19,22 @@ import { fontFamilyFor } from '@koovela/ui-native/fonts';
 const c = tokens.color;
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
 
+/** A marca da série vai junto com o item no cache, para aparecer também sem rede. */
+type AgendaItem = StaffAppointmentDetail & { readonly series_mark?: { readonly sequence: number; readonly occurrence_count: number | null } | undefined };
+
+/** "Escova · série 3/10" (Figma K01 199:4425). */
+function headline(it: AgendaItem): string {
+  const m = it.series_mark;
+  if (!m) return it.service_name;
+  return `${it.service_name} · ${m.occurrence_count ? t('series.mark_of', { n: m.sequence, total: m.occurrence_count }) : t('series.mark', { n: m.sequence })}`;
+}
+
 /**
- * K01 (Agenda 7 dias com cache local) + K02 (detalhe e ações de atendimento com fila offline idempotente) (Spec 009).
+ * K01 (Agenda 7 dias com cache local) + K02 (detalhe e ações de atendimento com fila offline idempotente) (Spec 009),
+ * com a marca "série n/N" (Spec 013, T048; REQ-SER-051).
  */
 export default function ProAgendaScreen() {
-  const [items, setItems] = useState<StaffAppointmentDetail[]>([]);
+  const [items, setItems] = useState<AgendaItem[]>([]);
   const [selected, setSelected] = useState<StaffAppointmentDetail | null>(null);
   const [offlineMode, setOfflineMode] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
@@ -39,6 +51,14 @@ export default function ProAgendaScreen() {
         setSyncedAt(r.data.synced_at);
         setOfflineMode(false);
         await storage.saveCachedAgenda(r.data.professional_id, r.data.synced_at, r.data.items);
+        // A agenda não depende das séries: sem a marca, o atendimento segue igual.
+        const m = await listMySeriesMarks().catch(() => undefined);
+        if (m?.status === 200 && Array.isArray(m.data?.items) && m.data.items.length > 0) {
+          const marks = new Map(m.data.items.map((x) => [x.appointment_id, x]));
+          const marked: AgendaItem[] = r.data.items.map((it) => ({ ...it, series_mark: marks.get(it.appointment_id) }));
+          setItems(marked);
+          await storage.saveCachedAgenda(r.data.professional_id, r.data.synced_at, marked);
+        }
       }
     } catch {
       setOfflineMode(true);
@@ -145,7 +165,7 @@ export default function ProAgendaScreen() {
         ) : (
           items.map((it) => (
             <Pressable key={it.appointment_id} style={s.card} onPress={() => setSelected(it)} testID="k01-item">
-              <Text style={s.cardTitle}>{it.service_name}</Text>
+              <Text style={s.cardTitle}>{headline(it)}</Text>
               <Text style={s.muted}>
                 {fmtDate(it.start_at)} · {it.consumer_display_name ?? t('appointments.client_fallback')} · {it.state}
               </Text>

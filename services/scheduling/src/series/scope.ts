@@ -1,4 +1,3 @@
-import { evaluatePolicy } from '@koovela/domain-policy';
 import { InvalidRecurrenceRule, expand, rebaseRule, utcToLocal } from '@koovela/domain-recurrence';
 import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
@@ -7,15 +6,15 @@ import { cancelAppointment } from '../appointments/cancel.ts';
 import { rescheduleAppointment } from '../appointments/reschedule.ts';
 import type { SchedulingTenantDb, SeriesScope } from '../db.ts';
 import { actorUuid } from '../events.ts';
-import type { Kysely, Transaction } from 'kysely';
-import { getNoShowCounter } from '../policy/counter.ts';
-import { getActivePolicyVersionAt, getPolicyVersionById } from '../policy/versions.ts';
+import { policyConsequence } from '../policy/consequence.ts';
 import { assertCanAct, type OccurrenceActor } from './choose-alternative.ts';
 import { alternativesOf, CONFLICT_DEADLINE_MS, isConflict, refreshAlternatives } from './conflicts.ts';
 import { publishSeriesEvent, recordSeriesChange, type SeriesActor } from './events.ts';
 import { bookOccurrence, countsAsFuture, projectAppointment, type MaterializerDeps } from './materializer.ts';
-import { ruleOf, versionFor, type RuleVersionRow } from './rule.ts';
+import { isPackageUnavailable } from './payment.ts';
+import { currentVersion, ruleOf, versionFor, type RuleVersionRow } from './rule.ts';
 import { planScope, ScopeError, type PlanOccurrence } from './scope-plan.ts';
+import { awaitPayment } from './state.ts';
 import { getSeriesView, type SeriesView } from './view.ts';
 
 export interface ChangeScopeInput {
@@ -111,38 +110,17 @@ export interface Ctx {
   readonly now: Date;
 }
 
+export const feesAckRequired = (total: bigint): AppError =>
+  new AppError('series.fees_ack_required', 409, { vars: { amount: `R$ ${(Number(total) / 100).toFixed(2).replace('.', ',')}` } });
+
 /** Total de multas que o consumidor pagaria ao cancelar estas ocorrências agora (política congelada de cada uma). */
 export async function cancelFeesCents(deps: MaterializerDeps, appointmentIds: readonly Buffer[], now: Date): Promise<bigint> {
   let total = 0n;
   for (const id of appointmentIds) {
     const appt = await deps.tenant.selectFrom('scheduling_appointment').selectAll().where('appointment_id', '=', id).executeTakeFirst();
     if (!appt || appt.state !== 'CONFIRMADO') continue;
-    const frozen = (typeof appt.frozen === 'string' ? JSON.parse(appt.frozen) : appt.frozen) as { policy_version_id?: string | null } | null;
-    const businessId = binToUuid(appt.business_id);
-    const version = frozen?.policy_version_id
-      ? await getPolicyVersionById(deps.tenant, frozen.policy_version_id)
-      : await getActivePolicyVersionAt(deps.tenant, businessId, now);
-    if (!version) continue;
-    const counter = await getNoShowCounter(deps.tenant, businessId, binToUuid(appt.consumer_id), now);
-    const ev = evaluatePolicy(
-      version,
-      {
-        appointment_id: binToUuid(appt.appointment_id),
-        service_id: binToUuid(appt.item_id),
-        consumer_id: binToUuid(appt.consumer_id),
-        start_at: new Date(appt.start_at),
-        price_cents: BigInt(appt.price_snapshot_cents),
-        deposit_paid_cents: 0n,
-        reschedule_count: 0,
-        is_package: false,
-        is_health: false,
-        health_deposit_cents: null,
-      },
-      now,
-      { no_show_count_12m: counter.count_12m, has_recent_no_show_90d: counter.has_recent_90d, is_new_consumer: false },
-      'cancel',
-    );
-    total += ev.consequence.fee_cents;
+    const ev = await policyConsequence(deps.tenant, appt, now, 'cancel');
+    total += ev?.consequence.fee_cents ?? 0n;
   }
   return total;
 }
@@ -152,7 +130,7 @@ export async function cancelScope(deps: MaterializerDeps, input: ChangeScopeInpu
   // Cancelamento pelo estabelecimento não gera multa ao consumidor (009/010).
   if (input.actor.kind === 'consumer' && input.feesAck !== true) {
     const total = await cancelFeesCents(deps, appointments, ctx.now);
-    if (total > 0n) throw new AppError('series.fees_ack_required', 409, { vars: { amount: `R$ ${(Number(total) / 100).toFixed(2).replace('.', ',')}` } });
+    if (total > 0n) throw feesAckRequired(total);
   }
 
   for (const t of ctx.targets) {
@@ -346,6 +324,11 @@ async function moveOccurrence(
     );
     await projectAppointment(deps, input.tenantId, binToUuid(series.consumer_id), booked.row, booked.appointmentId, booked.professionalName).catch(() => undefined);
   } catch (err) {
+    if (isPackageUnavailable(err) && !ownTime) {
+      // Sem sessão no pacote: a vez continua sem agendamento e a série espera pagamento (REQ-SER-044).
+      await awaitPayment(deps.tenant, series, { tenantId: input.tenantId, correlationId: input.correlationId, now: ctx.now });
+      return;
+    }
     if (!isConflict(err)) throw err;
     await refreshAlternatives(deps.tenant, { seriesBin: series.series_id, sequence: t.sequence, alternatives: alternativesOf(err), now: ctx.now });
     if (ownTime) throw err;
@@ -376,16 +359,6 @@ async function markConflict(
     .where('series_id', '=', seriesBin)
     .where('sequence', '=', sequence)
     .execute();
-}
-
-export async function currentVersion(db: Kysely<SchedulingTenantDb> | Transaction<SchedulingTenantDb>, seriesBin: Buffer): Promise<RuleVersionRow> {
-  return (await db
-    .selectFrom('scheduling_series_rule_version')
-    .selectAll()
-    .where('series_id', '=', seriesBin)
-    .orderBy('valid_from_sequence', 'desc')
-    .limit(1)
-    .executeTakeFirstOrThrow()) as RuleVersionRow;
 }
 
 export const cancelDeps = (deps: MaterializerDeps) => ({

@@ -1168,6 +1168,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/pro/series-marks",
+    "action": "schedule.own.view"
+  },
+  {
+    "method": "GET",
     "path": "/v1/tenant/series",
     "action": "scheduling.series.read"
   },
@@ -1175,6 +1180,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/tenant/series",
     "action": "scheduling.series.create"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/series/settings",
+    "action": "scheduling.series.configure"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/series/settings",
+    "action": "scheduling.series.configure"
   },
   {
     "method": "POST",

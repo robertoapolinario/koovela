@@ -2,14 +2,16 @@ import { localToUtc, utcToLocal } from '@koovela/domain-recurrence';
 import { AppError } from '@koovela/platform-errors';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import { cancelAppointment } from '../appointments/cancel.ts';
-import type { SchedulingTenantDb, SeriesChangeKind, SeriesEndReason, SeriesState } from '../db.ts';
+import type { SchedulingTenantDb, SeriesEndReason } from '../db.ts';
 import { actorUuid, requestUuid } from '../events.ts';
 import { seriesOccurrencesTotal } from '../metrics.ts';
 import type { Kysely, Transaction } from 'kysely';
 import { assertCanAct, type OccurrenceActor } from './choose-alternative.ts';
-import { publishOccurrenceEvent, publishSeriesEvent, recordSeriesChange, type SeriesActor, type SeriesEventType } from './events.ts';
+import { publishOccurrenceEvent, type SeriesActor } from './events.ts';
 import { countsAsFuture, materializeSeries, type MaterializerDeps } from './materializer.ts';
-import { cancelDeps, changeOccurrences, currentVersion } from './scope.ts';
+import { currentVersion } from './rule.ts';
+import { cancelDeps, cancelFeesCents, changeOccurrences, feesAckRequired } from './scope.ts';
+import { transitionSeries, type TransitionContext, type TransitionExtra, type TransitionTarget } from './state.ts';
 import { canEndWithoutFees } from './price-change-notice.ts';
 import { getSeriesView, type SeriesView } from './view.ts';
 
@@ -40,62 +42,10 @@ async function loadFor(deps: MaterializerDeps, input: LifecycleInput): Promise<S
   return series;
 }
 
-interface TransitionTarget {
-  readonly state: SeriesState;
-  readonly from: readonly SeriesState[];
-  readonly kind: SeriesChangeKind;
-  readonly event: SeriesEventType;
-  readonly now: Date;
-}
+const transitionCtx = (input: LifecycleInput): TransitionContext => ({ tenantId: input.tenantId, correlationId: input.correlationId, actor: seriesActorOf(input.actor) });
 
-interface TransitionExtra {
-  readonly paused_from?: Date | null;
-  readonly paused_until?: Date | null;
-  readonly end_reason?: SeriesEndReason | null;
-  readonly consecutive_no_shows?: number;
-}
-
-/** Muda o estado, grava a mudança e publica o evento na mesma transação; `from` protege contra corrida. */
-async function transition(deps: MaterializerDeps, series: SeriesRow, input: LifecycleInput, to: TransitionTarget, extra: TransitionExtra = {}): Promise<boolean> {
-  return deps.tenant.transaction().execute((trx) => transitionIn(trx, series, input, to, extra));
-}
-
-/** `transition` na transação do chamador. */
-async function transitionIn(trx: Transaction<SchedulingTenantDb>, series: SeriesRow, input: LifecycleInput, to: TransitionTarget, extra: TransitionExtra = {}): Promise<boolean> {
-  const r = await trx
-    .updateTable('scheduling_series')
-    .set({ state: to.state, updated_at: to.now, ...extra })
-    .where('series_id', '=', series.series_id)
-    .where('state', 'in', [...to.from])
-    .executeTakeFirst();
-  if (Number(r.numUpdatedRows) === 0) return false;
-  const actor = seriesActorOf(input.actor);
-  await recordSeriesChange(trx, actor, { seriesId: input.seriesId, kind: to.kind, at: to.now });
-  const version = await currentVersion(trx, series.series_id);
-  await publishSeriesEvent(
-    trx,
-    to.event,
-    { seriesId: input.seriesId, consumerId: binToUuid(series.consumer_id), state: to.state, ruleVersionId: binToUuid(version.rule_version_id) },
-    { tenantId: input.tenantId, correlationId: input.correlationId, actor },
-  );
-  return true;
-}
-
-const SYSTEM: LifecycleActor = { kind: 'system' };
-
-/**
- * Pacote esgotado ou consentimento de cobrança revogado (T044; REQ-SER-003/044): a série ativa espera o
- * consumidor escolher outra forma de pagamento. As vezes já criadas ficam como estão.
- */
-export async function awaitPayment(deps: MaterializerDeps, series: SeriesRow, input: { readonly tenantId: string; readonly correlationId: string }): Promise<boolean> {
-  const now = deps.now?.() ?? new Date();
-  return transition(
-    deps,
-    series,
-    { ...input, seriesId: binToUuid(series.series_id), actor: SYSTEM },
-    { state: 'awaiting_payment', from: ['active'], kind: 'await_payment', event: 'scheduling.series.awaiting_payment.v1', now },
-  );
-}
+const transition = (deps: MaterializerDeps, series: SeriesRow, input: LifecycleInput, to: TransitionTarget, extra: TransitionExtra = {}): Promise<boolean> =>
+  deps.tenant.transaction().execute((trx) => transitionSeries(trx, series, transitionCtx(input), to, extra));
 
 /**
  * Conta do consumidor excluída (T044; edge case da spec 013): encerra as séries dele com
@@ -121,10 +71,10 @@ export async function endSeriesOfDeletedConsumer(
       .where('planned_start', '>', input.now)
       .where('state', 'in', ['in_conflict', 'planned'])
       .execute();
-    await transitionIn(
+    await transitionSeries(
       trx,
       series,
-      { tenantId: input.tenantId, seriesId: binToUuid(series.series_id), actor: SYSTEM, correlationId: input.correlationId },
+      { tenantId: input.tenantId, correlationId: input.correlationId, actor: { kind: 'system' } },
       { state: 'ended', from: ['active', 'paused', 'paused_for_no_shows', 'awaiting_payment'], kind: 'end', event: 'scheduling.series.ended.v1', now: input.now },
       { end_reason: 'consumer_deleted', paused_from: null, paused_until: null },
     );
@@ -187,9 +137,10 @@ async function releaseFuture(
 
 /**
  * Pausa até a data local `until` inclusive, no máximo 90 dias (spec 013, T028; REQ-SER-040). As vezes do
- * período ficam `skipped` (`pause`) e a série volta sozinha no dia seguinte (`seriesResumeJob`).
+ * período ficam `skipped` (`pause`) e a série volta sozinha no dia seguinte (`seriesResumeJob`). A vez já fora
+ * do prazo grátis segue a política: o consumidor vê o total de multas antes (REQ-SER-032).
  */
-export async function pauseSeries(deps: MaterializerDeps, input: LifecycleInput & { readonly until: string }): Promise<SeriesView> {
+export async function pauseSeries(deps: MaterializerDeps, input: LifecycleInput & { readonly until: string; readonly feesAck?: boolean | undefined }): Promise<SeriesView> {
   const now = deps.now?.() ?? new Date();
   const series = await loadFor(deps, input);
   if (series.state !== 'active') throw new AppError('series.not_active', 409);
@@ -199,6 +150,19 @@ export async function pauseSeries(deps: MaterializerDeps, input: LifecycleInput 
   const dayAfter = new Date(new Date(`${input.until}T00:00:00Z`).getTime() + DAY_MS).toISOString().slice(0, 10);
   const resumeAt = localToUtc(dayAfter, '00:00', version.timezone);
   if (resumeAt.getTime() - now.getTime() > MAX_PAUSE_DAYS * DAY_MS) throw new AppError('series.pause_too_long', 422, { vars: { days: MAX_PAUSE_DAYS } });
+
+  if (input.actor.kind === 'consumer' && input.feesAck !== true) {
+    const due = await deps.tenant
+      .selectFrom('scheduling_series_occurrence')
+      .select('appointment_id')
+      .where('series_id', '=', series.series_id)
+      .where('state', '=', 'materialized')
+      .where('planned_start', '>', now)
+      .where('planned_start', '<', resumeAt)
+      .execute();
+    const total = await cancelFeesCents(deps, due.flatMap((o) => (o.appointment_id ? [o.appointment_id] : [])), now);
+    if (total > 0n) throw feesAckRequired(total);
+  }
 
   await releaseFuture(deps, series, input, { now, before: resumeAt, reason: 'pause' });
   await transition(deps, series, input, { state: 'paused', from: ['active'], kind: 'pause', event: 'scheduling.series.paused.v1', now }, { paused_from: now, paused_until: resumeAt });
