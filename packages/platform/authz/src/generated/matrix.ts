@@ -1928,6 +1928,13 @@ export const matrix: Matrix = {
       "description": "Consentimento recorrente do cartão salvo, para a 013 (somente leitura)",
       "cells": {}
     },
+    "internal.payments.recurring_charge.create": {
+      "spec": "012",
+      "scope": "internal",
+      "audit_category": "financial",
+      "description": "Cobrança do sinal de uma ocorrência de série no cartão com consentimento recorrente (013)",
+      "cells": {}
+    },
     "internal.payments.metrics.read": {
       "spec": "012",
       "scope": "internal",
@@ -2233,6 +2240,7 @@ export type ActionId =
   | 'payments.tenant_chargebacks.read'
   | 'internal.payments.balance.write'
   | 'internal.payments.card_consent.read'
+  | 'internal.payments.recurring_charge.create'
   | 'internal.payments.metrics.read'
   | 'public.payments.psp_webhook'
   | 'consumer.series.create'

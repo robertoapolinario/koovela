@@ -1,4 +1,4 @@
-import type { PaymentProvider } from '@koovela/platform-payments';
+import { PspUnavailableError, type PaymentProvider } from '@koovela/platform-payments';
 import { AppError } from '@koovela/platform-errors';
 import { trustedActor, trustedRoles, trustedTenant } from '@koovela/platform-tenancy';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -115,6 +115,9 @@ export function registerPayeeRoutes(
         requestId: actor.requestId,
         correlationId: actor.correlationId,
       },
+    }).catch((err: unknown) => {
+      if (err instanceof PspUnavailableError) throw new AppError('payments.psp_unavailable', 503, { cause: err });
+      throw err;
     });
     return reply.status(201).send(res);
   });

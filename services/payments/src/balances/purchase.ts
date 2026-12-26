@@ -12,6 +12,7 @@ import type {
 } from '../checkout/on-approved.ts';
 import { resolveCheckoutSplitPlan } from '../checkout/split-context.ts';
 import type { CatalogPackagePort } from '../clients/catalog.ts';
+import { healthLookup, type TenancyVerticalPort } from '../clients/tenancy.ts';
 import { buildAndPersistSplit } from '../split/build.ts';
 import type { PspCircuitBreaker } from '../checkout/unknown-state.ts';
 import { creditPackageForPayment } from './credit-on-payment.ts';
@@ -25,6 +26,8 @@ export interface BuyPackageDeps {
   readonly platformDb: Kysely<any>;
   readonly provider: PaymentProvider;
   readonly catalog: CatalogPackagePort;
+  /** Vertical do negócio na 005 (REQ-PAG-046). */
+  readonly tenancy?: TenancyVerticalPort | undefined;
   readonly circuitBreaker?: PspCircuitBreaker | undefined;
   readonly isPaymentsEnabled?: (() => Promise<boolean> | boolean) | undefined;
   readonly isCheckoutKillActive?: (() => Promise<boolean> | boolean) | undefined;
@@ -100,7 +103,11 @@ export async function buyPackage(
   }
 
   const splitPlan = await resolveCheckoutSplitPlan(
-    { tenantDb: deps.tenantDb, platformDb: deps.platformDb },
+    {
+      tenantDb: deps.tenantDb,
+      platformDb: deps.platformDb,
+      isHealthBusiness: healthLookup(deps.tenancy, input.tenantId),
+    },
     { businessId: pkg.business_id, amountCents: pkg.price_cents, now },
   );
 

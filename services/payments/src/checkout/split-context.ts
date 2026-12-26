@@ -54,6 +54,8 @@ export interface ResolveCheckoutSplitPlanDeps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly platformDb: Kysely<any>;
   readonly koovelaRecipientRef?: string | undefined;
+  /** Vertical do negócio (005): em saúde a Koovela fica só com a taxa de agendamento (REQ-PAG-046). */
+  readonly isHealthBusiness?: ((businessId: string) => Promise<boolean>) | undefined;
 }
 
 export interface ResolveCheckoutSplitPlanInput {
@@ -229,6 +231,8 @@ export async function resolveCheckoutSplitPlan(
     deps.koovelaRecipientRef ??
     (process.env.PSP_KOOVELA_RECIPIENT_REF?.trim() || DEFAULT_KOOVELA_RECIPIENT_REF);
 
+  const isHealthVertical = await deps.isHealthBusiness?.(input.businessId);
+
   let computed;
   try {
     computed = computeSplit({
@@ -238,6 +242,7 @@ export async function resolveCheckoutSplitPlan(
       bookingFeeCents: activeFee.bookingFeeCents.cents,
       idleFeeBps: 0,
       commissionCents: 0n,
+      isHealthVertical,
       businessPayeeId,
     });
   } catch (err) {
@@ -285,6 +290,7 @@ export async function resolveCheckoutSplitPlan(
     takeRateBps: activeFee.takeRateBps,
     bookingFeeCents: activeFee.bookingFeeCents,
     idleFeeBps: 0,
+    ...(isHealthVertical !== undefined ? { isHealthVertical } : {}),
     businessPayeeId,
   };
 

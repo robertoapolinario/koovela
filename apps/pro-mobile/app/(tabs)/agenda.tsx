@@ -8,6 +8,7 @@ import {
   type StaffAppointmentDetail,
 } from '@koovela/sdk/appointments';
 import { listMySeriesMarks } from '@koovela/sdk/series';
+import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
@@ -142,6 +143,16 @@ export default function ProAgendaScreen() {
               {selected.state === 'EM_ATENDIMENTO' ? (
                 <Pressable style={s.primaryBtn} onPress={() => void runAttendance(selected.appointment_id, 'check_out')} testID="k02-checkout">
                   <Text style={s.primaryText}>{t('appointments.finish_attendance')}</Text>
+                </Pressable>
+              ) : null}
+              {selected.state === 'EM_ATENDIMENTO' || selected.state === 'CONCLUIDO' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  style={s.secBtn}
+                  onPress={() => router.push(`/agenda/payment?appointment_id=${selected.appointment_id}` as Href)}
+                  testID="k02-payment"
+                >
+                  <Text style={s.rowText}>{t('payments.on_site.open_btn')}</Text>
                 </Pressable>
               ) : null}
               <Pressable style={s.secBtn} onPress={() => setSelected(null)}>
