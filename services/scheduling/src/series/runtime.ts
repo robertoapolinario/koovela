@@ -1,5 +1,6 @@
 import type { Envelope, Topology } from '@koovela/platform-outbox';
 import type { DomainJob } from '@koovela/platform-runtime';
+import type { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
@@ -20,7 +21,13 @@ import { listSeriesNeedingMaterialization, materializeSeries, type MaterializerD
  */
 const missingTable = (e: { code?: string }): boolean => e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR';
 
-export function seriesMaterializeJob(spaces: () => SchedulingSpaces, ports: () => SchedulingPorts, getCache: () => FreeTimeCache): DomainJob {
+export function seriesMaterializeJob(
+  spaces: () => SchedulingSpaces,
+  ports: () => SchedulingPorts,
+  getCache: () => FreeTimeCache,
+  now: () => Date = () => new Date(),
+  getRedis: () => Promise<Redis | null> = () => sharedRedis().catch(() => null),
+): DomainJob {
   return {
     name: 'series-materialize',
     everyMs: 86_400_000,
@@ -32,7 +39,7 @@ export function seriesMaterializeJob(spaces: () => SchedulingSpaces, ports: () =
       const snapshot = { active: 0, openConflicts: 0 };
       for (const tenantId of tenantIds) {
         const tenant = sp.tenant(tenantId);
-        const ids = await listSeriesNeedingMaterialization(tenant, new Date()).catch((e: { code?: string }) => {
+        const ids = await listSeriesNeedingMaterialization(tenant, now()).catch((e: { code?: string }) => {
           if (missingTable(e)) return [] as string[];
           throw e;
         });
@@ -44,7 +51,7 @@ export function seriesMaterializeJob(spaces: () => SchedulingSpaces, ports: () =
         snapshot.openConflicts += counts.openConflicts;
         for (const seriesId of ids) {
           const r = await materializeSeries(
-            { tenant, projections: sp.projections, ports: ports(), getRedis: () => sharedRedis().catch(() => null), cache: getCache() },
+            { tenant, projections: sp.projections, ports: ports(), getRedis, cache: getCache(), now },
             { tenantId, seriesId, correlationId: requestUuid(`series-job:${tenantId}:${seriesId}`) },
           );
           total += r.materialized + r.inConflict;
