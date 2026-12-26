@@ -19,7 +19,10 @@ export interface RenderInput {
   channel: NotificationChannel;
   locale: 'pt-BR';
   variables: RenderVariables;
+  /** Nota do tenant, até 140 caracteres (REQ-NOT-032). */
   shortNote?: string;
+  /** Endereço da filial (REQ-NOT-011); quem chama não o manda no SMS. */
+  address?: string;
   isDiscreetService?: boolean;
   isHealthCategory?: boolean;
 }
@@ -32,6 +35,21 @@ export interface RenderedNotification {
 
 const SMS_MAX_CHARS = 160;
 
+/** Avisos das séries recorrentes (spec 013, T045): sem nome do serviço nem dado pessoal. */
+const SERIES_TEMPLATES: Readonly<Record<string, { readonly subject: string; readonly body: string }>> = {
+  series_created: { subject: 'Série criada', body: 'Sua série de horários em {business} foi criada.' },
+  series_rule_changed: { subject: 'Série alterada', body: 'Os horários da sua série em {business} mudaram.' },
+  series_paused: { subject: 'Série pausada', body: 'Sua série de horários em {business} foi pausada.' },
+  series_resumed: { subject: 'Série retomada', body: 'Sua série de horários em {business} foi retomada.' },
+  series_paused_for_no_shows: { subject: 'Série pausada por faltas', body: 'Sua série em {business} foi pausada por faltas seguidas, e os próximos horários foram liberados. Fale com o estabelecimento para retomar.' },
+  series_awaiting_payment: { subject: 'Série aguardando pagamento', body: 'As sessões do seu pacote em {business} acabaram. Escolha como pagar as próximas vezes para continuar a série.' },
+  series_ended: { subject: 'Série encerrada', body: 'Sua série de horários em {business} foi encerrada.' },
+  series_professional_transferred: { subject: 'Troca de profissional na série', body: 'O profissional da sua série em {business} mudou.' },
+  series_occurrence_in_conflict: { subject: 'Escolha outro horário', body: 'O horário de {date} da sua série em {business} não está disponível. Escolha uma alternativa.' },
+  series_occurrence_skipped: { subject: 'Uma vez da série foi pulada', body: 'A vez de {date} da sua série em {business} foi pulada, sem custo.' },
+  series_price_change_notice: { subject: 'Mudança na sua série', body: 'As condições da sua série em {business} mudam a partir de {date}. Antes da primeira vez com as novas condições, você pode encerrar a série sem custo.' },
+};
+
 export function renderNotification(input: RenderInput): RenderedNotification {
   const vars = VariablesSchema.parse(input.variables);
   const business = vars.businessName ?? 'Koovela';
@@ -40,23 +58,34 @@ export function renderNotification(input: RenderInput): RenderedNotification {
     : (vars.serviceName ?? 'seu atendimento');
   const datePart = vars.dateTime ? ` em ${vars.dateTime}` : '';
   const managePart = vars.manageUrl ? ` Gerenciar: ${vars.manageUrl}` : '';
-  const notePart = input.shortNote ? ` (${input.shortNote.slice(0, 60)})` : '';
+  const notePart = input.shortNote ? ` (${input.shortNote.slice(0, input.channel === 'sms' ? 60 : 140)})` : '';
+  const addressPart = input.address ? ` Endereço: ${input.address}.` : '';
 
   let subject = `Aviso de ${business}`;
-  let body = `${vars.consumerName ? `${vars.consumerName}, ` : ''}${serviceLabel}${datePart}.${notePart}${managePart}`;
+  let body = `${vars.consumerName ? `${vars.consumerName}, ` : ''}${serviceLabel}${datePart}.${addressPart}${notePart}${managePart}`;
 
   if (input.typeCode === 'appointment_confirmed') {
     subject = `Agendamento confirmado — ${business}`;
-    body = `${vars.consumerName ?? 'Olá'}, confirmado: ${serviceLabel}${datePart}.${notePart}${managePart}`;
+    body = `${vars.consumerName ?? 'Olá'}, confirmado: ${serviceLabel}${datePart}.${addressPart}${notePart}${managePart}`;
   } else if (input.typeCode === 'appointment_reminder') {
     subject = `Lembrete de agendamento — ${business}`;
-    body = `Lembrete: ${serviceLabel}${datePart}.${notePart}${managePart}`;
+    body = `Lembrete: ${serviceLabel}${datePart}.${addressPart}${notePart}${managePart}`;
   } else if (input.typeCode === 'appointment_cancelled') {
     subject = `Agendamento cancelado — ${business}`;
     body = `Cancelado: ${serviceLabel}${datePart}.${managePart}`;
+  } else if (input.typeCode === 'appointment_rescheduled') {
+    subject = `Agendamento remarcado — ${business}`;
+    body = `Remarcado: ${serviceLabel}${datePart}.${managePart}`;
+  } else if (input.typeCode === 'appointment_professional_changed') {
+    subject = `Troca de profissional — ${business}`;
+    body = `O profissional do seu agendamento mudou: ${serviceLabel}${datePart}.${managePart}`;
+  } else if (SERIES_TEMPLATES[input.typeCode]) {
+    const template = SERIES_TEMPLATES[input.typeCode] as { subject: string; body: string };
+    subject = `${template.subject} — ${business}`;
+    body = template.body.replaceAll('{business}', business).replaceAll('{date}', vars.dateTime ?? 'a próxima vez') + (vars.extraText ? ` ${vars.extraText}` : '') + managePart;
   } else if (input.typeCode === 'pre_registered_first_notice') {
     subject = `${business} usa a Koovela`;
-    body = `${business} agendou ${serviceLabel}${datePart} pela Koovela.${managePart}`;
+    body = `${business} agendou ${serviceLabel}${datePart} pela Koovela.${addressPart}${managePart}`;
   } else if (vars.extraText) {
     body = vars.extraText;
   }

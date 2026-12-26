@@ -10,6 +10,7 @@ import * as m_identity_0002_staff_signup from '../../../services/identity/migrat
 import * as m_notification_0001_platform from '../../../services/notification/migrations/0001_platform.ts';
 import * as m_notification_0002_identity from '../../../services/notification/migrations/0002_identity.ts';
 import * as m_notification_0003_tenant from '../../../services/notification/migrations/0003_tenant.ts';
+import * as m_notification_0004_event_dispatch from '../../../services/notification/migrations/0004_event_dispatch.ts';
 import * as m_payments_0001_tenant from '../../../services/payments/migrations/0001_tenant.ts';
 import * as m_payments_0002_saved_card from '../../../services/payments/migrations/0002_saved_card.ts';
 import * as m_payments_0003_platform from '../../../services/payments/migrations/0003_platform.ts';
@@ -63,6 +64,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'notification', fileName: '0001_platform.ts', path: 'services/notification/migrations/0001_platform.ts', checksum: '33201d62d4f5e7303a13026777bf68de3fb6aafcda68e84530a6b68534bd454d', mod: m_notification_0001_platform },
   { domain: 'notification', fileName: '0002_identity.ts', path: 'services/notification/migrations/0002_identity.ts', checksum: 'e2c61efa37665b7a45b8a0445709c4e3de4226c967d71c414275d8942af703dc', mod: m_notification_0002_identity },
   { domain: 'notification', fileName: '0003_tenant.ts', path: 'services/notification/migrations/0003_tenant.ts', checksum: '29c8bd9232bff18d5c0f048b80fa51748c877ce8f359d3643ffd185a97d177c0', mod: m_notification_0003_tenant },
+  { domain: 'notification', fileName: '0004_event_dispatch.ts', path: 'services/notification/migrations/0004_event_dispatch.ts', checksum: '346596aba98215344c62df8f82894f5150fc4572a6e7d99b77687658f9d6315e', mod: m_notification_0004_event_dispatch },
   { domain: 'payments', fileName: '0001_tenant.ts', path: 'services/payments/migrations/0001_tenant.ts', checksum: '67b416caebc1922b595957280eaa9fadba009af6209e48188b8fdc5b3ca3a7fa', mod: m_payments_0001_tenant },
   { domain: 'payments', fileName: '0002_saved_card.ts', path: 'services/payments/migrations/0002_saved_card.ts', checksum: '9e05f44fa4dc4212d9d7368746c1d1b754d828352484905d845ec49ab213e6b3', mod: m_payments_0002_saved_card },
   { domain: 'payments', fileName: '0003_platform.ts', path: 'services/payments/migrations/0003_platform.ts', checksum: 'fd2b51e8249cd72336de1d1086b78e6b7ec8ddcc3b66817596755c106477b12c', mod: m_payments_0003_platform },

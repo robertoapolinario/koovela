@@ -4,6 +4,8 @@ import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { NotificationGlobalDb } from '../db.ts';
 
 export interface NewInboxItem {
+  /** Id do aviso de origem: gravar de novo com o mesmo id não duplica. */
+  readonly id?: string | undefined;
   readonly consumerId: string;
   readonly tenantId: string | null;
   readonly typeCode: string;
@@ -34,9 +36,10 @@ export class InboxStore {
   }
 
   async add(item: NewInboxItem): Promise<string> {
-    const id = newId();
+    const id = item.id ?? newId();
     await this.db
       .insertInto('notification_inbox_item')
+      .ignore()
       .values({
         id: uuidToBin(id),
         consumer_id: uuidToBin(item.consumerId),
