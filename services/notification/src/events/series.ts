@@ -24,6 +24,7 @@ export const SERIES_NOTICES: Readonly<Record<string, string>> = {
   'scheduling.series.price_change_notice.v1': 'series_price_change_notice',
   'scheduling.series_occurrence.in_conflict.v1': 'series_occurrence_in_conflict',
   'scheduling.series_occurrence.skipped.v1': 'series_occurrence_skipped',
+  'scheduling.series_occurrence.deposit_declined.v1': 'series_deposit_declined',
 };
 
 export const seriesTopology: Topology = {
