@@ -450,6 +450,36 @@ paths:
                   saved_card_id: { type: string }
                   consent_recurring_at: { type: string, format: date-time }
         '404': { description: payments.recurring_consent_not_found }
+  /v1/internal/payments/appointments/{appointment_id}/recurring-charge:
+    post:
+      operationId: createRecurringCharge
+      x-koovela-action: internal.payments.recurring_charge.create
+      description: 'Para a 013: cobra o sinal de uma ocorrência de série no cartão com consentimento recorrente, sem o consumidor presente (REQ-SER-003). Valor e consumidor vêm da 009. Uma tentativa automática por ocorrência; a recusa não conta no limite do REQ-PAG-025.'
+      parameters:
+        - { name: appointment_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, description: 'Sempre {appointment_id}:recurring-charge', schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [saved_card_id, series_id]
+              properties:
+                saved_card_id: { type: string, minLength: 1, maxLength: 64, description: 'Cartão autorizado na série (getRecurringConsent)' }
+                series_id: { type: string, format: uuid, description: 'Série de origem, para auditoria' }
+      responses:
+        '201':
+          description: 'Tentativa registrada: approved confirma pelo evento payments.payment.approved.v1; failed é cartão recusado; unknown é PSP sem resposta, resolvido pela 012 sem nova cobrança'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringCharge' }
+        '403': { description: 'payments.card_consent_required (sem consentimento recorrente ou revogado), payments.card_blocked ou payments.disabled' }
+        '404': { description: 'payments.not_found (agendamento) ou payments.card_not_found' }
+        '409': { description: 'payments.appointment_not_payable, payments.unknown_state_pending ou payments.idempotency_conflict (a ocorrência já teve tentativa com outro cartão ou valor)' }
+        '422': { description: 'payments.card_expired ou payments.online_not_allowed' }
+        '503': { description: 'payments.psp_unavailable: repetir com a mesma chave' }
   /v1/internal/payments/metrics:
     get:
       operationId: monthlyMetrics
@@ -744,6 +774,14 @@ components:
         amount: { $ref: '#/components/schemas/Money' }
         pix: { type: object, properties: { qr_code_svg: { type: string }, copy_paste: { type: string }, expires_at: { type: string, format: date-time } } }
         credited_account_id: { type: [string, 'null'], format: uuid }
+    RecurringCharge:
+      type: object
+      required: [payment_id, state, method, amount]
+      properties:
+        payment_id: { type: string }
+        state: { type: string, enum: [pending, unknown, approved, failed, expired, partially_refunded, refunded, charged_back] }
+        method: { type: string, enum: [card] }
+        amount: { $ref: '#/components/schemas/Money' }
     SavedCard:
       type: object
       required: [card_id, brand, last4, exp_month, exp_year, is_expired]

@@ -51,6 +51,8 @@ export interface CreatePaymentInput {
   readonly method: PaymentMethod;
   readonly cardToken?: string;
   readonly pixExpiresInSeconds?: number;
+  /** Cobrança iniciada pelo estabelecimento, sem o consumidor presente (consentimento recorrente). */
+  readonly merchantInitiated?: boolean;
   readonly splits: readonly SplitRule[];
 }
 

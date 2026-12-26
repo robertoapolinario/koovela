@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ServerFlags } from '@koovela/platform-flags';
 import { createLogger } from '@koovela/platform-logger';
 import { enqueue } from '@koovela/platform-outbox';
-import { FakePaymentProvider, type PaymentProvider, type WebhookEvent } from '@koovela/platform-payments';
+import type { PaymentProvider, WebhookEvent } from '@koovela/platform-payments';
 import type { DomainModule } from '@koovela/platform-runtime';
 import { parseSchemaName } from '@koovela/platform-tenancy';
 import fp from 'fastify-plugin';
@@ -18,11 +18,14 @@ import { registerFinanceRoutes } from './http/finance.ts';
 import { reconciliationDailyJob } from './reconciliation/job.ts';
 import { httpCatalogPackageClient, type CatalogPackagePort } from './clients/catalog.ts';
 import { httpSchedulingClient, type SchedulingPort } from './clients/scheduling.ts';
+import { httpTenancyVerticalClient, type TenancyVerticalPort } from './clients/tenancy.ts';
 import { httpWorkforceSelfClient, type WorkforceSelfPort } from './clients/workforce.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
+import { registerRecurringChargeRoute } from './http/recurring-charge.ts';
 import { registerRefundRoutes } from './http/refunds.ts';
 import { createPaymentWebhookEventHandler, registerWebhookRoutes } from './http/webhooks.ts';
+import { resolveHttpProvider } from './provider.ts';
 import { closePaymentsFlags, sharedPaymentsFlags } from './release-flag.ts';
 import { buildAndPersistSplit } from './split/build.ts';
 import { sharedSpaces } from './tenant-db.ts';
@@ -58,6 +61,8 @@ export interface PaymentsPluginOptions {
   readonly payAppointment?: CheckoutRouteOptions['payAppointment'] | undefined;
   /** Contexto de pagamento do agendamento na 009 (T028); padrão: cliente HTTP com `SCHEDULING_SERVICE_TOKEN`. */
   readonly scheduling?: SchedulingPort | undefined;
+  /** Vertical do negócio na 005 (REQ-PAG-046); padrão: cliente HTTP com `TENANCY_SERVICE_TOKEN`. */
+  readonly tenancy?: TenancyVerticalPort | undefined;
   /** Pacotes de sessões no catálogo 006 (T056/T078); padrão: cliente HTTP com `CATALOG_SERVICE_TOKEN`. */
   readonly catalog?: CatalogPackagePort | undefined;
   /** Identidade canônica `professional_id` do colaborador autenticado via 007 (`GET /v1/pro/profile`). */
@@ -186,7 +191,7 @@ async function resolveTenantIdFromSchemas(
 
 export const paymentsPlugin = fp(
   async (app: FastifyInstance, opts: PaymentsPluginOptions): Promise<void> => {
-    const provider = opts.provider ?? new FakePaymentProvider();
+    const provider = resolveHttpProvider(opts.provider);
     const gatewayToken = opts.gatewayToken ?? (() => process.env.GATEWAY_SERVICE_TOKEN);
     const tenantDb = opts.tenantDb ?? (opts.db ? (tenantId: string) => sharedSpaces().tenant(tenantId) : undefined);
     const platformDb = opts.platformDb ?? opts.db;
@@ -208,6 +213,17 @@ export const paymentsPlugin = fp(
         baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
         token: () => process.env.CATALOG_SERVICE_TOKEN,
       });
+
+    // Negócio (005): vertical de saúde no split (REQ-PAG-046). Só em `test` sem credencial a consulta fica
+    // desligada, para os testes de plugin que não simulam a 005; nos demais ambientes a falta dela recusa a cobrança.
+    const tenancy =
+      opts.tenancy ??
+      (process.env.KOOVELA_ENV === 'test' && !process.env.TENANCY_SERVICE_TOKEN
+        ? undefined
+        : httpTenancyVerticalClient({
+            baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
+            token: () => process.env.TENANCY_SERVICE_TOKEN,
+          }));
 
     // Workforce (007): resolve `professional_id` canônico do colaborador autenticado nas rotas de recebedor.
     const workforce =
@@ -410,6 +426,7 @@ export const paymentsPlugin = fp(
         ...(platformDb ? { platformDb } : {}),
         provider,
         scheduling,
+        tenancy,
         circuitBreaker,
         isPaymentsEnabled,
         isCheckoutKillActive,
@@ -434,6 +451,7 @@ export const paymentsPlugin = fp(
         ...(platformDb ? { platformDb } : {}),
         provider,
         catalog,
+        tenancy,
         circuitBreaker,
         gatewayToken,
         serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
@@ -446,6 +464,17 @@ export const paymentsPlugin = fp(
           serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
           findRecurringConsent: (consumerId) => findRecurringConsent(platformDb, consumerId),
         });
+        registerRecurringChargeRoute(app, {
+          tenantDb,
+          platformDb,
+          provider,
+          scheduling,
+          tenancy,
+          circuitBreaker,
+          serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+          isPaymentsEnabled,
+          isCheckoutKillActive,
+        });
         registerCheckoutRoutes(app, {
           tenantDb,
           platformDb,
@@ -456,6 +485,7 @@ export const paymentsPlugin = fp(
           isCheckoutKillActive,
           payAppointment: opts.payAppointment,
           scheduling,
+          tenancy,
         });
       }
     }

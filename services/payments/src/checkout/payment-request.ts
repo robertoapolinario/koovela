@@ -4,6 +4,7 @@ import { AppError } from '@koovela/platform-errors';
 import type { PaymentProvider } from '@koovela/platform-payments';
 import type { Kysely } from 'kysely';
 import type { SchedulingPort } from '../clients/scheduling.ts';
+import { healthLookup, type TenancyVerticalPort } from '../clients/tenancy.ts';
 import type { OnSiteActor } from '../on-site/on-site.ts';
 import { buildAndPersistSplit } from '../split/build.ts';
 import { payAppointment, type PayAppointmentResult } from './checkout.ts';
@@ -152,6 +153,8 @@ export async function getPaymentRequest(
 }
 
 export interface PayPaymentRequestDeps {
+  /** Vertical do negócio na 005 (REQ-PAG-046). */
+  readonly tenancy?: TenancyVerticalPort | undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly tenantDb: Kysely<any>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -301,7 +304,11 @@ export async function payPaymentRequest(
 
   const splitPlan = deps.platformDb
     ? await resolveCheckoutSplitPlan(
-        { tenantDb: deps.tenantDb, platformDb: deps.platformDb },
+        {
+          tenantDb: deps.tenantDb,
+          platformDb: deps.platformDb,
+          isHealthBusiness: healthLookup(deps.tenancy, input.tenantId),
+        },
         { businessId, amountCents, now },
       )
     : null;

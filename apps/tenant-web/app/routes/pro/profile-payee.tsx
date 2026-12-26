@@ -1,35 +1,30 @@
-/* eslint-disable i18next/no-literal-string */
-import { useState } from 'react';
-import { Button, Field } from '@koovela/ui-web';
+import { useEffect, useState } from 'react';
+import { t } from '@koovela/i18n';
+import { getMyProProfile, type SelfProProfile } from '@koovela/sdk/workforce';
+import { PayeeForm } from '../../components/payments/PayeeForm.tsx';
 
-/**
- * Cadastro de recebedor do colaborador (Spec 012 US1 T019).
- */
-export function meta() {
-  return [{ title: 'Recebedor do colaborador · Koovela' }];
-}
+/** KD7 · Recebedor do colaborador para a comissão via split (spec 012 US1, T019/T080). */
+export const meta = () => [{ title: `${t('payments.payee.title')} · Koovela` }];
 
 export default function ProProfilePayeePage() {
-  const [holderDocument, setHolderDocument] = useState('');
-  const [bankCode, setBankCode] = useState('');
-  const [branch, setBranch] = useState('');
-  const [account, setAccount] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [profile, setProfile] = useState<SelfProProfile | null>();
+
+  useEffect(() => {
+    void getMyProProfile()
+      .catch(() => undefined)
+      .then((r) => setProfile(r?.status === 200 ? r.data : null));
+  }, []);
 
   return (
-    <section className="kv-form-page">
-      <h1>Dados bancários do colaborador</h1>
-      <h2>Recebedor para comissão via split</h2>
-      <div className="kv-form-fields">
-        <Field label="CPF ou CNPJ" value={holderDocument} onChange={(e) => setHolderDocument(e.target.value)} />
-        <Field label="Banco (código)" value={bankCode} onChange={(e) => setBankCode(e.target.value)} />
-        <Field label="Agência" value={branch} onChange={(e) => setBranch(e.target.value)} />
-        <Field label="Conta" value={account} onChange={(e) => setAccount(e.target.value)} />
-      </div>
-      <div className="kv-form-actions">
-        <Button onClick={() => setSaved(true)}>Salvar recebedor</Button>
-        {saved ? <p role="status">Recebedor enviado para verificação.</p> : null}
-      </div>
+    <section className="kv-form-page" data-screen-code="KD7">
+      <h1>{t('payments.payee.title')}</h1>
+      <p>{t('payments.payee.subtitle')}</p>
+      <PayeeForm
+        level="professional"
+        ownerRef={profile === undefined ? undefined : (profile?.professional_id ?? null)}
+        defaultHolderKind="pf"
+        defaultHolderName={profile?.display_name}
+      />
     </section>
   );
 }

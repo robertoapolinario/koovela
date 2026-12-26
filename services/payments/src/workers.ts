@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { loadKeys } from '@koovela/platform-config';
 import { createLogger } from '@koovela/platform-logger';
 import { relayOnce, type Envelope, type Publisher, type Topology } from '@koovela/platform-outbox';
 import { FakePaymentProvider, type PaymentProvider } from '@koovela/platform-payments';
@@ -10,6 +9,7 @@ import { anonymizeRemovedSavedCards } from './checkout/cards.ts';
 import { handlePaymentApproved } from './checkout/on-approved.ts';
 import { reconcileUnknownPayments } from './checkout/unknown-state.ts';
 import type { SchedulingPort } from './clients/scheduling.ts';
+import { isFakeProviderAllowed } from './provider.ts';
 import { handlePolicyFeeChanged } from './fees/execute.ts';
 import { handleFraudActionChanged } from './fraud/on-fraud-action.ts';
 import { refundAppointmentDepositOnCancel } from './refunds/policy-refund.ts';
@@ -37,15 +37,7 @@ export function resolveWorkerProvider(
   factory?: () => PaymentProvider | null,
 ): PaymentProvider | null {
   if (factory) return factory();
-  try {
-    const { KOOVELA_ENV } = loadKeys(['KOOVELA_ENV']);
-    if (KOOVELA_ENV === 'local' || KOOVELA_ENV === 'test') {
-      return new FakePaymentProvider();
-    }
-  } catch {
-    // Missing/invalid KOOVELA_ENV fails closed: never fall back to fake PSP.
-  }
-  return null;
+  return isFakeProviderAllowed() ? new FakePaymentProvider() : null;
 }
 
 const missingTable = (e: unknown): boolean => {
