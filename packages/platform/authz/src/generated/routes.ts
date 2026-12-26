@@ -1147,6 +1147,26 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "consumer.policy.dispute.open"
   },
   {
+    "method": "GET",
+    "path": "/v1/consumer/appointments/{appointment_id}/review",
+    "action": "consumer.review.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/appointments/{appointment_id}/review",
+    "action": "consumer.review.create"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/consumer/appointments/{appointment_id}/review",
+    "action": "consumer.review.edit"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/consumer/appointments/{appointment_id}/review",
+    "action": "consumer.review.remove"
+  },
+  {
     "method": "POST",
     "path": "/v1/consumer/appointments/{appointment_id}/series",
     "action": "consumer.series.create"
