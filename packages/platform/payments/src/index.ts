@@ -1,2 +1,2 @@
-export * from './provider.js';
-export * from './fake.js';
+export * from './provider.ts';
+export * from './fake.ts';
