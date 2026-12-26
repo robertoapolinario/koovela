@@ -63,14 +63,14 @@ export default function ConsumerInboxWeb() {
       if (permission !== 'granted') return;
       const reg = await navigator.serviceWorker.register('/sw-push.js');
       const sub = await reg.pushManager.getSubscription();
-      const token = JSON.stringify(sub?.toJSON() ?? { endpoint: 'webpush-pending' });
-      await fetch(`${apiBase()}/v1/consumer/devices`, {
+      if (!sub) return;
+      const res = await fetch(`${apiBase()}/v1/consumer/devices`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ token, platform: 'web_push' }),
+        body: JSON.stringify({ channel: 'browser', token: JSON.stringify(sub.toJSON()) }),
       });
-      setPushStatus('enabled');
+      if (res.ok) setPushStatus('enabled');
     } catch {
       // Silencioso: a central continua funcionando sem Web Push.
     }

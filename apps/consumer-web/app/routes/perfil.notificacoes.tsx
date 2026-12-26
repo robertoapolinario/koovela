@@ -1,43 +1,38 @@
 /* eslint-disable i18next/no-literal-string */
 import { useEffect, useState } from 'react';
 import { apiBaseFromHost } from '@koovela/sdk';
+import {
+  applyPreferences,
+  PREFERENCE_SWITCHES,
+  preferencesBody,
+  type PreferenceGroup,
+  type PreferencesPayload,
+  type PreferenceSwitch,
+} from '@koovela/sdk/notification-preferences';
 import { Button } from '@koovela/ui-web';
 
 export function meta() {
   return [{ title: 'Preferências de avisos · Koovela' }];
 }
 
-interface PrefGroup {
-  group: string;
-  label: string;
-  essential: boolean;
-  channels: {
-    in_app: boolean;
-    push: boolean;
-    sms: boolean;
-    email: boolean;
-    whatsapp: boolean;
-  };
-}
-
-const DEFAULT_GROUPS: PrefGroup[] = [
+const DEFAULT_GROUPS: PreferenceGroup[] = [
   {
-    group: 'scheduling',
+    group: 'essential',
     label: 'Agendamentos e confirmações',
-    essential: true,
-    channels: { in_app: true, push: true, sms: true, email: true, whatsapp: false },
+    channels: { push: true, sms: true, email: true, whatsapp: false },
+    browser: false,
   },
   {
     group: 'reminders',
     label: 'Lembretes de horário',
-    essential: true,
-    channels: { in_app: true, push: true, sms: true, email: false, whatsapp: false },
+    channels: { push: true, sms: true, email: true, whatsapp: false },
+    browser: false,
   },
   {
-    group: 'reviews',
+    group: 'post_service',
     label: 'Avaliações após atendimento',
-    essential: false,
-    channels: { in_app: true, push: true, sms: false, email: true, whatsapp: false },
+    channels: { push: true, sms: true, email: true, whatsapp: false },
+    browser: false,
   },
 ];
 
@@ -46,7 +41,7 @@ const DEFAULT_GROUPS: PrefGroup[] = [
  * Protótipo: Figma uHnkbY8CjhyvGU31WrpKN0 (W20).
  */
 export default function ConsumerNotificationPreferencesWeb() {
-  const [groups, setGroups] = useState<PrefGroup[]>(DEFAULT_GROUPS);
+  const [groups, setGroups] = useState<PreferenceGroup[]>(DEFAULT_GROUPS);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -58,23 +53,13 @@ export default function ConsumerNotificationPreferencesWeb() {
   useEffect(() => {
     void fetch(`${apiBase()}/v1/consumer/notification-preferences`, { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { groups?: PrefGroup[] } | null) => {
-        if (data?.groups && Array.isArray(data.groups)) setGroups(data.groups);
-      })
+      .then((data: PreferencesPayload | null) => setGroups((prev) => applyPreferences(prev, data)))
       .catch(() => {});
   }, []);
 
-  const toggleChannel = (
-    groupIdx: number,
-    channel: keyof PrefGroup['channels'],
-    value: boolean,
-  ) => {
+  const toggleChannel = (groupIdx: number, channel: PreferenceSwitch, value: boolean) => {
     setGroups((prev) =>
-      prev.map((g, idx) => {
-        if (idx !== groupIdx) return g;
-        if (g.essential && channel === 'in_app') return g;
-        return { ...g, channels: { ...g.channels, [channel]: value } };
-      }),
+      prev.map((g, idx) => (idx === groupIdx ? { ...g, channels: { ...g.channels, [channel]: value } } : g)),
     );
   };
 
@@ -87,7 +72,7 @@ export default function ConsumerNotificationPreferencesWeb() {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ groups }),
+        body: JSON.stringify(preferencesBody(groups)),
       });
       if (res.ok) setStatusMsg('Preferências salvas com sucesso.');
       else setStatusMsg('Não foi possível salvar as preferências.');
@@ -110,7 +95,7 @@ export default function ConsumerNotificationPreferencesWeb() {
           <fieldset key={g.group} className="rounded-lg border p-4 space-y-3">
             <legend className="px-1 text-base font-semibold">{g.label}</legend>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {(['push', 'sms', 'email', 'whatsapp'] as const).map((ch) => (
+              {PREFERENCE_SWITCHES.map((ch) => (
                 <label key={ch} className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
