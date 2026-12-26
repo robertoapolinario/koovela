@@ -14,7 +14,7 @@ export interface ReminderSettings {
   quietEndHour: number;   // e.g. 8
 }
 
-const DEFAULT_SETTINGS: ReminderSettings = {
+export const DEFAULT_SETTINGS: ReminderSettings = {
   remindersMinutes: [1440, 120],
   quietStartHour: 21,
   quietEndHour: 8,
@@ -24,6 +24,7 @@ export function computeReminderDueDates(
   appointmentAt: Date,
   now: Date,
   settings: ReminderSettings = DEFAULT_SETTINGS,
+  timezone = 'UTC',
 ): Array<{ index: 1 | 2 | 3; dueAt: Date }> {
   const leadMs = appointmentAt.getTime() - now.getTime();
   // Edge case: appointment made < 2h in advance only gets confirmation, no reminders
@@ -44,7 +45,7 @@ export function computeReminderDueDates(
     const adjusted =
       minutes <= 180
         ? rawDue // <= 3h before ignores quiet hours (REQ-NOT-013)
-        : adjustForQuietHours(rawDue, settings.quietStartHour, settings.quietEndHour);
+        : adjustForQuietHours(rawDue, settings.quietStartHour, settings.quietEndHour, timezone);
 
     if (adjusted.getTime() > now.getTime()) {
       result.push({ index: (idx + 1) as 1 | 2 | 3, dueAt: adjusted });
@@ -54,16 +55,19 @@ export function computeReminderDueDates(
   return result;
 }
 
-function adjustForQuietHours(date: Date, quietStart: number, quietEnd: number): Date {
-  const hour = date.getUTCHours();
+/** Hora e minuto locais (REQ-NOT-013: o silêncio é no fuso da filial). */
+function localTime(date: Date, timezone: string): { hour: number; minute: number } {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(date);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return { hour: part('hour'), minute: part('minute') };
+}
+
+/** Lembrete que cairia no silêncio é antecipado para um minuto antes de ele começar. */
+function adjustForQuietHours(date: Date, quietStart: number, quietEnd: number, timezone: string): Date {
+  const { hour, minute } = localTime(date, timezone);
   const inQuiet = quietStart > quietEnd ? hour >= quietStart || hour < quietEnd : hour >= quietStart && hour < quietEnd;
   if (!inQuiet) return date;
-
-  // Anticipate to quietStart - 1 min on the same/previous day
-  const adjusted = new Date(date.getTime());
-  if (hour < quietEnd) {
-    adjusted.setUTCDate(adjusted.getUTCDate() - 1);
-  }
-  adjusted.setUTCHours(quietStart - 1, 59, 0, 0);
-  return adjusted;
+  const minutesInQuiet = ((hour - quietStart + 24) % 24) * 60 + minute;
+  const minuteStart = Math.floor(date.getTime() / 60_000) * 60_000;
+  return new Date(minuteStart - (minutesInQuiet + 1) * 60_000);
 }

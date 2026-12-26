@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '@koovela/platform-errors';
 import { ManageLinkActions } from '../manage-link/actions.ts';
-import type { DbManageLinkStore } from '../manage-link/db-manage-link.ts';
+import type { DbManageLinkStore, ManageLinkView } from '../manage-link/db-manage-link.ts';
 import type { ManageLinkStore } from '../manage-link/manage-link.ts';
 import { parseWith } from './problem.ts';
 
@@ -13,6 +13,21 @@ const ManageOtpSchema = z.object({
 
 const ConfirmSchema = z.object({ channel: z.enum(['web_link', 'app_link']).default('web_link') }).default({ channel: 'web_link' });
 
+/** O que a tela W30 mostra do agendamento. */
+export interface LinkedAppointment {
+  readonly business_name: string | null;
+  readonly branch_name: string | null;
+  /** `null` para serviço de saúde ou discreto: o link abre sem login (REQ-NOT-033). */
+  readonly service_name: string | null;
+  readonly starts_at: string;
+  readonly timezone: string;
+  readonly state: string;
+  /** Falsos até existirem o OTP e os comandos da 009 neste endereço; a tela esconde os botões. */
+  readonly can_reschedule: boolean;
+  readonly can_cancel: boolean;
+}
+export type DescribeAppointment = (link: ManageLinkView) => Promise<LinkedAppointment | null>;
+
 const linkNotFound = () => new AppError('notification.manage_link_not_found', 404);
 
 /**
@@ -20,7 +35,7 @@ const linkNotFound = () => new AppError('notification.manage_link_not_found', 40
  * (`/v1/a/{token}/{action}`) dependem do OTP da 003 e dos comandos da 009 e ainda não existem: a rota
  * fica fora até conferir o código de verdade.
  */
-export function registerAppointmentLinkRoutes(app: FastifyInstance, links: DbManageLinkStore): void {
+export function registerAppointmentLinkRoutes(app: FastifyInstance, links: DbManageLinkStore, describe?: DescribeAppointment): void {
   app.get<{ Params: { token: string } }>('/v1/a/:token', async (req, reply) => {
     const link = await links.open(req.params.token);
     if (!link) throw linkNotFound();
@@ -29,6 +44,7 @@ export function registerAppointmentLinkRoutes(app: FastifyInstance, links: DbMan
       appointment_id: link.appointmentId,
       expires_at: link.expiresAt.toISOString(),
       attendance_confirmed: await links.isAttendanceConfirmed(link),
+      ...((await describe?.(link)) ?? {}),
     };
   });
 
