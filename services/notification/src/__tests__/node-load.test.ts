@@ -17,5 +17,6 @@ describe('domínio notification no Node puro', () => {
       `const m = await import(${JSON.stringify(entry)}); process.stdout.write(m.domainModule.name);`,
     ]);
     expect(stdout).toBe('notification');
-  });
+    // Outro processo, com cache frio: na máquina do CI, dividida com os outros pacotes, passa dos 5 s do padrão.
+  }, 60_000);
 });
