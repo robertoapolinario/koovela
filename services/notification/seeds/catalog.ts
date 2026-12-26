@@ -22,6 +22,8 @@ export const NOTIFICATION_CATALOG: NotificationCatalogEntry[] = [
   { code: 'policy_fee_applied', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'inbox'] },
   { code: 'policy_fee_waived', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'inbox'] },
   { code: 'payment_confirmed', group: 'essential', recipients: ['consumer', 'owner'], urgent: false, allowedChannels: ['push', 'email', 'inbox'] },
+  { code: 'review_request', group: 'post_service', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'email', 'inbox'] },
+  { code: 'review_request_reminder', group: 'post_service', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'email', 'inbox'] },
   { code: 'security_alert', group: 'essential', recipients: ['consumer', 'owner'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'inbox'] },
   { code: 'team_schedule_changed', group: 'operational', recipients: ['professional', 'receptionist', 'manager'], urgent: true, allowedChannels: ['push', 'inbox'] },
   { code: 'package_balance_expiring', group: 'engagement', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'email', 'inbox'] },

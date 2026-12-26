@@ -50,6 +50,12 @@ const SERIES_TEMPLATES: Readonly<Record<string, { readonly subject: string; read
   series_price_change_notice: { subject: 'Mudança na sua série', body: 'As condições da sua série em {business} mudam a partir de {date}. Antes da primeira vez com as novas condições, você pode encerrar a série sem custo.' },
 };
 
+/** Pedidos de avaliação (spec 016): sem o nome do serviço, que pode ser discreto ou de saúde. */
+const REVIEW_TEMPLATES: Readonly<Record<string, { readonly subject: string; readonly body: string }>> = {
+  review_request: { subject: 'Como foi o atendimento?', body: 'Conte como foi o seu atendimento em {business}. Leva poucos segundos.' },
+  review_request_reminder: { subject: 'Ainda dá tempo de avaliar', body: 'Você ainda pode avaliar o seu atendimento em {business}.' },
+};
+
 export function renderNotification(input: RenderInput): RenderedNotification {
   const vars = VariablesSchema.parse(input.variables);
   const business = vars.businessName ?? 'Koovela';
@@ -83,6 +89,10 @@ export function renderNotification(input: RenderInput): RenderedNotification {
     const template = SERIES_TEMPLATES[input.typeCode] as { subject: string; body: string };
     subject = `${template.subject} — ${business}`;
     body = template.body.replaceAll('{business}', business).replaceAll('{date}', vars.dateTime ?? 'a próxima vez') + (vars.extraText ? ` ${vars.extraText}` : '') + managePart;
+  } else if (REVIEW_TEMPLATES[input.typeCode]) {
+    const template = REVIEW_TEMPLATES[input.typeCode] as { subject: string; body: string };
+    subject = `${template.subject} — ${business}`;
+    body = template.body.replaceAll('{business}', business) + (vars.manageUrl ? ` Avaliar: ${vars.manageUrl}` : '');
   } else if (input.typeCode === 'pre_registered_first_notice') {
     subject = `${business} usa a Koovela`;
     body = `${business} agendou ${serviceLabel}${datePart} pela Koovela.${addressPart}${managePart}`;
