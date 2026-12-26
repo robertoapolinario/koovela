@@ -63,6 +63,24 @@ paths:
       parameters: [ { name: card_id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses:
         '204': { description: Removido (token apagado no PSP) }
+  /v1/consumer/cards/{card_id}/grant-recurring-consent:
+    post:
+      operationId: grantRecurringCardConsent
+      tags: [client]
+      x-koovela-action: consumer.card.consent
+      description: 'Autoriza a cobrança automática de cada ocorrência de série num cartão já salvo (REQ-PAG-024, REQ-SER-003). Repetir renova a data; a série cobra o cartão de autorização mais recente. Recusas: payments.card_not_found (404, também para cartão de outra pessoa), payments.card_blocked (403) e payments.card_expired (422).'
+      parameters:
+        - { name: card_id, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 64 } }
+      responses:
+        '200':
+          description: Cobrança recorrente autorizada no cartão
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GrantRecurringConsentResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/consumer/cards/{card_id}/revoke-recurring-consent:
     post:
       operationId: revokeRecurringCardConsent
@@ -376,6 +394,40 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /v1/tenant/consumers/{consumer_id}/balances:
+    get:
+      operationId: listConsumerBalances
+      tags: [client]
+      x-koovela-action: payments.consumer_balance.list
+      description: 'Pacotes de sessões de um cliente neste estabelecimento, para a equipe usar na criação da série (P06; REQ-SER-004). Pacote preso a uma filial só aparece para quem alcança essa filial.'
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Saldos, validade e filial de cada pacote
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, balance, reserved, available, expires_at]
+                      properties:
+                        account_id: { type: string, format: uuid }
+                        balance: { type: integer, minimum: 0 }
+                        reserved: { type: integer, minimum: 0 }
+                        available: { type: integer, minimum: 0 }
+                        used: { type: integer, minimum: 0 }
+                        package_name: { type: [string, 'null'], description: 'Nome congelado do pacote na compra' }
+                        package_version_id: { type: string, format: uuid }
+                        scope_branch_id: { type: [string, 'null'], description: 'Filial em que o pacote vale; null vale em todas' }
+                        expires_at: { type: string, format: date-time, nullable: true }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /v1/tenant/finance/summary:
     get:
       operationId: financeSummary
@@ -889,6 +941,13 @@ components:
         last4: { type: string, pattern: '^[0-9]{4}$' }
         exp_month: { type: integer, minimum: 1, maximum: 12 }
         exp_year: { type: integer, minimum: 2020, maximum: 2100 }
+    GrantRecurringConsentResponse:
+      type: object
+      required: [card_id, consent, consent_recurring_at]
+      properties:
+        card_id: { type: string }
+        consent: { type: string, const: recurring }
+        consent_recurring_at: { type: string, format: date-time }
     RevokeRecurringConsentResponse:
       type: object
       required: [card_id, consent, revoked]
