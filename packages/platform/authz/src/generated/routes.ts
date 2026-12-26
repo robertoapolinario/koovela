@@ -1162,6 +1162,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "scheduling.series.create"
   },
   {
+    "method": "GET",
+    "path": "/v1/tenant/series/settings",
+    "action": "scheduling.series.configure"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/series/settings",
+    "action": "scheduling.series.configure"
+  },
+  {
     "method": "POST",
     "path": "/v1/series/{series_id}/occurrences/{sequence}/{action}",
     "action": "series.occurrence.change"

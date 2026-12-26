@@ -57,6 +57,35 @@ paths:
                     appointment_id: { type: string, format: uuid }
       responses:
         '201': { description: Criada pela equipe }
+  /v1/tenant/series/settings:
+    get:
+      operationId: getSeriesSettings
+      x-koovela-action: scheduling.series.configure
+      summary: Configuração das séries do negócio (T047; só o Proprietário)
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Configuração vigente, com os padrões quando o negócio nunca configurou
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeriesSettings' }
+        '404': { description: platform.not_found }
+    put:
+      operationId: updateSeriesSettings
+      x-koovela-action: scheduling.series.configure
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SeriesSettingsInput' }
+      responses:
+        '200':
+          description: Configuração gravada; campo ausente mantém o valor atual
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeriesSettings' }
+        '404': { description: platform.not_found }
   /v1/series/{series_id}/occurrences/{sequence}/{action}:
     post:
       operationId: changeOccurrence
@@ -108,6 +137,23 @@ paths:
         '200': { description: Comando aplicado e registrado }
 components:
   schemas:
+    SeriesSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [business_id]
+      minProperties: 2
+      properties:
+        business_id: { type: string, format: uuid }
+        consumer_create_allowed: { type: boolean, description: O consumidor pode criar séries (REQ-SER-002) }
+        no_show_pause_threshold: { type: integer, minimum: 1, maximum: 5, description: Faltas seguidas até pausar a série (REQ-SER-043) }
+    SeriesSettings:
+      type: object
+      required: [business_id, consumer_create_allowed, no_show_pause_threshold, updated_at]
+      properties:
+        business_id: { type: string, format: uuid }
+        consumer_create_allowed: { type: boolean }
+        no_show_pause_threshold: { type: integer, minimum: 1, maximum: 5 }
+        updated_at: { type: [string, 'null'], format: date-time }
     SeriesInput:
       type: object
       required: [frequency, ends, payment_mode]

@@ -12,7 +12,9 @@ import { createSeries, type CreateSeriesInput } from '../series/create.ts';
 import { changeOccurrences, type ChangeScopeInput } from '../series/scope.ts';
 import { endSeries, pauseSeries, resumeSeries, transferProfessional } from '../series/lifecycle.ts';
 import type { MaterializerDeps } from '../series/materializer.ts';
+import { getSeriesSettings, updateSeriesSettings, type SeriesSettingsInput, type SeriesSettingsView } from '../series/settings.ts';
 import { listBranchSeries, listConsumerSeries, type SeriesView } from '../series/view.ts';
+import type { Caller } from '../context.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { assertRoles, tenantCaller } from './caller.ts';
 import { createIdempotencyStore } from './idempotency.ts';
@@ -65,6 +67,20 @@ const branchQuery = z.strictObject({
   in_conflict: z.enum(['true', 'false']).optional(),
 });
 
+const settingsBody = z
+  .strictObject({
+    business_id: uuid,
+    consumer_create_allowed: z.boolean().optional(),
+    no_show_pause_threshold: z.number().int().min(1).max(5).optional(),
+  })
+  .refine((v) => v.consumer_create_allowed !== undefined || v.no_show_pause_threshold !== undefined, { message: 'informe ao menos um campo' });
+
+/** Configuração das séries do negócio (T047); injetável para o teste de contrato. */
+export interface SeriesSettingsOps {
+  read(tenantId: string, businessId: string): Promise<SeriesSettingsView>;
+  update(caller: Caller, input: SeriesSettingsInput): Promise<SeriesSettingsView>;
+}
+
 /** Operações da série usadas pelas rotas; injetáveis para o teste de contrato. */
 export interface SeriesOps {
   create(tenantId: string, input: CreateSeriesInput): Promise<SeriesView>;
@@ -100,6 +116,7 @@ export interface SeriesRoutesOptions {
   readonly releaseSeriesOn: (ctx: { readonly tenantId?: string | undefined }) => boolean;
   readonly now?: (() => Date) | undefined;
   readonly ops?: SeriesOps | undefined;
+  readonly settingsOps?: SeriesSettingsOps | undefined;
 }
 
 export function defaultSeriesOps(opts: SeriesRoutesOptions): SeriesOps {
@@ -167,14 +184,24 @@ export function defaultSeriesOps(opts: SeriesRoutesOptions): SeriesOps {
   };
 }
 
+function defaultSettingsOps(opts: SeriesRoutesOptions): SeriesSettingsOps {
+  const deps = (tenantId: string) => ({ tenant: opts.spaces.tenant(tenantId), tenancy: opts.ports.tenancy, now: opts.now });
+  return {
+    read: (tenantId, businessId) => getSeriesSettings(deps(tenantId), tenantId, businessId),
+    update: (caller, input) => updateSeriesSettings(deps(caller.tenantId), caller, input),
+  };
+}
+
 /**
  * Rotas de criação e listagem de séries (spec 013, T015; contrato series.openapi.yaml):
  * - `POST /v1/consumer/appointments/{appointment_id}/series` (`consumer.series.create`);
  * - `GET /v1/consumer/series` (`consumer.series.list`);
- * - `GET /v1/tenant/series` (`scheduling.series.read`) e `POST /v1/tenant/series` (`scheduling.series.create`).
+ * - `GET /v1/tenant/series` (`scheduling.series.read`) e `POST /v1/tenant/series` (`scheduling.series.create`);
+ * - `GET` e `PUT /v1/tenant/series/settings` (`scheduling.series.configure`, só o Proprietário; T047).
  */
 export function registerSeriesRoutes(app: FastifyInstance, opts: SeriesRoutesOptions): void {
   const ops = opts.ops ?? defaultSeriesOps(opts);
+  const settingsOps = opts.settingsOps ?? defaultSettingsOps(opts);
   const idemStore = createIdempotencyStore(opts.getRedis);
   const correlation = (req: FastifyRequest): string => currentContext()?.correlation_id ?? req.id;
 
@@ -219,6 +246,21 @@ export function registerSeriesRoutes(app: FastifyInstance, opts: SeriesRoutesOpt
       inConflict: q.in_conflict === undefined ? undefined : q.in_conflict === 'true',
     });
     return { items };
+  });
+
+  app.get('/v1/tenant/series/settings', async (req) => {
+    const caller = tenantCaller(req, opts.gatewayToken());
+    assertRoles(caller, ['owner']);
+    assertFlag(caller.tenantId);
+    const q = parseWith(z.strictObject({ business_id: uuid }), req.query, '/query');
+    return settingsOps.read(caller.tenantId, q.business_id);
+  });
+
+  app.put('/v1/tenant/series/settings', async (req) => {
+    const caller = tenantCaller(req, opts.gatewayToken());
+    assertRoles(caller, ['owner']);
+    assertFlag(caller.tenantId);
+    return settingsOps.update(caller, parseWith(settingsBody, req.body, '/body'));
   });
 
   app.post('/v1/tenant/series', async (req, reply) => {
