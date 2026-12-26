@@ -18,6 +18,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'reac
 import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
+import { randomTokenSuffix } from '../../../src/payments/token-suffix';
 
 const c = tokens.color;
 const MAX_PIX_SECONDS = 30 * 60;
@@ -55,7 +56,7 @@ async function tokenizeCardInPsp(input: {
   }
   const brand = detectBrand(digits).toLowerCase();
   const last4 = digits.slice(-4);
-  const cardToken = last4 === '0002' ? 'tok_refuse' : `tok_fake_${brand}_${last4}_${Math.random().toString(36).slice(2, 10)}`;
+  const cardToken = last4 === '0002' ? 'tok_refuse' : `tok_fake_${brand}_${last4}_${randomTokenSuffix()}`;
   return { card_token: cardToken };
 }
 

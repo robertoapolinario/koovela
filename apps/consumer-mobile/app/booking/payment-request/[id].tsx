@@ -14,6 +14,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { randomTokenSuffix } from '../../../src/payments/token-suffix';
 
 const c = tokens.color;
 const MAX_PIX_SECONDS = 30 * 60;
@@ -67,7 +68,7 @@ async function tokenizeCardInPsp(input: {
   const cardToken =
     last4 === '0002'
       ? 'tok_refuse'
-      : `tok_fake_${brand.toLowerCase()}_${last4}_${Math.random().toString(36).slice(2, 10)}`;
+      : `tok_fake_${brand.toLowerCase()}_${last4}_${randomTokenSuffix()}`;
   return { card_token: cardToken, brand, last4, exp_month: exp.month, exp_year: exp.year };
 }
 
