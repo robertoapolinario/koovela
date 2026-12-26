@@ -147,6 +147,11 @@ export interface PayAppointmentInput {
   readonly method: 'pix' | 'card';
   readonly cardToken?: string;
   readonly savedCardId?: string;
+  /**
+   * Cobrança iniciada pelo estabelecimento, sem o consumidor presente (série, T088): exige consentimento
+   * recorrente e não conta no limite de recusas do consumidor (REQ-PAG-025).
+   */
+  readonly merchantInitiated?: boolean;
   readonly saveCard?: boolean;
   readonly consentPurchase?: boolean;
   readonly consentFeeOnSavedCard?: boolean;
@@ -569,7 +574,7 @@ export async function payAppointment(
 
       if (input.method === 'card') {
         const assertAllowed = deps.assertCardAttemptAllowed ?? defaultAssertCardAttemptAllowed;
-        if (deps.platformDb) {
+        if (deps.platformDb && !input.merchantInitiated) {
           try {
             await assertAllowed(deps.platformDb, {
               consumerId: input.consumerId,
@@ -598,7 +603,13 @@ export async function payAppointment(
             throw new AppError('platform.internal_error', 500);
           }
           const getSaved = deps.getUsableSavedCard ?? defaultGetUsableSavedCard;
-          const usable = await getSaved(deps.platformDb, input.consumerId, input.savedCardId, 'purchase', now);
+          const usable = await getSaved(
+            deps.platformDb,
+            input.consumerId,
+            input.savedCardId,
+            input.merchantInitiated ? 'recurring' : 'purchase',
+            now,
+          );
           resolvedCardToken = usable.pspCardToken;
         } else {
           if (!input.cardToken || input.cardToken.trim().length === 0) {
@@ -628,6 +639,7 @@ export async function payAppointment(
           method: dbMethod,
           ...(resolvedCardToken !== undefined ? { cardToken: resolvedCardToken } : {}),
           ...(pixExpiresInSeconds !== undefined ? { pixExpiresInSeconds } : {}),
+          ...(input.merchantInitiated ? { merchantInitiated: true } : {}),
           splits: input.splits ?? [],
         });
         deps.circuitBreaker?.recordSuccess();
@@ -715,7 +727,7 @@ export async function payAppointment(
           })
           .execute();
 
-        if (input.method === 'card' && deps.platformDb) {
+        if (input.method === 'card' && deps.platformDb && !input.merchantInitiated) {
           const recordRefused = deps.recordRefusedCardAttempt ?? defaultRecordRefusedCardAttempt;
           const refusedCount = await recordRefused(deps.platformDb, {
             consumerId: input.consumerId,
