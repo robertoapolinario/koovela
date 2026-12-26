@@ -1,4 +1,4 @@
-import type { ScheduledReminder } from './schedule.js';
+import type { ScheduledReminder } from './schedule.ts';
 
 export class ReminderPoller {
   private readonly reminders: ScheduledReminder[] = [];

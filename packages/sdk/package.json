@@ -11,6 +11,7 @@
     "./identity": "./src/generated/identity/client.ts",
     "./zod/identity": "./src/generated/identity/zod.ts",
     "./otp": "./src/otp.ts",
+    "./notification-preferences": "./src/notification-preferences.ts",
     "./backoffice": "./src/generated/backoffice/client.ts",
     "./zod/backoffice": "./src/generated/backoffice/zod.ts",
     "./business": "./src/generated/business/client.ts",
