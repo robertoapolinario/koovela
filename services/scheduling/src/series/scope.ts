@@ -8,7 +8,7 @@ import type { SchedulingTenantDb, SeriesScope } from '../db.ts';
 import { actorUuid } from '../events.ts';
 import { policyConsequence } from '../policy/consequence.ts';
 import { assertCanAct, type OccurrenceActor } from './choose-alternative.ts';
-import { alternativesOf, CONFLICT_DEADLINE_MS, isConflict, refreshAlternatives } from './conflicts.ts';
+import { alternativesOf, CONFLICT_DEADLINE_MS, isConflict, markConflict, refreshAlternatives } from './conflicts.ts';
 import { publishSeriesEvent, recordSeriesChange, type SeriesActor } from './events.ts';
 import { bookOccurrence, countsAsFuture, projectAppointment, type MaterializerDeps } from './materializer.ts';
 import { isPackageUnavailable } from './payment.ts';
@@ -179,6 +179,20 @@ export async function cancelScope(deps: MaterializerDeps, input: ChangeScopeInpu
   });
 }
 
+/** A 009 só remarca o que está confirmado: com o sinal em aberto, nada muda e a pessoa sabe o motivo. */
+async function assertNoDepositPending(deps: MaterializerDeps, targets: readonly Target[]): Promise<void> {
+  const ids = targets.flatMap((t) => (t.appointment_id ? [t.appointment_id] : []));
+  if (ids.length === 0) return;
+  const open = await deps.tenant
+    .selectFrom('scheduling_appointment')
+    .select('appointment_id')
+    .where('appointment_id', 'in', ids)
+    .where('state', '=', 'PENDENTE_PAGAMENTO')
+    .limit(1)
+    .executeTakeFirst();
+  if (open) throw new AppError('series.deposit_pending', 409);
+}
+
 async function rescheduleScope(deps: MaterializerDeps, input: ChangeScopeInput, ctx: Ctx & { readonly start: Date }): Promise<void> {
   if (Number.isNaN(ctx.start.getTime())) throw new AppError('validation.failed', 400);
   const versions = (await deps.tenant
@@ -187,6 +201,7 @@ async function rescheduleScope(deps: MaterializerDeps, input: ChangeScopeInput, 
     .where('series_id', '=', ctx.series.series_id)
     .execute()) as RuleVersionRow[];
   const base = versionFor(versions, ctx.plan.fromSequence)!;
+  await assertNoDepositPending(deps, ctx.targets);
 
   if (input.scope === 'this') {
     const t = ctx.targets[0]!;
@@ -295,7 +310,7 @@ async function moveOccurrence(
         reason: SERIES_REASON,
         correlationId: input.correlationId,
       });
-      await markConflict(deps, series.series_id, t.sequence, version, start, alternativesOf(err), ctx.now);
+      await markConflict(deps.tenant, { seriesBin: series.series_id, sequence: t.sequence, ruleVersionId: version.rule_version_id, start, alternatives: alternativesOf(err), now: ctx.now });
       return;
     }
   }
@@ -333,32 +348,6 @@ async function moveOccurrence(
     await refreshAlternatives(deps.tenant, { seriesBin: series.series_id, sequence: t.sequence, alternatives: alternativesOf(err), now: ctx.now });
     if (ownTime) throw err;
   }
-}
-
-async function markConflict(
-  deps: MaterializerDeps,
-  seriesBin: Buffer,
-  sequence: number,
-  version: RuleVersionRow,
-  start: Date,
-  alternatives: ReturnType<typeof alternativesOf>,
-  now: Date,
-): Promise<void> {
-  await deps.tenant
-    .updateTable('scheduling_series_occurrence')
-    .set({
-      state: 'in_conflict',
-      appointment_id: null,
-      planned_start: start,
-      rule_version_id: version.rule_version_id,
-      has_own_time: false,
-      conflict_alternatives: JSON.stringify(alternatives),
-      conflict_deadline: new Date(start.getTime() - CONFLICT_DEADLINE_MS),
-      updated_at: now,
-    })
-    .where('series_id', '=', seriesBin)
-    .where('sequence', '=', sequence)
-    .execute();
 }
 
 export const cancelDeps = (deps: MaterializerDeps) => ({

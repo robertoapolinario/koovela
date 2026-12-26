@@ -78,6 +78,11 @@ export const seriesOccurrencesTotal = meter.createCounter('scheduling_series_occ
   description: 'Vezes de série materializadas, em conflito ou puladas, por resultado e motivo',
 });
 
+/** Cobranças automáticas do sinal por resultado: `sent`, `declined` ou `retry` (spec 013, T043). */
+export const seriesDepositChargesTotal = meter.createCounter('scheduling_series_deposit_charges_total', {
+  description: 'Cobranças automáticas do sinal das vezes de série, por resultado',
+});
+
 const seriesSnapshot = { taken: false, active: 0, openConflicts: 0 };
 
 /**

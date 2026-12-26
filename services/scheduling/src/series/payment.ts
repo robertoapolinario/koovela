@@ -7,7 +7,8 @@ import type { SchedulingTenantDb, SeriesPaymentMode } from '../db.ts';
 
 /**
  * Pagamento das vezes da série (spec 013, T014/T043; research R6): cada vez de uma série com pacote reserva
- * uma sessão no livro da 012 (REQ-SER-004). O sinal por ocorrência espera a rota de cobrança da 012.
+ * uma sessão no livro da 012 (REQ-SER-004), e cada vez de uma série com sinal nasce com o sinal exigido pela
+ * política, cobrado depois por `deposit-charge.ts` (REQ-SER-003).
  */
 export interface PackageTarget {
   readonly tenantId: string;
@@ -69,6 +70,29 @@ export async function closeHeldSession(ports: SchedulingPorts, target: PackageTa
   const ref = held.ref;
   held.ref = null;
   await returnSession(ports, target, ref);
+}
+
+/** Sinal que a política exige desta vez, em centavos; `null` quando a série não cobra sinal ou nada é exigido. */
+export async function depositDueCents(
+  ports: SchedulingPorts,
+  tenantId: string,
+  series: Pick<SchedulingTenantDb['scheduling_series'], 'payment_mode' | 'business_id' | 'branch_id' | 'consumer_id'>,
+  item: { readonly item_kind: 'service' | 'combo'; readonly item_id: Buffer },
+  at: Date,
+  priceCents: bigint,
+): Promise<bigint | null> {
+  if (series.payment_mode !== 'deposit_per_occurrence') return null;
+  const policy = await ports.policy?.getActivePolicyVersion?.({
+    tenantId,
+    businessId: binToUuid(series.business_id),
+    branchId: binToUuid(series.branch_id),
+    itemKind: item.item_kind,
+    itemId: binToUuid(item.item_id),
+    at,
+    consumerId: binToUuid(series.consumer_id),
+    priceCents,
+  });
+  return policy?.requires_payment && policy.deposit_cents && policy.deposit_cents > 0n ? policy.deposit_cents : null;
 }
 
 export interface PaymentChoice {

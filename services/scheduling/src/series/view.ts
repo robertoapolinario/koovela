@@ -1,5 +1,5 @@
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
-import type { Kysely } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import type { SchedulingTenantDb, SeriesOccurrenceState, SeriesState } from '../db.ts';
 import { dateOnly, versionFor, type RuleVersionRow } from './rule.ts';
 import { canEndWithoutFees, newTermsFrom } from './price-change-notice.ts';
@@ -46,7 +46,7 @@ export interface SeriesView {
 }
 
 type SeriesRow = SchedulingTenantDb['scheduling_series'];
-type OccurrenceRow = SchedulingTenantDb['scheduling_series_occurrence'];
+type OccurrenceRow = Selectable<SchedulingTenantDb['scheduling_series_occurrence']>;
 
 function parseAlternatives(raw: unknown): SeriesOccurrenceView['alternatives'] {
   if (!raw) return [];

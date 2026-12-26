@@ -42,11 +42,12 @@ const SERIES_TEMPLATES: Readonly<Record<string, { readonly subject: string; read
   series_paused: { subject: 'Série pausada', body: 'Sua série de horários em {business} foi pausada.' },
   series_resumed: { subject: 'Série retomada', body: 'Sua série de horários em {business} foi retomada.' },
   series_paused_for_no_shows: { subject: 'Série pausada por faltas', body: 'Sua série em {business} foi pausada por faltas seguidas, e os próximos horários foram liberados. Fale com o estabelecimento para retomar.' },
-  series_awaiting_payment: { subject: 'Série aguardando pagamento', body: 'As sessões do seu pacote em {business} acabaram. Escolha como pagar as próximas vezes para continuar a série.' },
+  series_awaiting_payment: { subject: 'Série aguardando pagamento', body: 'Falta a forma de pagamento da sua série em {business}. Escolha como pagar as próximas vezes para continuar.' },
   series_ended: { subject: 'Série encerrada', body: 'Sua série de horários em {business} foi encerrada.' },
   series_professional_transferred: { subject: 'Troca de profissional na série', body: 'O profissional da sua série em {business} mudou.' },
   series_occurrence_in_conflict: { subject: 'Escolha outro horário', body: 'O horário de {date} da sua série em {business} não está disponível. Escolha uma alternativa.' },
   series_occurrence_skipped: { subject: 'Uma vez da série foi pulada', body: 'A vez de {date} da sua série em {business} foi pulada, sem custo.' },
+  series_deposit_declined: { subject: 'Sinal não cobrado', body: 'Não conseguimos cobrar no seu cartão o sinal de {date} em {business}. Sem o sinal, o horário será liberado em breve.' },
   series_price_change_notice: { subject: 'Mudança na sua série', body: 'As condições da sua série em {business} mudam a partir de {date}. Antes da primeira vez com as novas condições, você pode encerrar a série sem custo.' },
 };
 

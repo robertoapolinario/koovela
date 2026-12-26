@@ -13,6 +13,7 @@ const PAYMENT_PENDING_TIMEOUT_MS = 15 * 60_000;
 /**
  * Varredura de rascunhos (`RASCUNHO`) e pagamentos pendentes (`PENDENTE_PAGAMENTO`) vencidos (T011; REQ-AGE-011):
  * transiciona para `EXPIRADO`, libera ocupação temporária ainda aberta e atualiza a projeção global.
+ * O prazo da vez de série com sinal só corre depois da tentativa de cobrança (013, T043).
  */
 export async function expireAppointmentDrafts(
   deps: {
@@ -29,13 +30,14 @@ export async function expireAppointmentDrafts(
   const candidates = await deps.tenant
     .selectFrom('scheduling_appointment as a')
     .leftJoin('scheduling_occupancy as o', 'o.occupancy_id', 'a.occupancy_id')
+    .leftJoin('scheduling_series_occurrence as so', 'so.appointment_id', 'a.appointment_id')
     .select(['a.appointment_id'])
     .where('a.state', 'in', ['RASCUNHO', 'PENDENTE_PAGAMENTO'])
     .where((eb) =>
       eb.or([
         eb('o.released_at', 'is not', null),
         eb.and([eb('o.kind', '=', 'hold'), eb('o.expires_at', '<=', now)]),
-        eb.and([eb('a.state', '=', 'PENDENTE_PAGAMENTO'), eb('a.updated_at', '<=', paymentCutoff)]),
+        eb.and([eb('a.state', '=', 'PENDENTE_PAGAMENTO'), eb('a.updated_at', '<=', paymentCutoff), eb.or([eb('so.deposit_charge', 'is', null), eb('so.deposit_charge', '<>', 'pending'), eb('a.start_at', '<=', now)])]),
       ]),
     )
     .limit(200)

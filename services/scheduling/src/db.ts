@@ -413,6 +413,8 @@ export interface SchedulingTenantDb {
     conflict_alternatives: string | null;
     conflict_deadline: Date | null;
     skip_reason: 'pause' | 'conflict_unresolved' | 'no_show_pause' | null;
+    /** Cobrança automática do sinal (T043): `pending` a fazer, `sent` respondida pela 012, `declined` recusada. */
+    deposit_charge: Generated<'pending' | 'sent' | 'declined' | null>;
     updated_at: Date;
   };
   scheduling_series_change: {
