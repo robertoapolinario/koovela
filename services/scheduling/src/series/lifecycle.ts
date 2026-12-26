@@ -8,7 +8,7 @@ import { seriesOccurrencesTotal } from '../metrics.ts';
 import type { Kysely, Transaction } from 'kysely';
 import { assertCanAct, type OccurrenceActor } from './choose-alternative.ts';
 import { publishOccurrenceEvent, type SeriesActor } from './events.ts';
-import { countsAsFuture, materializeSeries, type MaterializerDeps } from './materializer.ts';
+import { countsAsFuture, holdsFutureSpot, materializeSeries, type MaterializerDeps } from './materializer.ts';
 import { currentVersion } from './rule.ts';
 import { cancelDeps, cancelFeesCents, changeOccurrences, feesAckRequired } from './scope.ts';
 import { transitionSeries, type TransitionContext, type TransitionExtra, type TransitionTarget } from './state.ts';
@@ -367,7 +367,7 @@ async function hasNothingAhead(tenant: Kysely<SchedulingTenantDb>, seriesBin: Bu
     .where('o.series_id', '=', seriesBin)
     .where('o.planned_start', '>', now)
     .execute();
-  return !rows.some((o) => o.state !== 'skipped' && countsAsFuture(o.state, o.appointment_state));
+  return !rows.some((o) => o.state !== 'skipped' && holdsFutureSpot(o.state, o.appointment_state));
 }
 
 /** Limite padrão de faltas seguidas antes de pausar (REQ-SER-043; `scheduling_series_settings`). */

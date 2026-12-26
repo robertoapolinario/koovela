@@ -52,6 +52,8 @@ export const ALLOWED_TRANSITIONS: readonly TransitionRule[] = [
   { from: 'RASCUNHO', to: 'EXPIRADO', actors: ['system'] },
   { from: 'PENDENTE_PAGAMENTO', to: 'CONFIRMADO', actors: ['payments', 'system'] },
   { from: 'PENDENTE_PAGAMENTO', to: 'EXPIRADO', actors: ['system'] },
+  { from: 'PENDENTE_PAGAMENTO', to: 'CANCELADO_USUARIO', actors: ['consumer', 'system'] },
+  { from: 'PENDENTE_PAGAMENTO', to: 'CANCELADO_ESTABELECIMENTO', actors: ['staff'] },
   { from: 'CONFIRMADO', to: 'EM_ATENDIMENTO', actors: ['staff'] },
   { from: 'CONFIRMADO', to: 'CANCELADO_USUARIO', actors: ['consumer', 'system'] },
   { from: 'CONFIRMADO', to: 'CANCELADO_ESTABELECIMENTO', actors: ['staff'] },

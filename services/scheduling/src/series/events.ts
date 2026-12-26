@@ -24,7 +24,8 @@ export type OccurrenceEventType =
   | 'scheduling.series_occurrence.materialized.v1'
   | 'scheduling.series_occurrence.in_conflict.v1'
   | 'scheduling.series_occurrence.skipped.v1'
-  | 'scheduling.series_occurrence.alternative_chosen.v1';
+  | 'scheduling.series_occurrence.alternative_chosen.v1'
+  | 'scheduling.series_occurrence.deposit_declined.v1';
 
 export interface SeriesActor {
   readonly kind: 'consumer' | 'staff' | 'system';

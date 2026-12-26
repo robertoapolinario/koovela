@@ -89,12 +89,15 @@ export function paymentApprovedConsumer(
         }
 
         const consumerId = binToUuid(row.consumer_id);
-        await incrementFutureCounter(trx, {
-          businessId: binToUuid(row.business_id),
-          consumerId,
-          enforceLimit: false,
-          now,
-        });
+        // Ocorrência de série não conta no limite de futuros (REQ-SER-005).
+        if (row.origin !== 'series') {
+          await incrementFutureCounter(trx, {
+            businessId: binToUuid(row.business_id),
+            consumerId,
+            enforceLimit: false,
+            now,
+          });
+        }
 
         const { updatedRow, eventType } = await transitionAppointment(trx, {
           tenantId,

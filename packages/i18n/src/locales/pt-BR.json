@@ -853,6 +853,10 @@
         "title": "Série não está pausada",
         "detail": "Só uma série pausada pode ser retomada."
       },
+      "deposit_pending": {
+        "title": "Sinal em aberto",
+        "detail": "Uma destas vezes ainda espera o pagamento do sinal. Remarque depois que ela for confirmada."
+      },
       "no_price_notice": {
         "title": "Sem aviso de mudança",
         "detail": "Encerrar sem custo só vale depois do aviso de mudança de preço ou política e até a primeira vez com os novos termos."
