@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { Button, Field } from '@koovela/ui-web';
 import { checkSlug, createBranch, getOnboardingProgress, listVerticals, lookupCep, startOnboarding } from '@koovela/sdk/business';
@@ -273,6 +273,7 @@ export default function Onboarding() {
       <section className="kv-stack" data-screen-code="O05">
         <h1>{t('business.onboarding.o05_title')}</h1>
         <p className="kv-muted">{t('business.onboarding.o05_hint')}</p>
+        <Link to="/onboarding/payee">{t('payments.payee.business_title')}</Link>
         <Button type="button" onClick={() => void navigate('/')}>
           {t('business.onboarding.finish')}
         </Button>

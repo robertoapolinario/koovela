@@ -2277,6 +2277,8 @@
     "balance_paid_with_session": "Pago com uma sessão do seu pacote",
     "payee": {
       "profile_link": "Dados bancários para repasse",
+      "business_title": "Recebedor do estabelecimento",
+      "business_subtitle": "Cadastre a conta que recebe os pagamentos online. O provedor de pagamentos verifica os dados antes de liberar.",
       "title": "Recebedor para comissão via split",
       "subtitle": "Cadastre sua conta bancária para receber sua comissão automaticamente quando os atendimentos forem pagos online.",
       "current_status": "Situação atual",
@@ -2338,6 +2340,8 @@
       "request_ok": "Pedido de pagamento ({{kind}}) de R$ {{amount}} enviado ao cliente.",
       "request_link_hint": "Link de pagamento: {{path}}",
       "validation_appointment": "Informe o ID do agendamento (UUID) para enviar a cobrança.",
+      "missing_appointment": "Abra o atendimento na agenda para registrar o pagamento.",
+      "open_btn": "Registrar pagamento",
       "validation_amount": "Informe um valor em reais maior que zero.",
       "void_owner_only": "Após 24 horas, apenas o Proprietário pode anular um pagamento no local.",
       "error_generic": "Não foi possível concluir a operação. Tente novamente."
