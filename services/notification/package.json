@@ -8,6 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bench": "node bench/latency.load.ts",
     "lint": "eslint --no-error-on-unmatched-pattern src migrations seeds bench",
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
     "test:integration": "vitest run --config ../../vitest.integration.config.ts",

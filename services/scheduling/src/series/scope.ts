@@ -37,6 +37,9 @@ export interface ChangeScopeInput {
 }
 
 const SERIES_REASON = 'Mudança da série';
+/** Mudança de uma vez só: não há evento de série, então o aviso ao consumidor sai do próprio agendamento (011). */
+const OCCURRENCE_REASON = 'Mudança de uma vez da série';
+const reasonFor = (scope: SeriesScope): string => (scope === 'this' ? OCCURRENCE_REASON : SERIES_REASON);
 
 /**
  * Mudança de ocorrências com alcance explícito (spec 013, T024; research R5; REQ-SER-030 a 034):
@@ -138,7 +141,7 @@ export async function cancelScope(deps: MaterializerDeps, input: ChangeScopeInpu
         actorId: input.actor.kind === 'consumer' ? input.actor.consumerId : input.actor.caller.accountId,
         tenantId: input.tenantId,
         caller: input.actor.kind === 'staff' ? input.actor.caller : undefined,
-        reason: SERIES_REASON,
+        reason: reasonFor(input.scope),
         correlationId: input.correlationId,
       });
     } else {
@@ -272,7 +275,7 @@ async function moveOccurrence(
         caller: input.actor.kind === 'staff' ? input.actor.caller : undefined,
         startIso: start.toISOString(),
         professionalId,
-        reason: SERIES_REASON,
+        reason: reasonFor(input.scope),
         correlationId: input.correlationId,
       });
       await deps.tenant

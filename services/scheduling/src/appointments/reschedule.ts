@@ -8,10 +8,11 @@ import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import { auditAction, reachesBranch, type Caller } from '../context.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
+import { enqueueSchedulingEvent } from '../events.ts';
 import { releaseOccupancy } from '../occupancy/release.ts';
 import { createOccupancy } from '../occupancy/write.ts';
 import { resolveConsumerAppointmentTenant, updateConsumerAppointmentState, upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts';
-import { parseFrozen, transitionAppointment, type AppointmentRow } from './transition.ts';
+import { eventPayloadFromRow, parseFrozen, transitionAppointment, type AppointmentRow } from './transition.ts';
 import { buildAppointmentView, resolveDisplayMeta, type AppointmentView } from './view.ts';
 
 export interface RescheduleDeps {
@@ -258,6 +259,15 @@ export async function rescheduleAppointment(
       .selectAll()
       .where('appointment_id', '=', newBin)
       .executeTakeFirstOrThrow();
+
+    // O agendamento novo também é anunciado (contrato `appointmentConfirmed` com `rescheduled_from_id`): sem
+    // isto, quem escuta os eventos só saberia do cancelamento do horário antigo (avisos e lembretes da 011).
+    await enqueueSchedulingEvent(trx, 'scheduling.appointment.confirmed.v1', eventPayloadFromRow(newRow as AppointmentRow, null, 'CONFIRMADO', input.reason ?? null), {
+      tenantId,
+      actorType: input.actorType === 'consumer' || input.actorType === 'staff' ? 'user' : 'system',
+      actorId: input.actorId,
+      correlationId: input.correlationId,
+    });
 
     if (input.caller && input.override) {
       await auditAction(trx, input.caller, {

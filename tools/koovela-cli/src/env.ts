@@ -17,6 +17,11 @@ export function localDefaults(): Record<string, string> {
     TENANCY_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
     IDENTITY_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
     GATEWAY_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
+    // specs 006 a 012: sem elas, um domínio não lê o outro e a notificação nunca sai
+    CATALOG_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
+    WORKFORCE_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
+    SCHEDULING_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
+    PAYMENTS_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
     SMS_WEBHOOK_SECRET: randomBytes(24).toString('base64url'),
     // spec 003: chaves só do ambiente local
     MYSQL_PASSWORD_IDENTITY: pw(),
