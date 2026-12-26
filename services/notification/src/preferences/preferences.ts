@@ -1,4 +1,4 @@
-import type { NotificationChannel, NotificationGroup } from '../../seeds/catalog.js';
+import type { NotificationChannel, NotificationGroup } from '../../seeds/catalog.ts';
 
 export class PreferencesStore {
   private readonly prefs = new Map<string, NotificationChannel[]>();

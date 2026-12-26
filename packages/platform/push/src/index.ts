@@ -1,2 +1,2 @@
-export * from './expo.js';
-export * from './webpush.js';
+export * from './expo.ts';
+export * from './webpush.ts';

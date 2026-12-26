@@ -1,4 +1,4 @@
-import type { ManageLinkStore } from './manage-link.js';
+import type { ManageLinkStore } from './manage-link.ts';
 
 export interface AttendanceConfirmation {
   appointmentId: string;

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { PreferencesStore } from '../preferences/preferences.js';
-import { verifyUnsubscribeToken } from '../preferences/unsubscribe.js';
+import { PreferencesStore } from '../preferences/preferences.ts';
+import { verifyUnsubscribeToken } from '../preferences/unsubscribe.ts';
 
 const SetPreferencesSchema = z.object({
   group: z.enum(['essential', 'operational', 'engagement', 'marketing', 'promotional']),

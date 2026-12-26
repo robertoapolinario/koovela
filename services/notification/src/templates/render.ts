@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { NotificationChannel } from '../../seeds/catalog.js';
+import type { NotificationChannel } from '../../seeds/catalog.ts';
 
 const VariablesSchema = z.object({
   consumerName: z.string().min(1).optional(),

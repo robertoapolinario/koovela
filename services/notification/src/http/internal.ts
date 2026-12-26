@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { NotificationDispatcher } from '../dispatch/dispatch.js';
+import type { NotificationDispatcher } from '../dispatch/dispatch.ts';
 
 const InternalDispatchSchema = z.object({
   eventId: z.string().min(1),

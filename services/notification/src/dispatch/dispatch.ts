@@ -2,9 +2,9 @@ import type { EmailSender } from '@koovela/platform-email';
 import type { SmsProvider } from '@koovela/platform-sms';
 import type { PushProvider } from '@koovela/platform-push';
 import type { WhatsAppProvider } from '@koovela/platform-whatsapp';
-import { selectChannels, type ChannelDestinations } from '../policy/select.js';
-import { renderNotification, type RenderVariables } from '../templates/render.js';
-import type { NotificationChannel } from '../../seeds/catalog.js';
+import { selectChannels, type ChannelDestinations } from '../policy/select.ts';
+import { renderNotification, type RenderVariables } from '../templates/render.ts';
+import type { NotificationChannel } from '../../seeds/catalog.ts';
 
 export interface DispatchDeps {
   email: EmailSender;

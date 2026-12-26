@@ -1,4 +1,4 @@
-import type { NotificationChannel, NotificationGroup } from '../../seeds/catalog.js';
+import type { NotificationChannel, NotificationGroup } from '../../seeds/catalog.ts';
 
 export const DEFAULT_CHANNEL_ORDER: NotificationChannel[] = ['push', 'sms', 'email', 'whatsapp'];
 export const TRANSACTIONAL_EMAIL_FROM = 'notificacoes@mail.koovela.com';

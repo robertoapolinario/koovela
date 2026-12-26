@@ -1,7 +1,7 @@
-import type { NotificationDispatcher } from '../dispatch/dispatch.js';
-import type { ChannelDestinations } from '../policy/select.js';
-import { computeReminderDueDates, type ReminderSettings } from '../reminders/schedule.js';
-import type { ReminderPoller } from '../reminders/poller.js';
+import type { NotificationDispatcher } from '../dispatch/dispatch.ts';
+import type { ChannelDestinations } from '../policy/select.ts';
+import { computeReminderDueDates, type ReminderSettings } from '../reminders/schedule.ts';
+import type { ReminderPoller } from '../reminders/poller.ts';
 
 export interface AppointmentStateChangedEvent {
   eventId: string;

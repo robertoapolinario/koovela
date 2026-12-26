@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { ManageLinkStore } from '../manage-link/manage-link.js';
-import { ManageLinkActions } from '../manage-link/actions.js';
+import { ManageLinkStore } from '../manage-link/manage-link.ts';
+import { ManageLinkActions } from '../manage-link/actions.ts';
 
 const ManageOtpSchema = z.object({
   action: z.enum(['reschedule', 'cancel']),

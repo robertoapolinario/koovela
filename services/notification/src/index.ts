@@ -5,17 +5,17 @@ import type { EmailSender } from '@koovela/platform-email';
 import type { SmsProvider } from '@koovela/platform-sms';
 import { FakePushProvider } from '@koovela/platform-push';
 import { FakeWhatsAppProvider } from '@koovela/platform-whatsapp';
-import { NotificationDispatcher } from './dispatch/dispatch.js';
-import { DeliveryRecorder } from './delivery/record.js';
-import { registerWebhookRoutes } from './http/webhooks.js';
-import { registerInternalRoutes } from './http/internal.js';
-import { registerConsumerRoutes } from './http/consumer.js';
-import { registerTenantRoutes } from './http/tenant.js';
-import { registerManageLinkRoutes } from './http/manage-link.js';
-import { registerAdminRoutes } from './http/admin.js';
-import { registerPreferencesRoutes } from './http/preferences.js';
-import { ManageLinkStore } from './manage-link/manage-link.js';
-import { PreferencesStore } from './preferences/preferences.js';
+import { NotificationDispatcher } from './dispatch/dispatch.ts';
+import { DeliveryRecorder } from './delivery/record.ts';
+import { registerWebhookRoutes } from './http/webhooks.ts';
+import { registerInternalRoutes } from './http/internal.ts';
+import { registerConsumerRoutes } from './http/consumer.ts';
+import { registerTenantRoutes } from './http/tenant.ts';
+import { registerManageLinkRoutes } from './http/manage-link.ts';
+import { registerAdminRoutes } from './http/admin.ts';
+import { registerPreferencesRoutes } from './http/preferences.ts';
+import { ManageLinkStore } from './manage-link/manage-link.ts';
+import { PreferencesStore } from './preferences/preferences.ts';
 
 export const notificationPlugin = fp(async function notificationDomain(app: FastifyInstance) {
   const email: EmailSender = { name: 'fake', send: async () => ({ id: 'fake-email' }) };
