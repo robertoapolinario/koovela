@@ -11,10 +11,10 @@ import { CATALOG_EXCHANGE, SCHEDULING_EXCHANGE, WORKFORCE_EXCHANGE } from '../do
 import { listAllTenantIdsFromSchemata, requestUuid } from '../events.ts';
 import { sharedRedis } from '../redis.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
-import { awaitPayment } from './lifecycle.ts';
 import { countsAsFuture, FUTURE_OCCURRENCES, type MaterializerDeps } from './materializer.ts';
 import { nextOccurrence, noticeSeriesTerms } from './price-notice-trigger.ts';
 import { versionFor, type RuleVersionRow } from './rule.ts';
+import { awaitPayment } from './state.ts';
 
 /**
  * Eventos de outros domínios que mudam a série (spec 013, T044 e T046):
@@ -112,7 +112,7 @@ async function awaitAll(
   for (const series of rows) {
     if (await paymentChosenAfter(deps.tenant, series, input.occurredAt)) continue;
     if (!(await needed(series))) continue;
-    if (await awaitPayment(deps, series, input)) applied = true;
+    if (await awaitPayment(deps.tenant, series, { tenantId: input.tenantId, correlationId: input.correlationId, now: deps.now?.() ?? new Date() })) applied = true;
   }
   return applied ? 'applied' : 'ignored';
 }

@@ -18,6 +18,7 @@ export default [
     route('finance', 'routes/finance.tsx', { id: 'P21' }),
     // P06 · Gestão de séries recorrentes (spec 013, T035) e P06 › Nova série (T016).
     route('series', 'routes/series.tsx', { id: 'P06' }),
+    route('series/settings', 'routes/series-settings.tsx', { id: 'P06-settings' }),
     route('series/new', 'routes/series-new.tsx', { id: 'P06-new' }),
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
     // Spec 006: P12 (serviços e grupos), P13 (combos), P14 (pacotes).

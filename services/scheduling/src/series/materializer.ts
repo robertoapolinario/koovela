@@ -4,6 +4,7 @@ import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { Redis } from 'ioredis';
 import type { Kysely, Transaction } from 'kysely';
 import { freezeAppointmentVersions } from '../appointments/freeze.ts';
+import { packageSessionFrozen } from '../appointments/package-sessions.ts';
 import { eventPayloadFromRow, type AppointmentRow } from '../appointments/transition.ts';
 import { resolveDisplayMeta } from '../appointments/view.ts';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
@@ -16,7 +17,9 @@ import { upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts
 import { alternativesOf, isConflict, recordConflict, type StoredAlternative } from './conflicts.ts';
 import { publishOccurrenceEvent, type SeriesEventContext } from './events.ts';
 import { markNoticeApplied, priceNoticeGate } from './price-change-notice.ts';
+import { isPackageUnavailable, packageTargetOf, reserveSession, returnSession, type HeldSession } from './payment.ts';
 import { ruleOf, versionFor, type RuleVersionRow } from './rule.ts';
+import { awaitPayment } from './state.ts';
 
 /** Sempre 4 ocorrências futuras materializadas para série ativa (PEN-12; REQ-SER-010). */
 export const FUTURE_OCCURRENCES = 4;
@@ -47,12 +50,14 @@ type SeriesRow = SchedulingTenantDb['scheduling_series'];
  * - a PK `(series_id, sequence)` impede duplicata quando duas execuções correm juntas;
  * - horário ocupado ou fora do expediente → ocorrência `in_conflict` com até 3 alternativas;
  * - congela as versões vigentes no momento da materialização (REQ-SER-011/013);
+ * - série com pacote reserva uma sessão por ocorrência; sem sessão, a série passa a `awaiting_payment`
+ *   e nenhuma ocorrência é criada (REQ-SER-004/044);
  * - série fora de `active` ou tenant fora do estado ativo não recebe ocorrências novas. Consumidor
  *   desativado encerra a série (`consumer_deleted`, T029), e série encerrada não materializa.
  */
 export async function materializeSeries(
   deps: MaterializerDeps,
-  input: { readonly tenantId: string; readonly seriesId: string; readonly correlationId: string },
+  input: { readonly tenantId: string; readonly seriesId: string; readonly correlationId: string; readonly held?: HeldSession | undefined },
 ): Promise<MaterializeResult> {
   const now = deps.now?.() ?? new Date();
   const seriesBin = uuidToBin(input.seriesId);
@@ -96,8 +101,12 @@ export async function materializeSeries(
     const gate = await priceNoticeGate(deps, { tenantId: input.tenantId, series, version, start: occ.startUtc, now, correlationId: input.correlationId });
     if (!gate.allowed) break;
 
-    const outcome = await materializeOne(deps, { tenantId: input.tenantId, series, version, sequence, plannedStart: occ.startUtc, correlationId: input.correlationId, now });
+    const outcome = await materializeOne(deps, { tenantId: input.tenantId, series, version, sequence, plannedStart: occ.startUtc, correlationId: input.correlationId, now, held: input.held });
     if (outcome === 'not_active') break;
+    if (outcome === 'unpaid') {
+      await awaitPayment(deps.tenant, series, { tenantId: input.tenantId, correlationId: input.correlationId, now });
+      break;
+    }
     if (gate.appliesNotice && outcome === 'materialized') await markNoticeApplied(deps, series, now);
     if (outcome === 'materialized') materialized += 1;
     if (outcome === 'in_conflict') inConflict += 1;
@@ -120,7 +129,7 @@ export function countsAsFuture(state: string, appointmentState: string | null | 
 
 const RELEASED_STATES = new Set(['CANCELADO_USUARIO', 'CANCELADO_ESTABELECIMENTO', 'REAGENDADO', 'EXPIRADO']);
 
-type Outcome = 'materialized' | 'in_conflict' | 'duplicate' | 'skipped' | 'not_active';
+type Outcome = 'materialized' | 'in_conflict' | 'duplicate' | 'skipped' | 'not_active' | 'unpaid';
 
 async function materializeOne(
   deps: MaterializerDeps,
@@ -132,6 +141,7 @@ async function materializeOne(
     readonly plannedStart: Date;
     readonly correlationId: string;
     readonly now: Date;
+    readonly held?: HeldSession | undefined;
   },
 ): Promise<Outcome> {
   const { series, version, sequence, plannedStart, now } = input;
@@ -143,7 +153,7 @@ async function materializeOne(
   try {
     const done = await deps.tenant.transaction().execute(async (trx) => {
       // Quem encerra ou pausa a série espera esta vez terminar; se já mudou, nada é criado.
-      const live = await trx.selectFrom('scheduling_series').select('state').where('series_id', '=', series.series_id).forShare().executeTakeFirst();
+      const live = await trx.selectFrom('scheduling_series').select(['state', 'payment_mode', 'package_account_id']).where('series_id', '=', series.series_id).forShare().executeTakeFirst();
       if (live?.state !== 'active') return 'not_active' as const;
       const ins = await trx
         .insertInto('scheduling_series_occurrence')
@@ -166,13 +176,14 @@ async function materializeOne(
 
       return bookOccurrence(deps, trx, {
         tenantId: input.tenantId,
-        series,
+        series: { ...series, ...live },
         version,
         sequence,
         start: plannedStart,
         professionalId,
         correlationId: input.correlationId,
         now,
+        held: input.held,
       });
     });
 
@@ -181,6 +192,7 @@ async function materializeOne(
     await projectAppointment(deps, input.tenantId, consumerId, done.row, done.appointmentId, done.professionalName).catch(() => undefined);
     return 'materialized';
   } catch (err) {
+    if (isPackageUnavailable(err)) return 'unpaid';
     if (!isConflict(err)) throw err;
     alternatives = alternativesOf(err);
   }
@@ -212,6 +224,8 @@ export interface BookOccurrenceInput {
   readonly hasOwnTime?: boolean | undefined;
   readonly eventType?: 'scheduling.series_occurrence.materialized.v1' | 'scheduling.series_occurrence.alternative_chosen.v1' | undefined;
   readonly actor?: SeriesEventContext['actor'] | undefined;
+  /** Sessão de pacote já reservada por quem chamou (criação ou troca de pagamento). */
+  readonly held?: HeldSession | undefined;
 }
 
 export interface BookedOccurrence {
@@ -223,19 +237,17 @@ export interface BookedOccurrence {
 /**
  * Reserva a ocorrência na transação do chamador: ocupação protegida da 008 (combo: todas as etapas ou
  * nenhuma), agendamento CONFIRMADO da 009 com `origin = series`, transição, ocorrência `materialized` e
- * eventos. Lança o conflito da 008 (`SlotTakenError`) sem gravar nada.
+ * eventos. Série com pacote reserva a sessão na 012 e a guarda em `frozen`; se a gravação falhar, a sessão
+ * volta ao pacote. Lança o conflito da 008 (`SlotTakenError`) ou a recusa do pacote sem gravar nada.
  */
 export async function bookOccurrence(deps: MaterializerDeps, trx: Transaction<SchedulingTenantDb>, input: BookOccurrenceInput): Promise<BookedOccurrence> {
-  const { series, version, sequence, now } = input;
-  const seriesId = binToUuid(series.series_id);
+  const { series, version } = input;
   const consumerId = binToUuid(series.consumer_id);
   const branchId = binToUuid(series.branch_id);
   const businessId = binToUuid(series.business_id);
   const itemId = binToUuid(version.item_id);
   const professionalId = input.professionalId;
-  const ctx: SeriesEventContext = { tenantId: input.tenantId, correlationId: input.correlationId, actor: input.actor ?? { kind: 'system' } };
   const appointmentId = newId();
-  const apptBin = uuidToBin(appointmentId);
   const occ = await createOccupancy(
     { tenant: deps.tenant, trx, projections: deps.projections, ports: deps.ports, getRedis: deps.getRedis, cache: deps.cache, now: deps.now },
     {
@@ -263,6 +275,41 @@ export async function bookOccurrence(deps: MaterializerDeps, trx: Transaction<Sc
     at: input.start,
     requirePublicVisibility: false,
   });
+
+  const target = packageTargetOf(input.tenantId, series, version);
+  if (!target) return writeOccurrence(trx, input, { appointmentId, occ, versions: frozen });
+  const held = input.held?.ref ?? null;
+  const session = held ?? (await reserveSession(deps.ports, target, appointmentId));
+  try {
+    const booked = await writeOccurrence(trx, input, {
+      appointmentId,
+      occ,
+      versions: { ...frozen, frozen: { ...frozen.frozen, ...packageSessionFrozen(session.accountId, session.reservationId) } },
+    });
+    if (held && input.held) input.held.ref = null;
+    return booked;
+  } catch (err) {
+    if (!held) await returnSession(deps.ports, target, session);
+    throw err;
+  }
+}
+
+/** Grava o agendamento, as etapas, a transição, a ocorrência e os eventos na transação do chamador. */
+async function writeOccurrence(
+  trx: Transaction<SchedulingTenantDb>,
+  input: BookOccurrenceInput,
+  booking: {
+    readonly appointmentId: string;
+    readonly occ: Awaited<ReturnType<typeof createOccupancy>>;
+    readonly versions: Awaited<ReturnType<typeof freezeAppointmentVersions>>;
+  },
+): Promise<BookedOccurrence> {
+  const { series, version, sequence, professionalId, now } = input;
+  const { appointmentId, occ, versions: frozen } = booking;
+  const seriesId = binToUuid(series.series_id);
+  const itemId = binToUuid(version.item_id);
+  const apptBin = uuidToBin(appointmentId);
+  const ctx: SeriesEventContext = { tenantId: input.tenantId, correlationId: input.correlationId, actor: input.actor ?? { kind: 'system' } };
 
   await trx
     .insertInto('scheduling_appointment')
