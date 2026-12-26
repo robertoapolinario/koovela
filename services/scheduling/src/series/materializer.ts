@@ -97,6 +97,7 @@ export async function materializeSeries(
     if (!gate.allowed) break;
 
     const outcome = await materializeOne(deps, { tenantId: input.tenantId, series, version, sequence, plannedStart: occ.startUtc, correlationId: input.correlationId, now });
+    if (outcome === 'not_active') break;
     if (gate.appliesNotice && outcome === 'materialized') await markNoticeApplied(deps, series, now);
     if (outcome === 'materialized') materialized += 1;
     if (outcome === 'in_conflict') inConflict += 1;
@@ -119,8 +120,7 @@ export function countsAsFuture(state: string, appointmentState: string | null | 
 
 const RELEASED_STATES = new Set(['CANCELADO_USUARIO', 'CANCELADO_ESTABELECIMENTO', 'REAGENDADO', 'EXPIRADO']);
 
-type Outcome = 'materialized' | 'in_conflict' | 'duplicate' | 'skipped';
-
+type Outcome = 'materialized' | 'in_conflict' | 'duplicate' | 'skipped' | 'not_active';
 
 async function materializeOne(
   deps: MaterializerDeps,
@@ -142,6 +142,9 @@ async function materializeOne(
   let alternatives: readonly StoredAlternative[] = [];
   try {
     const done = await deps.tenant.transaction().execute(async (trx) => {
+      // Quem encerra ou pausa a série espera esta vez terminar; se já mudou, nada é criado.
+      const live = await trx.selectFrom('scheduling_series').select('state').where('series_id', '=', series.series_id).forShare().executeTakeFirst();
+      if (live?.state !== 'active') return 'not_active' as const;
       const ins = await trx
         .insertInto('scheduling_series_occurrence')
         .values({
@@ -173,6 +176,7 @@ async function materializeOne(
       });
     });
 
+    if (done === 'not_active') return done;
     if (!done) return 'duplicate';
     await projectAppointment(deps, input.tenantId, consumerId, done.row, done.appointmentId, done.professionalName).catch(() => undefined);
     return 'materialized';

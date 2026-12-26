@@ -1,4 +1,4 @@
-export type NotificationGroup = 'essential' | 'operational' | 'engagement' | 'marketing' | 'promotional';
+export type NotificationGroup = 'essential' | 'reminders' | 'post_service' | 'operational' | 'engagement' | 'marketing' | 'promotional';
 export type NotificationChannel = 'push' | 'sms' | 'email' | 'whatsapp' | 'inbox';
 export type NotificationRecipient = 'consumer' | 'professional' | 'receptionist' | 'manager' | 'owner' | 'partner';
 
@@ -14,7 +14,7 @@ export const DEFAULT_CHANNEL_POLICY: NotificationChannel[] = ['push', 'sms', 'em
 
 export const NOTIFICATION_CATALOG: NotificationCatalogEntry[] = [
   { code: 'appointment_confirmed', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
-  { code: 'appointment_reminder', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
+  { code: 'appointment_reminder', group: 'reminders', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
   { code: 'appointment_cancelled', group: 'essential', recipients: ['consumer', 'professional', 'receptionist'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
   { code: 'appointment_rescheduled', group: 'essential', recipients: ['consumer', 'professional'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
   { code: 'appointment_professional_changed', group: 'essential', recipients: ['consumer'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },

@@ -238,6 +238,10 @@ async function rescheduleScope(deps: MaterializerDeps, input: ChangeScopeInput, 
   };
   await deps.tenant.transaction().execute(async (trx) => {
     await trx.insertInto('scheduling_series_rule_version').values(newVersion).execute();
+    if (input.professionalId && !(base.professional_id && base.professional_id.equals(newVersion.professional_id!))) {
+      // Outro profissional: o término do vínculo do anterior deixa de valer para a série (REQ-SER-042).
+      await trx.updateTable('scheduling_series').set({ professional_ends_on: null }).where('series_id', '=', ctx.series.series_id).execute();
+    }
     await recordSeriesChange(trx, ctx.actor, {
       seriesId: input.seriesId,
       kind: input.transfer ? 'transfer_professional' : 'reschedule',
