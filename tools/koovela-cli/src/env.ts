@@ -30,11 +30,13 @@ export function localDefaults(): Record<string, string> {
     TURNSTILE_SECRET: '1x0000000000000000000000000000000AA',
     // spec 004: banco do backoffice e o S3 local (versitygw) dos selos e exportações da trilha
     MYSQL_PASSWORD_BACKOFFICE: pw(),
-    // specs 006 a 008 e 011: bancos do catálogo, da equipe, da agenda e das notificações
+    // specs 006 a 008: bancos do catálogo, da equipe e da agenda
     MYSQL_PASSWORD_CATALOG: pw(),
     MYSQL_PASSWORD_WORKFORCE: pw(),
     MYSQL_PASSWORD_SCHEDULING: pw(),
+    // specs 011 e 012: bancos das notificações e de pagamentos
     MYSQL_PASSWORD_NOTIFICATION: pw(),
+    MYSQL_PASSWORD_PAYMENTS: pw(),
     AUDIT_SEAL_KEY_ID: 'koovela-dev',
     AUDIT_SEAL_SECRET: 'koovela-dev-audit-secret',
   };
