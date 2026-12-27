@@ -1,5 +1,5 @@
 import type { Redis } from 'ioredis';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
@@ -42,6 +42,8 @@ export interface CreateDraftInput {
   readonly originRef?: string | null | undefined;
   /** Sessão de um pacote que o consumidor já tem (T057): a confirmação reserva em vez de cobrar. */
   readonly balanceAccountId?: string | null | undefined;
+  /** Vaga da fila aceita (spec 014, T047): origem "fila de espera", com o id da oferta em `origin_ref`. */
+  readonly waitlistOffer?: { readonly offerId: string; onDraft(trx: Transaction<SchedulingTenantDb>): Promise<void> } | undefined;
   readonly correlationId: string;
 }
 
@@ -75,8 +77,8 @@ export async function createDraftAppointment(
     throw new AppError('scheduling.branch_not_bookable', 422);
   }
 
-  const origin: AppointmentOrigin = input.campaignToken ? 'campaign' : input.src;
-  const occOrigin: OccupancyOrigin = input.channel;
+  const origin: AppointmentOrigin = input.waitlistOffer ? 'waitlist' : input.campaignToken ? 'campaign' : input.src;
+  const occOrigin: OccupancyOrigin = input.waitlistOffer ? 'waitlist' : input.channel;
   const appointmentId = newId();
   const appointmentBin = uuidToBin(appointmentId);
   const businessBin = uuidToBin(business.business_id);
@@ -162,7 +164,7 @@ export async function createDraftAppointment(
         end_at: new Date(occ.shown_end),
         timezone,
         state: 'RASCUNHO',
-        origin_ref: input.originRef ?? null,
+        origin_ref: input.waitlistOffer?.offerId ?? input.originRef ?? null,
         origin,
         channel: input.channel,
         consumer_chose_professional: Boolean(input.professionalId),
@@ -249,6 +251,8 @@ export async function createDraftAppointment(
       occurredAt: now,
       correlationId: input.correlationId,
     });
+
+    await input.waitlistOffer?.onDraft(trx);
 
     return { row, frozenResult };
   });

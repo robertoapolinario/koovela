@@ -58,7 +58,7 @@ export function deliveryFromConfig(): DeliverDeps {
     ports: portsFromConfig(),
     staff: httpStaff({ baseUrl: cfg.CORE_URL, tokens: { identity: cfg.IDENTITY_SERVICE_TOKEN, workforce: cfg.WORKFORCE_SERVICE_TOKEN } }),
     senders: sendersFrom({ ...cfg, KOOVELA_ENV: env }),
-    links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar`, staffReviews: { manager: `${panel}/reviews`, professional: `${panel}/pro/profile/reviews` } },
+    links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar`, offer: `${web}/oferta`, staffReviews: { manager: `${panel}/reviews`, professional: `${panel}/pro/profile/reviews` } },
     unsubscribeSecret: unsubscribeSecretFromConfig(),
   };
   return delivery;

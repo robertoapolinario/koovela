@@ -1343,6 +1343,21 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/consumer/offers/{offer_id}",
+    "action": "consumer.offer.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/offers/{offer_id}/accept",
+    "action": "consumer.offer.accept"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/offers/{offer_id}/dismiss",
+    "action": "consumer.offer.dismiss"
+  },
+  {
+    "method": "GET",
     "path": "/v1/tenant/waitlist",
     "action": "scheduling.waitlist.read"
   },

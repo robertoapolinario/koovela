@@ -339,7 +339,7 @@
   },
   {
     "domain": "scheduling",
-    "version": 14,
+    "version": 15,
     "phase": "expand",
     "migrations": [
       {
@@ -401,6 +401,12 @@
         "name": "0014_waitlist_settings",
         "phase": "expand",
         "checksum": "b9f1ba80d3e8abf805c87f456e626bcbee593a1efe999fd55cb8baa2b15453e8"
+      },
+      {
+        "version": 15,
+        "name": "0015_slot_offers",
+        "phase": "expand",
+        "checksum": "c71d40cf8bac1ce47028d41bc04932da8e74d9feb6b73496442913dfe9300dda"
       }
     ],
     "appendOnly": [
@@ -440,6 +446,8 @@
       "scheduling_series_rule_version",
       "scheduling_series_settings",
       "scheduling_settings",
+      "scheduling_slot_offer",
+      "scheduling_slot_opening",
       "scheduling_waitlist_entry",
       "scheduling_waitlist_settings"
     ],
@@ -472,10 +480,12 @@
       "CREATE TABLE `scheduling_series_rule_version` (\n  `rule_version_id` binary(16) NOT NULL,\n  `series_id` binary(16) NOT NULL,\n  `valid_from_sequence` int NOT NULL,\n  `item_kind` varchar(16) NOT NULL,\n  `item_id` binary(16) NOT NULL,\n  `professional_id` binary(16) DEFAULT NULL,\n  `anchor_date` date NOT NULL,\n  `local_time` char(5) NOT NULL,\n  `weekday` int NOT NULL,\n  `frequency` varchar(32) NOT NULL,\n  `month_position` varchar(4) DEFAULT NULL,\n  `ends` varchar(16) NOT NULL,\n  `end_value` varchar(10) DEFAULT NULL,\n  `timezone` varchar(64) NOT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`rule_version_id`),\n  KEY `sched_series_rv_from_idx` (`series_id`,`valid_from_sequence`,`created_at`),\n  CONSTRAINT `sched_series_rv_series_fk` FOREIGN KEY (`series_id`) REFERENCES `scheduling_series` (`series_id`),\n  CONSTRAINT `chk_series_rv_end_value` CHECK (((`ends` = _utf8mb4'never') = (`end_value` is null))),\n  CONSTRAINT `chk_series_rv_ends` CHECK ((`ends` in (_utf8mb4'after_n',_utf8mb4'on_date',_utf8mb4'never'))),\n  CONSTRAINT `chk_series_rv_freq` CHECK ((`frequency` in (_utf8mb4'weekly',_utf8mb4'every_2_weeks',_utf8mb4'every_3_weeks',_utf8mb4'every_4_weeks',_utf8mb4'monthly_by_weekday_position'))),\n  CONSTRAINT `chk_series_rv_from` CHECK ((`valid_from_sequence` >= 1)),\n  CONSTRAINT `chk_series_rv_item` CHECK ((`item_kind` in (_utf8mb4'service',_utf8mb4'combo'))),\n  CONSTRAINT `chk_series_rv_pos` CHECK ((((`frequency` = _utf8mb4'monthly_by_weekday_position') = (`month_position` is not null)) and ((`month_position` is null) or (`month_position` in (_utf8mb4'1',_utf8mb4'2',_utf8mb4'3',_utf8mb4'4',_utf8mb4'last'))))),\n  CONSTRAINT `chk_series_rv_weekday` CHECK ((`weekday` between 1 and 7))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `scheduling_series_settings` (\n  `business_id` binary(16) NOT NULL,\n  `consumer_create_allowed` tinyint(1) NOT NULL DEFAULT '1',\n  `no_show_pause_threshold` int NOT NULL DEFAULT '2',\n  `updated_by` binary(16) DEFAULT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`business_id`),\n  CONSTRAINT `chk_series_set_ns` CHECK ((`no_show_pause_threshold` between 1 and 5))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `scheduling_settings` (\n  `settings_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `version` int NOT NULL,\n  `slot_grid_min` int NOT NULL DEFAULT '15',\n  `min_lead_min` int NOT NULL DEFAULT '120',\n  `horizon_days` int NOT NULL DEFAULT '60',\n  `consumer_picks_professional` tinyint(1) NOT NULL DEFAULT '1',\n  `any_professional_rule` varchar(24) NOT NULL DEFAULT 'least_busy_day',\n  `valid_from` datetime(6) NOT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`settings_id`),\n  UNIQUE KEY `sched_settings_biz_ver_uq` (`business_id`,`version`),\n  KEY `sched_settings_biz_vf_idx` (`business_id`,`valid_from`),\n  CONSTRAINT `sched_settings_any_ck` CHECK ((`any_professional_rule` = _utf8mb4'least_busy_day')),\n  CONSTRAINT `sched_settings_grid_ck` CHECK ((`slot_grid_min` in (5,10,15,20,30,60))),\n  CONSTRAINT `sched_settings_horizon_ck` CHECK ((`horizon_days` between 7 and 365)),\n  CONSTRAINT `sched_settings_lead_ck` CHECK ((`min_lead_min` between 0 and 4320))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `scheduling_slot_offer` (\n  `offer_id` binary(16) NOT NULL,\n  `offer_group_id` binary(16) NOT NULL,\n  `kind` varchar(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `branch_id` binary(16) NOT NULL,\n  `professional_id` binary(16) NOT NULL,\n  `start_at` datetime(6) NOT NULL,\n  `end_at` datetime(6) NOT NULL,\n  `item_kind` varchar(16) NOT NULL,\n  `item_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `entry_id` binary(16) DEFAULT NULL,\n  `round` int NOT NULL,\n  `sent_at` datetime(6) NOT NULL,\n  `expires_at` datetime(6) NOT NULL,\n  `state` varchar(16) NOT NULL DEFAULT 'sent',\n  `updated_at` datetime(6) NOT NULL,\n  PRIMARY KEY (`offer_id`),\n  UNIQUE KEY `uq_slot_offer_person` (`branch_id`,`professional_id`,`start_at`,`consumer_id`),\n  KEY `sched_offer_due_idx` (`state`,`expires_at`),\n  KEY `sched_offer_cons_idx` (`consumer_id`,`state`),\n  KEY `sched_offer_group_idx` (`offer_group_id`),\n  KEY `sched_offer_entry_idx` (`entry_id`,`state`),\n  CONSTRAINT `chk_slot_offer_item` CHECK ((`item_kind` in (_utf8mb4'service',_utf8mb4'combo'))),\n  CONSTRAINT `chk_slot_offer_kind` CHECK ((`kind` in (_utf8mb4'waitlist',_utf8mb4'idle'))),\n  CONSTRAINT `chk_slot_offer_range` CHECK (((`start_at` < `end_at`) and (`expires_at` <= `start_at`))),\n  CONSTRAINT `chk_slot_offer_state` CHECK ((`state` in (_utf8mb4'sent',_utf8mb4'accepted',_utf8mb4'lost',_utf8mb4'expired',_utf8mb4'declined')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `scheduling_slot_opening` (\n  `opening_id` binary(16) NOT NULL,\n  `branch_id` binary(16) NOT NULL,\n  `professional_id` binary(16) NOT NULL,\n  `free_from` datetime(6) NOT NULL,\n  `free_to` datetime(6) NOT NULL,\n  `next_run_at` datetime(6) NOT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`opening_id`),\n  KEY `sched_opening_due_idx` (`next_run_at`),\n  KEY `sched_opening_prof_idx` (`professional_id`,`branch_id`,`free_from`),\n  CONSTRAINT `chk_slot_opening_range` CHECK ((`free_from` < `free_to`))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `scheduling_waitlist_entry` (\n  `entry_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `branch_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `item_kind` varchar(16) NOT NULL,\n  `item_id` binary(16) NOT NULL,\n  `professional_id` binary(16) DEFAULT NULL,\n  `period_from` date NOT NULL,\n  `period_to` date NOT NULL,\n  `day_window` json DEFAULT NULL,\n  `queued_at` datetime(6) NOT NULL,\n  `expires_at` datetime(6) NOT NULL,\n  `state` varchar(16) NOT NULL DEFAULT 'active',\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`entry_id`),\n  KEY `sched_waitlist_branch_idx` (`branch_id`,`state`,`period_from`,`period_to`),\n  KEY `sched_waitlist_cons_idx` (`consumer_id`,`business_id`,`state`),\n  KEY `sched_waitlist_exp_idx` (`state`,`expires_at`),\n  CONSTRAINT `chk_waitlist_item` CHECK ((`item_kind` in (_utf8mb4'service',_utf8mb4'combo'))),\n  CONSTRAINT `chk_waitlist_period` CHECK (((`period_from` <= `period_to`) and ((to_days(`period_to`) - to_days(`period_from`)) <= 30))),\n  CONSTRAINT `chk_waitlist_state` CHECK ((`state` in (_utf8mb4'active',_utf8mb4'offered',_utf8mb4'fulfilled',_utf8mb4'cancelled',_utf8mb4'expired',_utf8mb4'closed_auto')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `scheduling_waitlist_settings` (\n  `business_id` binary(16) NOT NULL,\n  `auto_offer_enabled` tinyint(1) NOT NULL DEFAULT '1',\n  `updated_by` binary(16) DEFAULT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`business_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
     ],
-    "checksum": "3b1d53a238704ff349635d787e24749552d8e13a767249d784871b3927e66240"
+    "checksum": "16a22a4624b0e5ffd62654008e75d5bef395df4de62dee704d681b161aeb9789"
   },
   {
     "domain": "tenancy",

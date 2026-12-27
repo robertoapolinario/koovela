@@ -8,6 +8,7 @@ import { defaultPorts, type SchedulingPorts } from './clients/index.ts';
 import { noteCryptoFromConfig, type NoteCrypto } from './crypto.ts';
 import type { SchedulingGlobalDb } from './db.ts';
 import { consumerAppointmentRoutes } from './http/consumer.ts';
+import { registerOfferRoutes } from './http/offers.ts';
 import { problemHandler } from './http/problem.ts';
 import { proAppointmentRoutes } from './http/pro.ts';
 import { schedulingRoutes } from './http/routes.ts';
@@ -179,6 +180,7 @@ export const schedulingPlugin = fp(
       });
       const waitlist = { spaces, ports, getRedis, gatewayToken, releaseWaitlistOn: opts.releaseWaitlistOn ?? releaseWaitlistFromSnapshot(), now: opts.now };
       registerWaitlistRoutes(sub, waitlist);
+      registerOfferRoutes(sub, { ...waitlist, cache });
       registerWaitlistStaffRoutes(sub, { ...waitlist, getNoteCrypto, cache });
     });
   },
