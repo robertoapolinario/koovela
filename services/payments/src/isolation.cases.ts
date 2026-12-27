@@ -93,6 +93,8 @@ export function registerPaymentsIsolationCases(d: PaymentsIsolationDeps): void {
     ]);
   }
 
+  registerConsumerBalancesCase(d);
+
   for (const [name, request] of cases) {
     registerIsolationCase<PaymentsIsolationSeed>({
       domain: 'payments',
@@ -105,6 +107,21 @@ export function registerPaymentsIsolationCases(d: PaymentsIsolationDeps): void {
       },
     });
   }
+}
+
+/** Pacotes de um cliente vistos pela equipe: a lista do outro tenant vem vazia, o que a matriz lê como 404. */
+function registerConsumerBalancesCase(d: PaymentsIsolationDeps): void {
+  registerIsolationCase<PaymentsIsolationSeed>({
+    domain: 'payments',
+    name: 'spec 012: GET /v1/tenant/consumers/{id}/balances de outro tenant',
+    kind: 'endpoint',
+    seed: () => d.seedPayments(),
+    attempt: async (s) => {
+      const res = await d.app.inject({ method: 'GET', url: `/v1/tenant/consumers/${s.balanceConsumerId}/balances`, headers: staffHeaders(d.gatewayToken) });
+      if (res.statusCode !== 200) return { kind: 'endpoint', status: res.statusCode };
+      return { kind: 'endpoint', status: (res.json() as { items: unknown[] }).items.length > 0 ? 200 : 404 };
+    },
+  });
 }
 
 export interface PackagePurchaseIsolationSeed {

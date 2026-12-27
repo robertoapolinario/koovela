@@ -649,6 +649,7 @@ actions:
   consumer.payment.create: { spec: '012', scope: self, audit_category: financial, description: 'Iniciar checkout Pix ou cartão (C10/C11/W13)', cells: { consumer: allow_scoped } }
   consumer.card.list: { spec: '012', scope: self, description: 'Listar cartões salvos do consumidor', cells: { consumer: allow_scoped } }
   consumer.card.remove: { spec: '012', scope: self, audit_category: financial, description: 'Remover cartão salvo do consumidor', cells: { consumer: allow_scoped } }
+  consumer.card.consent: { spec: '012', scope: self, description: 'Autorizar cobrança recorrente num cartão salvo do consumidor', cells: { consumer: allow_scoped } }
   consumer.balance.list: { spec: '012', scope: self, description: 'Listar saldos de sessões do consumidor', cells: { consumer: allow_scoped } }
   consumer.payment_request.read: { spec: '012', scope: self, description: 'Ler pedido de pagamento do consumidor', cells: { consumer: allow_scoped } }
   payments.payee.register: { spec: '012', scope: network, audit_category: financial, sensitive: true, description: 'Cadastrar recebedor (O05)', cells: { owner: allow, professional: allow_scoped } }
@@ -657,6 +658,7 @@ actions:
   payments.on_site.record: { spec: '012', scope: branch, audit_category: financial, description: 'Registrar pagamento no local (KD8)', cells: { receptionist: allow_scoped, professional: allow_scoped, manager: allow_scoped, owner: allow } }
   payments.on_site.void: { spec: '012', scope: branch, audit_category: financial, description: 'Anulação de pagamento no local (até 24h equipe; >24h proprietário)', cells: { receptionist: allow_scoped, professional: allow_scoped, manager: allow_scoped, owner: allow } }
   payments.payment_request.create: { spec: '012', scope: branch, audit_category: financial, description: 'Criar pedido de pagamento presencial', cells: { receptionist: allow_scoped, professional: allow_scoped, manager: allow_scoped, owner: allow } }
+  payments.consumer_balance.list: { spec: '012', scope: branch, description: 'Listar pacotes de sessões de um cliente (P06, criação de série pela equipe)', cells: { receptionist: allow_scoped, manager: allow_scoped, owner: allow, support: allow_in_support_session } }
   payments.finance.read: { spec: '012', scope: branch, audit_category: financial, description: 'Painel financeiro do estabelecimento (P21)', cells: { owner: allow, manager: { allow_if_granted: 'manager.billing.view' } } }
   payments.refund.manual: { spec: '012', scope: network, audit_category: financial, sensitive: true, justification_required: true, description: 'Estorno manual pelo estabelecimento ou gestão', cells: { owner: allow, finance_ops: allow } }
   payments.fee_config.update: { spec: '012', scope: platform, audit_category: financial, sensitive: true, justification_required: true, description: 'Configuração versionada de taxas da Koovela (dupla aprovação)', cells: { finance_ops: allow, sre: allow } }
@@ -708,3 +710,9 @@ actions:
     audit_category: tenant_admin
     description: Spec 013 — Configurar séries do negócio (criação pelo consumidor, N faltas seguidas para pausa)
     cells: { owner: allow }
+
+  # ---------------------------------------------------------------- 016 · avaliações
+  consumer.review.read: { spec: '016', scope: self, description: 'Ver a própria avaliação e se o atendimento pode ser avaliado (C16/W18)', cells: { consumer: allow_scoped } }
+  consumer.review.create: { spec: '016', scope: self, description: 'Avaliar o próprio atendimento concluído (C16/W18)', cells: { consumer: allow_scoped } }
+  consumer.review.edit: { spec: '016', scope: self, description: 'Editar a própria avaliação em até 14 dias', cells: { consumer: allow_scoped } }
+  consumer.review.remove: { spec: '016', scope: self, description: 'Remover a própria avaliação a qualquer momento', cells: { consumer: allow_scoped } }

@@ -5,6 +5,8 @@ import * as m_backoffice_0003_flag_env_dev_expand from '../../../services/backof
 import * as m_backoffice_0004_flag_env_dev_migrate from '../../../services/backoffice/migrations/0004_flag_env_dev_migrate.ts';
 import * as m_catalog_0001_catalog from '../../../services/catalog/migrations/0001_catalog.ts';
 import * as m_catalog_0002_suggestions from '../../../services/catalog/migrations/0002_suggestions.ts';
+import * as m_engagement_0001_reviews from '../../../services/engagement/migrations/0001_reviews.ts';
+import * as m_engagement_0002_globals from '../../../services/engagement/migrations/0002_globals.ts';
 import * as m_identity_0001_identity_core from '../../../services/identity/migrations/0001_identity_core.ts';
 import * as m_identity_0002_staff_signup from '../../../services/identity/migrations/0002_staff_signup.ts';
 import * as m_notification_0001_platform from '../../../services/notification/migrations/0001_platform.ts';
@@ -61,6 +63,8 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'backoffice', fileName: '0004_flag_env_dev_migrate.ts', path: 'services/backoffice/migrations/0004_flag_env_dev_migrate.ts', checksum: '0058fcd87b4c8a96cbb8d02e874352c93876dd2978f455b98c00eea5dad92c74', mod: m_backoffice_0004_flag_env_dev_migrate },
   { domain: 'catalog', fileName: '0001_catalog.ts', path: 'services/catalog/migrations/0001_catalog.ts', checksum: '1575187a5b631561edba9f5652219dc35c63f32a9624fceb4f811907da6d8e31', mod: m_catalog_0001_catalog },
   { domain: 'catalog', fileName: '0002_suggestions.ts', path: 'services/catalog/migrations/0002_suggestions.ts', checksum: '445107ed70bab0732bcce0f613d5b2fb5a3ad608421b749163e8d2e8b8cc7ac0', mod: m_catalog_0002_suggestions },
+  { domain: 'engagement', fileName: '0001_reviews.ts', path: 'services/engagement/migrations/0001_reviews.ts', checksum: 'a7938843bb118cb203154df00578e5c8994e2615c282b54467f80dcacd6e4bc5', mod: m_engagement_0001_reviews },
+  { domain: 'engagement', fileName: '0002_globals.ts', path: 'services/engagement/migrations/0002_globals.ts', checksum: '6315a5ac2cdef77a4fdcfd9898e769cdf2f73a3d7e141bd9672479a026a0b820', mod: m_engagement_0002_globals },
   { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: 'fd0d84fb7ffa1b19e1b3994a01f90494b15630087eb0bfc73312d9b13ac0a28c', mod: m_identity_0001_identity_core },
   { domain: 'identity', fileName: '0002_staff_signup.ts', path: 'services/identity/migrations/0002_staff_signup.ts', checksum: '8d20dba872d31af0153e5ce35cb8b38697c06bebb6c9b6ae2ab5866c43aabd14', mod: m_identity_0002_staff_signup },
   { domain: 'notification', fileName: '0001_platform.ts', path: 'services/notification/migrations/0001_platform.ts', checksum: '33201d62d4f5e7303a13026777bf68de3fb6aafcda68e84530a6b68534bd454d', mod: m_notification_0001_platform },

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { AppError } from '@koovela/platform-errors';
 import { PspUnavailableError, type PaymentProvider } from '@koovela/platform-payments';
-import { trustedActor, trustedRoles, trustedTenant, TENANT_HEADER } from '@koovela/platform-tenancy';
+import { trustedActor, trustedBranchScope, trustedRoles, trustedTenant, TENANT_HEADER } from '@koovela/platform-tenancy';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
@@ -73,13 +73,16 @@ export interface BalanceRouteOptions {
 
 export interface BalanceOps {
   apply(tenantId: string, input: BalanceOpInput): Promise<BalanceState>;
-  listMine(tenantId: string, consumerId: string): Promise<readonly BalanceState[]>;
+  listMine(tenantId: string, consumerId: string): Promise<readonly (BalanceState & { readonly scope_branch_id?: string | null | undefined })[]>;
 }
 
 export interface ConsentRouteOptions {
   readonly serviceToken: () => string | undefined;
   readonly findRecurringConsent: (consumerId: string) => Promise<{ saved_card_id: string; consent_recurring_at: string } | null>;
 }
+
+/** Os mesmos perfis de `scheduling.series.create` (013): quem cria a série escolhe o pacote. */
+const STAFF_BALANCE_ROLES: readonly string[] = ['receptionist', 'manager', 'owner'];
 
 const opParams = z.object({ account_id: z.uuid(), op: z.enum(['reserve', 'consume', 'release']) });
 const opBody = z.strictObject({ appointment_id: z.uuid(), branch_id: z.uuid().optional(), consumer_id: z.uuid().optional() });
@@ -140,6 +143,23 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
   app.get('/v1/consumer/businesses/:slug/balances', listMine);
   // Obsoleta no contrato (listMyBalancesLegacy); mantida até a remoção com nova versão.
   app.get('/v1/consumer/balances', listMine);
+
+  // Pacotes de um cliente, para a equipe escolher na criação da série (P06; REQ-PAG-062, REQ-SER-004).
+  app.get<{ Params: { consumer_id: string } }>('/v1/tenant/consumers/:consumer_id/balances', async (req, reply) => {
+    const gw = opts.gatewayToken();
+    const actor = trustedActor(req.headers, gw);
+    const tenantId = trustedTenant(req.headers, gw);
+    if (!actor || !tenantId || actor.tenant_id !== tenantId) throw new AppError('platform.unauthorized', 401);
+    const roles = trustedRoles(req.headers, gw);
+    const inSupportSession = roles.includes('support') && Boolean(actor.support_session_id);
+    if (!inSupportSession && !roles.some((r) => STAFF_BALANCE_ROLES.includes(r))) throw new AppError('platform.forbidden', 403);
+    const consumerId = parse(z.uuid(), req.params.consumer_id);
+    const items = await ops.listMine(tenantId, consumerId);
+    // Pacote preso a uma filial só aparece para quem alcança essa filial; sem filial, vale na rede toda.
+    const branches = trustedBranchScope(req.headers, gw);
+    const visible = branches === null ? items : items.filter((i) => !i.scope_branch_id || branches.includes(i.scope_branch_id));
+    return reply.status(200).send({ items: visible });
+  });
 
   app.post('/v1/consumer/packages/:package_id/payments', async (req, reply) => {
     const gw = opts.gatewayToken();

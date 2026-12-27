@@ -1,0 +1,56 @@
+asyncapi: 3.0.0
+info:
+  title: Koovela Engagement — eventos de avaliação (spec 016)
+  version: 1.1.0
+  description: >
+    Outbox do engagement → engagement.events. Sem texto do comentário nem dados do autor: o ator dos eventos de
+    avaliação é o serviço. Consome scheduling.appointment.*.v1 (009) e
+    scheduling.series_occurrence.{materialized,alternative_chosen}.v1 (013).
+defaultContentType: application/json
+channels:
+  engagementEvents:
+    address: engagement.events
+    messages:
+      reviewChanged: { $ref: '#/components/messages/ReviewChanged' }
+      reviewRequestDue: { $ref: '#/components/messages/ReviewRequestDue' }
+operations:
+  publishReviewEvents:
+    action: send
+    channel: { $ref: '#/channels/engagementEvents' }
+components:
+  messages:
+    ReviewChanged:
+      name: engagement.review.changed
+      summary: 'event_type ∈ engagement.review.{submitted,edited,removed}.v1 (held e published entram com as histórias 4 e 2)'
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [review_id, appointment_id, business_id, branch_id, professional_id, rating, visibility, low_rating]
+            properties:
+              review_id: { type: string, format: uuid }
+              appointment_id: { type: string, format: uuid }
+              business_id: { type: string, format: uuid }
+              branch_id: { type: string, format: uuid }
+              professional_id: { type: [string, 'null'], format: uuid }
+              rating: { type: integer, minimum: 1, maximum: 5 }
+              visibility: { type: string, enum: [public, private] }
+              low_rating: { type: boolean, description: 1 ou 2 estrelas (aviso à equipe) }
+    ReviewRequestDue:
+      name: engagement.review_request.due.v1
+      summary: Hora de pedir a avaliação (2 h depois da conclusão) ou de lembrar (3º dia); a 011 avisa o consumidor
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [appointment_id, consumer_id, reminder]
+            properties:
+              appointment_id: { type: string, format: uuid }
+              consumer_id: { type: string, format: uuid }
+              reminder: { type: boolean }

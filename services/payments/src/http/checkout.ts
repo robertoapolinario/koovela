@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { assertCardAttemptAllowed, recordRefusedCardAttempt } from '../checkout/attempt-limit.ts';
 import {
   getUsableSavedCard,
+  grantRecurringConsent,
   listSavedCards,
   removeSavedCard,
   revokeRecurringConsent,
@@ -376,15 +377,30 @@ export function registerCheckoutRoutes(app: FastifyInstance, opts: CheckoutRoute
     return reply.status(204).send();
   });
 
-  app.post('/v1/consumer/cards/:card_id/revoke-recurring-consent', async (req, reply) => {
-    const actor = requireConsumerActor(req, opts.gatewayToken(), true);
+  // O cartão é do consumidor, não de um estabelecimento: a rota não exige tenant.
+  app.post('/v1/consumer/cards/:card_id/grant-recurring-consent', async (req) => {
+    const actor = requireConsumerActor(req, opts.gatewayToken(), false);
     const paramsParsed = removeCardParamsSchema.safeParse(req.params);
     if (!paramsParsed.success) {
       throw new AppError('platform.validation', 422);
     }
 
-    await revokeRecurringConsent(opts.platformDb, opts.tenantDb(actor.tenantId as string), {
-      tenantId: actor.tenantId as string,
+    const { consentRecurringAt } = await grantRecurringConsent(opts.platformDb, {
+      consumerId: actor.consumerId,
+      cardId: paramsParsed.data.card_id,
+    });
+    return { card_id: paramsParsed.data.card_id, consent: 'recurring', consent_recurring_at: consentRecurringAt };
+  });
+
+  app.post('/v1/consumer/cards/:card_id/revoke-recurring-consent', async (req, reply) => {
+    const actor = requireConsumerActor(req, opts.gatewayToken(), false);
+    const paramsParsed = removeCardParamsSchema.safeParse(req.params);
+    if (!paramsParsed.success) {
+      throw new AppError('platform.validation', 422);
+    }
+
+    await revokeRecurringConsent(opts.platformDb, actor.tenantId ? opts.tenantDb(actor.tenantId) : undefined, {
+      tenantId: actor.tenantId,
       consumerId: actor.consumerId,
       cardId: paramsParsed.data.card_id,
       correlationId: actor.correlationId,
