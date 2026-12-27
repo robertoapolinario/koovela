@@ -19,6 +19,7 @@ export const SCREEN_ACTION: Readonly<Record<string, string>> = {
   G20: 'ops.notification.templates.update',
   G26: 'payments.fee_config.update',
   G28: 'payments.reconciliation.read',
+  G30: 'admin.review.queue',
 };
 
 export type AdminProfile = 'support' | 'finance_ops' | 'growth' | 'sre';

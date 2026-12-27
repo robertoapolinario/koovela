@@ -32,7 +32,7 @@ function OwnReviews() {
 
   const filter = useMemo<TeamReviewFilter | undefined>(() => (professionalId ? { professional_id: professionalId, ...(unanswered ? { unanswered: true } : {}) } : undefined), [professionalId, unanswered]);
   const list = useTeamReviews(filter);
-  const { page, busy, more, replied } = list;
+  const { page, busy, more, changed } = list;
   const failed = unknown || list.failed;
   const retry = () => (unknown ? void identify() : list.retry());
   const itemNames = useNames(loadItemNames);
@@ -64,7 +64,7 @@ function OwnReviews() {
       {page?.items.length === 0 ? <EmptyState title={t('review.team_empty_title')}>{t('review.team_empty')}</EmptyState> : null}
       <ul className="kv-plain kv-stack" aria-busy={busy}>
         {page?.items.map((r) => (
-          <TeamReviewCard key={r.review_id} review={r} caption={[itemNames[r.item_id]]} onReplied={replied} />
+          <TeamReviewCard key={r.review_id} review={r} caption={[itemNames[r.item_id]]} onChanged={changed} />
         ))}
       </ul>
       {page?.next_cursor ? (

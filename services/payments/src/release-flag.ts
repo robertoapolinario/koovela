@@ -2,6 +2,7 @@ import { loadKeys } from '@koovela/platform-config';
 import { redisSnapshotSource, ServerFlags, type SnapshotSource } from '@koovela/platform-flags';
 import { createLogger } from '@koovela/platform-logger';
 import { Redis } from 'ioredis';
+import { configValue } from './config.ts';
 
 const NULL_SOURCE: SnapshotSource = { get: async () => null };
 const flagLog = createLogger({ service: 'payments-flags', level: 'info' });
@@ -13,7 +14,7 @@ let redisInitStarted = false;
 function initRedisFlags(): void {
   if (redisInitStarted) return;
   redisInitStarted = true;
-  if (!process.env.REDIS_URL) return;
+  if (!configValue('REDIS_URL')) return;
   try {
     const { REDIS_URL, KOOVELA_ENV } = loadKeys(['REDIS_URL', 'KOOVELA_ENV']);
     redisClient = new Redis(String(REDIS_URL), {

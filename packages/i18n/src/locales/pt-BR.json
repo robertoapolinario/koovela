@@ -899,9 +899,33 @@
         "title": "Confirme o seu celular",
         "detail": "Para avaliar, entre com o seu celular e confirme o código que enviamos."
       },
+      "staff_member": {
+        "title": "Você faz parte da equipe",
+        "detail": "Quem trabalha no estabelecimento não pode avaliar os atendimentos dele."
+      },
       "reply_locked": {
         "title": "Prazo da resposta encerrado",
         "detail": "A resposta pode ser editada só nas primeiras 24 horas."
+      },
+      "not_published": {
+        "title": "Avaliação ainda não publicada",
+        "detail": "Você pode denunciar depois que a avaliação aparecer na página."
+      },
+      "already_reported": {
+        "title": "Avaliação já denunciada",
+        "detail": "A denúncia desta avaliação ainda espera a decisão."
+      },
+      "removed_by_moderation": {
+        "title": "Mude o texto para reenviar",
+        "detail": "Esta avaliação foi removida pela moderação. Corrija o comentário e envie de novo."
+      },
+      "moderation_changed": {
+        "title": "A avaliação mudou",
+        "detail": "Esta avaliação mudou enquanto você decidia. Atualize a fila e confira de novo."
+      },
+      "terms_changed": {
+        "title": "Existe uma versão mais nova",
+        "detail": "Outra pessoa salvou uma versão dos termos. Recarregue a página e refaça a sua mudança."
       }
     }
   },
@@ -961,7 +985,8 @@
       "bi": "BI",
       "notifications": "Notificações",
       "fee_config": "Taxas da Koovela",
-      "reconciliation": "Conciliação"
+      "reconciliation": "Conciliação",
+      "moderation": "Moderação"
     }
   },
   "shell": {
@@ -1564,6 +1589,71 @@
       "bps_value": "{{value}} bps",
       "first_approver": "Criada por",
       "second_approver": "Aprovada por"
+    },
+    "moderation": {
+      "title": "Moderação de avaliações",
+      "subtitle": "Avaliações retidas pela triagem e denunciadas pelos negócios. As de prazo mais curto vêm primeiro.",
+      "filters": "Filtrar a fila",
+      "all": "Todas ({{count}})",
+      "reported_filter": "Denunciadas ({{count}})",
+      "held_filter": "Retidas pela triagem ({{count}})",
+      "reported": "Denunciada",
+      "held": "Retida pela triagem",
+      "reasons": {
+        "offensive": "Ofensa ou discriminação",
+        "personal_data": "Dado pessoal",
+        "health_data": "Dado de saúde",
+        "health_terms": "Termo de saúde",
+        "unrelated": "Não tem relação com o atendimento",
+        "conflict_of_interest": "Conflito de interesse",
+        "spam": "Spam",
+        "volume_spike": "Pico de avaliações"
+      },
+      "due": "Decidir até {{date}}",
+      "late_one": "Atrasada {{count}} dia",
+      "late_other": "Atrasada {{count}} dias",
+      "no_comment": "Sem comentário.",
+      "report_note": "Detalhe da denúncia",
+      "reason": "Motivo da decisão (obrigatório)",
+      "reason_placeholder": "Escreva o motivo que os dois lados vão receber",
+      "reason_invalid": "Escreva o motivo sem telefone, e-mail, CPF ou endereço.",
+      "publish": "Publicar",
+      "keep": "Manter",
+      "remove": "Remover",
+      "publish_done": "Avaliação liberada. Os dois lados serão avisados.",
+      "keep_done": "Avaliação mantida. Os dois lados serão avisados.",
+      "remove_done": "Avaliação removida. Os dois lados serão avisados.",
+      "failed": "Não foi possível concluir agora. Tente de novo.",
+      "retry": "Tentar de novo",
+      "empty_title": "Nada para decidir",
+      "empty": "As avaliações retidas ou denunciadas aparecem aqui.",
+      "unavailable": "As avaliações ainda não estão ligadas em nenhum estabelecimento.",
+      "queue_tab": "Fila ({{count}})",
+      "terms_tab": "Termos e limites",
+      "terms_title": "Termos e limites da triagem",
+      "terms_subtitle": "O que faz uma avaliação parar na fila antes de ser publicada. Cada mudança cria uma versão nova.",
+      "offensive_title": "Termos ofensivos",
+      "offensive_hint": "Valem em todos os negócios, inclusive nas avaliações privadas de saúde.",
+      "health_title": "Termos de saúde",
+      "health_hint": "Não retêm avaliações de negócios de saúde, que já são privadas.",
+      "new_term": "Novo termo",
+      "new_offensive": "Novo termo ofensivo",
+      "new_health": "Novo termo de saúde",
+      "add": "Adicionar",
+      "remove_term": "Tirar o termo {{term}}",
+      "spike_title": "Pico de avaliações",
+      "spike_hint": "Vale para avaliações de agendamentos manuais pagos no local.",
+      "spike_min": "Mínimo no dia",
+      "spike_min_hint": "Abaixo disso, nunca retém.",
+      "spike_factor": "Acima da média diária",
+      "spike_factor_value": "3 vezes",
+      "spike_factor_hint": "Média dos últimos 90 dias. Regra fixa.",
+      "version": "Versão {{version}} em vigor desde {{date}}.",
+      "versions": "Ver versões",
+      "versions_title": "Versões anteriores e atual",
+      "version_row": "Versão {{version}}, {{date}}: {{offensive}} termos ofensivos, {{health}} de saúde, mínimo de {{spike}} no dia",
+      "save": "Salvar nova versão",
+      "saved": "Versão {{version}} em vigor."
     }
   },
   "tenant": {
@@ -2760,6 +2850,35 @@
     "own_title": "Minhas avaliações",
     "own_summary_one": "{{average}} · {{count}} avaliação nos últimos 12 meses",
     "own_summary_other": "{{average}} · {{count}} avaliações nos últimos 12 meses",
-    "own_back": "Voltar ao perfil"
+    "own_back": "Voltar ao perfil",
+    "held_title": "Sua avaliação está em análise",
+    "held_offensive": "O texto tem termos que podem ofender.",
+    "held_personal_data": "O texto parece ter dados pessoais, como telefone, e-mail, CPF ou endereço.",
+    "held_health_terms": "O texto parece ter dados de saúde.",
+    "held_volume_spike": "Este estabelecimento recebeu avaliações demais no mesmo dia.",
+    "held_next": "Você pode corrigir o texto agora ou esperar a decisão.",
+    "held_wait": "A decisão chega por aviso.",
+    "moderated_title": "Sua avaliação foi removida",
+    "moderated_reason": "Motivo: {{note}}",
+    "moderated_next": "Corrija o comentário para enviar de novo.",
+    "report": "Denunciar",
+    "report_title": "Denunciar avaliação",
+    "report_close": "Fechar",
+    "report_quote_one": "{{author}} · {{count}} estrela · {{date}}",
+    "report_quote_other": "{{author}} · {{count}} estrelas · {{date}}",
+    "report_reason": "Motivo",
+    "report_offensive": "Ofensa ou discriminação",
+    "report_personal_data": "Dado pessoal de alguém",
+    "report_health_data": "Dado de saúde",
+    "report_unrelated": "Não tem relação com o atendimento",
+    "report_conflict_of_interest": "Conflito de interesse",
+    "report_spam": "Spam",
+    "report_note": "Detalhes (opcional, até 500 caracteres)",
+    "report_rule": "Nota baixa ou crítica ao serviço não é motivo de remoção. A decisão sai em até 3 dias úteis, e a avaliação continua visível até lá.",
+    "report_cancel": "Cancelar",
+    "report_send": "Enviar denúncia",
+    "report_failed": "Não foi possível enviar a denúncia. Tente de novo.",
+    "reported_open": "Denunciada: {{reason}}. A Koovela decide até {{date}}. Até lá, continua visível.",
+    "reported_kept": "A Koovela manteve a avaliação. Motivo: {{note}}"
   }
 }

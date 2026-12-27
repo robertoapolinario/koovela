@@ -4,7 +4,7 @@ import type { DomainModule } from '@koovela/platform-runtime';
 import { deliverMessage, type DeliverDeps } from '../dispatch/deliver.ts';
 import { appointmentsTopology, applyAppointmentEvent } from './appointments.ts';
 import { applyReviewRequestEvent, reviewRequestsTopology } from './review-requests.ts';
-import { applyLowRatingEvent, applyReviewReplyEvent, lowRatingsTopology, reviewRepliesTopology } from './reviews.ts';
+import { applyLowRatingEvent, applyReviewDecisionEvent, applyReviewHeldEvent, applyReviewReplyEvent, lowRatingsTopology, reviewDecisionsTopology, reviewRepliesTopology, reviewsHeldTopology } from './reviews.ts';
 import { applySlotOfferEvent, slotOffersTopology } from './slot-offers.ts';
 import { applySeriesEvent, seriesTopology } from './series.ts';
 
@@ -40,6 +40,14 @@ export function schedulingConsumers(deps: () => DeliverDeps): Consumer[] {
     { topology: slotOffersTopology, handle: handle((d, env) => applySlotOfferEvent(d.spaces, env)) },
     { topology: reviewRequestsTopology, handle: handle((d, env) => applyReviewRequestEvent(d.spaces, env)) },
     { topology: reviewRepliesTopology, handle: handle((d, env) => applyReviewReplyEvent(d.spaces, env)) },
+    { topology: reviewsHeldTopology, handle: handle((d, env) => applyReviewHeldEvent(d.spaces, env)) },
+    {
+      topology: reviewDecisionsTopology,
+      handle: handle((d, env) => {
+        if (!d.staff) throw new Error('contatos da equipe não configurados');
+        return applyReviewDecisionEvent(d.spaces, d.staff, env);
+      }),
+    },
     {
       topology: lowRatingsTopology,
       handle: handle((d, env) => {

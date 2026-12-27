@@ -3,6 +3,7 @@ import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { EngagementTenantDb } from '../../db.ts';
 import { toSummary, type RatingSummary } from '../projections/ratings.ts';
 import { replyView, type ReplyView } from '../replies/replies.ts';
+import type { ReportView } from '../reports/reports.ts';
 import { editedAfterReply, twelveMonthsBefore } from '../rules.ts';
 import { replyRole, withinReach, type Reach } from './reach.ts';
 
@@ -34,6 +35,10 @@ export interface TeamReview {
   readonly reply: ReplyView | null;
   /** Quem pediu pode responder agora, ou ainda corrigir a resposta. */
   readonly can_reply: boolean;
+  /** Quem pediu pode denunciar agora; só aparece quando pode. */
+  readonly can_report?: true;
+  /** A última denúncia, com a decisão quando houver. */
+  readonly report?: ReportView;
 }
 
 export interface TeamReviewPage {
@@ -52,9 +57,9 @@ interface Tally {
   count: number;
 }
 
-/** Avaliações do estabelecimento para a equipe (P24, K05): todas, menos as que o autor removeu, dentro do alcance de quem pede. */
+/** Avaliações do estabelecimento para a equipe (P24, K05): todas, menos as removidas e as retidas na moderação, dentro do alcance de quem pede. */
 export async function listTeamReviews(tenant: Kysely<EngagementTenantDb>, reach: Reach, filter: TeamFilter, now: Date): Promise<TeamReviewPage> {
-  const all = tenant.selectFrom('engagement_review as r').where('r.state', '!=', 'removed').where(withinReach(reach));
+  const all = tenant.selectFrom('engagement_review as r').where('r.state', 'not in', ['removed', 'held']).where(withinReach(reach));
   const inBranch = filter.branch_id ? all.where('r.branch_id', '=', uuidToBin(filter.branch_id)) : all;
   let scoped = filter.professional_id ? inBranch.where('r.professional_id', '=', uuidToBin(filter.professional_id)) : inBranch;
   if (filter.from) scoped = scoped.where('r.created_at', '>=', filter.from);
@@ -101,6 +106,7 @@ export async function listTeamReviews(tenant: Kysely<EngagementTenantDb>, reach:
   const distribution = RATINGS.map((rating) => ({ rating, count: byRating.get(rating) ?? 0 }));
 
   const shown = rows.slice(0, PAGE_SIZE);
+  const reports = await latestReports(tenant, shown.map((r) => r.review_id));
   const last = shown.at(-1);
   return {
     summary: {
@@ -110,6 +116,8 @@ export async function listTeamReviews(tenant: Kysely<EngagementTenantDb>, reach:
     professionals: [...byProfessional].map(([professional_id, t]) => ({ professional_id, ...toSummary(t.sum, t.count) })).sort((a, b) => b.count_12m - a.count_12m),
     unanswered_count: Number(unanswered.count),
     items: shown.map((r) => {
+      const role = replyRole(reach, r);
+      const report = reports.get(binToUuid(r.review_id));
       const reply =
         r.reply_at && r.reply_editable_until && r.reply_body !== null && r.reply_role ? replyView({ body: r.reply_body, author_role: r.reply_role, created_at: r.reply_at, editable_until: r.reply_editable_until }) : null;
       return {
@@ -126,9 +134,18 @@ export async function listTeamReviews(tenant: Kysely<EngagementTenantDb>, reach:
         item_id: binToUuid(r.item_id),
         professional_id: r.professional_id ? binToUuid(r.professional_id) : null,
         reply,
-        can_reply: replyRole(reach, r) !== null && (!r.reply_editable_until || now < r.reply_editable_until),
+        can_reply: role !== null && (!r.reply_editable_until || now < r.reply_editable_until),
+        ...(role !== null && r.state === 'published' && report?.state !== 'open' ? { can_report: true as const } : {}),
+        ...(report ? { report } : {}),
       };
     }),
     next_cursor: rows.length > PAGE_SIZE && last ? binToUuid(last.review_id) : null,
   };
+}
+
+async function latestReports(tenant: Kysely<EngagementTenantDb>, reviewIds: readonly Buffer[]): Promise<Map<string, ReportView>> {
+  if (reviewIds.length === 0) return new Map();
+  const rows = await tenant.selectFrom('engagement_review_report').selectAll().where('review_id', 'in', reviewIds).orderBy('created_at').execute();
+  // Em ordem: a última de cada avaliação é a que fica.
+  return new Map(rows.map((r) => [binToUuid(r.review_id), { reason: r.reason, state: r.state, due_at: r.due_at.toISOString(), decision_note: r.decision_note }]));
 }

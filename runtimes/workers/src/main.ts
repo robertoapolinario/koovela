@@ -4,7 +4,7 @@ import { initSentry } from '@koovela/platform-errors';
 import { createLogger } from '@koovela/platform-logger';
 import { startOtel } from '@koovela/platform-otel';
 import { amqpPublisher, assertTopology, connect, consume, relayOnce } from '@koovela/platform-outbox';
-import { domainDb, runJobOnce, selectDomains } from '@koovela/platform-runtime';
+import { domainDb, domainLockDb, runJobOnce, selectDomains } from '@koovela/platform-runtime';
 import { currentContext, runWithContext } from '@koovela/platform-tenant-context';
 import { registry } from './registry.ts';
 
@@ -24,6 +24,7 @@ let stopping = false;
 
 for (const d of domains) {
   const db = domainDb(d.name, cfg.MYSQL_HOST, cfg.MYSQL_PORT, d.database, d.dbPlugins);
+  const lockDb = domainLockDb(d.name, cfg.MYSQL_HOST, cfg.MYSQL_PORT, d.database);
   for (const c of d.consumers ?? []) {
     await assertTopology(ch, c.topology);
     await consume(
@@ -38,7 +39,7 @@ for (const d of domains) {
     const tick = async () => {
       if (stopping) return;
       try {
-        const r = await runWithContext({ request_id: `job:${job.name}`, correlation_id: `job:${job.name}` }, () => runJobOnce(db, d.name, job));
+        const r = await runWithContext({ request_id: `job:${job.name}`, correlation_id: `job:${job.name}` }, () => runJobOnce(db, lockDb, d.name, job));
         log.info({ domain: d.name, job: job.name, result: r }, 'tarefa periódica');
       } catch (err) {
         log.error({ err, domain: d.name, job: job.name }, 'falha na tarefa periódica');
