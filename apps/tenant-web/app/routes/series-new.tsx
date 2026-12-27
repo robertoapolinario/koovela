@@ -1,30 +1,55 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { createSeriesByStaff, type SeriesInput } from '@koovela/sdk/series';
+import { loadConsumerPackages, type SeriesPackage } from '@koovela/sdk/series-payment';
 import { Alert, Button } from '@koovela/ui-web';
 import { problemDetail } from '../business.ts';
 
 const FREQUENCIES: readonly SeriesInput['frequency'][] = ['weekly', 'every_2_weeks', 'every_3_weeks', 'every_4_weeks', 'monthly_by_weekday_position'];
 const ENDS: readonly SeriesInput['ends'][] = ['after_n', 'on_date', 'never'];
 const APPOINTMENT_PARAM = 'appointment_id';
+const CONSUMER_PARAM = 'consumer_id';
 
 export function meta() {
   return [{ title: `${t('series.new_title')} · Koovela` }];
 }
 
 /**
- * P06 › Nova série (Spec 013, T016): a equipe transforma um agendamento confirmado em série. O pagamento
- * fica "no local" nesta tela: sinal automático pede a autorização do próprio consumidor (REQ-SER-003) e
- * pacote entra com o livro de saldos da 012 (US8).
+ * P06 › Nova série (Spec 013, T016): a equipe transforma um agendamento confirmado em série. Quando o
+ * cliente é informado (`consumer_id`), os pacotes com saldo do cliente neste estabelecimento são listados
+ * para seleção (012, T090; REQ-SER-004). Sinal automático pede a autorização do próprio consumidor
+ * (REQ-SER-003).
  */
 export default function SeriesNew() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const consumerId = params.get(CONSUMER_PARAM) ?? '';
   const [appointmentId, setAppointmentId] = useState(params.get(APPOINTMENT_PARAM) ?? '');
+  const [packages, setPackages] = useState<readonly SeriesPackage[]>([]);
   const [rule, setRule] = useState<SeriesInput>({ frequency: 'weekly', ends: 'after_n', after_n: 10, payment_mode: 'on_site' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!consumerId) {
+      setPackages([]);
+      return;
+    }
+    let active = true;
+    void loadConsumerPackages(consumerId, t('series.package_choice')).then((all) => {
+      if (active) setPackages(all.filter((p) => p.available > 0));
+    });
+    return () => {
+      active = false;
+    };
+  }, [consumerId]);
+
+  function setPaymentMode(payment_mode: SeriesInput['payment_mode']) {
+    const { package_account_id: _account, ...rest } = rule;
+    const first = packages[0]?.account_id;
+    setRule({ ...rest, payment_mode, ...(payment_mode === 'package' && first ? { package_account_id: first } : {}) });
+  }
 
   async function submit() {
     setBusy(true);
@@ -90,9 +115,41 @@ export default function SeriesNew() {
           <input type="date" className="kv-input" value={rule.on_date ?? ''} onChange={(e) => setRule({ ...rule, on_date: e.target.value })} />
         </label>
       ) : null}
-      <p className="kv-muted">
-        {t('series.payment')}: {t('series.payment_on_site')}
-      </p>
+      {packages.length > 0 ? (
+        <>
+          <label className="kv-field">
+            <span>{t('series.payment')}</span>
+            <select
+              className="kv-select"
+              value={rule.payment_mode}
+              onChange={(e) => setPaymentMode(e.target.value as SeriesInput['payment_mode'])}
+            >
+              <option value="on_site">{t('series.payment_on_site')}</option>
+              <option value="package">{t('series.payment_package')}</option>
+            </select>
+          </label>
+          {rule.payment_mode === 'package' ? (
+            <label className="kv-field">
+              <span>{t('series.package_choice')}</span>
+              <select
+                className="kv-select"
+                value={rule.package_account_id ?? ''}
+                onChange={(e) => setRule({ ...rule, package_account_id: e.target.value })}
+              >
+                {packages.map((p) => (
+                  <option key={p.account_id} value={p.account_id}>
+                    {t('series.package_option', { name: p.name, n: p.available })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </>
+      ) : (
+        <p className="kv-muted">
+          {t('series.payment')}: {t('series.payment_on_site')}
+        </p>
+      )}
       <div className="kv-row">
         <Button type="button" variant="primary" disabled={busy || appointmentId.trim() === ''} onClick={() => void submit()} data-testid="series-new-submit">
           {t('series.confirm_repeat')}
