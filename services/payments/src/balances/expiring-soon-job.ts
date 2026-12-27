@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import type { DomainJob } from '@koovela/platform-runtime';
 import { parseSchemaName } from '@koovela/platform-tenancy';
 import { sql, type Kysely } from 'kysely';
+import { enqueuePaymentsEvent } from '../outbox.ts';
 import { sharedSpaces } from '../tenant-db.ts';
 import { expireAccount } from './ledger.ts';
 
@@ -43,22 +43,13 @@ export async function notifyExpiringSoon(db: Db, input: { readonly tenantId: str
         .where((eb) => eb.or([eb('expiring_notified_for', 'is', null), eb('expiring_notified_for', '<>', expiresAt)]))
         .executeTakeFirst();
       if (Number(r.numUpdatedRows) === 0) return false;
-      const eventType = 'payments.balance.expiring_soon.v1';
-      await trx
-        .insertInto('payments_outbox')
-        .values({
-          event_id: randomUUID(),
-          event_type: eventType,
-          exchange: 'payments.events',
-          routing_key: eventType,
-          payload: JSON.stringify({
-            event_type: eventType,
-            tenant_id: input.tenantId,
-            data: { account_id: acc.account_id, consumer_id: acc.consumer_id, remaining: Number(acc.balance), expires_at: expiresAt.toISOString() },
-          }),
-          headers: JSON.stringify({ 'x-tenant-id': input.tenantId }),
-        })
-        .execute();
+      await enqueuePaymentsEvent(trx, {
+        eventType: 'payments.balance.expiring_soon.v1',
+        tenantId: input.tenantId,
+        occurredAt: input.now,
+        actor: { id: 'payments-balances-daily', type: 'system' },
+        data: { account_id: acc.account_id, consumer_id: acc.consumer_id, remaining: Number(acc.balance), expires_at: expiresAt.toISOString() },
+      });
       return true;
     });
     if (done) sent += 1;

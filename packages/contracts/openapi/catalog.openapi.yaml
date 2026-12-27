@@ -780,6 +780,7 @@ components:
       required: [service_id, service_version_id, duration_min, prep_min, cleanup_min, price_kind, price]
       properties:
         service_id: { type: string, format: uuid }
+        name: { type: string, description: Nome atual do serviço (o nome não é versionado) }
         service_version_id: { type: string, format: uuid }
         branch_price_version_id: { type: [string, 'null'], format: uuid }
         duration_min: { type: integer }
@@ -811,6 +812,7 @@ components:
       required: [combo_version_id, professional_rule, gap_min, price, steps]
       properties:
         combo_version_id: { type: string, format: uuid }
+        name: { type: string, description: Nome atual do combo (o nome não é versionado) }
         professional_rule: { type: string, enum: [same_for_all, per_step] }
         gap_min: { type: integer }
         price: { $ref: '#/components/schemas/Money' }

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Link, useLoaderData, useLocation } from 'react-router';
+import { Link, useLoaderData, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
-import { joinWaitlist, leaveWaitlist, listMyWaitlist, type WaitlistEntry } from '@koovela/sdk/waitlist';
+import { getOffer, joinWaitlist, leaveWaitlist, listMyWaitlist, type Offer, type WaitlistEntry } from '@koovela/sdk/waitlist';
+import { offerClosedReason, type OfferClosed } from '@koovela/sdk/waitlist-offer';
 import { DAY_CHOICES, dayWindowOf, describeWaitlistWish, localIsoDate, WAITLIST_MAX_DAYS, type DayChoice } from '@koovela/sdk/waitlist-period';
 import { Alert, Button, Chip, Field, Icon, Skeleton } from '@koovela/ui-web';
 import { loadPublicCatalog, loadPublicPage } from '../public-api.ts';
 import { normalizeSlug } from '../slug.ts';
+import { OfferCard } from '../waitlist-offer.tsx';
 import type { Route } from './+types/fila';
 
 /** O que a pessoa estava tentando agendar quando escolheu a fila (veio da W10). */
@@ -37,12 +39,12 @@ export function meta() {
   return [{ title: `${t('waitlist.title')} · Koovela` }];
 }
 
-type Notice = { readonly tone: 'success' | 'error'; readonly text: string };
+type Notice = { readonly tone: 'success' | 'error' | 'info'; readonly text: string; readonly detail?: string };
 type Screen = 'loading' | 'ready' | 'login' | 'error';
 
 /**
  * W19 · Fila de espera (spec 014, REQ-FIL-001 a 004; Figma 220:4035): as filas em que a pessoa está, com a
- * posição e a saída, e o formulário para entrar em outra quando ela vem da escolha de horário (W10).
+ * posição e a saída, a vaga que abriu para ela (REQ-FIL-013) e o formulário para entrar em outra quando ela vem da escolha de horário (W10).
  */
 export default function Waitlist() {
   const { target } = useLoaderData<typeof loader>();
@@ -50,6 +52,11 @@ export default function Waitlist() {
   const [screen, setScreen] = useState<Screen>('loading');
   const [entries, setEntries] = useState<readonly WaitlistEntry[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [offers, setOffers] = useState<readonly Offer[]>([]);
+  const [search] = useSearchParams();
+  const asked = search.get('oferta');
+  const navigate = useNavigate();
+  const loginUrl = `/entrar?volta=${encodeURIComponent(`${location.pathname}${location.search}`)}`;
   const [leaving, setLeaving] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -57,11 +64,30 @@ export default function Waitlist() {
     if ((r?.status as number | undefined) === 401) return setScreen('login');
     if (r?.status !== 200) return setScreen('error');
     setEntries(r.data.items);
+    setOffers(r.data.offers ?? []);
     setScreen('ready');
   }, []);
+
+  /** A vaga saiu da tela: a pessoa continua na fila e vê o porquê. */
+  const closeOffer = useCallback(
+    async (reason: OfferClosed | 'dismissed') => {
+      setNotice(reason === 'dismissed' ? { tone: 'success', text: t('waitlist.offer_dismissed') } : { tone: 'info', text: t(`waitlist.offer_${reason}`), detail: t('waitlist.offer_still_waiting') });
+      await load();
+    },
+    [load],
+  );
+
   useEffect(() => {
     void load();
-  }, [load]);
+    if (!asked) return;
+    // Quem veio pelo link do aviso e chegou tarde precisa saber o que houve com a vaga.
+    void getOffer(asked)
+      .then((r) => {
+        const reason = r.status === 200 ? null : offerClosedReason(r.status, (r.data as { code?: string } | undefined)?.code);
+        if (reason) void closeOffer(reason);
+      })
+      .catch(() => undefined);
+  }, [load, asked, closeOffer]);
 
   async function leave(entry: WaitlistEntry) {
     setLeaving(entry.entry_id);
@@ -81,7 +107,7 @@ export default function Waitlist() {
         <div className="kv-panel kv-stack">
           <p>{t('waitlist.login_needed')}</p>
           <Button asChild size="lg">
-            <Link to={`/entrar?volta=${encodeURIComponent(`${location.pathname}${location.search}`)}`}>{t('waitlist.login')}</Link>
+            <Link to={loginUrl}>{t('waitlist.login')}</Link>
           </Button>
         </div>
       </section>
@@ -92,7 +118,14 @@ export default function Waitlist() {
     <section className="kv-waitlist" data-screen-code="W19" data-with-form={target !== null}>
       <div className="kv-stack">
         <h1>{t('waitlist.title')}</h1>
-        {notice ? <Alert tone={notice.tone} title={notice.text} /> : null}
+        {notice ? (
+          <Alert tone={notice.tone} title={notice.text}>
+            {notice.detail}
+          </Alert>
+        ) : null}
+        {offers.map((o) => (
+          <OfferCard key={o.offer_id} offer={o} onClosed={(reason) => void closeOffer(reason)} onError={(text) => setNotice({ tone: 'error', text })} onLogin={() => void navigate(loginUrl)} />
+        ))}
         <h2>{t('waitlist.waiting')}</h2>
         {screen === 'loading' ? (
           <div role="status" aria-label={t('waitlist.loading')}>
