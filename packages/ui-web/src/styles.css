@@ -390,6 +390,44 @@ a.kv-button { text-decoration: none; }
 .kv-review-name p + p { font: var(--font-caption); color: var(--color-text-secondary); }
 .kv-review-remove { display: grid; gap: var(--space-3); width: 100%; text-align: center; }
 
+/* Fila de espera (spec 014): cartão da W10 (Figma 48:395) e tela W19 (Figma 220:4035), lista à esquerda e formulário à direita. */
+.kv-waitlist-card { display: flex; align-items: center; gap: var(--space-3); min-height: var(--size-touch-target); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-input); border-radius: var(--radius-lg); color: var(--color-text-primary); text-decoration: none; }
+.kv-waitlist-card:hover { background: var(--state-hover-neutral); }
+.kv-waitlist-card .kv-icon, .kv-waitlist-entry .kv-icon { flex: none; color: var(--color-text-brand); }
+.kv-waitlist-card span { display: grid; }
+.kv-waitlist-card strong, .kv-waitlist-entry strong { font: var(--font-body-strong); }
+.kv-waitlist-card small, .kv-waitlist-entry small { font: var(--font-small); color: var(--color-text-secondary); }
+.kv-waitlist { display: grid; gap: var(--space-5); align-items: start; }
+.kv-waitlist h1 { font: var(--font-title-1); letter-spacing: -1px; margin: 0; }
+.kv-waitlist h2 { font: var(--font-title-3); margin: 0; }
+.kv-waitlist .kv-panel { max-width: none; }
+.kv-waitlist-form .kv-button { width: 100%; }
+.kv-waitlist-form .kv-select { min-height: var(--space-7); width: 100%; border-radius: var(--radius-md); }
+.kv-waitlist-form .kv-chip[aria-pressed='false'] { background: var(--color-surface-card); }
+.kv-waitlist-form .kv-chip[aria-pressed='true'] { background: var(--color-surface-nav); border-color: var(--color-surface-nav); color: var(--color-text-on-brand); }
+.kv-waitlist-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.kv-waitlist-dates input { width: 100%; min-width: 0; }
+.kv-waitlist-entry { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: var(--space-7); }
+.kv-waitlist-entry > span { display: grid; flex: 1 1 60%; min-width: 0; }
+@media (min-width: 960px) {
+  .kv-waitlist[data-with-form='true'] { grid-template-columns: minmax(0, 1fr) 360px; }
+}
+
+/* Fila de espera e encaixe (P07, Figma 220:14718): tabela à esquerda, vagas à direita. */
+.kv-waitlist-staff h1 { margin: 0; }
+.kv-waitlist-staff h2, .kv-waitlist-staff h3 { font: var(--font-title-3); margin: 0; }
+.kv-waitlist-staff h3 { font: var(--font-body-strong); }
+.kv-waitlist-staff .kv-panel { max-width: none; }
+.kv-waitlist-staff .kv-table td > span { display: grid; }
+.kv-waitlist-staff .kv-table td > .kv-badge { display: inline-flex; }
+.kv-waitlist-staff article .kv-button, .kv-waitlist-staff article .kv-select { width: 100%; }
+.kv-waitlist-board { display: grid; gap: var(--space-4); align-items: start; }
+.kv-waitlist-best { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-page); font: var(--font-small); }
+.kv-waitlist-best .kv-icon { flex: none; color: var(--color-feedback-success); }
+@media (min-width: 1100px) {
+  .kv-waitlist-board { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+}
+
 /* Forma de pagamento da série (W16 198:3698): opções em cartões, com o rádio à direita. */
 .kv-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-3); border: 0; padding: 0; margin: 0; }
 .kv-option { display: flex; align-items: center; gap: var(--space-3); min-height: var(--size-touch-target); padding: var(--space-3); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-surface-card); cursor: pointer; }

@@ -13,6 +13,7 @@ import { registerAdminFeeRoutes } from './http/admin-fees.ts';
 import { registerBalanceRoutes, registerRecurringConsentRoute } from './http/balances.ts';
 import { findRecurringConsent } from './checkout/cards.ts';
 import { PspCircuitBreaker } from './checkout/unknown-state.ts';
+import { configValue } from './config.ts';
 import { balancesDailyJob } from './balances/expiring-soon-job.ts';
 import { registerCheckoutRoutes, type CheckoutRouteOptions } from './http/checkout.ts';
 import { registerFinanceRoutes } from './http/finance.ts';
@@ -205,7 +206,7 @@ async function resolveTenantIdFromSchemas(
 export const paymentsPlugin = fp(
   async (app: FastifyInstance, opts: PaymentsPluginOptions): Promise<void> => {
     const provider = resolveHttpProvider(opts.provider);
-    const gatewayToken = opts.gatewayToken ?? (() => process.env.GATEWAY_SERVICE_TOKEN);
+    const gatewayToken = opts.gatewayToken ?? (() => configValue('GATEWAY_SERVICE_TOKEN'));
     const tenantDb = opts.tenantDb ?? (opts.db ? (tenantId: string) => sharedSpaces().tenant(tenantId) : undefined);
     const platformDb = opts.platformDb ?? opts.db;
 
@@ -216,7 +217,7 @@ export const paymentsPlugin = fp(
       opts.scheduling ??
       httpSchedulingClient({
         baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
-        token: () => process.env.SCHEDULING_SERVICE_TOKEN,
+        token: () => configValue('SCHEDULING_SERVICE_TOKEN'),
       });
 
     // Catálogo (006): dados congeláveis de pacotes de sessões no checkout (T056/T078).
@@ -224,18 +225,18 @@ export const paymentsPlugin = fp(
       opts.catalog ??
       httpCatalogPackageClient({
         baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
-        token: () => process.env.CATALOG_SERVICE_TOKEN,
+        token: () => configValue('CATALOG_SERVICE_TOKEN'),
       });
 
     // Negócio (005): vertical de saúde no split (REQ-PAG-046). Só em `test` sem credencial a consulta fica
     // desligada, para os testes de plugin que não simulam a 005; nos demais ambientes a falta dela recusa a cobrança.
     const tenancy =
       opts.tenancy ??
-      (process.env.KOOVELA_ENV === 'test' && !process.env.TENANCY_SERVICE_TOKEN
+      (process.env.KOOVELA_ENV === 'test' && !configValue('TENANCY_SERVICE_TOKEN')
         ? undefined
         : httpTenancyVerticalClient({
             baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
-            token: () => process.env.TENANCY_SERVICE_TOKEN,
+            token: () => configValue('TENANCY_SERVICE_TOKEN'),
           }));
 
     // Workforce (007): resolve `professional_id` canônico do colaborador autenticado nas rotas de recebedor.
@@ -249,12 +250,12 @@ export const paymentsPlugin = fp(
     // `test` a falta da credencial desliga a cotação; nos demais ambientes ela recusa a cobrança.
     const workforceCommission =
       opts.workforceCommission ??
-      (process.env.KOOVELA_ENV === 'test' && !process.env.WORKFORCE_SERVICE_TOKEN
+      (process.env.KOOVELA_ENV === 'test' && !configValue('WORKFORCE_SERVICE_TOKEN')
         ? undefined
         : httpWorkforceCommissionClient({
             baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
             token: () => {
-              const token = process.env.WORKFORCE_SERVICE_TOKEN;
+              const token = configValue('WORKFORCE_SERVICE_TOKEN');
               if (!token) throw new AppError('platform.dependency_unavailable', 503);
               return token;
             },
@@ -269,7 +270,7 @@ export const paymentsPlugin = fp(
     const useSharedFlags =
       opts.flags !== undefined ||
       opts.db !== undefined ||
-      Boolean(process.env.REDIS_URL) ||
+      Boolean(configValue('REDIS_URL')) ||
       (process.env.KOOVELA_ENV !== undefined &&
         process.env.KOOVELA_ENV !== 'local' &&
         process.env.KOOVELA_ENV !== 'test');
@@ -301,7 +302,7 @@ export const paymentsPlugin = fp(
         unresolvedWebhooks.add(event.pspEventId);
       },
     };
-    const webhookSecret = opts.webhookSecret ?? (() => process.env.PSP_WEBHOOK_SECRET ?? '');
+    const webhookSecret = opts.webhookSecret ?? (() => configValue('PSP_WEBHOOK_SECRET') ?? '');
 
     const schemaLookupDb = opts.db ?? platformDb;
 
@@ -486,7 +487,7 @@ export const paymentsPlugin = fp(
       registerFinanceRoutes(app, {
         tenantDb,
         gatewayToken,
-        serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+        serviceToken: opts.serviceToken ?? (() => configValue('PAYMENTS_SERVICE_TOKEN')),
         scheduling,
       });
 
@@ -498,7 +499,7 @@ export const paymentsPlugin = fp(
         tenancy,
         circuitBreaker,
         gatewayToken,
-        serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+        serviceToken: opts.serviceToken ?? (() => configValue('PAYMENTS_SERVICE_TOKEN')),
         isPaymentsEnabled,
         isCheckoutKillActive,
         ...(resolvePackageTenant ? { resolveTenantByPackageId: resolvePackageTenant } : {}),
@@ -506,7 +507,7 @@ export const paymentsPlugin = fp(
 
       if (platformDb) {
         registerRecurringConsentRoute(app, {
-          serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+          serviceToken: opts.serviceToken ?? (() => configValue('PAYMENTS_SERVICE_TOKEN')),
           findRecurringConsent: (consumerId) => findRecurringConsent(platformDb, consumerId),
         });
         registerRecurringChargeRoute(app, {
@@ -517,7 +518,7 @@ export const paymentsPlugin = fp(
           tenancy,
           workforceCommission,
           circuitBreaker,
-          serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
+          serviceToken: opts.serviceToken ?? (() => configValue('PAYMENTS_SERVICE_TOKEN')),
           isPaymentsEnabled,
           isCheckoutKillActive,
         });

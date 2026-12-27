@@ -92,11 +92,17 @@ export function authorizer(deps: AuthzDeps): Authorize {
     const actor = req.actor;
     if (!actor) throw new AppError('platform.unauthorized', 401);
     const ctx = await deps.context(actor);
-    const decision = can(matrix, ctx, action, ctx.tenant_id ? { tenant_id: ctx.tenant_id } : {});
+    const res = ctx.tenant_id ? { tenant_id: ctx.tenant_id } : {};
+    const decision = can(matrix, ctx, action, res);
     // Papéis decididos aqui seguem para o core (recorte por perfil da trilha, spec 004).
     req.authzRoles = ctx.roles.map((r) => r.role);
     const tenantRoles = ctx.roles.filter((r) => !r.tenant_id || r.tenant_id === ctx.tenant_id);
-    req.authzBranchScope = tenantRoles.some((r) => !r.branch_scope) ? null : [...new Set(tenantRoles.flatMap((r) => r.branch_scope ?? []))];
+    const granting = tenantRoles.filter((r) => can(matrix, { ...ctx, roles: [r] }, action, res) === 'allow');
+    // `professional` carrega `branch_scope: null` por ser escopo próprio (self), não rede inteira;
+    // quando concede sozinho sem papel com lista de filiais, mantém `null` como os domínios esperam.
+    const scoped = granting.filter((r) => Array.isArray(r.branch_scope));
+    const wholeNetwork = granting.some((r) => !r.branch_scope && r.role !== 'professional');
+    req.authzBranchScope = wholeNetwork || scoped.length === 0 ? null : [...new Set(scoped.flatMap((r) => r.branch_scope ?? []))];
     const allowed = decision === 'allow';
     // Sessão de suporte em tenant suspenso: só leitura (REQ-IDN-063; data-model.md `support_session.read_only`).
     const blockedWrite = allowed && ctx.read_only === true && req.method !== 'GET' && req.method !== 'HEAD';

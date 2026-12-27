@@ -58,6 +58,9 @@ export type SeriesChangeKind =
   | 'pause_for_no_shows'
   | 'await_payment';
 
+/** Fila de espera (spec 014, data-model.md). */
+export type WaitlistEntryState = 'active' | 'offered' | 'fulfilled' | 'cancelled' | 'expired' | 'closed_auto';
+
 export interface SchedulingGlobalDb {
   scheduling_outbox: {
     event_id: Buffer;
@@ -67,6 +70,12 @@ export interface SchedulingGlobalDb {
     tenant_id: Buffer | null;
     created_at: Generated<Date>;
     published_at: Date | null;
+  };
+  /** Tenants das entradas de fila do consumidor (spec 014, migração 0013). */
+  scheduling_waitlist_consumer_index: {
+    consumer_id: Buffer;
+    entry_id: Buffer;
+    tenant_id: Buffer;
   };
 }
 
@@ -435,5 +444,30 @@ export interface SchedulingTenantDb {
     no_show_pause_threshold: number;
     updated_by: Buffer | null;
     updated_at: Date;
+  };
+  /** Oferta automática à fila, por negócio (spec 014, migração 0014). */
+  scheduling_waitlist_settings: {
+    business_id: Buffer;
+    auto_offer_enabled: boolean | number;
+    updated_by: Buffer | null;
+    updated_at: Date;
+  };
+  scheduling_waitlist_entry: {
+    entry_id: Buffer;
+    business_id: Buffer;
+    branch_id: Buffer;
+    consumer_id: Buffer;
+    item_kind: OccupancyItemKind;
+    item_id: Buffer;
+    /** Nulo é qualquer profissional. */
+    professional_id: Buffer | null;
+    period_from: string;
+    period_to: string;
+    day_window: string | null;
+    queued_at: Date;
+    /** Fim do último dia do período, no fuso da filial. */
+    expires_at: Date;
+    state: WaitlistEntryState;
+    updated_at: Generated<Date>;
   };
 }
