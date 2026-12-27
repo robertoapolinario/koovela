@@ -14,6 +14,8 @@ import { checkDoubleBookingInvariants } from './invariants/double-booking-check.
 import { checkAndRepairOrphanCells } from './maintenance/partitions.ts';
 import { expireOverdueHolds } from './occupancy/expire-holds.ts';
 import { schedulingPlugin as plugin, workerPorts } from './plugin.ts';
+import { policyBusinessCreatedConsumer } from './policy/on-business-created.ts';
+import { policyNoShowConsumer } from './policy/on-no-show.ts';
 import { consumerIndexAppointmentsConsumer, consumerIndexTenancyConsumer } from './projections/consumer-index.ts';
 import { sharedRedis } from './redis.ts';
 import { seriesConflictDeadlineJob } from './series/conflict-deadline.ts';
@@ -50,6 +52,8 @@ export const domainModule: DomainModule = {
     consumerDeactivatedConsumer(sharedSpaces, getCache),
     blockConflictConsumer(sharedSpaces),
     paymentApprovedConsumer(sharedSpaces, getCache),
+    policyNoShowConsumer(sharedSpaces),
+    policyBusinessCreatedConsumer(sharedSpaces),
     seriesRenewalConsumer(sharedSpaces, getPorts, getCache),
     packageSessionsConsumer(getPorts),
     seriesPaymentsConsumer(sharedSpaces, getPorts, getCache),

@@ -335,7 +335,11 @@ export default function TenantAgenda() {
                   {t('appointments.cancel')}
                 </Button>
                 {seriesRef ? null : (
-                  <Link to={`/series/new?appointment_id=${selected.appointment_id}`} className="kv-auth-link" data-testid="agenda-repeat">
+                  <Link
+                    to={`/series/new?appointment_id=${selected.appointment_id}${selected.consumer_id ? `&consumer_id=${selected.consumer_id}` : ''}`}
+                    className="kv-auth-link"
+                    data-testid="agenda-repeat"
+                  >
                     {t('series.repeat')}
                   </Link>
                 )}

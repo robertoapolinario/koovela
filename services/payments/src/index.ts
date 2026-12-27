@@ -34,6 +34,11 @@ import { resolveHttpProvider } from './provider.ts';
 import { closePaymentsFlags, sharedPaymentsFlags } from './release-flag.ts';
 import { buildAndPersistSplit } from './split/build.ts';
 import { sharedSpaces } from './tenant-db.ts';
+import {
+  resolveTenantByAppointmentId,
+  resolveTenantByPackageId,
+  resolveTenantByPaymentRequestId,
+} from './tenant-lookup.ts';
 import { createKyselyWebhookStore } from './webhooks/kysely-stores.ts';
 import type { WebhookEventStore } from './webhooks/receiver.ts';
 import {
@@ -436,6 +441,18 @@ export const paymentsPlugin = fp(
         workforce,
       });
 
+      const resolvePaymentRequestTenant = schemaLookupDb
+        ? (consumerId: string, requestId: string) =>
+            resolveTenantByPaymentRequestId(schemaLookupDb, tenantDb, consumerId, requestId)
+        : undefined;
+      const resolveAppointmentTenant = schemaLookupDb
+        ? (consumerId: string, appointmentId: string) =>
+            resolveTenantByAppointmentId(schemaLookupDb, scheduling, consumerId, appointmentId)
+        : undefined;
+      const resolvePackageTenant = schemaLookupDb
+        ? (packageId: string) => resolveTenantByPackageId(schemaLookupDb, catalog, packageId)
+        : undefined;
+
       registerOnSiteRoutes(app, {
         tenantDb,
         ...(platformDb ? { platformDb } : {}),
@@ -446,6 +463,9 @@ export const paymentsPlugin = fp(
         isPaymentsEnabled,
         isCheckoutKillActive,
         gatewayToken,
+        ...(resolvePaymentRequestTenant
+          ? { resolveTenantByPaymentRequestId: resolvePaymentRequestTenant }
+          : {}),
       });
 
       registerRefundRoutes(app, {
@@ -472,6 +492,7 @@ export const paymentsPlugin = fp(
         serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
         isPaymentsEnabled,
         isCheckoutKillActive,
+        ...(resolvePackageTenant ? { resolveTenantByPackageId: resolvePackageTenant } : {}),
       });
 
       if (platformDb) {
@@ -503,6 +524,9 @@ export const paymentsPlugin = fp(
           scheduling,
           tenancy,
           workforceCommission,
+          ...(resolveAppointmentTenant
+            ? { resolveTenantByAppointmentId: resolveAppointmentTenant }
+            : {}),
         });
       }
     }

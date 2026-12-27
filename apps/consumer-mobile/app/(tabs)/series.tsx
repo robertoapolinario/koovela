@@ -2,7 +2,9 @@ import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { changeOccurrence, listMySeries, seriesCommand, type Series } from '@koovela/sdk/series';
 import {
+  authorizeCardForRecurring,
   loadSeriesCard,
+  loadSeriesCards,
   loadSeriesPackages,
   seriesProgress,
   type SeriesCard,
@@ -261,15 +263,58 @@ function PaymentForm({
   readonly onSave: (choice: SeriesPaymentChoice) => Promise<void>;
 }) {
   const [card, setCard] = useState<SeriesCard | null>(null);
+  const [unconsentedCards, setUnconsentedCards] = useState<readonly SeriesCard[]>([]);
+  const [selectedCardId, setSelectedCardId] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [choice, setChoice] = useState('');
   const [authorized, setAuthorized] = useState(false);
   const [busy, setBusy] = useState(false);
   const deposit = series.display?.deposit;
-  const blocked = busy || !choice || (choice === DEPOSIT && !authorized);
+  const blocked = busy || authBusy || !choice || (choice === DEPOSIT && !authorized);
 
   useEffect(() => {
-    void loadSeriesCard().then(setCard);
+    let active = true;
+    void loadSeriesCard().then(async (found) => {
+      if (!active) return;
+      if (found) {
+        setCard(found);
+        return;
+      }
+      const list = await loadSeriesCards().catch(() => []);
+      if (!active) return;
+      const pending = list.filter((item) => !item.consent_recurring_at && Boolean(item.card_id));
+      setUnconsentedCards(pending);
+      if (pending[0]?.card_id) setSelectedCardId(pending[0].card_id);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  async function authorizeCard() {
+    const targetId = selectedCardId || unconsentedCards[0]?.card_id;
+    const target = unconsentedCards.find((item) => item.card_id === targetId);
+    if (!targetId || !target) return;
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      const r = await authorizeCardForRecurring(targetId);
+      if (r.ok) {
+        setCard({ ...target, consent_recurring_at: r.consent_recurring_at });
+        setUnconsentedCards([]);
+        setChoice(DEPOSIT);
+        setAuthorized(true);
+        setAuthNotice(t('series.payment_authorize_saved_card_ok'));
+      } else {
+        setAuthError(r.detail ?? t('series.payment_authorize_saved_card_error'));
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  }
 
   const options = [
     ...packages
@@ -307,6 +352,16 @@ function PaymentForm({
 
   return (
     <View style={s.occurrence} testID="c14-payment-form">
+      {authNotice ? (
+        <View style={s.notice} testID="c14-authorize-notice">
+          <Text style={s.rowText}>{authNotice}</Text>
+        </View>
+      ) : null}
+      {authError ? (
+        <Text accessibilityRole="alert" style={s.conflict} testID="c14-authorize-error">
+          {authError}
+        </Text>
+      ) : null}
       <View accessibilityRole="radiogroup" accessibilityLabel={t('series.payment_choice')} style={s.occurrence}>
         {options.map((o) => (
           <Pressable
@@ -321,6 +376,37 @@ function PaymentForm({
           </Pressable>
         ))}
       </View>
+      {!card && unconsentedCards.length > 0 ? (
+        <View style={s.occurrence} testID="c14-authorize-saved-card">
+          <Text style={s.strong}>{t('series.payment_authorize_saved_card_title')}</Text>
+          <Text style={s.muted}>{t('series.payment_authorize_saved_card_hint')}</Text>
+          {unconsentedCards.map((uc) => (
+            <Pressable
+              key={uc.card_id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: selectedCardId === uc.card_id }}
+              style={[s.option, selectedCardId === uc.card_id ? s.optionOn : null]}
+              onPress={() => setSelectedCardId(uc.card_id!)}
+            >
+              <Text style={s.rowText}>
+                {t('series.payment_authorize_saved_card_option', { brand: uc.brand, last4: uc.last4 })}
+              </Text>
+            </Pressable>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy || authBusy }}
+            disabled={busy || authBusy}
+            style={s.secondaryBtn}
+            onPress={() => void authorizeCard()}
+            testID="c14-authorize-card-btn"
+          >
+            <Text style={s.strong}>
+              {authBusy ? t('series.payment_authorize_saved_card_busy') : t('series.payment_authorize_saved_card_btn')}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       {choice === DEPOSIT ? (
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: authorized }} style={[s.option, authorized ? s.optionOn : null]} onPress={() => setAuthorized(!authorized)} testID="c14-payment-authorize">
           <Text style={s.rowText}>{t('series.payment_authorize_card')}</Text>

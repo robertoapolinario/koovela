@@ -9,7 +9,7 @@ import { applyPolicyFee, revertPolicyFee } from './fees.ts';
 export const policyNoShowTopology: Topology = {
   exchange: SCHEDULING_EXCHANGE,
   queue: 'scheduling.policy.no_show',
-  bindings: ['scheduling.appointment.state_changed'],
+  bindings: ['scheduling.appointment.no_show.v1', 'scheduling.appointment.no_show_reverted.v1'],
   dlq: 'scheduling.policy.no_show.dlq',
 };
 
@@ -21,10 +21,13 @@ export function policyNoShowConsumer(spaces: () => SchedulingSpaces) {
       const appointmentId = typeof d.appointment_id === 'string' ? d.appointment_id : undefined;
       const fromState = typeof d.from_state === 'string' ? d.from_state : undefined;
       const toState = typeof d.to_state === 'string' ? d.to_state : undefined;
-      if (!(env.tenant_id as string) || !appointmentId || !toState) return 'ignored';
+      if (!(env.tenant_id as string) || !appointmentId) return 'ignored';
 
-      const isNoShow = toState === 'NO_SHOW';
-      const isCorrection = fromState === 'NO_SHOW' && toState === 'CONFIRMADO';
+      const isCorrection =
+        env.event_type === 'scheduling.appointment.no_show_reverted.v1' ||
+        (fromState === 'NO_SHOW' && toState === 'CONFIRMADO');
+      const isNoShow =
+        !isCorrection && (env.event_type === 'scheduling.appointment.no_show.v1' || toState === 'NO_SHOW');
       if (!isNoShow && !isCorrection) return 'ignored';
 
       const tenant = spaces().tenant((env.tenant_id as string));

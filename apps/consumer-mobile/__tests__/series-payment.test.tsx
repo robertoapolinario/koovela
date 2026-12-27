@@ -87,4 +87,21 @@ describe('séries no app do consumidor (013, T048; REQ-SER-004/044)', () => {
     await press(screen.getByTestId('c12-repeat-confirm'));
     expect(create).toHaveBeenCalledWith(APPT, { frequency: 'weekly', ends: 'after_n', after_n: 10, payment_mode: 'package', package_account_id: NEW }, expect.anything());
   });
+
+  it('C14 autoriza cartão salvo sem recorrência antes de trocar para o sinal', async () => {
+    jest.spyOn(paymentSdk, 'loadSeriesCard').mockResolvedValue(null);
+    jest.spyOn(paymentSdk, 'loadSeriesCards').mockResolvedValue([{ card_id: 'crd_mob_1', brand: 'Mastercard', last4: '3321', consent_recurring_at: null }]);
+    const grant = jest.spyOn(paymentSdk, 'authorizeCardForRecurring').mockResolvedValue({ ok: true, consent_recurring_at: '2026-12-26T12:00:00.000Z' });
+    jest.spyOn(seriesSdk, 'listMySeries').mockResolvedValue({ status: 200, data: { items: [series] } } as never);
+    const command = jest.spyOn(seriesSdk, 'seriesCommand').mockResolvedValue({ status: 200, data: series } as never);
+
+    await renderRouter('app', { initialUrl: '/series' });
+    expect(await screen.findByTestId('c14-authorize-saved-card')).toBeTruthy();
+    expect(screen.getByText('Mastercard •••• 3321')).toBeTruthy();
+    await press(screen.getByTestId('c14-authorize-card-btn'));
+    await waitFor(() => expect(grant).toHaveBeenCalledWith('crd_mob_1'));
+    expect(await screen.findByTestId('c14-authorize-notice')).toBeTruthy();
+    await press(screen.getByTestId('c14-payment-save'));
+    await waitFor(() => expect(command).toHaveBeenCalledWith(SERIES, 'change-payment', { payment_mode: 'deposit_per_occurrence', authorize_auto_charge: true }, expect.anything()));
+  });
 });
