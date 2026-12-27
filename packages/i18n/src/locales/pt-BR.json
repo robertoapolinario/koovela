@@ -766,6 +766,20 @@
         "detail": "Você já está em 3 filas de espera neste estabelecimento. Saia de uma delas para entrar em outra."
       }
     },
+    "offer": {
+      "slot_already_filled": {
+        "title": "A vaga já foi preenchida",
+        "detail": "Você continua na fila. Avisamos quando abrir outra."
+      },
+      "expired": {
+        "title": "O prazo da vaga acabou",
+        "detail": "Você continua na fila. Avisamos quando abrir outra."
+      },
+      "not_found": {
+        "title": "Vaga não encontrada",
+        "detail": "Esta vaga não existe ou não é sua."
+      }
+    },
     "series": {
       "limit_reached": {
         "title": "Limite de séries atingido",
@@ -2656,6 +2670,20 @@
     "day_exact": "Horário específico",
     "exact_time": "Horário",
     "waiting": "Vagas que você está esperando",
+    "offer_title_one": "Abriu {{count}} vaga para você",
+    "offer_title_other": "Abriram {{count}} vagas para você",
+    "offer_expires": "expira em {{time}}",
+    "offer_time_left": "Tempo para reservar",
+    "offer_options": "Horários disponíveis",
+    "offer_deposit": "Este estabelecimento pede sinal de {{value}} para reservar.",
+    "offer_accept": "Reservar agora",
+    "offer_dismiss": "Dispensar",
+    "offer_dismissed": "Vaga dispensada. Você continua na fila.",
+    "offer_filled": "A vaga já foi preenchida",
+    "offer_expired": "O prazo da vaga acabou",
+    "offer_still_waiting": "Você continua na fila. Avisamos quando abrir outra.",
+    "offer_open": "Ver a vaga",
+    "offer_hold_gone": "O tempo para concluir esta reserva acabou. Escolha outro horário.",
     "entry": "{{item}} · {{business}}",
     "place": "{{item}} · {{branch}}",
     "position": "{{position}}º na fila",

@@ -235,7 +235,8 @@ export async function createOccupancy(deps: WriteOccupancyDeps, input: CreateOcc
             await trx
               .insertInto('scheduling_consumer_hold_counter')
               .values({ business_id: bizBin, consumer_id: consBin, active_holds: 0 })
-              .ignore()
+              // O upsert já pega a trava exclusiva: dois pedidos da mesma pessoa esperam em vez de dar deadlock.
+              .onDuplicateKeyUpdate({ consumer_id: consBin })
               .execute();
 
             const counter = await trx

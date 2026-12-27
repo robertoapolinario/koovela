@@ -5,11 +5,21 @@ import { packageSessionOf } from '../appointments/package-sessions.ts';
 import { parseFrozen, type AppointmentRow } from '../appointments/transition.ts';
 import type { SchedulingTenantDb } from '../db.ts';
 import { getNoShowCounter } from './counter.ts';
-import { getActivePolicyVersionAt, getPolicyVersionById } from './versions.ts';
+import { getActivePolicyVersionAt, getPolicyVersionById, type PolicyVersionRecord } from './versions.ts';
 
 function parseCents(raw: unknown): bigint {
   if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return 0n;
   return BigInt(raw);
+}
+
+/** Política do agendamento: a versão congelada na criação (REQ-POL-010) ou, sem ela, a vigente em `now`. */
+export async function policyVersionOf(
+  db: Kysely<SchedulingTenantDb> | Transaction<SchedulingTenantDb>,
+  appt: Pick<AppointmentRow, 'frozen' | 'business_id'>,
+  now: Date,
+): Promise<PolicyVersionRecord | null> {
+  const frozen = parseFrozen(appt.frozen);
+  return typeof frozen.policy_version_id === 'string' ? getPolicyVersionById(db, frozen.policy_version_id) : getActivePolicyVersionAt(db, binToUuid(appt.business_id), now);
 }
 
 /**
@@ -26,8 +36,7 @@ export async function policyConsequence(
   const frozen = parseFrozen(appt.frozen);
   const businessId = binToUuid(appt.business_id);
   const consumerId = binToUuid(appt.consumer_id);
-  const version =
-    typeof frozen.policy_version_id === 'string' ? await getPolicyVersionById(db, frozen.policy_version_id) : await getActivePolicyVersionAt(db, businessId, now);
+  const version = await policyVersionOf(db, appt, now);
   if (!version) return null;
   const counter = await getNoShowCounter(db, businessId, consumerId, now);
   return evaluatePolicy(

@@ -31,6 +31,7 @@ export default [
     route('avaliar/:appointmentId', 'routes/avaliar.$appointmentId.tsx', { id: 'W18' }),
     // Spec 014: W19 — Fila de espera e aviso de vaga.
     route('fila', 'routes/fila.tsx', { id: 'W19' }),
+    route('oferta/:offerId', 'routes/oferta.$offerId.tsx', { id: 'W19-offer' }),
   ]),
   // T031 (spec 011): Link de gestão sem login.
   route('a/:token', 'routes/a.$token.tsx', { id: 'W30' }),
