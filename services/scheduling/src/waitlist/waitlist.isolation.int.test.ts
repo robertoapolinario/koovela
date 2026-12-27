@@ -3,9 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newId } from '@koovela/platform-outbox';
 import { ACTOR_HEADER, currentTenant, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER } from '@koovela/platform-tenancy';
 import { assertIsolation, isolationTenants, registerIsolationCase, runIsolationMatrix } from '@koovela/testing-isolation';
-import { GW_TOKEN, type SchedulingEnv } from '../__tests__/scheduling-env.ts';
-import { NOW, seedWaitlist, startWaitlistEnv, type WaitlistSeed } from '../__tests__/waitlist-seed.ts';
+import { GW_TOKEN, ownerHeaders, type SchedulingEnv } from '../__tests__/scheduling-env.ts';
+import { FREE_STARTS, NOW, openSchedule, seedWaitlist, startWaitlistEnv, type WaitlistSeed } from '../__tests__/waitlist-seed.ts';
+import { registerWaitlistStaffRoutes } from '../http/waitlist-staff.ts';
 import { registerWaitlistRoutes } from '../http/waitlist.ts';
+import { testNoteCrypto } from '../crypto.ts';
 import { problemHandler } from '../http/problem.ts';
 import { joinWaitlist } from './entry.ts';
 
@@ -26,7 +28,28 @@ beforeAll(async () => {
   await env.provision(b.tenant_id);
   app = Fastify({ genReqId: () => newId() });
   problemHandler(app);
-  registerWaitlistRoutes(app, { spaces: env.spaces, ports: env.ports, getRedis: async () => null, gatewayToken: () => GW_TOKEN, releaseWaitlistOn: () => true, now: () => NOW });
+  const opts = { spaces: env.spaces, ports: env.ports, getRedis: async () => null, gatewayToken: () => GW_TOKEN, releaseWaitlistOn: () => true, now: () => NOW };
+  registerWaitlistRoutes(app, opts);
+  registerWaitlistStaffRoutes(app, { ...opts, getNoteCrypto: testNoteCrypto });
+  const staff: [string, (s: WaitlistSeed & { readonly entryId: string }) => { method: 'GET' | 'POST' | 'PUT'; url: string; payload?: object }][] = [
+    ['GET /v1/tenant/waitlist', (s) => ({ method: 'GET', url: `/v1/tenant/waitlist?branch_id=${s.branchId}` })],
+    ['POST /v1/tenant/waitlist/{entry_id}/book', (s) => ({ method: 'POST', url: `/v1/tenant/waitlist/${s.entryId}/book`, payload: { start: FREE_STARTS[0] } })],
+    ['GET /v1/tenant/waitlist/settings', (s) => ({ method: 'GET', url: `/v1/tenant/waitlist/settings?business_id=${s.businessId}` })],
+    ['PUT /v1/tenant/waitlist/settings', (s) => ({ method: 'PUT', url: '/v1/tenant/waitlist/settings', payload: { business_id: s.businessId, auto_offer_enabled: false } })],
+  ];
+  for (const [name, request] of staff) {
+    registerIsolationCase<WaitlistSeed & { readonly entryId: string }>({
+      domain: 'scheduling',
+      name: `spec 014: ${name} de outro tenant`,
+      kind: 'endpoint',
+      seed: async () => {
+        const s = await seedWaitlist(env, currentTenant() as string);
+        await openSchedule(env, s);
+        return { ...s, entryId: (await joinWaitlist(s.deps, s.join())).entry_id };
+      },
+      attempt: async (s) => ({ kind: 'endpoint', status: (await app.inject({ ...request(s), headers: { ...ownerHeaders(currentTenant() as string), 'idempotency-key': newId() } })).statusCode }),
+    });
+  }
   registerIsolationCase<WaitlistSeed>({
     domain: 'scheduling',
     name: 'spec 014: POST /v1/consumer/businesses/{slug}/waitlist na filial de outro tenant',

@@ -65,7 +65,7 @@ export interface WaitlistDeps {
 type Db = Kysely<SchedulingTenantDb> | Transaction<SchedulingTenantDb>;
 type WaitlistRow = Omit<Selectable<SchedulingTenantDb['scheduling_waitlist_entry']>, 'expires_at' | 'updated_at'>;
 
-const columns = [
+export const entryColumns = [
   'entry_id',
   'business_id',
   'branch_id',
@@ -155,7 +155,7 @@ export async function joinWaitlist(deps: WaitlistDeps, input: JoinWaitlistInput)
       .values({ consumer_id: consumer, entry_id: uuidToBin(entryId), tenant_id: uuidToBin(input.tenantId) })
       .execute();
   });
-  const row = await deps.tenant.selectFrom('scheduling_waitlist_entry').select(columns).where('entry_id', '=', uuidToBin(entryId)).executeTakeFirstOrThrow();
+  const row = await deps.tenant.selectFrom('scheduling_waitlist_entry').select(entryColumns).where('entry_id', '=', uuidToBin(entryId)).executeTakeFirstOrThrow();
   return viewOf(deps, input.tenantId, row, businesses, now);
 }
 
@@ -173,7 +173,8 @@ function periodEnd(input: JoinWaitlistInput, branch: BranchSummaryView, now: Dat
   return localDayRangeUtc(input.periodTo, branch.timezone).end;
 }
 
-async function resolveItem(
+/** Nome e versão vigente do serviço ou combo na filial; nulo se não existir mais. */
+export async function resolveItem(
   ports: SchedulingPorts,
   item: { readonly tenantId: string; readonly branchId: string; readonly itemKind: 'service' | 'combo'; readonly itemId: string },
   at: Date,
@@ -202,6 +203,9 @@ async function positionOf(db: Db, row: WaitlistRow, now: Date): Promise<number> 
   return Number(ahead.n) + 1;
 }
 
+/** O driver devolve JSON como texto ou como objeto, conforme a coluna passa ou não por cast. */
+export const dayWindowOf = (raw: unknown): DayWindow | null => (typeof raw === 'string' ? (JSON.parse(raw) as DayWindow) : ((raw as DayWindow | null) ?? null));
+
 async function viewOf(
   deps: WaitlistDeps,
   tenantId: string,
@@ -221,7 +225,6 @@ async function viewOf(
       : Promise.resolve([]),
     positionOf(deps.tenant, row, now),
   ]);
-  const window = row.day_window as string | DayWindow | null;
   return {
     entry_id: binToUuid(row.entry_id),
     state: row.state as 'active' | 'offered',
@@ -236,7 +239,7 @@ async function viewOf(
     professional_name: professionalId ? (professionals.find((p) => p.professional_id === professionalId)?.display_name ?? 'Profissional') : null,
     period_from: row.period_from,
     period_to: row.period_to,
-    day_window: typeof window === 'string' ? (JSON.parse(window) as DayWindow) : window,
+    day_window: dayWindowOf(row.day_window),
     position,
     queued_at: new Date(row.queued_at).toISOString(),
   };
@@ -247,7 +250,7 @@ export async function listTenantWaitlist(deps: WaitlistDeps, tenantId: string, c
   const now = deps.now?.() ?? new Date();
   const rows = await deps.tenant
     .selectFrom('scheduling_waitlist_entry')
-    .select(columns)
+    .select(entryColumns)
     .where('consumer_id', '=', uuidToBin(consumerId))
     .where('state', 'in', OPEN_STATES)
     .where('expires_at', '>', now)
@@ -274,7 +277,7 @@ export async function waitlistEntryTenant(platform: Kysely<SchedulingGlobalDb>, 
   return row ? binToUuid(row.tenant_id) : null;
 }
 
-type ClosedState = Extract<WaitlistEntryState, 'cancelled' | 'expired' | 'closed_auto'>;
+type ClosedState = Extract<WaitlistEntryState, 'fulfilled' | 'cancelled' | 'expired' | 'closed_auto'>;
 
 /** Encerra entradas ainda abertas e publica o evento de cada uma. Devolve quantas encerrou. */
 export async function closeEntries(

@@ -40,8 +40,10 @@ export const brDate = (iso: string): string => iso.split('-').reverse().join('/'
 
 type Translate = (key: string, vars?: Record<string, unknown>) => string;
 
-/** Linha de apoio da entrada, como "28/11 a 05/12 · manhã · com Júlia". */
-export function describeWaitlistEntry(entry: WaitlistEntry, t: Translate): string {
+type WaitlistWish = Pick<WaitlistEntry, 'period_from' | 'period_to' | 'day_window' | 'professional_name'>;
+
+/** O que a entrada espera, como "28/11 a 05/12 · manhã · com Júlia". */
+export function describeWaitlistWish(entry: WaitlistWish, t: Translate): string {
   const day = (iso: string) => brDate(iso).slice(0, 5);
   const w = entry.day_window;
   const part = w ? (Object.keys(DAY_PARTS) as DayPart[]).find((k) => DAY_PARTS[k].from === w.from && DAY_PARTS[k].to === w.to) : undefined;

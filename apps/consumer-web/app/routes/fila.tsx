@@ -3,7 +3,7 @@ import { Link, useLoaderData, useLocation } from 'react-router';
 import { t } from '@koovela/i18n';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { joinWaitlist, leaveWaitlist, listMyWaitlist, type WaitlistEntry } from '@koovela/sdk/waitlist';
-import { DAY_CHOICES, dayWindowOf, describeWaitlistEntry, localIsoDate, WAITLIST_MAX_DAYS, type DayChoice } from '@koovela/sdk/waitlist-period';
+import { DAY_CHOICES, dayWindowOf, describeWaitlistWish, localIsoDate, WAITLIST_MAX_DAYS, type DayChoice } from '@koovela/sdk/waitlist-period';
 import { Alert, Button, Chip, Field, Icon, Skeleton } from '@koovela/ui-web';
 import { loadPublicCatalog, loadPublicPage } from '../public-api.ts';
 import { normalizeSlug } from '../slug.ts';
@@ -109,7 +109,7 @@ export default function Waitlist() {
                 <Icon name="bell" />
                 <span>
                   <strong>{t('waitlist.entry', { item: e.item_name, business: e.business_name })}</strong>
-                  <small>{describeWaitlistEntry(e, t)}</small>
+                  <small>{describeWaitlistWish(e, t)}</small>
                 </span>
                 <small>{t('waitlist.position', { position: e.position })}</small>
                 <Button type="button" variant="ghost" loading={leaving === e.entry_id} disabled={leaving !== null} aria-label={t('waitlist.leave_named', { item: e.item_name, business: e.business_name })} onClick={() => void leave(e)}>

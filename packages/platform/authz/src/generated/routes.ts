@@ -1343,6 +1343,26 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/tenant/waitlist",
+    "action": "scheduling.waitlist.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/waitlist/{entry_id}/book",
+    "action": "scheduling.waitlist.book"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/waitlist/settings",
+    "action": "scheduling.waitlist.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/waitlist/settings",
+    "action": "scheduling.waitlist.settings"
+  },
+  {
+    "method": "GET",
     "path": "/v1/tenant/professionals",
     "action": "workforce.read"
   },

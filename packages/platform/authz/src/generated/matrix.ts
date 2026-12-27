@@ -2177,6 +2177,37 @@ export const matrix: Matrix = {
       "cells": {
         "consumer": "allow_scoped"
       }
+    },
+    "scheduling.waitlist.read": {
+      "spec": "014",
+      "scope": "branch",
+      "description": "Spec 014 — Ver a fila de espera da filial com quem encaixa em cada horário livre (P07)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "scheduling.waitlist.book": {
+      "spec": "014",
+      "scope": "branch",
+      "description": "Spec 014 — Encaixar pela fila de espera (agendamento manual)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "scheduling.waitlist.settings": {
+      "spec": "014",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Spec 014 — Ligar ou desligar a oferta automática à fila",
+      "cells": {
+        "owner": "allow"
+      }
     }
   }
 };
@@ -2425,4 +2456,7 @@ export type ActionId =
   | 'internal.identity.staff_contacts'
   | 'consumer.waitlist.join'
   | 'consumer.waitlist.list'
-  | 'consumer.waitlist.leave';
+  | 'consumer.waitlist.leave'
+  | 'scheduling.waitlist.read'
+  | 'scheduling.waitlist.book'
+  | 'scheduling.waitlist.settings';

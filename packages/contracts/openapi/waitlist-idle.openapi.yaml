@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: >
     Spec 014. x-koovela-action em toda operação. Erros em Problem Details (RFC 9457). Este arquivo traz as rotas já
-    no ar: a oferta, a P07, a regra de horário ocioso e os limites entram com as histórias seguintes.
+    no ar: a oferta, a regra de horário ocioso e os limites entram com as histórias seguintes.
 servers:
   - url: https://api.koovela.com
 paths:
@@ -54,8 +54,127 @@ paths:
       responses:
         '204': { description: Saiu da fila }
         '404': { description: 'Entrada desconhecida, encerrada ou de outra pessoa' }
+  /v1/tenant/waitlist:
+    get:
+      operationId: listBranchWaitlist
+      x-koovela-action: scheduling.waitlist.read
+      parameters:
+        - { name: branch_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: date, in: query, schema: { type: string, format: date }, description: Primeiro dia dos sete; padrão hoje }
+      responses:
+        '200':
+          description: Fila da filial e horários livres com as entradas compatíveis, por ordem (P07)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BranchWaitlist' }
+        '403': { description: authz.forbidden }
+        '404': { description: 'Filial fora do alcance, ou função desligada' }
+  /v1/tenant/waitlist/{entry_id}/book:
+    post:
+      operationId: bookFromWaitlist
+      x-koovela-action: scheduling.waitlist.book
+      parameters:
+        - { name: entry_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [start]
+              properties:
+                start: { type: string, format: date-time }
+                professional_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Agendamento manual com origem waitlist; a entrada foi encerrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [appointment_id, state, start_at]
+                properties:
+                  appointment_id: { type: string, format: uuid }
+                  state: { type: string }
+                  start_at: { type: string, format: date-time }
+        '403': { description: authz.forbidden }
+        '404': { description: Entrada encerrada ou fora do alcance }
+        '409': { description: 'Horário já ocupado, ou scheduling.future_limit_reached' }
+  /v1/tenant/waitlist/settings:
+    get:
+      operationId: getWaitlistSettings
+      x-koovela-action: scheduling.waitlist.read
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Oferta automática à fila; ligada por padrão
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistSettings' }
+        '404': { description: Negócio de outro tenant }
+    put:
+      operationId: setWaitlistSettings
+      x-koovela-action: scheduling.waitlist.settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WaitlistSettings' }
+      responses:
+        '200':
+          description: Salvo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistSettings' }
+        '403': { description: 'authz.forbidden (só o Proprietário)' }
+        '404': { description: Negócio de outro tenant }
 components:
   schemas:
+    WaitlistSettings:
+      type: object
+      required: [business_id, auto_offer_enabled]
+      properties:
+        business_id: { type: string, format: uuid }
+        auto_offer_enabled: { type: boolean }
+    BranchWaitlist:
+      type: object
+      required: [timezone, waiting_count, entries, openings]
+      properties:
+        timezone: { type: string }
+        waiting_count: { type: integer, minimum: 0 }
+        entries: { type: array, description: As 100 mais antigas, items: { $ref: '#/components/schemas/StaffWaitlistEntry' } }
+        openings: { type: array, items: { $ref: '#/components/schemas/WaitlistOpening' } }
+    WaitlistOpening:
+      type: object
+      description: Horários livres de um profissional num dia que servem às mesmas entradas
+      required: [date, professional_id, professional_name, starts, entry_ids]
+      properties:
+        date: { type: string, format: date }
+        professional_id: { type: string, format: uuid }
+        professional_name: { type: string }
+        starts: { type: array, minItems: 1, items: { type: string, format: date-time } }
+        entry_ids: { type: array, minItems: 1, description: Por ordem de chegada na fila, items: { type: string, format: uuid } }
+    StaffWaitlistEntry:
+      type: object
+      required: [entry_id, consumer_name, consumer_phone, item_kind, item_id, item_name, professional_id, professional_name, period_from, period_to, day_window, queued_at]
+      properties:
+        entry_id: { type: string, format: uuid }
+        consumer_name: { type: string }
+        consumer_phone: { type: [string, 'null'] }
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        item_name: { type: string }
+        professional_id: { type: [string, 'null'], format: uuid }
+        professional_name: { type: [string, 'null'] }
+        period_from: { type: string, format: date }
+        period_to: { type: string, format: date }
+        day_window:
+          oneOf:
+            - $ref: '#/components/schemas/DayWindow'
+            - type: 'null'
+        queued_at: { type: string, format: date-time }
     DayWindow:
       type: object
       description: Faixa do dia no fuso da filial; início igual ao fim é um horário específico

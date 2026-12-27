@@ -23,6 +23,7 @@ export type SchedulingEventType =
   | 'scheduling.availability_summary.changed.v1'
   | 'scheduling.settings.updated.v1'
   | 'scheduling.waitlist_entry.joined.v1'
+  | 'scheduling.waitlist_entry.fulfilled.v1'
   | 'scheduling.waitlist_entry.cancelled.v1'
   | 'scheduling.waitlist_entry.expired.v1'
   | 'scheduling.waitlist_entry.closed_auto.v1'

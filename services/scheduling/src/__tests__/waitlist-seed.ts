@@ -1,8 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { applyPending, applyTableGrants, globalMigrationsOf, loadDomainMigrations } from '@koovela/migrations';
 import { newId } from '@koovela/platform-outbox';
+import { updateSchedulingSettings } from '../availability/settings.ts';
 import type { JoinWaitlistInput, WaitlistDeps } from '../waitlist/entry.ts';
-import { startSchedulingEnv, type SchedulingEnv } from './scheduling-env.ts';
+import { ownerCaller, startSchedulingEnv, type SchedulingEnv } from './scheduling-env.ts';
 
 /** Sábado, 1º de agosto de 2026, 7 h em São Paulo. */
 export const NOW = new Date('2026-08-01T10:00:00.000Z');
@@ -75,4 +76,20 @@ export async function seedWaitlist(env: SchedulingEnv, tenantId?: string): Promi
       ...over,
     }),
   };
+}
+
+/** Segunda, 3 de agosto, das 14h às 15h em São Paulo: com a grade de 30 min, dois inícios livres. */
+export const FREE_STARTS = ['2026-08-03T17:00:00.000Z', '2026-08-03T17:30:00.000Z'] as const;
+
+/** Abre a agenda da profissional só nesses horários, com preço vigente, para dar para agendar. */
+export async function openSchedule(env: SchedulingEnv, s: WaitlistSeed): Promise<void> {
+  env.state.branchHours.set(s.branchId, {
+    timezone: TZ,
+    version: 1,
+    weekly: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, intervals: [{ start: '08:00', end: '18:00' }] })),
+    exceptions: [],
+  });
+  env.state.workIntervalsByProBranch.set(`${s.proId}:${s.branchId}`, { version: 'v1', intervals: [{ start: FREE_STARTS[0], end: '2026-08-03T18:00:00.000Z' }] });
+  env.state.services.set(s.itemId, { ...env.state.services.get(s.itemId)!, branch_price_version_id: newId(), price_kind: 'fixed', price: { amount_cents: 8000n, currency: 'BRL' } });
+  await updateSchedulingSettings({ tenant: s.deps.tenant }, ownerCaller(s.tenantId), { business_id: s.businessId, slot_grid_min: 30 });
 }
