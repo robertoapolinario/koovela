@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, data, useLoaderData, useNavigate, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { apiBaseFromHost } from '@koovela/sdk';
+import { evaluateFlagsForClient } from '@koovela/sdk/backoffice';
 import {
   confirmMyAppointment,
   createDraftAppointment,
@@ -9,7 +10,7 @@ import {
 } from '@koovela/sdk/appointments';
 import { listMyBalances } from '@koovela/sdk/payments';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
-import { ApiStatus, Button } from '@koovela/ui-web';
+import { ApiStatus, Button, Icon } from '@koovela/ui-web';
 import { appOriginFromLocation, isAppHost } from '../host.ts';
 import { loadPublicCatalog, loadPublicPage } from '../public-api.ts';
 import { normalizeSlug } from '../slug.ts';
@@ -77,6 +78,17 @@ export default function BookAppointment() {
   const [balances, setBalances] = useState<readonly { account_id: string; available: number }[]>([]);
   const [balanceAccountId, setBalanceAccountId] = useState('');
   const autoHeldRef = useRef(false);
+  // Fila de espera (spec 014): o cartão só aparece com `scheduling.waitlist` ligada para o estabelecimento.
+  const [waitlistOn, setWaitlistOn] = useState(false);
+  useEffect(() => {
+    void evaluateFlagsForClient({ slug })
+      .then((r) => setWaitlistOn(r.status === 200 && r.data.flags['scheduling.waitlist'] === true))
+      .catch(() => undefined);
+  }, [slug]);
+  const waitlistUrl = () => {
+    const q = new URLSearchParams({ negocio: slug, branch_id: branchId, kind: itemKind, item_id: itemId, ...(professionalId ? { professional_id: professionalId } : {}) });
+    return `${typeof window === 'undefined' ? '' : appOriginFromLocation(window.location)}/fila?${q.toString()}`;
+  };
 
   const authRedirectUrl = useCallback(
     (path: '/entrar' | '/perfil/etapa-2', slotIso?: string) => {
@@ -457,6 +469,15 @@ export default function BookAppointment() {
                     ))}
                   </div>
                 )}
+                {waitlistOn && branchId && itemId ? (
+                  <a className="kv-waitlist-card" href={waitlistUrl()} data-testid="waitlist-card">
+                    <Icon name="bell" />
+                    <span>
+                      <strong>{t('waitlist.card_title')}</strong>
+                      <small>{t('waitlist.card_body')}</small>
+                    </span>
+                  </a>
+                ) : null}
               </div>
             </section>
           )}

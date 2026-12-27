@@ -33,6 +33,7 @@
     "./reviews": "./src/generated/reviews/client.ts",
     "./zod/reviews": "./src/generated/reviews/zod.ts",
     "./waitlist": "./src/generated/waitlist/client.ts",
+    "./waitlist-period": "./src/waitlist-period.ts",
     "./zod/waitlist": "./src/generated/waitlist/zod.ts"
   },
   "scripts": {
