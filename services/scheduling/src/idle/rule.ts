@@ -90,7 +90,7 @@ function assertWithinLimits(rule: IdleRule, limits: IdleLimits): void {
   if (field) throw new AppError('idle.exceeds_platform_limits', 422, { errors: [{ pointer: `/body/${field}`, code: 'idle.exceeds_platform_limits', detail: 'Fora do limite da plataforma' }] });
 }
 
-async function ownBusiness(deps: IdleRuleDeps, tenantId: string, businessId: string): Promise<BusinessSummaryView> {
+export async function ownBusiness(deps: IdleRuleDeps, tenantId: string, businessId: string): Promise<BusinessSummaryView> {
   const business = (await deps.ports.tenancy.getBusinessesSummary({ tenantId })).find((b) => b.business_id === businessId);
   if (!business) throw notFound();
   return business;

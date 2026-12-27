@@ -18,6 +18,10 @@ export interface AppointmentPaymentContext {
   readonly full_price_cents?: bigint | undefined;
   readonly loyalty_discount_cents?: bigint | undefined;
   readonly campaign_discount_cents?: bigint | undefined;
+  /** De onde veio a reserva; `idle_offer` paga a taxa de horário ocioso (014, REQ-FIL-050). */
+  readonly origin?: string | undefined;
+  /** Nulo quando a 009 não conseguiu consultar a 005; o checkout confere a vertical por conta própria. */
+  readonly is_health_vertical?: boolean | null | undefined;
   readonly charge_kind: 'deposit' | 'full';
   readonly currency: string;
   readonly hold_expires_at: string | null;

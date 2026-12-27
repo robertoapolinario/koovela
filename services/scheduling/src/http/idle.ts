@@ -6,6 +6,7 @@ import type { SchedulingPorts } from '../clients/index.ts';
 import type { Caller } from '../context.ts';
 import { requestUuid } from '../events.ts';
 import { listIdleLimits, saveIdleLimits, type AdminCaller, type IdleLimits, type IdleLimitsVersion } from '../idle/limits.ts';
+import { idleResults, type IdlePeriod, type IdleResults } from '../idle/results.ts';
 import { getIdleRule, saveIdleRule, type IdleRuleDeps, type IdleRulePatch, type IdleRuleView } from '../idle/rule.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { assertRoles, tenantCaller } from './caller.ts';
@@ -19,6 +20,11 @@ const days = z.number().int().min(1).max(3650);
 const perWeek = z.number().int().min(1).max(50);
 
 const ruleQuery = z.strictObject({ business_id: uuid });
+
+const MAX_PERIOD_DAYS = 366;
+const resultsQuery = z
+  .strictObject({ business_id: uuid, from: z.iso.date(), to: z.iso.date() })
+  .refine((q) => q.from <= q.to && Date.parse(q.to) - Date.parse(q.from) < MAX_PERIOD_DAYS * 86_400_000, { path: ['to'], message: 'O período precisa ter de 1 a 366 dias' });
 
 /** `IdleRuleInput` do contrato waitlist-idle.openapi.yaml. */
 const ruleBody = z.strictObject({
@@ -56,6 +62,7 @@ const unique = <T>(list: readonly T[] | undefined) => list && [...new Set(list)]
 export interface IdleOps {
   readRule(tenantId: string, businessId: string): Promise<IdleRuleView>;
   saveRule(c: Caller, businessId: string, patch: IdleRulePatch): Promise<IdleRuleView>;
+  results(tenantId: string, businessId: string, period: IdlePeriod): Promise<IdleResults>;
   limits(): Promise<readonly IdleLimitsVersion[]>;
   saveLimits(caller: AdminCaller, limits: IdleLimits, justification: string): Promise<IdleLimitsVersion>;
 }
@@ -66,7 +73,7 @@ export interface IdleRoutesOptions {
   readonly gatewayToken: () => string | undefined;
   readonly releaseIdleOn: (ctx: { readonly tenantId?: string | undefined }) => boolean;
   readonly now?: (() => Date) | undefined;
-  readonly ops?: IdleOps | undefined;
+  readonly ops?: Partial<IdleOps> | undefined;
 }
 
 function defaultOps(opts: IdleRoutesOptions): IdleOps {
@@ -74,6 +81,7 @@ function defaultOps(opts: IdleRoutesOptions): IdleOps {
   return {
     readRule: (tenantId, businessId) => getIdleRule(deps(tenantId), tenantId, businessId),
     saveRule: (c, businessId, patch) => saveIdleRule(deps(c.tenantId), c, businessId, patch),
+    results: (tenantId, businessId, period) => idleResults(deps(tenantId), tenantId, businessId, period),
     limits: () => listIdleLimits(opts.spaces.platform),
     saveLimits: (caller, limits, justification) => saveIdleLimits(opts.spaces.platform, caller, limits, justification, opts.now?.() ?? new Date()),
   };
@@ -81,7 +89,7 @@ function defaultOps(opts: IdleRoutesOptions): IdleOps {
 
 /** Regra de horário ocioso do negócio, P08 (T031), e limites da plataforma, G29 (T051). */
 export function registerIdleRoutes(app: FastifyInstance, opts: IdleRoutesOptions): void {
-  const ops = opts.ops ?? defaultOps(opts);
+  const ops: IdleOps = { ...defaultOps(opts), ...opts.ops };
 
   const ownerOf = (req: FastifyRequest): Caller => {
     const c = tenantCaller(req, opts.gatewayToken());
@@ -99,6 +107,13 @@ export function registerIdleRoutes(app: FastifyInstance, opts: IdleRoutesOptions
     const c = ownerOf(req);
     const { business_id: businessId, ...body } = parseWith(ruleBody, req.body, '/body');
     return ops.saveRule(c, businessId, { ...body, service_ids: unique(body.service_ids), professional_ids: unique(body.professional_ids), weekdays: unique(body.weekdays)?.sort() });
+  });
+
+  app.get('/v1/tenant/idle-rule/results', async (req) => {
+    const c = ownerOf(req);
+    const { business_id: businessId, ...period } = parseWith(resultsQuery, req.query, '/query');
+    const { revenue_cents: revenue, discount_cents: discount, fee_cents: fee, ...counts } = await ops.results(c.tenantId, businessId, period);
+    return { ...counts, revenue_cents: Number(revenue), discount_cents: Number(discount), fee_cents: fee === null ? null : Number(fee) };
   });
 
   // Os limites não dependem da flag: a Gestão os confere antes de liberar a função para o primeiro negócio.

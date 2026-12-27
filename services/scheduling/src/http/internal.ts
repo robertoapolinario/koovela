@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AppError } from '@koovela/platform-errors';
 import { redisKey, runWithTenant, TENANT_HEADER, trustedTenant } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
+import { idleFeeContext } from '../idle/fee.ts';
 import { commissionInputFor } from '../appointments/commission-items.ts';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
@@ -329,6 +330,7 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
           'item_kind',
           'item_id',
           'state',
+          'origin',
           'occupancy_id',
           'price_snapshot_cents',
           'campaign_discount_cents',
@@ -378,6 +380,7 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
       // Valor a cobrar no checkout da 012 (T028): o sinal congelado na confirmação; sem ele, o valor cheio.
       const frozen = parseFrozen(row.frozen);
       const depositDue = frozen.deposit_due_cents ? Number(frozen.deposit_due_cents) : null;
+      const idleFee = await idleFeeContext(opts.ports, tenantId, row);
       const commission = await commissionInputFor({ tenant, ports: opts.ports, tenantId }, row);
 
       return {
@@ -393,6 +396,7 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
         full_price_cents: Number(row.price_snapshot_cents),
         loyalty_discount_cents: Number(row.loyalty_discount_cents),
         campaign_discount_cents: Number(row.campaign_discount_cents),
+        ...idleFee,
         charge_kind: depositDue !== null ? 'deposit' : 'full',
         currency: row.currency,
         hold_expires_at: holdExpiresAt,
