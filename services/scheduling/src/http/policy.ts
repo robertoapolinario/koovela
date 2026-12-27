@@ -76,7 +76,7 @@ export function registerPolicyRoutes(
     return {
       active,
       scheduled: versions.filter((v) => v.status === 'scheduled'),
-      allowed_fee_forms: getAllowedFeeForms().allowed_forms,
+      allowed_fee_forms: (await getAllowedFeeForms(opts.spaces.platform)).allowed_forms,
     };
   });
 
@@ -109,7 +109,7 @@ export function registerPolicyRoutes(
       serviceDepositModes: body.service_deposit_modes,
       exceptions: body.exceptions,
       validFrom: body.valid_from ? new Date(body.valid_from) : nowFn(),
-    });
+    }, opts.spaces.platform);
     return ver;
   });
 
@@ -296,13 +296,13 @@ export function registerPolicyRoutes(
   });
 
   app.get('/v1/internal/scheduling/policy/fee-forms', async (_req) => {
-    return getAllowedFeeForms();
+    return getAllowedFeeForms(opts.spaces.platform);
   });
 
   app.put('/v1/ops/scheduling/fee-forms', async (req) => {
     const actor = tenantCaller(req, opts.gatewayToken());
     assertRoles(actor, ['sre']);
     const body = z.object({ allowed_forms: z.array(feeFormEnum).min(1) }).parse(req.body);
-    return setAllowedFeeForms(body.allowed_forms);
+    return setAllowedFeeForms(opts.spaces.platform, body.allowed_forms, nowFn());
   });
 }

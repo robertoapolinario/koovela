@@ -77,6 +77,12 @@ export interface SchedulingGlobalDb {
     entry_id: Buffer;
     tenant_id: Buffer;
   };
+  /** Formas de multa permitidas pelo back-office (spec 010, T009, migração 0025). */
+  scheduling_policy_fee_forms: {
+    setting_key: string;
+    allowed_forms: string;
+    updated_at: Date;
+  };
 }
 
 export interface SchedulingProjectionsDb {
