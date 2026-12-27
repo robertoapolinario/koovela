@@ -29,8 +29,9 @@ import {
 } from './series/on-events.ts';
 import { seriesLifecycleJob, seriesMaterializeJob, seriesRenewalConsumer } from './series/runtime.ts';
 import { offerOptinConsumerDeactivatedConsumer } from './idle/optin.ts';
+import { idleScanJob } from './idle/scanner.ts';
 import { offerRoundsJob, slotFreedConsumers, type OffersRuntimeDeps } from './offers/detector.ts';
-import { flagsLoaded, releaseWaitlistFromSnapshot } from './release-flag.ts';
+import { flagsLoaded, releaseIdleFromSnapshot, releaseWaitlistFromSnapshot } from './release-flag.ts';
 import { sharedSpaces } from './tenant-db.ts';
 import { waitlistAutoCloseConsumer, waitlistConsumerDeactivatedConsumer, waitlistExpireJob } from './waitlist/runtime.ts';
 
@@ -54,11 +55,19 @@ const offers: OffersRuntimeDeps = {
   },
 };
 
+let idleOn: ReturnType<typeof releaseIdleFromSnapshot> | undefined;
+const idleReleased = async (tenantId: string): Promise<boolean> => {
+  idleOn ??= releaseIdleFromSnapshot();
+  await flagsLoaded();
+  return idleOn({ tenantId });
+};
+
 export const domainModule: DomainModule = {
   name: DOMAIN,
-  database: null,
+  database: 'koovela_platform',
   plugin,
-  hasOutbox: false,
+  // Global: só a trilha dos limites do horário ocioso; o resto sai do outbox de cada tenant.
+  hasOutbox: true,
   consumers: [
     ...schedulingInvalidationConsumers(sharedSpaces, getCache),
     consumerIndexAppointmentsConsumer(sharedSpaces),
@@ -89,6 +98,7 @@ export const domainModule: DomainModule = {
     seriesPolicyEffectiveJob(sharedSpaces, getPorts, getCache),
     waitlistExpireJob(sharedSpaces),
     offerRoundsJob(offers),
+    idleScanJob({ ...offers, released: idleReleased, waitlistOn: offers.released }),
     {
       name: 'expire-holds',
       everyMs: 30_000,

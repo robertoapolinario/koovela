@@ -784,6 +784,10 @@
       "not_allowed_in_health": {
         "title": "Ofertas não existem na área de saúde",
         "detail": "Estabelecimentos de saúde não enviam horários com desconto."
+      },
+      "exceeds_platform_limits": {
+        "title": "Fora do limite da plataforma",
+        "detail": "Ajuste o campo marcado ao limite da Koovela e salve de novo."
       }
     },
     "optin": {

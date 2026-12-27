@@ -26,6 +26,7 @@ import {
   type WorkforceCommissionPort,
   type WorkforceSelfPort,
 } from './clients/workforce.ts';
+import { registerIdleFeeRoute } from './http/idle-fee.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
 import { registerRecurringChargeRoute } from './http/recurring-charge.ts';
@@ -509,6 +510,7 @@ export const paymentsPlugin = fp(
           serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
           findRecurringConsent: (consumerId) => findRecurringConsent(platformDb, consumerId),
         });
+        registerIdleFeeRoute(app, { platformDb, serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN) });
         registerRecurringChargeRoute(app, {
           tenantDb,
           platformDb,

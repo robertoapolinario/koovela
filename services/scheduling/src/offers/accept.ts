@@ -11,6 +11,7 @@ import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb, SlotOfferState } from '../db.ts';
 import type { SchedulingEventContext } from '../events.ts';
+import { frozenIdlePrice } from '../idle/pricing.ts';
 import { resolveItem } from '../waitlist/entry.ts';
 import { refreshEntries, settleOffers, type OfferRow } from './state.ts';
 
@@ -44,7 +45,10 @@ export interface OfferView {
   readonly item_name: string;
   readonly timezone: string;
   readonly expires_at: string;
+  /** Já com o desconto, quando é oferta de horário ocioso. */
   readonly price: MoneyView | null;
+  /** Desconto do horário ocioso em pontos-base; ausente na vaga da fila. */
+  readonly discount_bps?: number;
   /** Sinal que a política exige desta pessoa para reservar (REQ-FIL-014; spec 010). */
   readonly deposit: MoneyView | null;
   readonly options: readonly OfferOptionView[];
@@ -114,7 +118,7 @@ async function viewOf(deps: ViewDeps, tenantId: string, group: readonly OfferRow
     deps.ports.workforce.listEligibleProfessionals(where).catch(() => []),
     // Preço e sinal ajudam a decidir, mas a falta deles não pode esconder a vaga: a revisão do agendamento mostra os dois.
     ctx
-      ? quoteOf(deps.ports, { ...where, businessId: ctx.business.business_id, professionalId: binToUuid(first.professional_id), at: new Date(first.start_at), consumerId }).catch(() => null)
+      ? quoteOf(deps.ports, { ...where, businessId: ctx.business.business_id, professionalId: binToUuid(first.professional_id), at: new Date(first.start_at), consumerId, offeredCents: first.price_cents === null ? null : BigInt(first.price_cents) }).catch(() => null)
       : null,
   ]);
   const showPrice = ctx?.business.price_display === 'public';
@@ -128,6 +132,7 @@ async function viewOf(deps: ViewDeps, tenantId: string, group: readonly OfferRow
     timezone: ctx?.branch.timezone || 'America/Sao_Paulo',
     expires_at: new Date(first.expires_at).toISOString(),
     price: showPrice && quote ? money(quote.priceCents) : null,
+    ...(first.discount_bps === null ? {} : { discount_bps: first.discount_bps }),
     deposit: quote?.depositCents ? money(quote.depositCents) : null,
     options: open.map((o) => ({
       offer_id: binToUuid(o.offer_id),
@@ -142,11 +147,12 @@ const money = (cents: bigint) => ({ amount_cents: Number(cents), currency: 'BRL'
 /** Preço vigente e sinal exigido, pelas mesmas regras que o agendamento congela (009) e cobra (010 e 012). */
 async function quoteOf(
   ports: SchedulingPorts,
-  q: { readonly tenantId: string; readonly businessId: string; readonly branchId: string; readonly itemKind: 'service' | 'combo'; readonly itemId: string; readonly professionalId: string; readonly at: Date; readonly consumerId: string },
+  q: { readonly tenantId: string; readonly businessId: string; readonly branchId: string; readonly itemKind: 'service' | 'combo'; readonly itemId: string; readonly professionalId: string; readonly at: Date; readonly consumerId: string; readonly offeredCents: bigint | null },
 ): Promise<{ readonly priceCents: bigint; readonly depositCents: bigint | null }> {
   const { priceSnapshotCents } = await freezeAppointmentVersions(ports, q);
-  const policy = await ports.policy?.getActivePolicyVersion?.({ ...q, priceCents: priceSnapshotCents });
-  return { priceCents: priceSnapshotCents, depositCents: policy?.requires_payment ? (policy.deposit_cents ?? null) : null };
+  const { netCents: priceCents } = frozenIdlePrice(priceSnapshotCents, q.offeredCents ?? priceSnapshotCents);
+  const policy = await ports.policy?.getActivePolicyVersion?.({ ...q, priceCents });
+  return { priceCents, depositCents: policy?.requires_payment ? (policy.deposit_cents ?? null) : null };
 }
 
 /**
@@ -181,8 +187,10 @@ export async function acceptOffer(deps: OfferDeps, who: Who & { readonly startAt
       startIso: new Date(chosen.start_at).toISOString(),
       src: 'direct',
       channel: who.channel,
-      waitlistOffer: {
+      slotOffer: {
         offerId: binToUuid(chosen.offer_id),
+        origin: originOf(chosen),
+        ...(chosen.price_cents === null ? {} : { priceCents: BigInt(chosen.price_cents) }),
         async onDraft(trx) {
           const event = consumerCtx(who);
           // Venceu ou foi dispensada enquanto a reserva era feita: desfaz tudo.
@@ -213,11 +221,13 @@ export async function acceptOffer(deps: OfferDeps, who: Who & { readonly startAt
   }
 }
 
+const originOf = (o: OfferRow): 'idle_offer' | 'waitlist' => (o.kind === 'idle' ? 'idle_offer' : 'waitlist');
+
 async function draftOf(deps: OfferDeps, tenantId: string, offer: OfferRow): Promise<AppointmentView | null> {
   const row = (await deps.tenant
     .selectFrom('scheduling_appointment')
     .selectAll()
-    .where('origin', '=', 'waitlist')
+    .where('origin', '=', originOf(offer))
     .where('consumer_id', '=', offer.consumer_id)
     .where('origin_ref', '=', binToUuid(offer.offer_id))
     .where('state', 'in', ['RASCUNHO', 'PENDENTE_PAGAMENTO', 'CONFIRMADO'])
