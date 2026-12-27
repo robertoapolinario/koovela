@@ -1,4 +1,5 @@
 import { evaluatePolicy, type PolicyEvaluation } from '@koovela/domain-policy';
+import { AppError } from '@koovela/platform-errors';
 import { binToUuid } from '@koovela/platform-tenancy';
 import type { Kysely, Transaction } from 'kysely';
 import { packageSessionOf } from '../appointments/package-sessions.ts';
@@ -37,10 +38,18 @@ export async function resolveBusinessHealth(
   businessId: string,
 ): Promise<HealthPolicyContext> {
   if (!tenancy) return { isHealth: false, healthDepositCents: null };
-  const businesses = await tenancy.getBusinessesSummary({ tenantId }).catch(() => []);
+  let businesses;
+  try {
+    businesses = await tenancy.getBusinessesSummary({ tenantId });
+  } catch (err) {
+    throw new AppError('platform.dependency_unavailable', 503, { vars: { dependency: 'tenancy' }, cause: err });
+  }
   const biz = businesses.find((b) => b.business_id === businessId);
-  const isHealth = Boolean(biz?.health_restrictions);
-  const rawDeposit = biz?.health_deposit_cents;
+  if (!biz) {
+    throw new AppError('platform.dependency_unavailable', 503, { vars: { dependency: 'tenancy' } });
+  }
+  const isHealth = Boolean(biz.health_restrictions);
+  const rawDeposit = biz.health_deposit_cents;
   const healthDepositCents = isHealth && rawDeposit && /^\d+$/.test(rawDeposit) ? BigInt(rawDeposit) : null;
   return { isHealth, healthDepositCents };
 }

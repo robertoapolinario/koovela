@@ -210,7 +210,7 @@ export function businessApi(d: ApiDeps): BusinessApi {
             cluster: v?.cluster ?? 'beauty',
             category: v?.category ?? biz.vertical_code,
             health_restrictions: healthRestricted,
-            health_deposit_cents: effectiveDepositCents,
+            ...(healthRestricted ? { health_deposit_cents: effectiveDepositCents } : {}),
             price_display: biz.price_display,
             branches: branches
               .filter((br) => binToUuid(br.business_id) === id)

@@ -152,4 +152,86 @@ describe('sinal em saúde a partir da 005 tenancy (D48, REQ-POL-003)', () => {
     expect(fee.kind).toBe('late_cancel');
     expect(fee.form).toBe('retain_deposit');
   });
+
+  it('falha com 503 sem calcular cobrança quando a consulta à tenancy falha ou não encontra o negócio', async () => {
+    const s = await seed(env, {});
+    const tenant = s.deps.tenant;
+
+    await createPolicyVersion(tenant, {
+      tenantId: s.tenantId,
+      businessId: s.businessId,
+      authorId: newId(),
+      authorProfile: 'owner',
+      ip: '127.0.0.1',
+      requestId: newId(),
+      correlationId: newId(),
+      freeCancelHours: 24,
+      freeRescheduleHours: 24,
+      rescheduleLimit: 1,
+      lateCancelFeePct: 50,
+      noShowFeePct: 50,
+      graceMinutes: 15,
+      blockAppCancelOutsideWindow: false,
+      feeForm: 'retain_deposit',
+      depositKind: 'percent',
+      depositValue: 50n,
+      depositPaymentMinutes: 15,
+      requireDepositAfterNoShows: null,
+      serviceDepositModes: [],
+      exceptions: [],
+      validFrom: new Date(NOW.getTime() - 86_400_000),
+      now: new Date(NOW.getTime() - 86_400_000),
+    });
+
+    const failingTenancy = {
+      ...env.ports.tenancy,
+      async getBusinessesSummary() {
+        throw new Error('tenancy down');
+      },
+    };
+    const emptyTenancy = {
+      ...env.ports.tenancy,
+      async getBusinessesSummary() {
+        return [];
+      },
+    };
+
+    const portDown = localPolicyPort({
+      spaces: () => env.spaces,
+      tenancy: () => failingTenancy,
+      policyOn: () => true,
+      paymentsOn: () => true,
+    });
+    await expect(
+      portDown.getActivePolicyVersion!({
+        tenantId: s.tenantId,
+        businessId: s.businessId,
+        branchId: s.branchId,
+        itemKind: 'service',
+        itemId: s.itemId,
+        at: CLOCK,
+        consumerId: newId(),
+        priceCents: 20000n,
+      }),
+    ).rejects.toMatchObject({ status: 503, code: 'platform.dependency_unavailable' });
+
+    const portMissing = localPolicyPort({
+      spaces: () => env.spaces,
+      tenancy: () => emptyTenancy,
+      policyOn: () => true,
+      paymentsOn: () => true,
+    });
+    await expect(
+      portMissing.getActivePolicyVersion!({
+        tenantId: s.tenantId,
+        businessId: s.businessId,
+        branchId: s.branchId,
+        itemKind: 'service',
+        itemId: s.itemId,
+        at: CLOCK,
+        consumerId: newId(),
+        priceCents: 20000n,
+      }),
+    ).rejects.toMatchObject({ status: 503, code: 'platform.dependency_unavailable' });
+  });
 });
