@@ -33,6 +33,7 @@ const appointmentData = z.object({
   to_state: z.string().min(1),
   start_at: z.coerce.date(),
   timezone: z.string().min(1),
+  origin: z.string().max(16).nullish(),
 });
 type AppointmentEvent = z.infer<typeof appointmentData>;
 
@@ -78,6 +79,7 @@ async function recordAppointment(trx: Trx, e: AppointmentEvent, occurredAt: Date
     state: e.to_state,
     completed_at: e.to_state === COMPLETED ? occurredAt : null,
     last_event_at: occurredAt,
+    origin: e.origin ?? null,
   };
   const inserted = await trx.insertInto('engagement_appointment_ref').ignore().values({ appointment_id: id, ...values }).executeTakeFirst();
   if (Number(inserted.numInsertedOrUpdatedRows ?? 0n) > 0) return true;
