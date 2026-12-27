@@ -65,6 +65,8 @@ const REVIEW_TEMPLATES: Readonly<Record<string, { readonly subject: string; read
   review_held: { subject: 'Sua avaliação está em análise', body: '{moderation}', action: 'Ver a avaliação' },
   review_decision: { subject: 'Decisão sobre a sua avaliação', body: '{moderation}', action: 'Ver a avaliação' },
   review_decision_staff: { subject: 'Decisão sobre uma avaliação', body: '{moderation}', action: 'Ver as avaliações' },
+  care_consent_notice: { subject: 'Permissão para anotações', body: '{business} pediu sua permissão para registrar anotações sobre seus atendimentos.', action: 'Responder' },
+  care_consent_revoked_staff: { subject: 'Consentimento de anotações revogado', body: 'Um cliente deixou de permitir anotações em {business}. Novas anotações estão bloqueadas.', action: 'Ver clientes' },
 };
 
 export function renderNotification(input: RenderInput): RenderedNotification {

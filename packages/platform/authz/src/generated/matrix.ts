@@ -2290,6 +2290,78 @@ export const matrix: Matrix = {
         "growth": "allow",
         "sre": "allow"
       }
+    },
+    "public.care_consent.read": {
+      "spec": "020",
+      "scope": "public",
+      "description": "Abrir pedido de consentimento para anotações pelo link de uso único (W31)",
+      "cells": {}
+    },
+    "public.care_consent.decide": {
+      "spec": "020",
+      "scope": "public",
+      "description": "Aceitar ou recusar pedido de consentimento pelo link de uso único (W31)",
+      "cells": {}
+    },
+    "consumer.care_consent.read": {
+      "spec": "020",
+      "scope": "self",
+      "description": "Ver pedidos e consentimentos por negócio, com texto vigente e documento (C32/C33/W32)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.care_consent.decide": {
+      "spec": "020",
+      "scope": "self",
+      "description": "Dar, recusar ou revogar consentimento para anotações em um negócio (C32/C33/W32)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "care.settings.manage": {
+      "spec": "020",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Ligar/desligar anotações de atendimento e configurar conjunto de modelos (P26)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "care.consent.request": {
+      "spec": "020",
+      "scope": "branch",
+      "description": "Pedir consentimento (link ou OTP no balcão) e confirmar o código digitado pelo consumidor (P10)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "internal.engagement.care_consent_link": {
+      "spec": "020",
+      "scope": "internal",
+      "description": "Emitir link de uso único do pedido de consentimento na hora do envio pelo notification",
+      "cells": {}
+    },
+    "internal.tenancy.business_document": {
+      "spec": "020",
+      "scope": "internal",
+      "description": "Nome, tipo de pessoa e CNPJ ou CPF mascarado do negócio para o texto de consentimento (D73)",
+      "cells": {}
+    },
+    "internal.identity.care_otp_issue": {
+      "spec": "020",
+      "scope": "internal",
+      "description": "Emitir desafio OTP no celular do consumidor para consentimento no balcão (020)",
+      "cells": {}
+    },
+    "internal.identity.care_otp_verify": {
+      "spec": "020",
+      "scope": "internal",
+      "description": "Conferir código OTP de consentimento no balcão (020)",
+      "cells": {}
     }
   }
 };
@@ -2551,4 +2623,14 @@ export type ActionId =
   | 'scheduling.idle_rule.read'
   | 'scheduling.idle_rule.update'
   | 'scheduling.idle_limits.read'
-  | 'scheduling.idle_limits.update';
+  | 'scheduling.idle_limits.update'
+  | 'public.care_consent.read'
+  | 'public.care_consent.decide'
+  | 'consumer.care_consent.read'
+  | 'consumer.care_consent.decide'
+  | 'care.settings.manage'
+  | 'care.consent.request'
+  | 'internal.engagement.care_consent_link'
+  | 'internal.tenancy.business_document'
+  | 'internal.identity.care_otp_issue'
+  | 'internal.identity.care_otp_verify';

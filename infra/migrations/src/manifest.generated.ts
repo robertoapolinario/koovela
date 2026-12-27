@@ -14,8 +14,11 @@ import * as m_engagement_0006_moderation from '../../../services/engagement/migr
 import * as m_engagement_0007_moderation_globals from '../../../services/engagement/migrations/0007_moderation_globals.ts';
 import * as m_engagement_0008_antifraud from '../../../services/engagement/migrations/0008_antifraud.ts';
 import * as m_engagement_0009_moderation_terms_seed from '../../../services/engagement/migrations/0009_moderation_terms_seed.ts';
+import * as m_engagement_0010_care_consent_tenant from '../../../services/engagement/migrations/0010_care_consent_tenant.ts';
+import * as m_engagement_0011_care_consent_globals from '../../../services/engagement/migrations/0011_care_consent_globals.ts';
 import * as m_identity_0001_identity_core from '../../../services/identity/migrations/0001_identity_core.ts';
 import * as m_identity_0002_staff_signup from '../../../services/identity/migrations/0002_staff_signup.ts';
+import * as m_identity_0003_care_consent_otp from '../../../services/identity/migrations/0003_care_consent_otp.ts';
 import * as m_notification_0001_platform from '../../../services/notification/migrations/0001_platform.ts';
 import * as m_notification_0002_identity from '../../../services/notification/migrations/0002_identity.ts';
 import * as m_notification_0003_tenant from '../../../services/notification/migrations/0003_tenant.ts';
@@ -89,8 +92,11 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'engagement', fileName: '0007_moderation_globals.ts', path: 'services/engagement/migrations/0007_moderation_globals.ts', checksum: 'b1e8d6f3bb2ef2e8d092e4a544a46f3828d501cbf569e23e0da7042f264e590e', mod: m_engagement_0007_moderation_globals },
   { domain: 'engagement', fileName: '0008_antifraud.ts', path: 'services/engagement/migrations/0008_antifraud.ts', checksum: '734b0b2c19fb96d5e60f6b25f8a52afca9a84f578a8f6311f2d1a2a03447ceac', mod: m_engagement_0008_antifraud },
   { domain: 'engagement', fileName: '0009_moderation_terms_seed.ts', path: 'services/engagement/migrations/0009_moderation_terms_seed.ts', checksum: 'e88cb3a07d4540d3be3037870d9ba2410761bd2acc9ccedfb3752ad7c7959693', mod: m_engagement_0009_moderation_terms_seed },
+  { domain: 'engagement', fileName: '0010_care_consent_tenant.ts', path: 'services/engagement/migrations/0010_care_consent_tenant.ts', checksum: '4861857e4097b57100196544fb35707c488851e6eae96e3c967a7cc6f04254e5', mod: m_engagement_0010_care_consent_tenant },
+  { domain: 'engagement', fileName: '0011_care_consent_globals.ts', path: 'services/engagement/migrations/0011_care_consent_globals.ts', checksum: '51af1d2c595ae1d9a3a0ca5db0218301c97fb01251132fec38f4f815b7165369', mod: m_engagement_0011_care_consent_globals },
   { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: 'fd0d84fb7ffa1b19e1b3994a01f90494b15630087eb0bfc73312d9b13ac0a28c', mod: m_identity_0001_identity_core },
   { domain: 'identity', fileName: '0002_staff_signup.ts', path: 'services/identity/migrations/0002_staff_signup.ts', checksum: '8d20dba872d31af0153e5ce35cb8b38697c06bebb6c9b6ae2ab5866c43aabd14', mod: m_identity_0002_staff_signup },
+  { domain: 'identity', fileName: '0003_care_consent_otp.ts', path: 'services/identity/migrations/0003_care_consent_otp.ts', checksum: '1519dd8e95e8719f1ef6e7ccf221114cd32a15d60f4cc7ca401825b434e6d86f', mod: m_identity_0003_care_consent_otp },
   { domain: 'notification', fileName: '0001_platform.ts', path: 'services/notification/migrations/0001_platform.ts', checksum: '33201d62d4f5e7303a13026777bf68de3fb6aafcda68e84530a6b68534bd454d', mod: m_notification_0001_platform },
   { domain: 'notification', fileName: '0002_identity.ts', path: 'services/notification/migrations/0002_identity.ts', checksum: 'e2c61efa37665b7a45b8a0445709c4e3de4226c967d71c414275d8942af703dc', mod: m_notification_0002_identity },
   { domain: 'notification', fileName: '0003_tenant.ts', path: 'services/notification/migrations/0003_tenant.ts', checksum: '29c8bd9232bff18d5c0f048b80fa51748c877ce8f359d3643ffd185a97d177c0', mod: m_notification_0003_tenant },

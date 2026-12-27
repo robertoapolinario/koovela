@@ -2,6 +2,7 @@ import type { Kysely } from 'kysely';
 import { readAuditOutbox, type AuditCoverage, type AuditHarness } from '@koovela/platform-audit';
 import { newId } from '@koovela/platform-outbox';
 import { completedEvent, appointment, startEngagementEnv } from './__tests__/engagement-env.ts';
+import { CareConsentService } from './care-notes/consent/consent.ts';
 import { applySchedulingEvent } from './events/scheduling.ts';
 import { decideModeration } from './reviews/moderation/decide.ts';
 import type { AdminCaller } from './reviews/moderation/audit.ts';
@@ -49,6 +50,29 @@ export const auditCoverage: AuditCoverage<EngagementAuditHarness> = {
     async 'admin.review.terms.update'(h) {
       const { version, ...terms } = await currentTerms(h.spaces.global);
       await saveTerms(h.spaces.global, support(), version, { ...terms, spike_min: 7 }, new Date());
+    },
+    async 'care.settings.manage'(h) {
+      const businessId = newId();
+      const care = new CareConsentService({
+        spaces: h.spaces,
+        enabled: async () => everyone,
+        ports: () => ({
+          consumer: async () => null,
+          businesses: async () => [{ business_id: businessId, name: 'Clínica Luz', health_restrictions: true }],
+          businessDocument: async () => ({
+            business_id: businessId,
+            name: 'Clínica Luz',
+            person_type: 'company',
+            document_formatted: 'CNPJ 11.222.333/0001-81',
+            has_document: true,
+          }),
+        }),
+      });
+      await care.setSettings(
+        { accountId: newId(), tenantId: h.tenantId, roles: ['owner'], branchScope: null },
+        { businessId, notesEnabled: true },
+        { ip: '10.0.0.1', requestId: newId(), correlationId: newId() },
+      );
     },
   },
 };
