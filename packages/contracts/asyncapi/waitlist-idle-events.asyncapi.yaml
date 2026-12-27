@@ -1,0 +1,36 @@
+asyncapi: 3.0.0
+info:
+  title: Koovela Scheduling — eventos de fila e horário ocioso (spec 014)
+  version: 1.0.0
+  description: >
+    Outbox do scheduling → scheduling.events. Consome scheduling.appointment.confirmed.v1 (009) e
+    identity.consumer.deactivated.v1 (003, LGPD). Os eventos de oferta, regra e consentimento entram com as
+    histórias seguintes.
+defaultContentType: application/json
+channels:
+  schedulingEvents:
+    address: scheduling.events
+    messages:
+      waitlistEntryChanged: { $ref: '#/components/messages/WaitlistEntryChanged' }
+operations:
+  publishWaitlistEvents:
+    action: send
+    channel: { $ref: '#/channels/schedulingEvents' }
+components:
+  messages:
+    WaitlistEntryChanged:
+      name: scheduling.waitlist_entry.changed
+      summary: 'event_type ∈ scheduling.waitlist_entry.{joined,cancelled,expired,closed_auto}.v1 (fulfilled entra com as histórias 2 e 3)'
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [entry_id, consumer_id, branch_id, state]
+            properties:
+              entry_id: { type: string, format: uuid }
+              consumer_id: { type: string, format: uuid }
+              branch_id: { type: string, format: uuid }
+              state: { type: string, enum: [active, offered, fulfilled, cancelled, expired, closed_auto] }

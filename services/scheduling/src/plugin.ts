@@ -13,6 +13,7 @@ import { proAppointmentRoutes } from './http/pro.ts';
 import { schedulingRoutes } from './http/routes.ts';
 import { registerSeriesRoutes } from './http/series.ts';
 import { staffAppointmentRoutes } from './http/staff-appointments.ts';
+import { registerWaitlistRoutes } from './http/waitlist.ts';
 import { sharedRedis } from './redis.ts';
 import { localPolicyPort } from './policy/port.ts';
 import {
@@ -22,6 +23,7 @@ import {
   releasePaymentsFromSnapshot,
   releasePolicyFromSnapshot,
   releaseSeriesFromSnapshot,
+  releaseWaitlistFromSnapshot,
 } from './release-flag.ts';
 import { sharedSpaces, type SchedulingSpaces } from './tenant-db.ts';
 
@@ -38,6 +40,8 @@ export interface SchedulingPluginOptions {
   readonly releaseAppointmentsOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   /** Liberação das séries (spec 013, flag `scheduling.series`). */
   readonly releaseSeriesOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
+  /** Liberação da fila de espera (spec 014, flag `scheduling.waitlist`). */
+  readonly releaseWaitlistOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   readonly now?: (() => Date) | undefined;
   readonly failAfterStepIndex?: number | undefined;
 }
@@ -170,6 +174,14 @@ export const schedulingPlugin = fp(
         cache,
         gatewayToken,
         releaseSeriesOn: opts.releaseSeriesOn ?? releaseSeriesFromSnapshot(),
+        now: opts.now,
+      });
+      registerWaitlistRoutes(sub, {
+        spaces,
+        ports,
+        getRedis,
+        gatewayToken,
+        releaseWaitlistOn: opts.releaseWaitlistOn ?? releaseWaitlistFromSnapshot(),
         now: opts.now,
       });
     });
