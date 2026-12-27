@@ -26,7 +26,7 @@ export async function replyToReview(spaces: EngagementSpaces, input: ReplyInput,
     const reviewId = uuidToBin(input.reviewId);
     // A trava na avaliação põe em fila duas respostas ao mesmo tempo e a remoção pelo autor.
     const review = await trx.selectFrom('engagement_review').selectAll().where('review_id', '=', reviewId).forUpdate().executeTakeFirst();
-    if (!review || review.state === 'removed' || !reaches(input.reach, review)) throw PlatformErrors.notFound();
+    if (!review || ['removed', 'held'].includes(review.state) || !reaches(input.reach, review)) throw PlatformErrors.notFound();
     const role = replyRole(input.reach, review);
     if (!role) throw new AppError('authz.forbidden', 403);
 

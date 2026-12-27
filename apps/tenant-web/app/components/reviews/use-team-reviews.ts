@@ -29,11 +29,11 @@ export function useTeamReviews(filter: TeamReviewFilter | undefined) {
     void load();
   }, [load]);
 
-  /** A resposta entra no lugar, sem recarregar a lista nem perder a posição de quem lê. */
-  const replied = useCallback((review: TeamReview) => {
+  /** A resposta ou a denúncia entra no lugar, sem recarregar a lista nem perder a posição de quem lê. */
+  const changed = useCallback((review: TeamReview) => {
     setPage((shown) => {
       if (!shown) return shown;
-      const first = shown.items.find((r) => r.review_id === review.review_id)?.reply === null;
+      const first = review.reply !== null && shown.items.find((r) => r.review_id === review.review_id)?.reply === null;
       return {
         ...shown,
         unanswered_count: shown.unanswered_count - (first ? 1 : 0),
@@ -42,7 +42,7 @@ export function useTeamReviews(filter: TeamReviewFilter | undefined) {
     });
   }, []);
 
-  return { page, failed, busy, retry: () => void load(), more: () => void load(page?.next_cursor ?? undefined), replied };
+  return { page, failed, busy, retry: () => void load(), more: () => void load(page?.next_cursor ?? undefined), changed };
 }
 
 /** Nomes por id, vazios até chegarem. `load` precisa ser estável (loadItemNames, loadProfessionalNames). */

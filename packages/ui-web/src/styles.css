@@ -511,3 +511,55 @@ a.kv-button { text-decoration: none; }
 .kv-rating-person { display: flex; align-items: center; gap: var(--space-3); font: var(--font-small); }
 .kv-rating-person > :last-child { margin-inline-start: auto; font: var(--font-caption); color: var(--color-text-secondary); }
 .kv-tag { padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--color-surface-muted); font: var(--font-caption); color: var(--color-text-primary); }
+.kv-tag[data-tone='warning'] { background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning-fg); }
+.kv-tag[data-tone='info'] { background: var(--color-feedback-info-bg); color: var(--color-feedback-info-fg); }
+.kv-quote { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-page); font: var(--font-small); }
+.kv-quote small { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-quote p { margin: 0; }
+
+/* Denúncia de uma avaliação (P24 202:16956 e 202:17208) */
+.kv-review-report { display: inline-flex; align-items: center; justify-self: start; gap: var(--space-2); min-height: var(--size-touch-target); padding: 0; border: 0; background: none; font: var(--font-small); color: var(--color-text-secondary); cursor: pointer; }
+.kv-review-reported { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning-fg); font: var(--font-small); }
+.kv-review-report .kv-icon, .kv-review-reported .kv-icon, .kv-moderation-due .kv-icon { flex: none; width: var(--space-4); height: var(--space-4); }
+.kv-report-dialog { width: min(100% - 2 * var(--space-4), 560px); max-height: calc(100dvh - 2 * var(--space-4)); margin: auto; padding: var(--space-5); overflow-y: auto; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-card); color: var(--color-text-primary); box-shadow: var(--shadow-floating); }
+.kv-report-dialog::backdrop { background: color-mix(in srgb, var(--color-text-primary) 60%, transparent); }
+.kv-report-dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.kv-report-dialog h2 { margin: 0; font: var(--font-title-2); }
+.kv-report-close { display: grid; place-items: center; width: var(--size-touch-target); height: var(--size-touch-target); padding: 0; border: 0; background: none; color: var(--color-text-primary); cursor: pointer; }
+.kv-report-reasons { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.kv-report-reasons legend { margin-bottom: var(--space-2); padding: 0; font: var(--font-body-strong); }
+.kv-report-reasons label { display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-touch-target); padding: 0 var(--space-3); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); font: var(--font-body); cursor: pointer; }
+.kv-report-reasons label:has(input:checked) { border-color: var(--color-surface-brand); background: var(--color-surface-brand-subtle); }
+.kv-report-reasons input { width: var(--space-4); height: var(--space-4); margin: 0; accent-color: var(--color-surface-brand); }
+.kv-report-note { display: grid; gap: var(--space-1); }
+.kv-report-note label { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-actions-end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+
+/* G30 e G31 · Moderação de avaliações (spec 016, Figma 203:12891 e 203:13181) */
+.kv-moderation, .kv-moderation-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; }
+.kv-moderation h1, .kv-moderation h2, .kv-moderation h1 + p { margin: 0; }
+.kv-moderation h1 + p { color: var(--color-text-secondary); }
+.kv-moderation h2 { font: var(--font-title-3); }
+.kv-moderation a.kv-chip { text-decoration: none; }
+.kv-moderation .kv-chip { background: var(--color-surface-card); }
+.kv-moderation .kv-chip[aria-pressed='true'], .kv-moderation .kv-chip[aria-current='page'] { background: var(--color-surface-nav); border-color: var(--color-surface-nav); color: var(--color-text-on-brand); }
+.kv-moderation .kv-review-card { grid-template-columns: minmax(0, 1fr); }
+.kv-moderation .kv-review-card-head { flex-wrap: wrap; }
+.kv-moderation .kv-moderation-due { display: inline-flex; align-items: center; gap: var(--space-2); }
+.kv-moderation .kv-moderation-due[data-late='true'] { color: var(--color-feedback-error-fg); }
+.kv-moderation-who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: var(--font-small); color: var(--color-text-secondary); }
+.kv-moderation-decision { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.kv-moderation-decision > div { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 240px; min-width: 0; gap: var(--space-1); }
+.kv-moderation-decision label { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-moderation-terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--space-4); align-items: start; }
+.kv-moderation-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-4); }
+.kv-moderation-limits small { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-moderation-limits input:read-only { background: var(--color-surface-muted); }
+.kv-moderation .kv-tag { display: inline-flex; align-items: center; gap: var(--space-1); }
+.kv-moderation .kv-tag button { display: grid; place-items: center; width: var(--space-5); height: var(--space-5); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.kv-moderation .kv-tag .kv-icon { width: var(--space-3); height: var(--space-3); }
+.kv-moderation-add { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.kv-moderation-add input { flex: 1 1 200px; min-width: 0; min-height: var(--size-touch-target); padding: 0 var(--space-3); border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-surface-card); color: var(--color-text-primary); font: var(--font-body); }
+.kv-moderation-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.kv-moderation-foot > p { flex: 1 1 240px; }
+.kv-moderation [hidden] { display: none; }
