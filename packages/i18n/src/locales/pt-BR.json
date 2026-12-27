@@ -760,6 +760,12 @@
         "detail": "Ajuste os canais em Perfil e notificações."
       }
     },
+    "waitlist": {
+      "limit_reached": {
+        "title": "Limite de filas atingido",
+        "detail": "Você já está em 3 filas de espera neste estabelecimento. Saia de uma delas para entrar em outra."
+      }
+    },
     "series": {
       "limit_reached": {
         "title": "Limite de séries atingido",
@@ -2627,6 +2633,49 @@
     "minutes": "{{n}} min",
     "mark": "série, {{n}}ª vez",
     "mark_of": "série {{n}}/{{total}}"
+  },
+  "waitlist": {
+    "title": "Fila de espera",
+    "card_title": "Não achou o horário ideal?",
+    "card_body": "Entre na fila de espera e avisamos se abrir vaga",
+    "join": "Entrar na fila",
+    "join_title": "Entrar em uma fila",
+    "join_other": "Entrar em outra fila",
+    "intro": "Avisamos assim que abrir uma vaga. Entrar na fila não custa nada, e você pode sair quando quiser.",
+    "who": "Com quem",
+    "professional": "Profissional",
+    "anyone": "Qualquer pessoa",
+    "from": "De",
+    "to": "Até",
+    "max_days": "Até 30 dias a partir de hoje.",
+    "day_part": "Em que parte do dia",
+    "day_any": "Qualquer horário",
+    "day_morning": "Manhã",
+    "day_afternoon": "Tarde",
+    "day_evening": "Noite",
+    "day_exact": "Horário específico",
+    "exact_time": "Horário",
+    "waiting": "Vagas que você está esperando",
+    "entry": "{{item}} · {{business}}",
+    "place": "{{item}} · {{branch}}",
+    "position": "{{position}}º na fila",
+    "period": "{{from}} a {{to}}",
+    "at_time": "às {{time}}",
+    "between": "das {{from}} às {{to}}",
+    "with": "com {{name}}",
+    "leave": "Sair da fila",
+    "leave_short": "Sair",
+    "leave_named": "Sair da fila de {{item}} em {{business}}",
+    "joined": "Você entrou na fila. Avisamos assim que abrir uma vaga.",
+    "left": "Você saiu da fila.",
+    "empty": "Você não está em nenhuma fila de espera.",
+    "loading": "Carregando as filas de espera",
+    "failed": "Não foi possível concluir. Tente de novo.",
+    "load_failed": "Não foi possível carregar as suas filas de espera.",
+    "invalid_date": "Informe a data como dia/mês/ano.",
+    "invalid_time": "Informe o horário como 14:30.",
+    "login_needed": "Entre com o seu celular para ver e entrar em filas de espera.",
+    "login": "Entrar"
   },
   "review": {
     "page_title": "Avaliar atendimento",

@@ -42,6 +42,7 @@ import * as m_payments_0020_converge_expand from '../../../services/payments/mig
 import * as m_payments_0021_migrate_payment_appointment_ref from '../../../services/payments/migrations/0021_migrate_payment_appointment_ref.ts';
 import * as m_payments_0022_migrate_payee_owner_id from '../../../services/payments/migrations/0022_migrate_payee_owner_id.ts';
 import * as m_payments_0023_migrate_saved_card_consumer_ref from '../../../services/payments/migrations/0023_migrate_saved_card_consumer_ref.ts';
+import * as m_payments_0024_outbox_id_default from '../../../services/payments/migrations/0024_outbox_id_default.ts';
 import * as m_platform_0001_pings_and_outbox from '../../../services/platform/migrations/0001_pings_and_outbox.ts';
 import * as m_platform_0002_incidents from '../../../services/platform/migrations/0002_incidents.ts';
 import * as m_scheduling_0001_occupancy from '../../../services/scheduling/migrations/0001_occupancy.ts';
@@ -54,6 +55,8 @@ import * as m_scheduling_0007_series from '../../../services/scheduling/migratio
 import * as m_scheduling_0008_series_price_notice from '../../../services/scheduling/migrations/0008_series_price_notice.ts';
 import * as m_scheduling_0010_series_professional_end from '../../../services/scheduling/migrations/0010_series_professional_end.ts';
 import * as m_scheduling_0011_series_deposit_charge from '../../../services/scheduling/migrations/0011_series_deposit_charge.ts';
+import * as m_scheduling_0012_waitlist from '../../../services/scheduling/migrations/0012_waitlist.ts';
+import * as m_scheduling_0013_waitlist_consumer_index from '../../../services/scheduling/migrations/0013_waitlist_consumer_index.ts';
 import * as m_tenancy_0001_platform_registry from '../../../services/tenancy/migrations/0001_platform_registry.ts';
 import * as m_tenancy_0002_migration_result_from_version from '../../../services/tenancy/migrations/0002_migration_result_from_version.ts';
 import * as m_tenancy_0003_ops_action_idempotency from '../../../services/tenancy/migrations/0003_ops_action_idempotency.ts';
@@ -107,6 +110,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'payments', fileName: '0021_migrate_payment_appointment_ref.ts', path: 'services/payments/migrations/0021_migrate_payment_appointment_ref.ts', checksum: '37dbc9819177411e47cc8d98524c3e11105aed874dedf32220e397c5ce4fa17d', mod: m_payments_0021_migrate_payment_appointment_ref },
   { domain: 'payments', fileName: '0022_migrate_payee_owner_id.ts', path: 'services/payments/migrations/0022_migrate_payee_owner_id.ts', checksum: '9995e30ecba67b37c509693545b41721de1766b168b2d9dedee23cacfbda7e34', mod: m_payments_0022_migrate_payee_owner_id },
   { domain: 'payments', fileName: '0023_migrate_saved_card_consumer_ref.ts', path: 'services/payments/migrations/0023_migrate_saved_card_consumer_ref.ts', checksum: 'dbe6f20f4ec48830fba09cc0f1f2bb7a0f007257bd662f3228797f5dc8d9e972', mod: m_payments_0023_migrate_saved_card_consumer_ref },
+  { domain: 'payments', fileName: '0024_outbox_id_default.ts', path: 'services/payments/migrations/0024_outbox_id_default.ts', checksum: '7675cb830db177fe79d2115ad35311960ff16512d9386ca8e21fea5e9d236fbf', mod: m_payments_0024_outbox_id_default },
   { domain: 'platform', fileName: '0001_pings_and_outbox.ts', path: 'services/platform/migrations/0001_pings_and_outbox.ts', checksum: '63601065eabe3a2fa734780126fa2ed15faf3d03c79d7ef885fca5dbd157b1f1', mod: m_platform_0001_pings_and_outbox },
   { domain: 'platform', fileName: '0002_incidents.ts', path: 'services/platform/migrations/0002_incidents.ts', checksum: '65dfe12399c92d8386e215aaff60d99f7e88ab5f3301e53e95439cc65dcf61ad', mod: m_platform_0002_incidents },
   { domain: 'scheduling', fileName: '0001_occupancy.ts', path: 'services/scheduling/migrations/0001_occupancy.ts', checksum: 'd929e305cd8eadad3840e2e05edd12a2ccc4521b0835dd6da7db9095349fdcbf', mod: m_scheduling_0001_occupancy },
@@ -119,6 +123,8 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'scheduling', fileName: '0008_series_price_notice.ts', path: 'services/scheduling/migrations/0008_series_price_notice.ts', checksum: '479c6da16ed6a9d7ab70e607f8bfd685fe2f3f2a8192ffe23199c5aa35a1a9c2', mod: m_scheduling_0008_series_price_notice },
   { domain: 'scheduling', fileName: '0010_series_professional_end.ts', path: 'services/scheduling/migrations/0010_series_professional_end.ts', checksum: '9695301c8145c5e9872dc3b1754b8e4ec86bc8ae6391dbeaf0c6143e653e05cc', mod: m_scheduling_0010_series_professional_end },
   { domain: 'scheduling', fileName: '0011_series_deposit_charge.ts', path: 'services/scheduling/migrations/0011_series_deposit_charge.ts', checksum: '3b546e58b89169c5137587c37339f228b88f96eea1da2124be806b08bd9575a8', mod: m_scheduling_0011_series_deposit_charge },
+  { domain: 'scheduling', fileName: '0012_waitlist.ts', path: 'services/scheduling/migrations/0012_waitlist.ts', checksum: '0d5ef40287ac941fe5c8e8b3220f046bfc734ba7f96f0c4cd8d4323fdb7356ca', mod: m_scheduling_0012_waitlist },
+  { domain: 'scheduling', fileName: '0013_waitlist_consumer_index.ts', path: 'services/scheduling/migrations/0013_waitlist_consumer_index.ts', checksum: 'f6c406a302709935440732481e1218c421cef0f5b105ae39fe01b863d0c11292', mod: m_scheduling_0013_waitlist_consumer_index },
   { domain: 'tenancy', fileName: '0001_platform_registry.ts', path: 'services/tenancy/migrations/0001_platform_registry.ts', checksum: 'a8cc5b8dfc73061c6a4dea4f6aba9926a4b1a37e29c89dbc30f9272e6dd93104', mod: m_tenancy_0001_platform_registry },
   { domain: 'tenancy', fileName: '0002_migration_result_from_version.ts', path: 'services/tenancy/migrations/0002_migration_result_from_version.ts', checksum: '2506f5521145853cd8de0ca65d808eff3455feea89d0ed3705d69fd41e16190e', mod: m_tenancy_0002_migration_result_from_version },
   { domain: 'tenancy', fileName: '0003_ops_action_idempotency.ts', path: 'services/tenancy/migrations/0003_ops_action_idempotency.ts', checksum: '4910d6f4e2f6595083681d06f4a7aeb89ef89338ff76a8a9212c68c8b9f0d95e', mod: m_tenancy_0003_ops_action_idempotency },

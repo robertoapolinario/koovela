@@ -29,6 +29,7 @@ import {
 } from './series/on-events.ts';
 import { seriesLifecycleJob, seriesMaterializeJob, seriesRenewalConsumer } from './series/runtime.ts';
 import { sharedSpaces } from './tenant-db.ts';
+import { waitlistAutoCloseConsumer, waitlistConsumerDeactivatedConsumer, waitlistExpireJob } from './waitlist/runtime.ts';
 
 export { schedulingPlugin } from './plugin.ts';
 export { DOMAIN, SCHEDULING_EXCHANGE } from './domain.ts';
@@ -60,6 +61,8 @@ export const domainModule: DomainModule = {
     seriesWorkforceConsumer(sharedSpaces),
     seriesCatalogConsumer(sharedSpaces, getPorts, getCache),
     seriesPolicyConsumer(sharedSpaces, getPorts, getCache),
+    waitlistAutoCloseConsumer(sharedSpaces),
+    waitlistConsumerDeactivatedConsumer(sharedSpaces),
   ],
   jobs: [
     seriesMaterializeJob(sharedSpaces, getPorts, getCache),
@@ -67,6 +70,7 @@ export const domainModule: DomainModule = {
     seriesDepositChargeJob(sharedSpaces, getPorts),
     seriesLifecycleJob(sharedSpaces, getPorts, getCache),
     seriesPolicyEffectiveJob(sharedSpaces, getPorts, getCache),
+    waitlistExpireJob(sharedSpaces),
     {
       name: 'expire-holds',
       everyMs: 30_000,

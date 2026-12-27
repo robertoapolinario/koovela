@@ -2153,6 +2153,30 @@ export const matrix: Matrix = {
       "scope": "internal",
       "description": "Nome e e-mail de quem recebe um aviso da equipe",
       "cells": {}
+    },
+    "consumer.waitlist.join": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Entrar na fila de espera de um negócio (C17/W19)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.waitlist.list": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Ver as próprias entradas na fila de espera (C17/W19)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.waitlist.leave": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Sair da fila de espera a qualquer momento",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
     }
   }
 };
@@ -2398,4 +2422,7 @@ export type ActionId =
   | 'admin.review.moderate'
   | 'admin.review.terms.read'
   | 'admin.review.terms.update'
-  | 'internal.identity.staff_contacts';
+  | 'internal.identity.staff_contacts'
+  | 'consumer.waitlist.join'
+  | 'consumer.waitlist.list'
+  | 'consumer.waitlist.leave';
