@@ -3,9 +3,9 @@ import { formatAverage, t } from '@koovela/i18n';
 import { useFlag } from '@koovela/platform-flags/react';
 import { loadItemNames, loadProfessionalNames, type Names } from '@koovela/sdk/names';
 import { getReviewSettings, setReviewSettings, type ReviewSettings, type TeamReviewPage } from '@koovela/sdk/reviews';
-import { Alert, Avatar, Button, Chip, EmptyScreen, EmptyState, ProgressBar, Skeleton, Switch } from '@koovela/ui-web';
+import { Alert, Avatar, Button, Chip, EmptyScreen, EmptyState, ProgressBar, Skeleton, Stars, Switch } from '@koovela/ui-web';
 import { useCurrentBusiness } from '../business.ts';
-import { Stars, TeamReviewCard } from '../components/reviews/TeamReviewCard.tsx';
+import { TeamReviewCard } from '../components/reviews/TeamReviewCard.tsx';
 import { useNames, useTeamReviews, type TeamReviewFilter } from '../components/reviews/use-team-reviews.ts';
 
 const ALL = '';
@@ -41,7 +41,7 @@ function Reviews() {
     }),
     [branchId, professionalId, days, quick],
   );
-  const { page, failed, busy, retry, more, replied } = useTeamReviews(filter);
+  const { page, failed, busy, retry, more, changed } = useTeamReviews(filter);
   const quickLabel: Record<Quick, string> = { all: t('review.team_all'), unanswered: t('review.team_unanswered', { count: page?.unanswered_count ?? 0 }), low: t('review.team_low') };
 
   return (
@@ -112,7 +112,7 @@ function Reviews() {
                 review={r}
                 caption={[r.professional_id ? names[r.professional_id] : undefined, itemNames[r.item_id]]}
                 timeZone={branches.find((b) => b.branch_id === r.branch_id)?.timezone}
-                onReplied={replied}
+                onChanged={changed}
               />
             ))}
           </ul>

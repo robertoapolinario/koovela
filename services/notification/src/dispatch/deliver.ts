@@ -14,6 +14,7 @@ import { DbPreferencesStore } from '../preferences/db-preferences.ts';
 import { signUnsubscribeLink } from '../preferences/unsubscribe.ts';
 import { loadSettings } from '../settings.ts';
 import { renderNotification } from '../templates/render.ts';
+import { moderationText } from '../templates/review-moderation.ts';
 import { deliverToStaff, STAFF_TYPES } from './deliver-staff.ts';
 import type { DeliverDeps, DeliverResult } from './deliver-types.ts';
 
@@ -35,7 +36,7 @@ interface Prepared {
 const SMS_MAX = 160;
 const SERIES = 'series_';
 /** Avisos que levam à tela da própria avaliação (C16, W18). */
-const REVIEW_TYPES: readonly string[] = ['review_request', 'review_request_reminder', 'review_reply'];
+const REVIEW_TYPES: readonly string[] = ['review_request', 'review_request_reminder', 'review_reply', 'review_held', 'review_decision'];
 
 /** Data e hora no fuso da filial (REQ-NOT-011), ex.: "15/12 às 14:00". */
 export function localDateTime(at: Date, timezone: string): string {
@@ -154,6 +155,7 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
           serviceName: typeCode === 'pre_registered_first_notice' ? (itemName ?? 'um horário') : `${itemName ?? 'seu atendimento'} (${businessName})`,
           ...(when ? { dateTime: localDateTime(when, timezone) } : {}),
           ...(priceText ? { extraText: priceText } : {}),
+          ...(context.moderation ? { moderationText: moderationText(context.moderation, 'consumer') } : {}),
           // No SMS o link entra depois do corte, para nunca sair pela metade.
           ...(manageUrl && !short ? { manageUrl } : {}),
           ...(channel === 'email' && deps.links.unsubscribe && deps.unsubscribeSecret

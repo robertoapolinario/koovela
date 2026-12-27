@@ -2104,6 +2104,50 @@ export const matrix: Matrix = {
         "owner": "allow"
       }
     },
+    "engagement.review.report": {
+      "spec": "016",
+      "scope": "branch",
+      "description": "Denunciar uma avaliação publicada à moderação (P24, REQ-AVA-032)",
+      "cells": {
+        "professional": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "admin.review.queue": {
+      "spec": "016",
+      "scope": "platform",
+      "description": "Fila de moderação das avaliações retidas e denunciadas (G30)",
+      "cells": {
+        "support": "allow"
+      }
+    },
+    "admin.review.moderate": {
+      "spec": "016",
+      "scope": "platform",
+      "audit_category": "management",
+      "description": "Publicar, manter ou remover uma avaliação, com motivo (REQ-AVA-033)",
+      "cells": {
+        "support": "allow"
+      }
+    },
+    "admin.review.terms.read": {
+      "spec": "016",
+      "scope": "platform",
+      "description": "Termos e limites da triagem (G31)",
+      "cells": {
+        "support": "allow"
+      }
+    },
+    "admin.review.terms.update": {
+      "spec": "016",
+      "scope": "platform",
+      "audit_category": "management",
+      "description": "Nova versão dos termos e limites da triagem (REQ-AVA-031)",
+      "cells": {
+        "support": "allow"
+      }
+    },
     "internal.identity.staff_contacts": {
       "spec": "016",
       "scope": "internal",
@@ -2373,6 +2417,11 @@ export type ActionId =
   | 'consumer.review.remove'
   | 'engagement.review.read'
   | 'engagement.review.settings'
+  | 'engagement.review.report'
+  | 'admin.review.queue'
+  | 'admin.review.moderate'
+  | 'admin.review.terms.read'
+  | 'admin.review.terms.update'
   | 'internal.identity.staff_contacts'
   | 'consumer.waitlist.join'
   | 'consumer.waitlist.list'

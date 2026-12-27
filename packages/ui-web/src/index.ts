@@ -11,6 +11,7 @@ export { ExampleBanner, sdkFlagsFetcher, WebFlags } from './flags.tsx';
 export { Logo, LogoSymbol, type LogoProps, type LogoSymbolProps } from './components/Logo.tsx';
 export { Icon, type IconName, type IconProps } from './components/Icon.tsx';
 export { Avatar, initials, type AvatarProps, type AvatarSize } from './components/Avatar.tsx';
+export { Stars, type StarsProps } from './components/Stars.tsx';
 export { StatusBadge, type AppointmentStatus, type StatusBadgeProps } from './components/StatusBadge.tsx';
 export { Switch, type SwitchProps } from './components/Switch.tsx';
 export { Alert, type AlertProps, type AlertTone } from './components/Alert.tsx';

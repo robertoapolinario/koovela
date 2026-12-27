@@ -1207,6 +1207,31 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "review.reply"
   },
   {
+    "method": "POST",
+    "path": "/v1/tenant/reviews/{review_id}/report",
+    "action": "engagement.review.report"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/reviews/moderation",
+    "action": "admin.review.queue"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/reviews/{review_id}/decision",
+    "action": "admin.review.moderate"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/reviews/terms",
+    "action": "admin.review.terms.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/reviews/terms",
+    "action": "admin.review.terms.update"
+  },
+  {
     "method": "GET",
     "path": "/v1/tenant/reviews/settings",
     "action": "engagement.review.settings"

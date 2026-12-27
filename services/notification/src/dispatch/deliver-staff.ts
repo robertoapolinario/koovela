@@ -3,10 +3,11 @@ import type { NotificationTenantDb } from '../db.ts';
 import type { StaffContact } from '../clients/staff.ts';
 import { finishMessage, markSending, recordDelivery, retryMessage, type ClaimedMessage } from '../messages/messages.ts';
 import { renderNotification } from '../templates/render.ts';
+import { moderationText } from '../templates/review-moderation.ts';
 import type { DeliverDeps, DeliverResult } from './deliver-types.ts';
 
 /** Avisos cujo destinatário é uma pessoa da equipe, e não um consumidor. */
-export const STAFF_TYPES: readonly string[] = ['review_low_rating'];
+export const STAFF_TYPES: readonly string[] = ['review_low_rating', 'review_decision_staff'];
 
 interface StaffEmail {
   readonly to: string;
@@ -59,7 +60,11 @@ async function prepare(deps: DeliverDeps, tenantId: string, message: ClaimedMess
     typeCode: message.typeCode,
     channel: 'email',
     locale: 'pt-BR',
-    variables: { ...(business?.name ? { businessName: business.name } : {}), manageUrl: reviewsUrl(deps.links.staffReviews, contact) },
+    variables: {
+      ...(business?.name ? { businessName: business.name } : {}),
+      ...(message.context.moderation ? { moderationText: moderationText(message.context.moderation, 'staff') } : {}),
+      manageUrl: reviewsUrl(deps.links.staffReviews, contact),
+    },
   });
   return { to: contact.email, ...mail };
 }

@@ -10,6 +10,8 @@ const VariablesSchema = z.object({
   unsubscribeUrl: z.string().url().optional(),
   priceCents: z.number().int().nonnegative().optional(),
   extraText: z.string().max(160).optional(),
+  /** Retenção ou decisão da moderação, com o motivo (até 1000 caracteres). */
+  moderationText: z.string().max(1300).optional(),
 });
 
 export type RenderVariables = z.infer<typeof VariablesSchema>;
@@ -57,6 +59,9 @@ const REVIEW_TEMPLATES: Readonly<Record<string, { readonly subject: string; read
   review_request_reminder: { subject: 'Ainda dá tempo de avaliar', body: 'Você ainda pode avaliar o seu atendimento em {business}.', action: 'Avaliar' },
   review_reply: { subject: 'Resposta à sua avaliação', body: '{business} respondeu à sua avaliação.', action: 'Ver a resposta' },
   review_low_rating: { subject: 'Avaliação com nota baixa', body: '{business} recebeu uma avaliação de 1 ou 2 estrelas.', action: 'Ver e responder' },
+  review_held: { subject: 'Sua avaliação está em análise', body: '{moderation}', action: 'Ver a avaliação' },
+  review_decision: { subject: 'Decisão sobre a sua avaliação', body: '{moderation}', action: 'Ver a avaliação' },
+  review_decision_staff: { subject: 'Decisão sobre uma avaliação', body: '{moderation}', action: 'Ver as avaliações' },
 };
 
 export function renderNotification(input: RenderInput): RenderedNotification {
@@ -95,7 +100,8 @@ export function renderNotification(input: RenderInput): RenderedNotification {
   } else if (REVIEW_TEMPLATES[input.typeCode]) {
     const template = REVIEW_TEMPLATES[input.typeCode] as { subject: string; body: string; action: string };
     subject = `${template.subject} — ${business}`;
-    body = template.body.replaceAll('{business}', business) + (vars.manageUrl ? ` ${template.action}: ${vars.manageUrl}` : '');
+    // Função na troca: o motivo é texto livre e pode ter "$".
+    body = template.body.replaceAll('{business}', business).replace('{moderation}', () => vars.moderationText ?? '') + (vars.manageUrl ? ` ${template.action}: ${vars.manageUrl}` : '');
   } else if (input.typeCode === 'pre_registered_first_notice') {
     subject = `${business} usa a Koovela`;
     body = `${business} agendou ${serviceLabel}${datePart} pela Koovela.${addressPart}${managePart}`;

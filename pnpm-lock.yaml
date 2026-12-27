@@ -1326,6 +1326,12 @@ importers:
       '@koovela/migrations':
         specifier: workspace:*
         version: link:../../infra/migrations
+      '@koovela/platform-audit':
+        specifier: workspace:*
+        version: link:../../packages/platform/audit
+      '@koovela/platform-authz':
+        specifier: workspace:*
+        version: link:../../packages/platform/authz
       '@koovela/platform-config':
         specifier: workspace:*
         version: link:../../packages/platform/config
@@ -1338,6 +1344,9 @@ importers:
       '@koovela/platform-logger':
         specifier: workspace:*
         version: link:../../packages/platform/logger
+      '@koovela/platform-otel':
+        specifier: workspace:*
+        version: link:../../packages/platform/otel
       '@koovela/platform-outbox':
         specifier: workspace:*
         version: link:../../packages/platform/outbox
@@ -1350,6 +1359,9 @@ importers:
       '@koovela/platform-tenant-context':
         specifier: workspace:*
         version: link:../../packages/platform/tenant-context
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
       fastify:
         specifier: 5.12.8
         version: 5.12.8

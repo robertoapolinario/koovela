@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router';
 import { t } from '@koovela/i18n';
 import { setOnUnauthorized } from '@koovela/sdk';
 import { getPlatformAdminMe } from '@koovela/sdk/identity';
+import { listModerationQueue } from '@koovela/sdk/reviews';
 import { ApiStatus, SidebarLayout, navItems, type NavItem, type ShellUser } from '@koovela/ui-web';
 import { menuFor, type AdminProfile } from '../menu.ts';
 
@@ -23,6 +24,8 @@ const notifications: NavItem = { key: 'notifications', label: t('nav.admin.notif
 const feeConfig: NavItem = { key: 'fee_config', label: t('nav.admin.fee_config'), screen: 'G26', path: '/payments/fee-config', icon: 'percent', section: t('nav.section.finance') };
 // Conciliação (spec 012 US7, G28): fila de divergências, só para o Financeiro/Ops (filtro pela matriz em menu.ts).
 const reconciliation: NavItem = { key: 'reconciliation', label: t('nav.admin.reconciliation'), screen: 'G28', path: '/payments/reconciliation', icon: 'list', section: t('nav.section.finance') };
+// Moderação de avaliações (spec 016, G30): só o Suporte.
+const moderation: NavItem = { key: 'moderation', label: t('nav.admin.moderation'), screen: 'G30', path: '/moderation', icon: 'message', section: t('nav.section.support') };
 
 /** Insere o item logo depois do último da mesma seção, para a seção não se partir na barra lateral. */
 function withinSection(items: readonly NavItem[], extra: NavItem): NavItem[] {
@@ -67,7 +70,15 @@ export default function AdminLayout() {
       .catch(() => undefined);
     return () => setOnUnauthorized(undefined);
   }, [navigate]);
-  const items = menuFor([catalogSuggestions, feeConfig, reconciliation, notifications, accounts].reduce(withinSection, base), profile);
+  // A função é ligada por estabelecimento: enquanto não vale para nenhum, a API responde 404 e o item não aparece.
+  const [moderates, setModerates] = useState(false);
+  useEffect(() => {
+    if (profile !== 'support') return;
+    void listModerationQueue()
+      .then((r) => setModerates(r.status === 200))
+      .catch(() => undefined);
+  }, [profile]);
+  const items = menuFor([...(moderates ? [moderation] : []), catalogSuggestions, feeConfig, reconciliation, notifications, accounts].reduce(withinSection, base), profile);
   return (
     <SidebarLayout
       brand={t('shell.admin_brand')}

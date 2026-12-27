@@ -1,0 +1,20 @@
+# Alertas das avaliações (spec 016, T031).
+rule_files: [../engagement.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    external_labels: { environment: production }
+    input_series:
+      - series: 'engagement_moderation_overdue'
+        values: '0x9 2x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ReviewModerationOverdue
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: ReviewModerationOverdue
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: production }
+            exp_annotations:
+              summary: 'avaliação retida ou denunciada com o prazo de 3 dias úteis vencido (SC-004)'
+              runbook: docs/ops/runbooks/alertas/review-moderation-overdue.md
