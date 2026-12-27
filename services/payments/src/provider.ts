@@ -1,11 +1,14 @@
 import { loadKeys } from '@koovela/platform-config';
 import { FakePaymentProvider, PspUnavailableError, type PaymentProvider } from '@koovela/platform-payments';
 
-/** `FakePaymentProvider` só vale em `local` e `test`; sem `KOOVELA_ENV` válido, falha fechada. */
+/** Ambientes que aceitam o provedor simulado, todos só com dados sintéticos. O `dev` entra pela D63, até a escolha do PSP. */
+const SIMULATED_PROVIDER_ENVS: readonly string[] = ['local', 'test', 'dev'];
+
+/** `FakePaymentProvider` nunca vale em produção; sem `KOOVELA_ENV` válido, falha fechada. */
 export function isFakeProviderAllowed(): boolean {
   try {
     const { KOOVELA_ENV } = loadKeys(['KOOVELA_ENV']);
-    return KOOVELA_ENV === 'local' || KOOVELA_ENV === 'test';
+    return SIMULATED_PROVIDER_ENVS.includes(KOOVELA_ENV);
   } catch {
     return false;
   }
@@ -35,7 +38,7 @@ class UnconfiguredPaymentProvider implements PaymentProvider {
 }
 
 /**
- * Provedor PSP das rotas HTTP. Fora de `local`/`test` o falso é recusado, porque aprovaria cobranças que nunca
+ * Provedor PSP das rotas HTTP. Em produção o simulado é recusado, porque aprovaria cobranças que nunca
  * aconteceram. Sem PSP (T010), o domínio sobe e a cobrança online responde 503, para não derrubar o runtime
  * inteiro, que também serve agenda e catálogo.
  */

@@ -72,7 +72,7 @@ locals {
   ws_name  = "dev-ws-01"
   hml_name = "dev-hml-01"
   # Domínios que o core e os workers carregam (runtimes/core/src/registry.ts).
-  domains = "platform,tenancy,identity,backoffice,catalog,workforce,scheduling,notification"
+  domains = "platform,tenancy,identity,backoffice,catalog,workforce,scheduling,notification,payments"
 }
 
 check "boot_volume_total" {
@@ -108,6 +108,8 @@ module "vault" {
     # Domínios além do platform/gateway/tenancy (identity, backoffice, catálogo, equipe, agenda, notificação).
     "mysql_password_identity", "mysql_password_backoffice", "mysql_password_catalog",
     "mysql_password_workforce", "mysql_password_scheduling", "mysql_password_notification",
+    # Pagamentos com o provedor simulado, só com dados sintéticos (D63).
+    "mysql_password_payments", "payments_service_token", "psp_webhook_secret",
     "gateway_service_token", "identity_service_token", "catalog_service_token",
     "workforce_service_token", "scheduling_service_token", "crypto_kek_ref", "hmac_key_phone",
     "hmac_key_email", "hmac_key_cpf", "hmac_key_otp", "jwt_signing_key_ref", "turnstile_secret",

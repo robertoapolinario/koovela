@@ -31,7 +31,7 @@ const workerLog = createLogger({ service: 'payments-workers', level: 'info' });
 
 /**
  * Resolve o provedor PSP para consumidores e jobs de worker. Nunca instancia `FakePaymentProvider`
- * silenciosamente fora de `local`/`test` (segue o padrão seguro de `reconciliationDailyJob`).
+ * silenciosamente em produção (segue o padrão seguro de `reconciliationDailyJob`).
  */
 export function resolveWorkerProvider(
   factory?: () => PaymentProvider | null,
@@ -172,7 +172,7 @@ export function policyFeeConsumer(
       if (!tenantId) return 'ignored_no_tenant';
       const provider = resolveWorkerProvider(deps.provider);
       if (!provider) {
-        workerLog.warn({ event_type: env.event_type }, 'policyFeeConsumer sem PSP configurado fora de local/test');
+        workerLog.warn({ event_type: env.event_type }, 'policyFeeConsumer sem PSP configurado');
         throw new Error('payments.psp_provider_not_configured');
       }
       const spaces = (deps.spaces ?? sharedSpaces)();
@@ -219,7 +219,7 @@ export function appointmentCancelledConsumer(
         if (!provider) {
           workerLog.warn(
             { event_type: env.event_type },
-            'appointmentCancelledConsumer sem PSP configurado fora de local/test',
+            'appointmentCancelledConsumer sem PSP configurado',
           );
           throw new Error('payments.psp_provider_not_configured');
         }
@@ -250,7 +250,7 @@ export function appointmentCancelledConsumer(
       if (!provider) {
         workerLog.warn(
           { event_type: env.event_type },
-          'appointmentCancelledConsumer sem PSP configurado fora de local/test',
+          'appointmentCancelledConsumer sem PSP configurado',
         );
         throw new Error('payments.psp_provider_not_configured');
       }
@@ -353,7 +353,7 @@ export function reconcileUnknownPaymentsJob(
     run: async (db) => {
       const provider = resolveWorkerProvider(opts.provider);
       if (!provider) {
-        workerLog.warn({}, 'reconcileUnknownPaymentsJob ignorado: PSP não configurado fora de local/test');
+        workerLog.warn({}, 'reconcileUnknownPaymentsJob ignorado: PSP não configurado');
         return 0;
       }
       const tenantIds = await listPaymentTenantIds(db, 200, 0);
