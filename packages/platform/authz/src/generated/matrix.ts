@@ -1957,7 +1957,7 @@ export const matrix: Matrix = {
     "internal.payments.idle_fee.read": {
       "spec": "014",
       "scope": "internal",
-      "description": "Percentual vigente da taxa de horário ocioso, para o exemplo da P08 (somente leitura)",
+      "description": "Taxa de horário ocioso, vigente e retida, para a P08 (somente leitura)",
       "cells": {}
     },
     "internal.payments.metrics.read": {

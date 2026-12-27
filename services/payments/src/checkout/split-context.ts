@@ -91,6 +91,8 @@ export interface ResolveCheckoutSplitPlanInput {
   readonly commissionSettingsVersionId?: string | null | undefined;
   /** Serviço ou etapas do combo informados pela 009; quando presente, vale no lugar de `serviceId`. */
   readonly commission?: AppointmentCommissionInput | null | undefined;
+  /** Reserva feita por uma oferta de horário ocioso (014): soma a taxa em vigor, menos em saúde (REQ-FIL-050, D61). */
+  readonly isIdleOffer?: boolean | undefined;
   readonly now?: Date | undefined;
 }
 
@@ -284,6 +286,7 @@ export async function resolveCheckoutSplitPlan(
     (process.env.PSP_KOOVELA_RECIPIENT_REF?.trim() || DEFAULT_KOOVELA_RECIPIENT_REF);
 
   const isHealthVertical = await deps.isHealthBusiness?.(input.businessId);
+  const idleFeeBps = input.isIdleOffer && !isHealthVertical ? activeFee.idleFeeBps : 0;
 
   const loyaltyDiscountCents = input.loyaltyDiscountCents ?? 0n;
   const campaignDiscountCents = input.campaignDiscountCents ?? 0n;
@@ -370,7 +373,7 @@ export async function resolveCheckoutSplitPlan(
       pspFeeCents: 0n,
       takeRateBps: activeFee.takeRateBps,
       bookingFeeCents: activeFee.bookingFeeCents.cents,
-      idleFeeBps: 0,
+      idleFeeBps,
       isHealthVertical,
       businessPayeeId,
     };
@@ -444,7 +447,7 @@ export async function resolveCheckoutSplitPlan(
     feeConfigVersionId: activeFee.id,
     takeRateBps: activeFee.takeRateBps,
     bookingFeeCents: activeFee.bookingFeeCents,
-    idleFeeBps: 0,
+    idleFeeBps,
     ...(professionalId ? { professionalId, professionalHasActivePayee } : {}),
     ...(commissionCents > 0n ? { commissionCents: money(commissionCents), commissionSteps } : {}),
     ...(commissionRuleVersionId !== undefined ? { commissionRuleVersionId } : {}),

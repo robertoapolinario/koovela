@@ -511,7 +511,7 @@ export const paymentsPlugin = fp(
           serviceToken: opts.serviceToken ?? (() => configValue('PAYMENTS_SERVICE_TOKEN')),
           findRecurringConsent: (consumerId) => findRecurringConsent(platformDb, consumerId),
         });
-        registerIdleFeeRoute(app, { platformDb, serviceToken: opts.serviceToken ?? (() => configValue('PAYMENTS_SERVICE_TOKEN')) });
+        registerIdleFeeRoute(app, { platformDb, tenantDb, serviceToken: opts.serviceToken ?? (() => configValue('PAYMENTS_SERVICE_TOKEN')) });
         registerRecurringChargeRoute(app, {
           tenantDb,
           platformDb,
