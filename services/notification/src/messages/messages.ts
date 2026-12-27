@@ -20,6 +20,9 @@ export interface MessageContext {
   /** Centavos em texto: o contexto é gravado em JSON, que não tem inteiro grande. */
   readonly previous_price_cents?: string | undefined;
   readonly new_price_cents?: string | undefined;
+  /** Spec 020: pedido ou revogação de consentimento (sem token). */
+  readonly request_id?: string | undefined;
+  readonly business_id?: string | undefined;
 }
 
 export interface NewMessage {

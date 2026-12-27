@@ -109,7 +109,9 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     appointmentId ? findAppointmentRef(db, appointmentId) : undefined,
   ]);
   const { business, branch, timezone, health, discreet, itemName } = await visiblePlace(deps.ports, settings, tenantId, ref);
-  const businessName = business?.name ?? 'seu estabelecimento';
+  const businesses = context.business_id ? await deps.ports.businesses(tenantId) : [];
+  const careBusinessName = context.business_id ? businesses.find((b) => b.business_id === context.business_id)?.name : undefined;
+  const businessName = careBusinessName ?? business?.name ?? 'seu estabelecimento';
 
   const when = ref && !message.typeCode.startsWith(SERIES) ? ref.start_at : context.at ? new Date(context.at) : undefined;
   const isSeries = message.typeCode.startsWith(SERIES);
@@ -174,6 +176,10 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     async manageUrl() {
       if (isSeries) return deps.links.series;
       if (REVIEW_TYPES.includes(message.typeCode)) return reviewUrl(deps, message);
+      if (message.typeCode === 'care_consent_notice' && context.request_id && deps.ports.careConsentLink && deps.links.careConsent) {
+        const issued = await deps.ports.careConsentLink(tenantId, context.request_id);
+        return issued ? `${deps.links.careConsent}/${issued.token}` : undefined;
+      }
       if (!ref || message.typeCode === 'appointment_cancelled') return undefined;
       const { token } = await new DbManageLinkStore(deps.spaces).issue({ tenantId, appointmentId: binToUuid(ref.appointment_id), consumerId, appointmentAt: ref.start_at });
       return `${deps.links.manage}/${token}`;

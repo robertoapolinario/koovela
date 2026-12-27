@@ -18,6 +18,10 @@ export interface DeliverDeps {
     readonly review?: string | undefined;
     /** Onde a equipe lê e responde as avaliações: painel (P24) e perfil do colaborador (KD5). */
     readonly staffReviews?: { readonly manager: string; readonly professional: string } | undefined;
+    /** Base do link único de consentimento de anotações (W31, spec 020): `{base}/{token}`. */
+    readonly careConsent?: string | undefined;
+    /** Base da tela de clientes no painel (P11, spec 020). */
+    readonly staffClients?: string | undefined;
     /** Base do descadastro; sem ela ou sem o segredo, o e-mail sai sem o link. */
     readonly unsubscribe?: string | undefined;
   };

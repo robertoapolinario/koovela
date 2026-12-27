@@ -3,6 +3,7 @@ import type { Envelope } from '@koovela/platform-outbox';
 import type { DomainModule } from '@koovela/platform-runtime';
 import { deliverMessage, type DeliverDeps } from '../dispatch/deliver.ts';
 import { appointmentsTopology, applyAppointmentEvent } from './appointments.ts';
+import { applyCareConsentEvent, careConsentsTopology } from './care-consents.ts';
 import { applyReviewRequestEvent, reviewRequestsTopology } from './review-requests.ts';
 import { applyLowRatingEvent, applyReviewDecisionEvent, applyReviewHeldEvent, applyReviewReplyEvent, lowRatingsTopology, reviewDecisionsTopology, reviewRepliesTopology, reviewsHeldTopology } from './reviews.ts';
 import { applySeriesEvent, seriesTopology } from './series.ts';
@@ -52,6 +53,10 @@ export function schedulingConsumers(deps: () => DeliverDeps): Consumer[] {
         if (!d.staff) throw new Error('contatos da equipe não configurados');
         return applyLowRatingEvent(d.spaces, d.staff, env);
       }),
+    },
+    {
+      topology: careConsentsTopology,
+      handle: handle((d, env) => applyCareConsentEvent(d.spaces, d.ports, d.staff, env)),
     },
   ];
 }

@@ -34,10 +34,10 @@ let ports: NotificationPorts | undefined;
 /** APIs internas dos outros domínios. Sem a credencial de um deles, só a leitura daquele falha. */
 export function portsFromConfig(): NotificationPorts {
   if (ports) return ports;
-  const cfg = loadKeys(['CORE_URL', 'IDENTITY_SERVICE_TOKEN', 'TENANCY_SERVICE_TOKEN', 'CATALOG_SERVICE_TOKEN', 'SCHEDULING_SERVICE_TOKEN']);
+  const cfg = loadKeys(['CORE_URL', 'IDENTITY_SERVICE_TOKEN', 'TENANCY_SERVICE_TOKEN', 'CATALOG_SERVICE_TOKEN', 'SCHEDULING_SERVICE_TOKEN', 'ENGAGEMENT_SERVICE_TOKEN']);
   ports = httpPorts({
     baseUrl: cfg.CORE_URL,
-    tokens: { identity: cfg.IDENTITY_SERVICE_TOKEN, tenancy: cfg.TENANCY_SERVICE_TOKEN, catalog: cfg.CATALOG_SERVICE_TOKEN, scheduling: cfg.SCHEDULING_SERVICE_TOKEN },
+    tokens: { identity: cfg.IDENTITY_SERVICE_TOKEN, tenancy: cfg.TENANCY_SERVICE_TOKEN, catalog: cfg.CATALOG_SERVICE_TOKEN, scheduling: cfg.SCHEDULING_SERVICE_TOKEN, engagement: cfg.ENGAGEMENT_SERVICE_TOKEN },
   });
   return ports;
 }
@@ -58,7 +58,7 @@ export function deliveryFromConfig(): DeliverDeps {
     ports: portsFromConfig(),
     staff: httpStaff({ baseUrl: cfg.CORE_URL, tokens: { identity: cfg.IDENTITY_SERVICE_TOKEN, workforce: cfg.WORKFORCE_SERVICE_TOKEN } }),
     senders: sendersFrom({ ...cfg, KOOVELA_ENV: env }),
-    links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar`, staffReviews: { manager: `${panel}/reviews`, professional: `${panel}/pro/profile/reviews` } },
+    links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar`, careConsent: `${web}/a/consentimento`, staffClients: `${panel}/clients`, staffReviews: { manager: `${panel}/reviews`, professional: `${panel}/pro/profile/reviews` } },
     unsubscribeSecret: unsubscribeSecretFromConfig(),
   };
   return delivery;

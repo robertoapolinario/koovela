@@ -518,3 +518,5 @@ a.kv-button { text-decoration: none; }
 .kv-moderation-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .kv-moderation-foot > p { flex: 1 1 240px; }
 .kv-moderation [hidden] { display: none; }
+
+.kv-preline { white-space: pre-line; overflow-wrap: anywhere; }
