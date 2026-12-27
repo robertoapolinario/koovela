@@ -115,7 +115,7 @@ export default function ConsumerMobileBookScreen() {
         router.replace(`/booking/payment?appointment_id=${encodeURIComponent(r.data.appointment_id)}&slug=${encodeURIComponent(String(slug ?? ''))}`);
         return;
       }
-      router.replace(`/appointments/${r.data.appointment_id}`);
+      router.replace(`/appointments/${r.data.appointment_id}?confirmed=1`);
     } else {
       setErr('Não foi possível confirmar.');
     }

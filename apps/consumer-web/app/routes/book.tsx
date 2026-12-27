@@ -13,6 +13,7 @@ import { listMyBalances } from '@koovela/sdk/payments';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { ApiStatus, Button, Icon } from '@koovela/ui-web';
 import { appOriginFromLocation, isAppHost } from '../host.ts';
+import { OfferOptinQuestion } from '../offer-optin.tsx';
 import { loadPublicCatalog, loadPublicPage, loadPublicRatings } from '../public-api.ts';
 import { normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/book';
@@ -343,6 +344,7 @@ export default function BookAppointment() {
                   {t('appointments.add_to_calendar')}
                 </a>
               </div>
+              {confirmed.business_id ? <OfferOptinQuestion businessId={confirmed.business_id} /> : null}
             </section>
           ) : draft ? (
             <section className="kv-stack" data-testid="booking-summary">
