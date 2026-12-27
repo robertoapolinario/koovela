@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  computeComboStepSplits,
   computeSplit,
   SplitExceedsNetError,
   type SplitPart,
@@ -10,6 +11,15 @@ import type { Money } from '@koovela/platform-money';
 import type { Kysely } from 'kysely';
 import { buildJournalEntry, type AccountCode, type PostingInput } from '../ledger/journal.ts';
 import { extractMoneyCents, persistJournalEntry } from '../ledger/persist.ts';
+
+/** Comissão de uma etapa do atendimento já na proporção do pagamento, com a regra que a definiu. */
+export interface CommissionStep {
+  readonly stepIndex: number;
+  readonly servicePriceCents: bigint;
+  readonly discountShareCents: bigint;
+  readonly commissionCents: bigint;
+  readonly commissionRuleVersionId: string;
+}
 
 export type MoneyLike = Money | bigint;
 
@@ -32,6 +42,8 @@ export interface BuildSplitInput {
   readonly professionalHasActivePayee?: boolean | undefined;
   readonly commissionCents?: MoneyLike | undefined;
   readonly commissionRuleVersionId?: string | null | undefined;
+  /** Comissão por etapa congelada no checkout (T023); quando presente, vale no lugar de `commissionCents`. */
+  readonly commissionSteps?: readonly CommissionStep[] | undefined;
   readonly isHealthVertical?: boolean | undefined;
   readonly businessPayeeId: string;
   readonly professionalPayeeId?: string | null | undefined;
@@ -259,6 +271,19 @@ export async function persistComputedSplit(
 }
 
 /**
+ * Limita a comissão ao que sobra depois da taxa efetiva do PSP, conhecida só na aprovação. O consumidor já pagou,
+ * então a aprovação não pode falhar por isso; a diferença vira ajuste no fechamento (REQ-FEC-023 da 018).
+ */
+function capCommission(steps: readonly CommissionStep[], availableCents: bigint): CommissionStep[] {
+  let left = availableCents > 0n ? availableCents : 0n;
+  return steps.map((step) => {
+    const commissionCents = step.commissionCents < left ? step.commissionCents : left;
+    left -= commissionCents;
+    return { ...step, commissionCents };
+  });
+}
+
+/**
  * Computes and persists the split (`payments_split`, `payments_split_part`) and balanced
  * double-entry journal postings (`payments_journal`, `payments_posting`) inside `trx` (T023).
  *
@@ -285,19 +310,39 @@ export async function buildAndPersistSplit(
 
   let computed;
   try {
-    computed = computeSplit({
+    const base = {
       grossCents,
       pspFeeCents,
       takeRateBps: input.takeRateBps,
       bookingFeeCents,
       idleFeeBps: input.idleFeeBps ?? 0,
-      commissionCents,
       isHealthVertical: Boolean(input.isHealthVertical),
       businessPayeeId: input.businessPayeeId,
-      professionalId: input.professionalId ?? null,
+    };
+    const professional = {
       professionalPayeeId: input.professionalPayeeId ?? null,
       professionalHasActivePayee: Boolean(input.professionalHasActivePayee),
-    });
+    };
+    if (input.commissionSteps?.length && input.professionalId) {
+      const professionalId = input.professionalId;
+      const withoutCommission = computeSplit(base);
+      const available = withoutCommission.parts.find((p) => p.party === 'business')?.amountCents ?? 0n;
+      computed = computeComboStepSplits({
+        ...base,
+        steps: capCommission(input.commissionSteps, available).map((step) => ({
+          ...step,
+          ...professional,
+          professionalId,
+        })),
+      });
+    } else {
+      computed = computeSplit({
+        ...base,
+        ...professional,
+        commissionCents,
+        professionalId: input.professionalId ?? null,
+      });
+    }
   } catch (err) {
     if (err instanceof SplitExceedsNetError) {
       input.onSplitOverflowAlert?.({
@@ -322,7 +367,8 @@ export async function buildAndPersistSplit(
   return persistComputedSplit(trx, {
     paymentId: input.paymentId,
     feeConfigVersionId: input.feeConfigVersionId,
-    commissionRuleVersionId: input.commissionRuleVersionId ?? null,
+    commissionRuleVersionId:
+      input.commissionRuleVersionId ?? input.commissionSteps?.[0]?.commissionRuleVersionId ?? null,
     netCents: computed.netCents,
     parts: computed.parts,
   });

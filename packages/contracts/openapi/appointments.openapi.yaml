@@ -489,7 +489,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [appointment_id, business_id, branch_id, consumer_id, state, amount_cents, amount_due_cents, charge_kind, currency]
+                required: [appointment_id, business_id, branch_id, consumer_id, state, amount_cents, amount_due_cents, charge_kind, currency, full_price_cents, loyalty_discount_cents, campaign_discount_cents, commission]
                 properties:
                   appointment_id: { type: string, format: uuid }
                   business_id: { type: string, format: uuid }
@@ -503,6 +503,31 @@ paths:
                   currency: { type: string, const: BRL }
                   hold_expires_at: { type: [string, 'null'], format: date-time }
                   frozen: { type: object, description: Versões congeladas na criação }
+                  service_id: { type: string, format: uuid, description: Serviço ou primeira etapa do combo }
+                  full_price_cents: { type: integer, minimum: 0, description: Preço congelado na criação }
+                  loyalty_discount_cents: { type: integer, minimum: 0 }
+                  campaign_discount_cents: { type: integer, minimum: 0 }
+                  commission:
+                    type: [object, 'null']
+                    description: 'Entrada do quoteCommission da 007 (T023 da 012, REQ-PAG-043, [D68]); null quando o catálogo não informa as etapas do combo'
+                    additionalProperties: false
+                    required: [items, settings_version_id, priced_at]
+                    properties:
+                      settings_version_id: { type: [string, 'null'], format: uuid }
+                      priced_at: { type: string, format: date-time, description: 'Criação do agendamento original, data da regra vigente' }
+                      items:
+                        type: array
+                        minItems: 1
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [position, service_id, full_price_cents, discount_cents, rule_version_id]
+                          properties:
+                            position: { type: integer, minimum: 1 }
+                            service_id: { type: string, format: uuid }
+                            full_price_cents: { type: integer, minimum: 0 }
+                            discount_cents: { type: integer, minimum: 0, description: Rateio do desconto do combo mais o da fidelidade ou da campanha }
+                            rule_version_id: { type: [string, 'null'], format: uuid, description: Versão congelada; null usa a vigente em priced_at }
         '404': { $ref: '#/components/responses/Problem' }
 components:
   parameters:

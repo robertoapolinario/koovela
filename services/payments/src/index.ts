@@ -4,6 +4,7 @@ import { createLogger } from '@koovela/platform-logger';
 import { enqueue } from '@koovela/platform-outbox';
 import type { PaymentProvider, WebhookEvent } from '@koovela/platform-payments';
 import type { DomainModule } from '@koovela/platform-runtime';
+import { AppError } from '@koovela/platform-errors';
 import { parseSchemaName } from '@koovela/platform-tenancy';
 import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
@@ -244,13 +245,20 @@ export const paymentsPlugin = fp(
         baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
       });
 
-    // Workforce (007): cotação real de comissão no checkout (T023 / D17 / D68).
+    // Workforce (007): cotação real de comissão no checkout (T023 / D17 / D68). Como na vertical acima, só em
+    // `test` a falta da credencial desliga a cotação; nos demais ambientes ela recusa a cobrança.
     const workforceCommission =
       opts.workforceCommission ??
-      httpWorkforceCommissionClient({
-        baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
-        token: () => process.env.WORKFORCE_SERVICE_TOKEN,
-      });
+      (process.env.KOOVELA_ENV === 'test' && !process.env.WORKFORCE_SERVICE_TOKEN
+        ? undefined
+        : httpWorkforceCommissionClient({
+            baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
+            token: () => {
+              const token = process.env.WORKFORCE_SERVICE_TOKEN;
+              if (!token) throw new AppError('platform.dependency_unavailable', 503);
+              return token;
+            },
+          }));
 
     const circuitBreaker = opts.circuitBreaker ?? new PspCircuitBreaker();
     // Em runtime real (`opts.db` vindo de `runtimes/core`), com `opts.flags`, com `REDIS_URL` ou fora
@@ -459,6 +467,7 @@ export const paymentsPlugin = fp(
         provider,
         scheduling,
         tenancy,
+        workforceCommission,
         circuitBreaker,
         isPaymentsEnabled,
         isCheckoutKillActive,
