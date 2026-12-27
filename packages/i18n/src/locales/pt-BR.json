@@ -780,6 +780,18 @@
         "detail": "Esta vaga não existe ou não é sua."
       }
     },
+    "idle": {
+      "not_allowed_in_health": {
+        "title": "Ofertas não existem na área de saúde",
+        "detail": "Estabelecimentos de saúde não enviam horários com desconto."
+      }
+    },
+    "optin": {
+      "invalid_signature": {
+        "title": "Link inválido",
+        "detail": "Este link de descadastro não vale mais. Desligue as ofertas em Perfil, Notificações."
+      }
+    },
     "series": {
       "limit_reached": {
         "title": "Limite de séries atingido",
@@ -2557,6 +2569,25 @@
     "minutes": "{{n}} min",
     "mark": "série, {{n}}ª vez",
     "mark_of": "série {{n}}/{{total}}"
+  },
+  "offer_optin": {
+    "question": "Quer saber quando sobrar horário com desconto?",
+    "question_body": "O {{business}} avisa você quando abrir uma vaga com desconto. Você pode sair quando quiser.",
+    "where": "Por onde",
+    "channel_push": "Push",
+    "channel_sms": "SMS",
+    "channel_email": "E-mail",
+    "accept": "Quero receber",
+    "decline": "Não, obrigado",
+    "pick_channel": "Escolha por onde quer receber.",
+    "accepted": "Combinado. Para sair, desligue as ofertas em Perfil, Notificações.",
+    "failed": "Não foi possível salvar. Tente de novo.",
+    "title": "Ofertas",
+    "body_app": "Horários com desconto dos estabelecimentos que você escolheu. Toque no canal para ligar ou desligar.",
+    "body_web": "Horários com desconto dos estabelecimentos que você escolheu. Clique no canal para ligar ou desligar.",
+    "channel_of": "{{channel}} de {{business}}",
+    "unsubscribed": "Pronto. Você não recebe mais estas ofertas por aqui.",
+    "unsubscribe_failed": "Este link de descadastro não vale mais. Desligue as ofertas nesta tela."
   },
   "waitlist": {
     "title": "Fila de espera",

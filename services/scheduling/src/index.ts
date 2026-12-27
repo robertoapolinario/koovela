@@ -28,6 +28,7 @@ import {
   seriesWorkforceConsumer,
 } from './series/on-events.ts';
 import { seriesLifecycleJob, seriesMaterializeJob, seriesRenewalConsumer } from './series/runtime.ts';
+import { offerOptinConsumerDeactivatedConsumer } from './idle/optin.ts';
 import { offerRoundsJob, slotFreedConsumers, type OffersRuntimeDeps } from './offers/detector.ts';
 import { flagsLoaded, releaseWaitlistFromSnapshot } from './release-flag.ts';
 import { sharedSpaces } from './tenant-db.ts';
@@ -77,6 +78,7 @@ export const domainModule: DomainModule = {
     seriesPolicyConsumer(sharedSpaces, getPorts, getCache),
     waitlistAutoCloseConsumer(sharedSpaces),
     waitlistConsumerDeactivatedConsumer(sharedSpaces),
+    offerOptinConsumerDeactivatedConsumer(sharedSpaces),
     ...slotFreedConsumers(offers),
   ],
   jobs: [

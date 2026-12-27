@@ -112,6 +112,53 @@ paths:
         '404': { description: offer.not_found }
         '409': { description: offer.slot_already_filled }
         '410': { description: offer.expired }
+  /v1/consumer/offer-optins:
+    get:
+      operationId: listOfferOptins
+      x-koovela-action: consumer.offer.optin
+      description: >
+        Seção "Ofertas" do perfil (C18/W20), por estabelecimento e canal. Com business_id, diz se aquele negócio pode
+        perguntar na confirmação (C12/W14): lista vazia em saúde, com a função desligada ou sem agendamento ali.
+      parameters:
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Escolhas da pessoa; sem canal, ela não recebe ofertas daquele negócio
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OfferOptin' } }
+    put:
+      operationId: setOfferOptins
+      x-koovela-action: consumer.offer.optin
+      description: Liga exatamente os canais pedidos e desliga os outros
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OfferOptinsInput' }
+      responses:
+        '200':
+          description: Escolha registrada; publica scheduling.offers_opt_in.{granted,revoked}.v1
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfferOptin' }
+        '404': { description: 'Negócio em que a pessoa nunca agendou, ou função desligada' }
+        '409': { description: idle.not_allowed_in_health }
+  /v1/public/offer-optins/unsubscribe/{signed}:
+    post:
+      operationId: unsubscribeOfferOptin
+      x-koovela-action: public.offer.unsubscribe
+      security: []
+      description: Descadastro em um clique, assinado por consumidor, estabelecimento e canal, sem login; pode ser repetido
+      parameters:
+        - { name: signed, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: A pessoa não recebe mais ofertas daquele negócio por aquele canal }
+        '400': { description: optin.invalid_signature }
   /v1/tenant/waitlist:
     get:
       operationId: listBranchWaitlist
@@ -231,6 +278,22 @@ components:
       properties:
         start_at: { type: string, format: date-time, description: Horário escolhido; sem ele, o da oferta do endereço }
         channel: { type: string, enum: [consumer_app, consumer_web], default: consumer_web }
+    OfferChannel: { type: string, enum: [push, sms, email], description: WhatsApp é proibido para promoções }
+    OfferOptin:
+      type: object
+      required: [business_id, business_name, channels]
+      properties:
+        business_id: { type: string, format: uuid }
+        business_name: { type: string }
+        channels: { type: array, description: Canais ligados, items: { $ref: '#/components/schemas/OfferChannel' } }
+    OfferOptinsInput:
+      type: object
+      required: [business_id, channels, text_version]
+      properties:
+        business_id: { type: string, format: uuid }
+        channels: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/OfferChannel' } }
+        text_version: { type: string, pattern: '^[a-z0-9.-]{1,40}$', description: Versão do texto que a pessoa leu }
+        device: { type: string, enum: [consumer_app, consumer_web], default: consumer_web }
     WaitlistSettings:
       type: object
       required: [business_id, auto_offer_enabled]

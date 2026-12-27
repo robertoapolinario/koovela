@@ -2158,6 +2158,20 @@ export const matrix: Matrix = {
         "consumer": "allow_scoped"
       }
     },
+    "consumer.offer.optin": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Escolher de quais estabelecimentos e por qual canal recebe ofertas (C12/W14, C18/W20)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "public.offer.unsubscribe": {
+      "spec": "014",
+      "scope": "public",
+      "description": "Sair das ofertas em um clique, pelo link assinado, sem login",
+      "cells": {}
+    },
     "scheduling.waitlist.read": {
       "spec": "014",
       "scope": "branch",
@@ -2435,6 +2449,8 @@ export type ActionId =
   | 'consumer.offer.read'
   | 'consumer.offer.accept'
   | 'consumer.offer.dismiss'
+  | 'consumer.offer.optin'
+  | 'public.offer.unsubscribe'
   | 'scheduling.waitlist.read'
   | 'scheduling.waitlist.book'
   | 'scheduling.waitlist.settings';

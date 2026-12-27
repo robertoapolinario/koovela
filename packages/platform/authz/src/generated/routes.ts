@@ -1333,6 +1333,21 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/consumer/offer-optins",
+    "action": "consumer.offer.optin"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/consumer/offer-optins",
+    "action": "consumer.offer.optin"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/public/offer-optins/unsubscribe/{signed}",
+    "action": "public.offer.unsubscribe"
+  },
+  {
+    "method": "GET",
     "path": "/v1/tenant/waitlist",
     "action": "scheduling.waitlist.read"
   },

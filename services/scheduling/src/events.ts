@@ -32,6 +32,8 @@ export type SchedulingEventType =
   | 'scheduling.waitlist_entry.cancelled.v1'
   | 'scheduling.waitlist_entry.expired.v1'
   | 'scheduling.waitlist_entry.closed_auto.v1'
+  | 'scheduling.offers_opt_in.granted.v1'
+  | 'scheduling.offers_opt_in.revoked.v1'
   | AppointmentEventType;
 
 export interface SchedulingEventContext {

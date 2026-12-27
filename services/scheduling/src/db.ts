@@ -78,6 +78,12 @@ export interface SchedulingGlobalDb {
     entry_id: Buffer;
     tenant_id: Buffer;
   };
+  /** Negócios em que o consumidor já escolheu sobre ofertas (spec 014, migração 0017). */
+  scheduling_offer_optin_index: {
+    consumer_id: Buffer;
+    business_id: Buffer;
+    tenant_id: Buffer;
+  };
 }
 
 export interface SchedulingProjectionsDb {
@@ -476,6 +482,16 @@ export interface SchedulingTenantDb {
     expires_at: Date;
     state: SlotOfferState;
     updated_at: Date;
+  };
+  /** Consentimento de ofertas por canal; sem linha ou com `opted_out_at`, a pessoa não recebe (REQ-FIL-040). */
+  scheduling_offer_optin: {
+    consumer_id: Buffer;
+    business_id: Buffer;
+    channel: 'push' | 'sms' | 'email';
+    text_version: string;
+    device: 'consumer_app' | 'consumer_web';
+    opted_in_at: Date;
+    opted_out_at: Date | null;
   };
   scheduling_waitlist_settings: {
     business_id: Buffer;
