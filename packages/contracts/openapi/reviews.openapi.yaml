@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Koovela Engagement — avaliações
-  version: 1.0.0
+  version: 2.0.0
   description: >
     Spec 016. x-koovela-action em toda operação. Este arquivo traz as rotas já no ar: a resposta e a
     moderação entram com as histórias 3 e 4.
