@@ -7,7 +7,7 @@ info:
     identity.consumer.deactivated.v1 (003, LGPD); para achar vaga, scheduling.occupation.released.v1,
     scheduling.hold.released.v1 e scheduling.hold.expired.v1 (008), scheduling.policy.slot_freed_late.v1 (010) e
     workforce.availability.changed.v1 (007). A 011 avisa a pessoa a partir de scheduling.slot_offer.sent.v1. Os
-    eventos de regra e consentimento entram com as histórias seguintes.
+    eventos de regra entram com a história seguinte.
 defaultContentType: application/json
 channels:
   schedulingEvents:
@@ -15,12 +15,29 @@ channels:
     messages:
       waitlistEntryChanged: { $ref: '#/components/messages/WaitlistEntryChanged' }
       offerChanged: { $ref: '#/components/messages/OfferChanged' }
+      offersOptInChanged: { $ref: '#/components/messages/OffersOptInChanged' }
 operations:
   publishWaitlistEvents:
     action: send
     channel: { $ref: '#/channels/schedulingEvents' }
 components:
   messages:
+    OffersOptInChanged:
+      name: scheduling.offers_opt_in.changed
+      summary: 'event_type ∈ scheduling.offers_opt_in.{granted,revoked}.v1'
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [consumer_id, business_id, channel, text_version]
+            properties:
+              consumer_id: { type: string, format: uuid }
+              business_id: { type: string, format: uuid }
+              channel: { type: string, enum: [push, sms, email] }
+              text_version: { type: [string, 'null'], description: Nulo no revoked }
     OfferChanged:
       name: scheduling.slot_offer.changed
       summary: 'event_type ∈ scheduling.slot_offer.{sent,accepted,declined,lost,expired}.v1'

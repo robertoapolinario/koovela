@@ -1,7 +1,7 @@
 // Gerado por `pnpm flags:generate` de packages/contracts/flags/flags.yaml. Não edite.
 import type { FlagDefinition } from '../types.ts';
 
-export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","engagement.reviews","notification.enabled","notification.whatsapp","payments.checkout_kill","payments.enabled","platform.example_banner","scheduling.appointments","scheduling.engine","scheduling.policy","scheduling.series","scheduling.waitlist","tenancy.business_onboarding","workforce.enabled"] as const;
+export const FLAG_KEYS = ["catalog.enabled","discovery.home_tab","engagement.reviews","notification.enabled","notification.whatsapp","payments.checkout_kill","payments.enabled","platform.example_banner","scheduling.appointments","scheduling.engine","scheduling.idle","scheduling.policy","scheduling.series","scheduling.waitlist","tenancy.business_onboarding","workforce.enabled"] as const;
 export type FlagKey = (typeof FLAG_KEYS)[number];
 export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
   "catalog.enabled": {
@@ -92,6 +92,15 @@ export const DEFINITIONS: Readonly<Record<FlagKey, FlagDefinition>> = {
     "safe_value": false,
     "remove_by": "2027-09-30",
     "spec": "008"
+  },
+  "scheduling.idle": {
+    "client": true,
+    "description": "Horário ocioso e ofertas com desconto (spec 014); desligada até a liberação gradual",
+    "owner": "sre",
+    "type": "release",
+    "safe_value": false,
+    "remove_by": "2027-12-31",
+    "spec": "014"
   },
   "scheduling.policy": {
     "client": true,

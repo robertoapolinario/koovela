@@ -36,6 +36,7 @@
     "./waitlist": "./src/generated/waitlist/client.ts",
     "./waitlist-period": "./src/waitlist-period.ts",
     "./waitlist-offer": "./src/waitlist-offer.ts",
+    "./offer-optin": "./src/offer-optin.ts",
     "./zod/waitlist": "./src/generated/waitlist/zod.ts"
   },
   "scripts": {

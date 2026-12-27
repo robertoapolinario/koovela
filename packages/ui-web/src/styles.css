@@ -431,6 +431,18 @@ a.kv-button { text-decoration: none; }
   .kv-offer-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+/* Ofertas com desconto: pergunta da confirmação (W14, Figma 220:4183) e seção de Notificações (W20, 220:4269). */
+.kv-offer-optin { max-width: none; }
+.kv-offer-optin h2, .kv-offer-optin h3 { font: var(--font-body-strong); margin: 0; }
+.kv-offer-optin p { margin: 0; }
+.kv-offer-optin .kv-chip[aria-pressed='false'] { background: var(--color-surface-card); }
+.kv-offer-optin .kv-chip[aria-pressed='true'] { background: var(--color-surface-nav); border-color: var(--color-surface-nav); color: var(--color-text-on-brand); }
+.kv-offer-optin-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.kv-offer-optin-row { display: grid; gap: var(--space-2); align-items: center; }
+@media (min-width: 640px) {
+  .kv-offer-optin-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+
 /* Fila de espera e encaixe (P07, Figma 220:14718): tabela à esquerda, vagas à direita. */
 .kv-waitlist-staff h1 { margin: 0; }
 .kv-waitlist-staff h2, .kv-waitlist-staff h3 { font: var(--font-title-3); margin: 0; }
