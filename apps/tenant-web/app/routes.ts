@@ -3,7 +3,7 @@ import { index, layout, prefix, route, type RouteConfig } from '@react-router/de
 /** painel.koovela.com: menu lateral P01…P26 com seletor de filial; /pro (KD1…KD7); onboarding O01–O05 fora do menu. */
 const tenant: [string, string][] = [
   ['clients', 'P11'], ['loyalty', 'P20'],
-  ['idle-slots', 'P08'], ['invoices', 'P23'],
+  ['invoices', 'P23'],
 ];
 
 export default [
@@ -24,6 +24,8 @@ export default [
     route('series/new', 'routes/series-new.tsx', { id: 'P06-new' }),
     // P07 · Fila de espera e encaixe (spec 014, US3; Figma 220:14718).
     route('waitlist', 'routes/waitlist.tsx', { id: 'P07' }),
+    // P08 · Horário ocioso (spec 014, US4; Figma 220:14975).
+    route('idle-slots', 'routes/idle-slots.tsx', { id: 'P08' }),
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
     // Spec 006: P12 (serviços e grupos), P13 (combos), P14 (pacotes).
     route('catalog', 'routes/catalog.tsx', { id: 'P12' }),
@@ -34,6 +36,9 @@ export default [
     route('settings/branches', 'routes/branches.tsx', { id: 'P25' }),
     route('settings/hours', 'routes/hours.tsx', { id: 'P18' }),
     route('settings/client-profile', 'routes/settings-client-profile.tsx', { id: 'P26-client-profile' }),
+    // Spec 020 US1: P26 Anotações e P10 Consentimento no balcão.
+    route('settings/care-notes', 'routes/settings-care-notes.tsx', { id: 'P26-care-notes' }),
+    route('clients/consent', 'routes/clients-consent.tsx', { id: 'P10' }),
     // P19 · Política de cancelamento e no-show (spec 010 US1/US6).
     route('settings/policy', 'routes/policy.tsx', { id: 'P19' }),
     // P15/P16/P17 (specs 003 + 007): equipe, escalas, folgas, trocas e comissões.

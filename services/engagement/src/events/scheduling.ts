@@ -4,7 +4,10 @@ import { uuidToBin } from '@koovela/platform-tenancy';
 import type { DomainModule } from '@koovela/platform-runtime';
 import { z } from 'zod';
 import type { EngagementTenantDb } from '../db.ts';
+import type { EngagementPorts } from '../clients/ports.ts';
+import { maybeRequestConsentOnConfirmed } from '../care-notes/consent/consent.ts';
 import { recordCompleted } from '../metrics.ts';
+import type { Enabled } from '../release-flag.ts';
 import { scheduleRequest } from '../reviews/submit/requests.ts';
 import { COMPLETED } from '../reviews/rules.ts';
 import type { EngagementSpaces } from '../tenant-db.ts';
@@ -42,8 +45,13 @@ const occurrenceData = z.object({ series_id: z.uuid(), appointment_id: z.uuid().
 
 type Trx = Transaction<EngagementTenantDb>;
 
+export interface CareConsentHook {
+  readonly careNotesEnabled: Enabled;
+  readonly carePorts: () => EngagementPorts;
+}
+
 /** Aplica um evento da agenda uma vez só. `false` se ele já tinha sido aplicado ou não tem tenant. */
-export async function applySchedulingEvent(spaces: EngagementSpaces, env: Envelope): Promise<boolean> {
+export async function applySchedulingEvent(spaces: EngagementSpaces, env: Envelope, care?: CareConsentHook): Promise<boolean> {
   const tenantId = env.tenant_id;
   if (!tenantId) return false;
   const event = { tenantId, consumer: CONSUMER, eventId: env.event_id };
@@ -59,13 +67,21 @@ export async function applySchedulingEvent(spaces: EngagementSpaces, env: Envelo
   const e = appointmentData.parse(env.data);
   // Fora da transação do tenant (outro schema), mas repetível: se a transação falhar, o evento volta e regrava igual.
   await spaces.global.insertInto('engagement_appointment_tenant').ignore().values({ appointment_id: uuidToBin(e.appointment_id), tenant_id: uuidToBin(tenantId) }).execute();
-  return applyOnce(spaces, event, async (trx) => {
-    const occurredAt = new Date(env.occurred_at);
+  const occurredAt = new Date(env.occurred_at);
+  const applied = await applyOnce(spaces, event, async (trx) => {
     if (!(await recordAppointment(trx, e, occurredAt))) return;
     if (e.to_state !== COMPLETED) return;
     await scheduleRequest(trx, { appointmentId: e.appointment_id, consumerId: e.consumer_id, completedAt: occurredAt });
     recordCompleted();
   });
+  if (applied && e.to_state === 'CONFIRMADO' && care) {
+    await maybeRequestConsentOnConfirmed(
+      spaces,
+      { tenantId, businessId: e.business_id, consumerId: e.consumer_id, now: occurredAt },
+      { enabled: care.careNotesEnabled, ports: care.carePorts() },
+    );
+  }
+  return applied;
 }
 
 /** Guarda o estado mais novo do agendamento. `false` se já havia um evento mais recente (entrega fora de ordem). */
@@ -92,7 +108,10 @@ async function recordAppointment(trx: Trx, e: AppointmentEvent, occurredAt: Date
 
 type Consumer = NonNullable<DomainModule['consumers']>[number];
 
-export const schedulingConsumer = (spaces: () => EngagementSpaces): Consumer => ({
+export const schedulingConsumer = (
+  spaces: () => EngagementSpaces,
+  care?: { readonly careNotesEnabled: () => Promise<Enabled>; readonly carePorts: () => EngagementPorts },
+): Consumer => ({
   topology: schedulingTopology,
-  handle: (_db, env) => applySchedulingEvent(spaces(), env),
+  handle: async (_db, env) => applySchedulingEvent(spaces(), env, care ? { careNotesEnabled: await care.careNotesEnabled(), carePorts: care.carePorts } : undefined),
 });

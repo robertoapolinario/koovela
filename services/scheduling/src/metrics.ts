@@ -89,6 +89,18 @@ const seriesSnapshot = { taken: false, active: 0, openConflicts: 0 };
  * Fotografia do job diário: séries ativas e conflitos em aberto em todos os tenants, sem rótulo por tenant.
  * Só o processo que rodou o job informa os valores; os demais não publicam estas séries.
  */
+const slotOffersTotal = meter.createCounter('scheduling_slot_offers_total', {
+  description: 'Ofertas de vaga por tipo (waitlist, idle), rodada (1, 2 ou 3+) e resultado (sent, accepted, lost, expired, declined)',
+});
+const slotOfferDelayMs = meter.createHistogram('scheduling_slot_offer_delay_ms', {
+  description: 'Tempo entre o horário ficar livre e a primeira rodada da fila sair, em ms (REQ-FIL-062, até 1 minuto)',
+  unit: 'ms',
+});
+
+/** Painel "Fila e horário ocioso" (spec 014, T044). Sem rótulo por negócio nem por pessoa. */
+export const recordSlotOffer = (kind: 'waitlist' | 'idle', round: number, outcome: string): void => slotOffersTotal.add(1, { kind, round: round > 2 ? '3+' : String(round), outcome });
+export const recordOfferDelay = (freedAt: string, now: Date): void => slotOfferDelayMs.record(Math.max(0, now.getTime() - Date.parse(freedAt)));
+
 export function recordSeriesSnapshot(s: { readonly active: number; readonly openConflicts: number }): void {
   seriesSnapshot.taken = true;
   seriesSnapshot.active = s.active;

@@ -21,5 +21,6 @@ export function splitPlanInputFor(
     commissionRuleVersionId: ctx.frozen?.commission_rule_version_id,
     commissionSettingsVersionId: ctx.frozen?.commission_settings_version_id,
     commission: ctx.commission,
+    isIdleOffer: ctx.origin === 'idle_offer' && !ctx.is_health_vertical,
   };
 }

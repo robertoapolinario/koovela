@@ -10,7 +10,7 @@ import { getNoShowCounter } from '../policy/counter.ts';
 import { renderPolicyDisplayText } from '../policy/display-text.ts';
 import { decideDispute, listDisputes, openDispute } from '../policy/disputes.ts';
 import { waivePolicyFee } from '../policy/fees.ts';
-import { getAllowedFeeForms, setAllowedFeeForms } from '../policy/settings.ts';
+import { DEFAULT_ALLOWED_FEE_FORMS, getAllowedFeeForms, setAllowedFeeForms } from '../policy/settings.ts';
 import { getActivePolicyVersionAt, listPolicyVersions } from '../policy/versions.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { assertRoles, tenantCaller } from './caller.ts';
@@ -73,10 +73,16 @@ export function registerPolicyRoutes(
     const db = opts.spaces.tenant(actor.tenantId);
     const active = await getActivePolicyVersionAt(db, q.business_id, nowFn());
     const versions = await listPolicyVersions(db, q.business_id);
+    let allowedFeeForms = DEFAULT_ALLOWED_FEE_FORMS;
+    try {
+      allowedFeeForms = (await getAllowedFeeForms(opts.spaces.platform)).allowed_forms;
+    } catch (err) {
+      req.log.warn({ err, tenant_id: actor.tenantId }, 'scheduling.policy.fee_forms_read_failed');
+    }
     return {
       active,
       scheduled: versions.filter((v) => v.status === 'scheduled'),
-      allowed_fee_forms: getAllowedFeeForms().allowed_forms,
+      allowed_fee_forms: allowedFeeForms,
     };
   });
 
@@ -109,7 +115,7 @@ export function registerPolicyRoutes(
       serviceDepositModes: body.service_deposit_modes,
       exceptions: body.exceptions,
       validFrom: body.valid_from ? new Date(body.valid_from) : nowFn(),
-    });
+    }, opts.spaces.platform);
     return ver;
   });
 
@@ -296,13 +302,13 @@ export function registerPolicyRoutes(
   });
 
   app.get('/v1/internal/scheduling/policy/fee-forms', async (_req) => {
-    return getAllowedFeeForms();
+    return getAllowedFeeForms(opts.spaces.platform);
   });
 
   app.put('/v1/ops/scheduling/fee-forms', async (req) => {
     const actor = tenantCaller(req, opts.gatewayToken());
     assertRoles(actor, ['sre']);
     const body = z.object({ allowed_forms: z.array(feeFormEnum).min(1) }).parse(req.body);
-    return setAllowedFeeForms(body.allowed_forms);
+    return setAllowedFeeForms(opts.spaces.platform, body.allowed_forms, nowFn());
   });
 }

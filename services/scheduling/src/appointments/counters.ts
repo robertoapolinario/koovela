@@ -17,7 +17,8 @@ export async function assertFutureLimitForConsumer(
   await trx
     .insertInto('scheduling_consumer_future_counter')
     .values({ business_id: bizBin, consumer_id: consBin, future_count: 0 })
-    .ignore()
+    // O upsert já pega a trava exclusiva; INSERT IGNORE seguido de FOR UPDATE dá deadlock entre pedidos simultâneos.
+    .onDuplicateKeyUpdate({ consumer_id: consBin })
     .execute();
 
   const row = await trx
@@ -49,7 +50,8 @@ export async function incrementFutureCounter(
   await trx
     .insertInto('scheduling_consumer_future_counter')
     .values({ business_id: bizBin, consumer_id: consBin, future_count: 0 })
-    .ignore()
+    // O upsert já pega a trava exclusiva; INSERT IGNORE seguido de FOR UPDATE dá deadlock entre pedidos simultâneos.
+    .onDuplicateKeyUpdate({ consumer_id: consBin })
     .execute();
 
   const row = await trx

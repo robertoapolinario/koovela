@@ -29,7 +29,26 @@ export interface EngagementGlobalDb {
     kind: ModerationKind;
     due_at: Date;
   };
+  engagement_care_consent_text: {
+    version: string;
+    title: string;
+    body: string;
+    broadens_use: Generated<number | boolean>;
+    published_at: Generated<Date>;
+  };
+  engagement_care_consumer_tenant: {
+    consumer_id: Buffer;
+    tenant_id: Buffer;
+    updated_at: Generated<Date>;
+  };
+  engagement_care_business_tenant: {
+    business_id: Buffer;
+    tenant_id: Buffer;
+  };
 }
+
+export type CareConsentState = 'requested' | 'granted' | 'refused' | 'no_answer' | 'revoked';
+export type CareConsentChannel = 'app' | 'web' | 'notice_link' | 'counter_otp';
 
 export type ModerationDecision = 'publish' | 'keep' | 'remove';
 
@@ -165,6 +184,39 @@ export interface EngagementTenantDb {
     removed_by: Generated<'consumer' | 'moderation' | null>;
     hold_reason: Generated<HoldReason | null>;
     announced: Generated<number | boolean>;
+    created_at: Generated<Date>;
+  };
+  engagement_care_settings: {
+    business_id: Buffer;
+    notes_enabled: number | boolean;
+    template_set_id: Buffer | null;
+    updated_at: Generated<Date>;
+  };
+  engagement_care_consent: {
+    consent_id: Buffer;
+    business_id: Buffer;
+    holder_consumer_id: Buffer;
+    state: CareConsentState;
+    text_version: string;
+    channel: CareConsentChannel;
+    challenge_id: Buffer | null;
+    device_fingerprint: string | null;
+    ip: string | null;
+    requested_at: Date | null;
+    expires_at: Date | null;
+    decided_at: Date | null;
+    granted_at: Date | null;
+    revoked_at: Date | null;
+    created_at: Generated<Date>;
+  };
+  engagement_care_consent_link: {
+    link_id: Buffer;
+    consent_id: Buffer;
+    business_id: Buffer;
+    holder_consumer_id: Buffer;
+    token_hash: string;
+    expires_at: Date;
+    used_at: Date | null;
     created_at: Generated<Date>;
   };
 }

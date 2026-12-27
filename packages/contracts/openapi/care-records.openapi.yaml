@@ -1,0 +1,324 @@
+openapi: 3.1.0
+info:
+  title: Koovela Engagement — anotações de atendimento, consentimento e ficha
+  version: 1.0.0
+  description: >
+    Spec 020. x-koovela-action em toda operação; cada história acrescenta as suas rotas ao contrato.
+    Respostas com conteúdo de anotação ou alerta terão Cache-Control no-store.
+servers:
+  - url: https://api.koovela.com
+  - url: http://core.internal:8080
+    description: Rota /v1/internal (consumida por notification)
+paths:
+  /v1/consumer/care-consents:
+    get:
+      operationId: listMyCareConsents
+      x-koovela-action: consumer.care_consent.read
+      responses:
+        '200':
+          description: Pedidos e consentimentos do consumidor por negócio (C32/C33/W32)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyCareConsentsResponse' }
+  /v1/consumer/care-consents/{business_id}:
+    put:
+      operationId: decideCareConsent
+      x-koovela-action: consumer.care_consent.decide
+      parameters:
+        - { name: business_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, text_version]
+              properties:
+                decision: { type: string, enum: [grant, refuse, revoke] }
+                text_version: { type: string, minLength: 1, maxLength: 32 }
+                channel: { type: string, enum: [app, web], default: web }
+      responses:
+        '200':
+          description: Consentimento ou recusa/revogação registrado com aparelho, IP e horário
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareConsentRecord' }
+        '404': { description: Negócio desconhecido }
+        '422': { description: care.document_required ou care.consent_text_outdated }
+  /v1/a/care-consent/{token}:
+    get:
+      operationId: getCareConsentLink
+      x-koovela-action: public.care_consent.read
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, minLength: 16, maxLength: 128 } }
+      responses:
+        '200':
+          description: Pedido de consentimento aberto pelo link de uso único (W31)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareConsentLinkView' }
+        '404': { description: 'Link inválido, vencido ou já utilizado' }
+  /v1/a/care-consent/{token}/decision:
+    post:
+      operationId: decideCareConsentByLink
+      x-koovela-action: public.care_consent.decide
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, minLength: 16, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, text_version]
+              properties:
+                decision: { type: string, enum: [grant, refuse] }
+                text_version: { type: string, minLength: 1, maxLength: 32 }
+      responses:
+        '200':
+          description: Decisão registrada e link consumido (uso único)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareConsentRecord' }
+        '404': { description: 'Link inválido, vencido ou já utilizado' }
+        '422': { description: care.consent_text_outdated }
+  /v1/tenant/care/settings:
+    get:
+      operationId: getCareSettings
+      x-koovela-action: care.settings.manage
+      parameters:
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Configuração das anotações por negócio (P26) e motivo caso não haja documento cadastrado (D73)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareSettingsView' }
+    put:
+      operationId: setCareSettings
+      x-koovela-action: care.settings.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                business_id: { type: string, format: uuid }
+                notes_enabled: { type: boolean }
+                template_set_id: { type: [string, 'null'], format: uuid }
+      responses:
+        '200':
+          description: Salvo (só o Proprietário, auditado; REQ-ANO-010)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareBusinessSettings' }
+        '422': { description: care.document_required }
+  /v1/tenant/care/consent-requests:
+    get:
+      operationId: getConsumerCareConsentStatus
+      x-koovela-action: care.consent.request
+      parameters:
+        - { name: consumer_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Estado atual do consentimento do consumidor no negócio (para P10)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantCareConsentStatus' }
+    post:
+      operationId: requestCareConsent
+      x-koovela-action: care.consent.request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [consumer_id, channel]
+              properties:
+                consumer_id: { type: string, format: uuid }
+                business_id: { type: string, format: uuid }
+                channel: { type: string, enum: [notice_link, counter_otp] }
+      responses:
+        '202':
+          description: Pedido enviado ao celular do consumidor (link de uso único ou desafio OTP)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareConsentRequestView' }
+        '422': { description: care.document_required ou care.notes_disabled }
+  /v1/tenant/care/consent-requests/{request_id}/otp:
+    post:
+      operationId: confirmCounterOtp
+      x-koovela-action: care.consent.request
+      parameters:
+        - { name: request_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^\d{6}$' }
+      responses:
+        '200':
+          description: Consentimento dado pelo consumidor (código recebido no celular dele)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareConsentRecord' }
+        '400': { description: identity.otp_invalid }
+        '404': { description: Pedido desconhecido ou vencido }
+  /v1/internal/engagement/care-consents/link:
+    post:
+      operationId: issueInternalCareConsentLink
+      tags: [internal]
+      x-koovela-action: internal.engagement.care_consent_link
+      summary: Emite link de uso único do pedido de consentimento na hora do envio pelo notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request_id]
+              properties:
+                request_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Token de uso único e validade (7 dias do pedido; D73)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expires_at]
+                additionalProperties: false
+                properties:
+                  token: { type: string }
+                  expires_at: { type: string, format: date-time }
+        '404': { description: 'Pedido inexistente, já resolvido ou vencido' }
+components:
+  schemas:
+    CareConsentState:
+      type: string
+      enum: [requested, granted, refused, no_answer, revoked]
+    CareConsentChannel:
+      type: string
+      enum: [app, web, notice_link, counter_otp]
+    CareConsentText:
+      type: object
+      required: [version, title, body, broadens_use]
+      properties:
+        version: { type: string }
+        title: { type: string }
+        body: { type: string }
+        broadens_use: { type: boolean }
+    CareConsentItem:
+      type: object
+      required: [business_id, business_name, person_type, document_formatted, state, text_version, consent_text, requires_reconsent]
+      properties:
+        business_id: { type: string, format: uuid }
+        business_name: { type: string }
+        person_type: { type: [string, 'null'], enum: [individual, company, null] }
+        document_formatted: { type: [string, 'null'] }
+        state: { $ref: '#/components/schemas/CareConsentState' }
+        text_version: { type: string }
+        consent_text: { type: string }
+        requires_reconsent: { type: boolean }
+        channel: { oneOf: [ { $ref: '#/components/schemas/CareConsentChannel' }, { type: 'null' } ] }
+        requested_at: { type: [string, 'null'], format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        granted_at: { type: [string, 'null'], format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+    MyCareConsentsResponse:
+      type: object
+      required: [items, current_text]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CareConsentItem' }
+        current_text: { $ref: '#/components/schemas/CareConsentText' }
+    CareConsentRecord:
+      type: object
+      required: [consent_id, business_id, state, text_version, channel, decided_at]
+      properties:
+        consent_id: { type: string, format: uuid }
+        business_id: { type: string, format: uuid }
+        state: { $ref: '#/components/schemas/CareConsentState' }
+        text_version: { type: string }
+        channel: { $ref: '#/components/schemas/CareConsentChannel' }
+        decided_at: { type: string, format: date-time }
+        granted_at: { type: [string, 'null'], format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+    CareConsentLinkView:
+      type: object
+      required: [business_id, business_name, person_type, document_formatted, state, text_version, consent_text, expires_at]
+      properties:
+        business_id: { type: string, format: uuid }
+        business_name: { type: string }
+        person_type: { type: [string, 'null'], enum: [individual, company, null] }
+        document_formatted: { type: [string, 'null'] }
+        state: { $ref: '#/components/schemas/CareConsentState' }
+        text_version: { type: string }
+        consent_text: { type: string }
+        expires_at: { type: string, format: date-time }
+    CareBusinessSettings:
+      type: object
+      required: [business_id, business_name, vertical_code, health_restrictions, notes_enabled, template_set_id, has_document, can_enable_notes]
+      properties:
+        business_id: { type: string, format: uuid }
+        business_name: { type: string }
+        vertical_code: { type: string }
+        health_restrictions: { type: boolean }
+        notes_enabled: { type: boolean }
+        template_set_id: { type: [string, 'null'], format: uuid }
+        has_document: { type: boolean }
+        can_enable_notes: { type: boolean }
+        missing_document_reason: { type: [string, 'null'] }
+    CareSettingsView:
+      type: object
+      required: [business_id, notes_enabled, template_set_id, has_document, can_enable_notes, items]
+      properties:
+        business_id: { type: string, format: uuid }
+        notes_enabled: { type: boolean }
+        template_set_id: { type: [string, 'null'], format: uuid }
+        has_document: { type: boolean }
+        can_enable_notes: { type: boolean }
+        missing_document_reason: { type: [string, 'null'] }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CareBusinessSettings' }
+    TenantCareConsentStatus:
+      type: object
+      required: [business_id, consumer_id, state, notes_enabled, has_document, text_version]
+      properties:
+        business_id: { type: string, format: uuid }
+        consumer_id: { type: string, format: uuid }
+        state: { oneOf: [ { $ref: '#/components/schemas/CareConsentState' }, { type: 'null' } ] }
+        notes_enabled: { type: boolean }
+        has_document: { type: boolean }
+        text_version: { type: string }
+        request_id: { type: [string, 'null'], format: uuid }
+        expires_at: { type: [string, 'null'], format: date-time }
+    CareConsentRequestView:
+      type: object
+      required: [request_id, business_id, consumer_id, state, channel, text_version, expires_at]
+      properties:
+        request_id: { type: string, format: uuid }
+        business_id: { type: string, format: uuid }
+        consumer_id: { type: string, format: uuid }
+        state: { $ref: '#/components/schemas/CareConsentState' }
+        channel: { type: string, enum: [notice_link, counter_otp] }
+        text_version: { type: string }
+        expires_at: { type: string, format: date-time }
+        phone_masked: { type: [string, 'null'] }

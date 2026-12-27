@@ -13,7 +13,7 @@ import { qrPdf, qrSvg } from './business/qr.ts';
 import { changeBranchState, cloneBranch, createBranch, getBranch, listBranches, updateBranch } from './branches/branches.ts';
 import { nominatimGeocoder, type Geocoder } from './branches/address.ts';
 import { lookupCnpj } from './client-profile/cnpj.ts';
-import { getProfile, upsertProfile } from './client-profile/profile.ts';
+import { formatConsentDocument, getProfile, upsertProfile } from './client-profile/profile.ts';
 import { acceptTerms, currentTerms, publishTermsDocument, termsPending } from './client-profile/terms.ts';
 import { createEnvelope, enqueue, newId } from '@koovela/platform-outbox';
 import { getHolidaySuggestions, getOpeningHours, readHours, setOpeningHours, type OutsideCounter } from './hours/hours.ts';
@@ -186,14 +186,21 @@ export function businessApi(d: ApiDeps): BusinessApi {
     },
     async internalBusinessesSummary(tenantId) {
       const t = tenantOf(tenantId);
-      const businesses = await t.selectFrom('tenancy_business').select(['business_id', 'name', 'slug', 'state', 'vertical_code', 'price_display']).orderBy('created_at').execute();
+      const businesses = await t.selectFrom('tenancy_business').select(['business_id', 'name', 'slug', 'state', 'vertical_code', 'price_display', 'health_deposit_cents']).orderBy('created_at').execute();
       const branches = await t.selectFrom('tenancy_branch').select(['branch_id', 'business_id', 'name', 'slug', 'timezone', 'state']).orderBy('created_at').execute();
       const verticals = await d.spaces.platform.selectFrom('tenancy_vertical').select(['vertical_code', 'cluster', 'category', 'health_restrictions']).execute();
+      const range = await getDepositRange(d.spaces.platform);
       const vertByCode = new Map(verticals.map((v) => [v.vertical_code, v]));
       return {
         items: businesses.map((biz) => {
           const id = binToUuid(biz.business_id);
           const v = vertByCode.get(biz.vertical_code);
+          const healthRestricted = Boolean(Number(v?.health_restrictions ?? 0));
+          const rawDeposit = biz.health_deposit_cents === null ? null : BigInt(biz.health_deposit_cents);
+          const effectiveDepositCents =
+            healthRestricted && rawDeposit !== null && range && rawDeposit >= range.min_cents && rawDeposit <= range.max_cents
+              ? String(rawDeposit)
+              : null;
           return {
             business_id: id,
             name: biz.name,
@@ -202,13 +209,30 @@ export function businessApi(d: ApiDeps): BusinessApi {
             vertical_code: biz.vertical_code,
             cluster: v?.cluster ?? 'beauty',
             category: v?.category ?? biz.vertical_code,
-            health_restrictions: Boolean(Number(v?.health_restrictions ?? 0)),
+            health_restrictions: healthRestricted,
+            ...(healthRestricted ? { health_deposit_cents: effectiveDepositCents } : {}),
             price_display: biz.price_display,
             branches: branches
               .filter((br) => binToUuid(br.business_id) === id)
               .map((br) => ({ branch_id: binToUuid(br.branch_id), name: br.name, slug: br.slug, timezone: br.timezone, state: br.state })),
           };
         }),
+      };
+    },
+    async internalBusinessDocument(tenantId, businessId) {
+      const t = tenantOf(tenantId);
+      const biz = await t.selectFrom('tenancy_business').select(['business_id', 'name']).where('business_id', '=', uuidToBin(businessId)).executeTakeFirst();
+      if (!biz) throw new AppError('platform.not_found', 404);
+      const p = await t.selectFrom('tenancy_client_profile').select(['person_type', 'document']).where('tenant_id', '=', uuidToBin(tenantId)).executeTakeFirst();
+      const crypto = await d.crypto();
+      const raw = p?.document ? crypto.open('tenancy_client_profile.document', p.document) : null;
+      const personType = p?.person_type ?? null;
+      return {
+        business_id: businessId,
+        name: biz.name,
+        person_type: raw && personType ? personType : null,
+        document_formatted: raw && personType ? formatConsentDocument(personType, raw) : null,
+        has_document: Boolean(raw && personType),
       };
     },
     supportChangeSlug: async (actor, i) => ({ ...(await supportChangeSlug({ spaces: d.spaces, purge }, actor, i)) }),
