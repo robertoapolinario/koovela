@@ -363,6 +363,33 @@ a.kv-button { text-decoration: none; }
 .kv-stat dt { font: var(--font-caption); color: var(--color-text-secondary); }
 .kv-stat dd { margin: var(--space-1) 0 0; font: var(--font-title-3); font-variant-numeric: tabular-nums; }
 
+/* W18 · Avaliação pós-atendimento (spec 016; Figma 50:737): janela sobre o véu, tudo centrado, menos comentário e nome. */
+.kv-review { width: min(100% - 2 * var(--space-4), 600px); max-height: calc(100dvh - 2 * var(--space-4)); margin: auto; padding: var(--space-6); overflow-y: auto; border: 0;
+  border-radius: calc(var(--radius-lg) + var(--space-2)); background: var(--color-surface-card); color: var(--color-text-primary); box-shadow: var(--shadow-floating); }
+.kv-review::backdrop { background: color-mix(in srgb, var(--color-text-primary) 60%, transparent); }
+.kv-review[open], .kv-review form { display: grid; gap: var(--space-4); justify-items: center; }
+.kv-review p, .kv-review h1 { margin: 0; }
+.kv-review h1 { font: var(--font-title-1); letter-spacing: -1px; text-align: center; }
+.kv-review form { width: 100%; }
+.kv-review .kv-button { width: 100%; }
+.kv-review .kv-alert { width: 100%; }
+.kv-review-context { font: var(--font-small); color: var(--color-text-secondary); text-align: center; }
+.kv-review-stars { display: flex; gap: var(--space-1); margin: 0; padding: 0; border: 0; }
+.kv-review-stars label { position: relative; display: grid; place-items: center; width: var(--size-touch-target); height: var(--size-touch-target); border-radius: var(--radius-sm); color: var(--color-border-input); cursor: pointer; }
+.kv-review-stars label[data-on='true'] { color: var(--color-surface-brand); }
+.kv-review-stars label:focus-within { outline: var(--state-focus-ring-width) solid var(--state-focus-ring); }
+.kv-review-stars input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.kv-review-stars .kv-icon { width: var(--size-control-md); height: var(--size-control-md); }
+.kv-review-stars label[data-on='true'] .kv-icon { fill: currentColor; }
+.kv-review-word { min-height: 1.5em; font: var(--font-body-strong); color: var(--color-text-brand); }
+.kv-review .kv-chip-group { justify-content: center; }
+.kv-review .kv-chip[aria-pressed='false'] { background: var(--color-surface-card); }
+.kv-review .kv-chip[aria-pressed='true'] { background: var(--color-surface-nav); border-color: var(--color-surface-nav); color: var(--color-text-on-brand); }
+.kv-review-comment { display: grid; gap: var(--space-1); width: 100%; font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-review-name { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; font: var(--font-small); }
+.kv-review-name p + p { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-review-remove { display: grid; gap: var(--space-3); width: 100%; text-align: center; }
+
 /* Forma de pagamento da série (W16 198:3698): opções em cartões, com o rádio à direita. */
 .kv-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-3); border: 0; padding: 0; margin: 0; }
 .kv-option { display: flex; align-items: center; gap: var(--space-3); min-height: var(--size-touch-target); padding: var(--space-3); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-surface-card); cursor: pointer; }

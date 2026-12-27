@@ -5,6 +5,7 @@ import {
   getMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
+import { getMyReview } from '@koovela/sdk/reviews';
 import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
 import { loadSeriesPackages, type SeriesPackage } from '@koovela/sdk/series-payment';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -42,12 +43,19 @@ export default function ConsumerMobileAppointmentDetail() {
   const [scope, setScope] = useState<Scope>('this');
   const [feesWarning, setFeesWarning] = useState<string | null>(null);
 
+  /** Spec 016: atendimento concluído pode ser avaliado por iniciativa própria (REQ-AVA-005); a API responde 404 com a função desligada. */
+  const [reviewLink, setReviewLink] = useState<'open' | 'open_existing' | null>(null);
+
   const load = useCallback(async () => {
     if (!id) return;
     const r = await getMyAppointment(String(id));
     if (r.status === 200) {
       setAppt(r.data);
       if (r.data.business?.slug) void loadSeriesPackages(r.data.business.slug, t('series.package_choice')).then((all) => setPackages(all.filter((p) => p.available > 0)));
+    }
+    if (r.status === 200 && r.data.state === 'CONCLUIDO') {
+      const review = await getMyReview(String(id)).catch(() => null);
+      if (review?.status === 200) setReviewLink(review.data.review ? 'open_existing' : review.data.can_review ? 'open' : null);
     }
     const sr = await listMySeries().catch(() => null);
     const items = ((sr?.status === 200 ? sr.data : null) as { items?: Series[] } | null)?.items ?? [];
@@ -122,6 +130,11 @@ export default function ConsumerMobileAppointmentDetail() {
           <Text style={s.rowText} testID="c12-address">
             {t('appointments.address_value', { address: appt.branch.address_full })}
           </Text>
+        ) : null}
+        {reviewLink ? (
+          <Pressable accessibilityRole="button" style={s.primaryBtn} onPress={() => router.push(`/review/${appt.appointment_id}`)} testID="c12-review">
+            <Text style={s.primaryText}>{t(`review.${reviewLink}`)}</Text>
+          </Pressable>
         ) : null}
         {appt.state === 'CONFIRMADO' && !repeatOpen ? (
           <Pressable accessibilityRole="button" style={s.repeatBtn} onPress={() => setRepeatOpen(true)} testID="c12-repeat-open">

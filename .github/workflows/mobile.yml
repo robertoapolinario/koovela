@@ -36,6 +36,36 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: testes do shell
         run: pnpm --filter ./${{ matrix.app.dir }} test
+      - name: validar secrets de assinatura e publicação Android
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          PLAY_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "$UPLOAD_KEYSTORE_BASE64" ] || missing+=(ANDROID_UPLOAD_KEYSTORE_BASE64)
+          [ -n "$UPLOAD_KEYSTORE_PASSWORD" ] || missing+=(ANDROID_UPLOAD_KEYSTORE_PASSWORD)
+          [ -n "$UPLOAD_KEY_ALIAS" ] || missing+=(ANDROID_UPLOAD_KEY_ALIAS)
+          [ -n "$UPLOAD_KEY_PASSWORD" ] || missing+=(ANDROID_UPLOAD_KEY_PASSWORD)
+          [ -n "$PLAY_JSON" ] || missing+=(GOOGLE_PLAY_SERVICE_ACCOUNT_JSON)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Secrets ausentes no environment 'google-play' (issue #165): ${missing[*]}"
+            exit 1
+          fi
+          tmp_jks="$RUNNER_TEMP/upload-check.jks"
+          trap 'rm -f "$tmp_jks"' EXIT
+          umask 077
+          if ! printf '%s' "$UPLOAD_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$tmp_jks" || [ ! -s "$tmp_jks" ]; then
+            echo "::error::ANDROID_UPLOAD_KEYSTORE_BASE64 não decodifica para um arquivo .jks válido."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$tmp_jks" -storepass:env UPLOAD_KEYSTORE_PASSWORD -alias "$UPLOAD_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Keystore inválido, senha incorreta ou alias ANDROID_UPLOAD_KEY_ALIAS não encontrado."
+            exit 1
+          fi
       - name: expo prebuild (CNG)
         working-directory: ${{ matrix.app.dir }}
         env: { EXPO_PUBLIC_API_BASE_URL: https://api-dev.koovela.com }
@@ -48,23 +78,29 @@ jobs:
           UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
-          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          set -euo pipefail
+          tmp_jks="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$tmp_jks"' EXIT
+          umask 077
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$tmp_jks"
           ./gradlew --no-daemon bundleRelease \
-            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
+            -Pandroid.injected.signing.store.file="$tmp_jks" \
             -Pandroid.injected.signing.store.password="$UPLOAD_KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$UPLOAD_KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$UPLOAD_KEY_PASSWORD" \
             -PversionCode=${{ github.run_number }}
-          rm -f "$RUNNER_TEMP/upload.jks"
       - name: fastlane supply → teste interno
         working-directory: ${{ matrix.app.dir }}/android
         env: { PLAY_JSON: '${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}' }
         run: |
-          printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json"
+          set -euo pipefail
+          tmp_play="$RUNNER_TEMP/play.json"
+          trap 'rm -f "$tmp_play"' EXIT
+          umask 077
+          printf '%s' "$PLAY_JSON" > "$tmp_play"
           gem install fastlane -v 2.229.0 --no-document
           fastlane supply --aab app/build/outputs/bundle/release/app-release.aab --package_name ${{ matrix.app.package }} \
-            --track internal --json_key "$RUNNER_TEMP/play.json" --release_status draft
-          rm -f "$RUNNER_TEMP/play.json"
+            --track internal --json_key "$tmp_play" --release_status draft
 
   ios-simulator:
     runs-on: macos-latest

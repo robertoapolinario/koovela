@@ -8,6 +8,7 @@ import {
   rescheduleMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
+import { getMyReview } from '@koovela/sdk/reviews';
 import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
 import {
   authorizeCardForRecurring,
@@ -73,6 +74,9 @@ export default function AppointmentDetail() {
   const [feesAck, setFeesAck] = useState(false);
   const [feesWarning, setFeesWarning] = useState<string | null>(null);
 
+  /** Spec 016: atendimento concluído pode ser avaliado por iniciativa própria (REQ-AVA-005); a API responde 404 com a função desligada. */
+  const [reviewLink, setReviewLink] = useState<'open' | 'open_existing' | null>(null);
+
   const load = useCallback(async () => {
     if (!appointment_id) return;
     const r = await getMyAppointment(appointment_id);
@@ -85,6 +89,10 @@ export default function AppointmentDetail() {
         const firstUnconsented = list.find((c) => !c.consent_recurring_at && c.card_id);
         if (firstUnconsented?.card_id) setSelectedCardId(firstUnconsented.card_id);
       });
+    }
+    if (r.status === 200 && r.data.state === 'CONCLUIDO') {
+      const review = await getMyReview(appointment_id).catch(() => null);
+      if (review?.status === 200) setReviewLink(review.data.review ? 'open_existing' : review.data.can_review ? 'open' : null);
     }
     const sr = await listMySeries().catch(() => null);
     const items = ((sr?.status === 200 ? sr.data : null) as { items?: Series[] } | null)?.items ?? [];
@@ -286,6 +294,11 @@ export default function AppointmentDetail() {
             <Button type="button" variant="secondary" onClick={() => setMode('cancel')}>
               {t('appointments.cancel_appointment')}
             </Button>
+          ) : null}
+          {reviewLink ? (
+            <Link to={`/avaliar/${appt.appointment_id}`} className="kv-auth-link">
+              {t(`review.${reviewLink}`)}
+            </Link>
           ) : null}
           {appt.state === 'CONFIRMADO' ? (
             <Button type="button" variant="secondary" onClick={() => setMode('repeat')} data-testid="repeat-open">

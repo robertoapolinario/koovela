@@ -861,6 +861,24 @@
         "title": "Sem aviso de mudança",
         "detail": "Encerrar sem custo só vale depois do aviso de mudança de preço ou política e até a primeira vez com os novos termos."
       }
+    },
+    "review": {
+      "not_completed": {
+        "title": "Atendimento ainda não concluído",
+        "detail": "Você pode avaliar depois que o atendimento terminar."
+      },
+      "already_reviewed": {
+        "title": "Atendimento já avaliado",
+        "detail": "Cada atendimento recebe uma avaliação só."
+      },
+      "window_closed": {
+        "title": "Prazo encerrado",
+        "detail": "O prazo para avaliar ou editar é de 14 dias depois do atendimento."
+      },
+      "otp_required": {
+        "title": "Confirme o seu celular",
+        "detail": "Para avaliar, entre com o seu celular e confirme o código que enviamos."
+      }
     }
   },
   "nav": {
@@ -2515,5 +2533,50 @@
     "minutes": "{{n}} min",
     "mark": "série, {{n}}ª vez",
     "mark_of": "série {{n}}/{{total}}"
+  },
+  "review": {
+    "page_title": "Avaliar atendimento",
+    "title": "Como foi com {{name}}?",
+    "context": "{{service}} · {{date}}",
+    "rating": "Sua nota",
+    "stars_one": "{{count}} estrela",
+    "stars_other": "{{count}} estrelas",
+    "word_1": "Muito ruim",
+    "word_2": "Ruim",
+    "word_3": "Regular",
+    "word_4": "Muito bom!",
+    "word_5": "Excelente!",
+    "highlights": "O que mais se destacou?",
+    "tag_result": "Resultado",
+    "tag_punctuality": "Pontualidade",
+    "tag_service": "Atendimento",
+    "tag_ambience": "Ambiente",
+    "tag_hygiene": "Higiene",
+    "tag_fair_price": "Preço justo",
+    "comment": "Comentário (opcional)",
+    "comment_hint": "Não inclua dados pessoais nem de saúde, como telefone, endereço ou diagnóstico.",
+    "show_first_name": "Mostrar meu primeiro nome",
+    "audience_public": "A avaliação aparece na página do estabelecimento {{business}} como “{{author}}”, 48 horas depois do envio.",
+    "audience_private": "Só a equipe do estabelecimento {{business}} vê esta avaliação, como “{{author}}”.",
+    "anonymous": "cliente Koovela",
+    "send": "Enviar avaliação",
+    "save": "Salvar alterações",
+    "remove": "Remover avaliação",
+    "remove_confirm": "Remover de vez? Este atendimento não poderá ser avaliado de novo.",
+    "remove_yes": "Sim, remover",
+    "remove_no": "Voltar",
+    "close": "Fechar",
+    "loading": "Carregando…",
+    "sent": "Avaliação enviada. Obrigado!",
+    "saved": "Alterações salvas.",
+    "removed": "Avaliação removida.",
+    "editable_until": "Você pode editar até {{date}}.",
+    "unavailable_title": "Avaliação indisponível",
+    "unavailable": "Este atendimento não pode ser avaliado por aqui.",
+    "failed": "Não foi possível concluir agora. Tente de novo.",
+    "login_needed": "Entre na sua conta para avaliar.",
+    "login": "Entrar",
+    "open": "Avaliar atendimento",
+    "open_existing": "Ver minha avaliação"
   }
 }

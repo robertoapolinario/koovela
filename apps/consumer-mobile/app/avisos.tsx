@@ -1,6 +1,8 @@
 /* eslint-disable i18next/no-literal-string */
 import { tokens } from '@koovela/design-tokens';
+import { t } from '@koovela/i18n';
 import { apiBaseFromHost } from '@koovela/sdk';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
@@ -14,6 +16,8 @@ interface InboxItem {
   title: string;
   body: string;
   type_code: string;
+  /** Só nos pedidos de avaliação (spec 016): termina com o id do atendimento. */
+  manage_url?: string | null;
   created_at: string;
   read_at: string | null;
 }
@@ -87,6 +91,11 @@ export default function ConsumerInboxTab() {
                 {!item.read_at && <Text style={s.badge}>Novo</Text>}
               </View>
               <Text style={s.itemBody}>{item.body}</Text>
+              {item.manage_url ? (
+                <Pressable accessibilityRole="button" style={s.retryBtn} onPress={() => router.push(`/review/${item.manage_url?.split('/').at(-1) ?? ''}`)}>
+                  <Text style={s.retryText}>{t('review.open')}</Text>
+                </Pressable>
+              ) : null}
               <Text style={s.itemDate}>
                 {new Date(item.created_at).toLocaleString('pt-BR')}
               </Text>

@@ -185,4 +185,19 @@ export default defineConfig({
     input: { target: '../contracts/openapi/series.openapi.yaml', parserOptions },
     output: { target: 'src/generated/series/zod.ts', client: 'zod', mode: 'single' },
   },
+  // Spec 016: avaliações; cada história acrescenta as suas rotas ao contrato.
+  reviewsClient: {
+    input: { target: '../contracts/openapi/reviews.openapi.yaml', parserOptions },
+    output: {
+      target: 'src/generated/reviews/client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  reviewsZod: {
+    input: { target: '../contracts/openapi/reviews.openapi.yaml', parserOptions },
+    output: { target: 'src/generated/reviews/zod.ts', client: 'zod', mode: 'single' },
+  },
 });
