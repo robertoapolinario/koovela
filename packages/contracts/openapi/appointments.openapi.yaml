@@ -507,6 +507,8 @@ paths:
                   full_price_cents: { type: integer, minimum: 0, description: Preço congelado na criação }
                   loyalty_discount_cents: { type: integer, minimum: 0 }
                   campaign_discount_cents: { type: integer, minimum: 0 }
+                  origin: { type: string, description: 'Origem da reserva; idle_offer paga a taxa de horário ocioso (014, REQ-FIL-050)' }
+                  is_health_vertical: { type: [boolean, 'null'], description: Nulo quando a 005 não respondeu }
                   commission:
                     type: [object, 'null']
                     description: 'Entrada do quoteCommission da 007 (T023 da 012, REQ-PAG-043, [D68]); null quando o catálogo não informa as etapas do combo'
@@ -595,6 +597,7 @@ components:
           required: [reason]
           properties: { reason: { type: string, minLength: 5, maxLength: 500 } }
         exceed_future_limit: { type: boolean, default: false }
+        policy_informed: { type: boolean, default: false, description: Marcação "informei a política" pela equipe (spec 010) }
     OfflineTimestampInput:
       type: object
       additionalProperties: false

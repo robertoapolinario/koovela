@@ -53,6 +53,7 @@ const manualBody = z.strictObject({
   note: z.string().max(300).nullable().optional(),
   override: z.strictObject({ reason: z.string().min(5).max(500) }).nullable().optional(),
   exceed_future_limit: z.boolean().default(false),
+  policy_informed: z.boolean().default(false),
 });
 
 const checkInBody = z.strictObject({
@@ -224,6 +225,9 @@ export function staffAppointmentRoutes(app: FastifyInstance, opts: StaffAppointm
           note: body.note,
           override: body.override ?? undefined,
           exceedFutureLimit: body.exceed_future_limit,
+          policyInformed: body.policy_informed,
+          ip: req.ip || null,
+          device: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'].slice(0, 255) : null,
           correlationId: currentContext()?.correlation_id ?? req.id,
         },
       ),

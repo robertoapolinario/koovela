@@ -1,9 +1,30 @@
+import type { OfferChannel } from '@koovela/platform-crypto';
 import { sql, type Kysely } from 'kysely';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import { fromJson, type NotificationTenantDb } from '../db.ts';
 
 type Db = Kysely<NotificationTenantDb>;
+
+export interface OfferContext {
+  readonly offer_id: string;
+  readonly business_id: string;
+  readonly branch_id: string;
+  readonly item_kind: string;
+  readonly item_id: string;
+  readonly starts: readonly string[];
+  readonly expires_at: string;
+  /** Só na oferta de horário ocioso: o que a pessoa ganha e por onde ela aceitou receber. */
+  readonly idle?:
+    | {
+        readonly professional_id: string;
+        readonly discount_bps: number;
+        /** Em texto, já com o desconto; nulo quando o negócio não publica preço. */
+        readonly price_cents: string | null;
+        readonly channels: readonly OfferChannel[];
+      }
+    | undefined;
+}
 
 /** Retenção pela triagem ou decisão da moderação sobre uma avaliação (spec 016). O motivo chega já conferido, sem dado pessoal. */
 export type ReviewModeration = { readonly hold_reason: string } | { readonly decision: string; readonly reason: string };
@@ -20,6 +41,11 @@ export interface MessageContext {
   /** Centavos em texto: o contexto é gravado em JSON, que não tem inteiro grande. */
   readonly previous_price_cents?: string | undefined;
   readonly new_price_cents?: string | undefined;
+  /** Vaga ofertada (spec 014): sem agendamento ainda, o lugar e o serviço vêm do próprio evento. */
+  readonly offer?: OfferContext | undefined;
+  /** Spec 020: pedido ou revogação de consentimento (sem token). */
+  readonly request_id?: string | undefined;
+  readonly business_id?: string | undefined;
 }
 
 export interface NewMessage {

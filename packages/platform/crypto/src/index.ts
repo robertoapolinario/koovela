@@ -3,5 +3,6 @@ export * from './envelope.ts';
 export * from './hmac.ts';
 export * from './keys.ts';
 export * from './normalize.ts';
+export * from './offer-unsubscribe.ts';
 export * from './pii-guard.ts';
 export * from './rotation.ts';

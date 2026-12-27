@@ -11,6 +11,24 @@ module.exports = {
       to: { path: '^services/([^/]+)/', pathNot: '^services/$1/' },
     },
     {
+      name: 'care-notes-isolated',
+      severity: 'error',
+      comment:
+        'Submódulo care-notes (spec 020; G-IV/T001) só pode ser importado pelo próprio submódulo, ' +
+        'pelas fronteiras do engagement (plugin, index, events, audit-coverage) e por testes.',
+      from: {
+        path: '^services/engagement/src/',
+        pathNot: [
+          '^services/engagement/src/care-notes/',
+          '^services/engagement/src/(plugin|index)\\.ts$',
+          '^services/engagement/src/events/',
+          '\\.test\\.ts$',
+          'audit-coverage\\.scenarios\\.ts$',
+        ],
+      },
+      to: { path: '^services/engagement/src/care-notes/' },
+    },
+    {
       name: 'packages-not-depend-on-services',
       severity: 'error',
       comment: 'Pacotes compartilhados não dependem de domínios.',
