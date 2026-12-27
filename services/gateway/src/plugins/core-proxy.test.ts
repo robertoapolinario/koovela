@@ -1,4 +1,6 @@
+import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
+import { createLogger } from '@koovela/platform-logger';
 import { buildGateway } from '../app.ts';
 
 // T030 — repasse de /v1/auth/* ao core: IP definido pelo gateway, actor do cliente descartado, tokens em cookie na web.
@@ -123,5 +125,54 @@ describe('repasse autenticado', () => {
     const res = await app.inject({ url: '/v1/admin/me' });
     expect(res.statusCode).toBe(200);
     expect(calls[0]).toBe('http://core:3000/v1/admin/me');
+  });
+
+  it('repassa user-agent limitado a 256 caracteres e fora dos logs do gateway', async () => {
+    const seen: Record<string, string>[] = [];
+    const f = (async (_u: URL | string, init: RequestInit = {}) => {
+      seen.push(init.headers as Record<string, string>);
+      if (seen.length === 2) throw new Error('falha simulada no core');
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+
+    const lines: string[] = [];
+    const destination = new Writable({
+      write(chunk, _enc, cb) {
+        lines.push(chunk.toString('utf8'));
+        cb();
+      },
+    });
+    const logger = createLogger({ service: 'gateway', level: 'info', destination });
+    const app = await buildGateway({
+      version: 't',
+      corsAllowedOrigins: [],
+      probes: [],
+      rateLimit: { max: 1000, windowSeconds: 60 },
+      logger,
+      authn: { jwks: async () => ({ keys: [] }), revoked: { exists: async () => 0 } },
+      core: { coreUrl: 'http://core:3000', fetch: f },
+    });
+
+    const longUa = `Mozilla/5.0 (${'x'.repeat(300)})`;
+    const r1 = await app.inject({ url: '/v1/consumer/me', headers: { 'user-agent': longUa } });
+    expect(r1.statusCode).toBe(200);
+    expect(seen[0]?.['user-agent']).toBe(longUa.slice(0, 256));
+    expect(seen[0]?.['user-agent']?.length).toBe(256);
+
+    // Mesmo quando ocorre erro no proxy e o gateway registra em log, o User-Agent não aparece nos logs.
+    const r2 = await app.inject({ url: '/v1/consumer/me', headers: { 'user-agent': 'AgenteSecretoParaLog/1.0' } });
+    expect(r2.statusCode).toBe(500);
+    expect(seen[1]?.['user-agent']).toBe('AgenteSecretoParaLog/1.0');
+
+    // Sem User-Agent na entrada (vazio): não envia cabeçalho vazio/sintético.
+    const r3 = await app.inject({ url: '/v1/consumer/me', headers: { 'user-agent': '' } });
+    expect(r3.statusCode).toBe(200);
+    expect(seen[2]?.['user-agent']).toBeUndefined();
+
+    expect(lines.length).toBeGreaterThan(0);
+    const joinedLogs = lines.join('\n');
+    expect(joinedLogs).not.toContain('Mozilla/5.0');
+    expect(joinedLogs).not.toContain('AgenteSecretoParaLog');
+    expect(joinedLogs.toLowerCase()).not.toContain('user-agent');
   });
 });

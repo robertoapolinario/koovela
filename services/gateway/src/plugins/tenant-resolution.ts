@@ -30,10 +30,13 @@ declare module 'fastify' {
   }
 }
 
+/** Descadastro de ofertas (spec 014, D60): o link assinado diz o tenant; ali não há slug. */
+const NO_SLUG = /^\/v1\/public\/offer-optins\/unsubscribe\//;
 const SLUG_ROUTES = [/^\/v1\/public\/([a-z0-9-]{1,63})(?:\/|$)/, /^\/v1\/consumer\/businesses\/([a-z0-9-]{1,63})(?:\/|$)/];
 
 export function slugOf(url: string): string | undefined {
   const path = url.split('?')[0] ?? '';
+  if (NO_SLUG.test(path)) return undefined;
   for (const re of SLUG_ROUTES) {
     const m = re.exec(path);
     if (m?.[1]) return m[1];

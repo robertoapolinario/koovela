@@ -1,5 +1,6 @@
 /* eslint-disable i18next/no-literal-string */
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { apiBaseFromHost } from '@koovela/sdk';
 import {
   applyPreferences,
@@ -10,6 +11,7 @@ import {
   type PreferenceSwitch,
 } from '@koovela/sdk/notification-preferences';
 import { Button } from '@koovela/ui-web';
+import { OfferOptinSettings } from '../offer-optin.tsx';
 
 export function meta() {
   return [{ title: 'Preferências de avisos · Koovela' }];
@@ -41,6 +43,7 @@ const DEFAULT_GROUPS: PreferenceGroup[] = [
  * Protótipo: Figma uHnkbY8CjhyvGU31WrpKN0 (W20).
  */
 export default function ConsumerNotificationPreferencesWeb() {
+  const [search] = useSearchParams();
   const [groups, setGroups] = useState<PreferenceGroup[]>(DEFAULT_GROUPS);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -119,6 +122,8 @@ export default function ConsumerNotificationPreferencesWeb() {
           {saving ? 'Salvando...' : 'Salvar preferências'}
         </Button>
       </form>
+
+      <OfferOptinSettings unsubscribe={search.get('sair')} />
     </main>
   );
 }

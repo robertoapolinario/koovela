@@ -10,6 +10,7 @@ import { PublicReviews, RatingHeader, RatingInline } from '../components/PublicR
 import { loadPublicCatalog, loadPublicPage, loadPublicProfessionals, loadPublicRatings, loadPublicReviews, type PublicBusiness } from '../public-api.ts';
 import { RESERVED_SLUGS, normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/public-slug';
+import { loadMapLibrary } from '../map-library.ts';
 
 const REVIEWS_TAB = 'avaliacoes';
 
@@ -135,7 +136,7 @@ function BranchMap({ branches }: { readonly branches: PublicBusiness['branches']
     if (!ref.current || points.length === 0) return;
     let map: { remove(): void } | undefined;
     // MapLibre + tiles do OpenFreeMap só no navegador e abaixo da dobra: fora do caminho do LCP.
-    void Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]).then(([ml]) => {
+    void loadMapLibrary().then((ml) => {
       if (!ref.current) return;
       const first = points[0]!.public_geo_point!;
       const m = new ml.Map({ container: ref.current, style: 'https://tiles.openfreemap.org/styles/liberty', center: [first.lng, first.lat], zoom: 14, attributionControl: { compact: true } });
