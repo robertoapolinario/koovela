@@ -5,6 +5,7 @@ import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingGlobalDb } from '../db.ts';
 import { SCHEDULING_EXCHANGE, WORKFORCE_EXCHANGE } from '../domain.ts';
 import { listAllTenantIdsFromSchemata } from '../events.ts';
+import { recordOfferDelay } from '../metrics.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { firstDelivery } from '../waitlist/runtime.ts';
 import { expireOffers, recordOpening, runDueRounds, type FreedRange } from './rounds.ts';
@@ -68,7 +69,8 @@ export function slotFreedConsumers(deps: OffersRuntimeDeps) {
     if (recorded === null) return 'duplicate';
     if (!recorded) return 'no_queue';
     // Se a rodada falhar, a vaga continua anotada e a tarefa periódica a refaz.
-    await runDueRounds({ tenant, ports: deps.ports(), cache: deps.cache?.(), now: deps.now }, tenantId).catch(() => 0);
+    const invited = await runDueRounds({ tenant, ports: deps.ports(), cache: deps.cache?.(), now: deps.now }, tenantId).catch(() => 0);
+    if (invited > 0 && env.event_type !== 'scheduling.slot_offer.declined.v1') recordOfferDelay(env.occurred_at, deps.now?.() ?? new Date());
     return 'applied';
   };
   return [

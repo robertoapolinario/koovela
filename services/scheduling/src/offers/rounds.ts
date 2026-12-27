@@ -9,6 +9,7 @@ import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingTenantDb } from '../db.ts';
 import { enqueueSchedulingEvent, type SchedulingEventContext } from '../events.ts';
+import { recordSlotOffer } from '../metrics.ts';
 import { dayWindowOf, entryColumns, OPEN_STATES } from '../waitlist/entry.ts';
 import { autoOfferEnabled } from '../waitlist/settings.ts';
 import { planRound, type FreeSlot, type RoundCandidate } from './plan.ts';
@@ -198,7 +199,9 @@ export async function insertOffer(trx: Transaction<SchedulingTenantDb>, offer: O
     .executeTakeFirst();
   const row: OfferRow = { ...offer, round: Number(last?.round ?? 0) + 1, state: 'sent', updated_at: offer.sent_at };
   const r = await trx.insertInto('scheduling_slot_offer').ignore().values(row).executeTakeFirst();
-  return Number(r.numInsertedOrUpdatedRows ?? 0n) > 0 ? row : null;
+  if (Number(r.numInsertedOrUpdatedRows ?? 0n) === 0) return null;
+  recordSlotOffer(row.kind, row.round, 'sent');
+  return row;
 }
 
 export interface Candidate extends RoundCandidate {
