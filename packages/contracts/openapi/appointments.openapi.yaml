@@ -595,6 +595,7 @@ components:
           required: [reason]
           properties: { reason: { type: string, minLength: 5, maxLength: 500 } }
         exceed_future_limit: { type: boolean, default: false }
+        policy_informed: { type: boolean, default: false, description: Marcação "informei a política" pela equipe (spec 010) }
     OfflineTimestampInput:
       type: object
       additionalProperties: false

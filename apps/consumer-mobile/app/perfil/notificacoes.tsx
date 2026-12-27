@@ -14,6 +14,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
+import { OfferOptinSettings } from '../../src/waitlist/offer-optin';
 
 const c = tokens.color;
 
@@ -114,6 +115,8 @@ export default function ConsumerNotificationPreferencesMobile() {
         >
           <Text style={s.saveBtnText}>{saving ? 'Salvando...' : 'Salvar preferências'}</Text>
         </Pressable>
+
+        <OfferOptinSettings />
       </ScrollView>
     </SafeAreaView>
   );

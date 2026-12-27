@@ -59,6 +59,7 @@ export type SeriesChangeKind =
   | 'await_payment';
 
 /** Fila de espera (spec 014, data-model.md). */
+export type SlotOfferState = 'sent' | 'accepted' | 'lost' | 'expired' | 'declined';
 export type WaitlistEntryState = 'active' | 'offered' | 'fulfilled' | 'cancelled' | 'expired' | 'closed_auto';
 
 export interface SchedulingGlobalDb {
@@ -75,6 +76,12 @@ export interface SchedulingGlobalDb {
   scheduling_waitlist_consumer_index: {
     consumer_id: Buffer;
     entry_id: Buffer;
+    tenant_id: Buffer;
+  };
+  /** Negócios em que o consumidor já escolheu sobre ofertas (spec 014, migração 0017). */
+  scheduling_offer_optin_index: {
+    consumer_id: Buffer;
+    business_id: Buffer;
     tenant_id: Buffer;
   };
 }
@@ -446,6 +453,46 @@ export interface SchedulingTenantDb {
     updated_at: Date;
   };
   /** Oferta automática à fila, por negócio (spec 014, migração 0014). */
+  /** Horário liberado com rodada de ofertas a fazer; some quando a fila acaba (spec 014, US2). */
+  scheduling_slot_opening: {
+    opening_id: Buffer;
+    branch_id: Buffer;
+    professional_id: Buffer;
+    free_from: Date;
+    free_to: Date;
+    next_run_at: Date;
+    created_at: Generated<Date>;
+  };
+  scheduling_slot_offer: {
+    offer_id: Buffer;
+    /** Junta as opções (até 3) que a pessoa recebeu num aviso só. */
+    offer_group_id: Buffer;
+    kind: 'waitlist' | 'idle';
+    business_id: Buffer;
+    branch_id: Buffer;
+    professional_id: Buffer;
+    start_at: Date;
+    end_at: Date;
+    item_kind: OccupancyItemKind;
+    item_id: Buffer;
+    consumer_id: Buffer;
+    entry_id: Buffer | null;
+    round: number;
+    sent_at: Date;
+    expires_at: Date;
+    state: SlotOfferState;
+    updated_at: Date;
+  };
+  /** Consentimento de ofertas por canal; sem linha ou com `opted_out_at`, a pessoa não recebe (REQ-FIL-040). */
+  scheduling_offer_optin: {
+    consumer_id: Buffer;
+    business_id: Buffer;
+    channel: 'push' | 'sms' | 'email';
+    text_version: string;
+    device: 'consumer_app' | 'consumer_web';
+    opted_in_at: Date;
+    opted_out_at: Date | null;
+  };
   scheduling_waitlist_settings: {
     business_id: Buffer;
     auto_offer_enabled: boolean | number;

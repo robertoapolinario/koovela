@@ -1,25 +1,89 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { uuidToBin } from '@koovela/platform-tenancy';
+import type { NotificationSpaces } from '../tenant-db.ts';
 import { NotificationUsageTracker } from '../usage/usage.ts';
+import { roleCaller } from './caller.ts';
 
-const TenantSettingsSchema = z.object({
-  reminders: z.array(z.number().int().min(30).max(4320)).max(3),
-  quietStart: z.string().regex(/^\d{2}:\d{2}$/).default('21:00'),
-  quietEnd: z.string().regex(/^\d{2}:\d{2}$/).default('08:00'),
-  shortNote: z.string().max(60).optional(),
-  discreetServiceIds: z.array(z.string().uuid()).default([]),
-});
+const TimeSchema = z.string().regex(/^\d{2}:\d{2}$/);
+const ReminderMinutesSchema = z.array(z.number().int().min(30).max(4320)).max(3);
+
+const TenantSettingsSchema = z
+  .object({
+    business_id: z.string().uuid().optional(),
+    reminders: ReminderMinutesSchema.optional(),
+    reminders_minutes_before: ReminderMinutesSchema.optional(),
+    quietStart: TimeSchema.optional(),
+    quietEnd: TimeSchema.optional(),
+    quiet_hours: z.object({ start: TimeSchema, end: TimeSchema }).optional(),
+    shortNote: z.string().max(140).optional(),
+    short_note: z.string().max(140).optional(),
+    discreetServiceIds: z.array(z.string().uuid()).optional(),
+    discreet_service_ids: z.array(z.string().uuid()).optional(),
+    owner_daily_digest: z.boolean().optional(),
+  })
+  .refine((v) => v.reminders !== undefined || v.reminders_minutes_before !== undefined, {
+    message: 'reminders_minutes_before é obrigatório',
+  });
+
+export interface TenantRoutesDeps {
+  readonly spaces: NotificationSpaces;
+  readonly gatewayToken: string | undefined;
+}
 
 export function registerTenantRoutes(
   app: FastifyInstance,
   usageTracker: NotificationUsageTracker = new NotificationUsageTracker(),
+  deps?: TenantRoutesDeps,
 ): void {
   app.put('/v1/tenant/notification-settings', async (request, reply) => {
+    const caller = deps
+      ? roleCaller(request, deps.gatewayToken, ['owner', 'manager'], { requireTenant: true })
+      : null;
+
     const parsed = TenantSettingsSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({ error: 'invalid_settings', details: parsed.error.flatten() });
     }
-    return reply.code(200).send({ updated: true, settings: parsed.data });
+
+    const reminders = parsed.data.reminders_minutes_before ?? parsed.data.reminders ?? [];
+    const quietStart = parsed.data.quiet_hours?.start ?? parsed.data.quietStart ?? '21:00';
+    const quietEnd = parsed.data.quiet_hours?.end ?? parsed.data.quietEnd ?? '08:00';
+    const shortNote = parsed.data.short_note ?? parsed.data.shortNote ?? null;
+    const discreetServiceIds = parsed.data.discreet_service_ids ?? parsed.data.discreetServiceIds ?? [];
+
+    if (deps && caller?.tenantId) {
+      const tdb = deps.spaces.tenant(caller.tenantId);
+      const tidBin = uuidToBin(caller.tenantId);
+      const values = {
+        reminders: JSON.stringify(reminders),
+        quiet_start: quietStart,
+        quiet_end: quietEnd,
+        short_note: shortNote,
+        discreet_service_ids: JSON.stringify(discreetServiceIds),
+        updated_at: new Date(),
+      };
+      const existing = await tdb
+        .selectFrom('notification_settings')
+        .select('tenant_id')
+        .where('tenant_id', '=', tidBin)
+        .executeTakeFirst();
+      if (existing) {
+        await tdb.updateTable('notification_settings').set(values).where('tenant_id', '=', tidBin).execute();
+      } else {
+        await tdb.insertInto('notification_settings').values({ tenant_id: tidBin, ...values }).execute();
+      }
+    }
+
+    return reply.code(200).send({
+      updated: true,
+      settings: {
+        reminders_minutes_before: reminders,
+        quiet_hours: { start: quietStart, end: quietEnd },
+        short_note: shortNote,
+        discreet_service_ids: discreetServiceIds,
+      },
+    });
   });
 
   app.get('/v1/tenant/notification-usage', async (request, reply) => {

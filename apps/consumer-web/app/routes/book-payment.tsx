@@ -15,6 +15,7 @@ import {
 } from '@koovela/sdk/payments';
 import { ApiStatus, Button } from '@koovela/ui-web';
 import { appOriginFromLocation, isAppHost } from '../host.ts';
+import { OfferOptinQuestion } from '../offer-optin.tsx';
 import { isCheckoutAvailable, tokenizeCardInPsp } from '../payments/psp-tokenize.ts';
 import { loadPublicPage } from '../public-api.ts';
 import { normalizeSlug } from '../slug.ts';
@@ -428,18 +429,21 @@ export default function BookPayment() {
           ) : null}
 
           {confirmed ? (
-            <section className="kv-stack" role="status" aria-live="polite" data-testid="payment-confirmed">
-              <h2>{t('payments.confirmed_title')}</h2>
-              <p>{t('payments.confirmed_detail')}</p>
-              <div className="kv-row">
-                <Button asChild variant="secondary" data-testid="booking-repeat">
-                  <a href={`${appointmentDetailHref}?repeat=1`}>{t('series.repeat_title')}</a>
-                </Button>
-                <a className="kv-auth-link" href={appointmentDetailHref} data-testid="view-appointment-link">
-                  {t('payments.view_appointment_btn')}
-                </a>
-              </div>
-            </section>
+            <>
+              <section className="kv-stack" role="status" aria-live="polite" data-testid="payment-confirmed">
+                <h2>{t('payments.confirmed_title')}</h2>
+                <p>{t('payments.confirmed_detail')}</p>
+                <div className="kv-row">
+                  <Button asChild variant="secondary" data-testid="booking-repeat">
+                    <a href={`${appointmentDetailHref}?repeat=1`}>{t('series.repeat_title')}</a>
+                  </Button>
+                  <a className="kv-auth-link" href={appointmentDetailHref} data-testid="view-appointment-link">
+                    {t('payments.view_appointment_btn')}
+                  </a>
+                </div>
+              </section>
+              {appointment?.business_id ? <OfferOptinQuestion businessId={appointment.business_id} /> : null}
+            </>
           ) : showUnavailable ? (
             <section className="kv-stack" role="alert" data-testid="psp-unavailable">
               <h2>{t('payments.error_psp_unavailable')}</h2>

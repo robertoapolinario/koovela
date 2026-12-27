@@ -14,6 +14,8 @@ import type { NoteCrypto } from '../crypto.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { actorUuid, enqueueSchedulingEvent, requestUuid } from '../events.ts';
 import { createOccupancy } from '../occupancy/write.ts';
+import { recordPolicyAcceptance } from '../policy/acceptance.ts';
+import { getPolicyVersionById } from '../policy/versions.ts';
 import { upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts';
 import { closeEntries } from '../waitlist/entry.ts';
 
@@ -45,6 +47,10 @@ export interface CreateManualInput {
   readonly consumerName?: string | undefined;
   /** Encaixe pela fila de espera (spec 014, REQ-FIL-021): grava a origem e encerra a entrada na mesma transação. */
   readonly waitlistEntryId?: string | undefined;
+  /** Marcação "informei a política" no agendamento manual (spec 010, T020). */
+  readonly policyInformed?: boolean | undefined;
+  readonly ip?: string | null | undefined;
+  readonly device?: string | null | undefined;
   readonly correlationId: string;
 }
 
@@ -283,6 +289,25 @@ export async function createManualAppointment(
         correlation_id: uuidToBin(requestUuid(input.correlationId)),
       })
       .execute();
+
+    if (input.policyInformed && frozenResult.frozen.policy_version_id) {
+      const pv = await getPolicyVersionById(trx, frozenResult.frozen.policy_version_id);
+      if (pv) {
+        await recordPolicyAcceptance(trx, {
+          tenantId: input.tenantId,
+          appointmentId,
+          policyVersionId: pv.policy_version_id,
+          textSha256: pv.display_text_sha256,
+          ip: input.ip ? input.ip.slice(0, 64) : null,
+          device: input.device ? input.device.slice(0, 255) : null,
+          channel: 'staff_informed',
+          staffId: actorUuid(input.caller.accountId),
+          actorId: input.caller.accountId,
+          correlationId: input.correlationId,
+          now,
+        });
+      }
+    }
 
     await enqueueSchedulingEvent(
       trx,

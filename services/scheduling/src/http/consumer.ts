@@ -189,6 +189,8 @@ export function consumerAppointmentRoutes(app: FastifyInstance, opts: ConsumerAp
           consumerId,
           note: body.note,
           policyVersionAck: body.policy_version_ack,
+          ip: req.ip || null,
+          device: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'].slice(0, 255) : null,
           correlationId: currentContext()?.correlation_id ?? req.id,
         },
       ),

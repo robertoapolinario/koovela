@@ -39,6 +39,36 @@ export interface NotificationGlobalDb {
     channel: string | null;
     unsubscribed_at: Generated<Date>;
   };
+  notification_type: {
+    code: string;
+    group: string;
+    recipients: unknown;
+    urgent: Generated<boolean | number>;
+    allowed_channels: unknown;
+    active: Generated<boolean | number>;
+    created_at: Generated<Date>;
+  };
+  notification_template_version: {
+    id: Buffer;
+    code: string;
+    channel: string;
+    locale: Generated<string>;
+    version: number;
+    subject: string | null;
+    body: string;
+    variables: unknown;
+    valid_from: Generated<Date>;
+    created_by: string;
+    created_at: Generated<Date>;
+  };
+  notification_channel_policy: {
+    id: Buffer;
+    version: number;
+    order: unknown;
+    active: Generated<boolean | number>;
+    created_by: string;
+    created_at: Generated<Date>;
+  };
 }
 
 /** Tabelas do domínio no schema do tenant (migração 0003). */
