@@ -24,7 +24,6 @@ export interface PublicReview {
   readonly item_id: string;
   /** Nulo quando a pessoa não atende mais no estabelecimento. */
   readonly professional_id: string | null;
-  readonly edited: boolean;
 }
 
 export interface ReviewPage {
@@ -107,7 +106,7 @@ export class PublicReviews {
     let query = tenant
       .selectFrom('engagement_review as r')
       .leftJoin('engagement_former_professional as f', 'f.professional_id', 'r.professional_id')
-      .select(['r.review_id', 'r.rating', 'r.tags', 'r.comment', 'r.author_display', 'r.service_month', 'r.item_id', 'r.professional_id', 'r.edited_at', 'r.publish_at', 'f.professional_id as former_id'])
+      .select(['r.review_id', 'r.rating', 'r.tags', 'r.comment', 'r.author_display', 'r.service_month', 'r.item_id', 'r.professional_id', 'r.publish_at', 'f.professional_id as former_id'])
       .where('r.business_id', '=', businessId)
       .where('r.state', '=', 'published')
       // Só a nota conta na média, mas não vira item da lista (REQ-AVA-003).
@@ -136,7 +135,6 @@ export class PublicReviews {
         service_month: r.service_month,
         item_id: binToUuid(r.item_id),
         professional_id: r.professional_id && !r.former_id ? binToUuid(r.professional_id) : null,
-        edited: r.edited_at !== null,
       })),
       next_cursor: rows.length > PAGE_SIZE && last ? encodeCursor({ publishAt: last.publish_at as Date, reviewId: binToUuid(last.review_id) }) : null,
     };

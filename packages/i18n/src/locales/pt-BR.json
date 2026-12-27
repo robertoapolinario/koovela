@@ -2594,7 +2594,6 @@
     "public_few_title": "Poucas avaliações ainda",
     "public_few_body": "A nota aparece quando houver pelo menos 5 avaliações.",
     "public_with": "com {{name}}",
-    "public_edited": "editada",
     "public_item_rating": "Nota {{count}} de 5",
     "public_more": "Ver mais avaliações",
     "public_more_failed": "Não foi possível carregar mais avaliações. Tente de novo."

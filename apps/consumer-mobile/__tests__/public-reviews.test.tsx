@@ -14,7 +14,7 @@ const NEW_PRO = '01950000-0000-7000-8000-000000000093';
 const ITEM = '0190f0a1-0000-7000-8000-0000000000e1';
 const business = { status: 'published', name: 'Studio Bela', description: '', vertical: { category: 'Salão de beleza' }, price_display: 'public', health_deposit: null, branches: [{ branch_id: 'b1', slug: null, name: 'Pinheiros', address_display: 'R. dos Pinheiros, 870', opening_hours_summary: [] }] };
 const pro = (professional_id: string, display_name: string) => ({ professional_id, display_name, photo_url: null, bio: null, specialties: ['Cabelo'], branch_ids: ['b1'], council: null, registration_number: null, registration_uf: null });
-const review = (n: number, over = {}) => ({ review_id: `r${n}`, rating: 5, tags: [], comment: `Comentário ${n}`, author_display: 'Ana S.', service_month: '2026-11', item_id: ITEM, professional_id: PRO, edited: false, ...over });
+const review = (n: number, over = {}) => ({ review_id: `r${n}`, rating: 5, tags: [], comment: `Comentário ${n}`, author_display: 'Ana S.', service_month: '2026-11', item_id: ITEM, professional_id: PRO, ...over });
 const rated = { visible: true, business: { average: 4.9, count_12m: 127 }, branches: [], professionals: [{ professional_id: PRO, average: 4.9, count_12m: 86 }, { professional_id: NEW_PRO, average: null, count_12m: 2 }] };
 
 interface Answers {
@@ -46,7 +46,7 @@ const press = async (role: 'button' | 'tab', name: string) => {
 };
 
 it('C04 mostra a nota e leva à aba Avaliações, com autor, serviço, profissional e mês', async () => {
-  api({ ratings: { status: 200, body: rated }, reviews: { '': { summary: rated.business, items: [review(1), review(2, { professional_id: null, edited: true, author_display: 'cliente Koovela', rating: 4 })], next_cursor: null } } });
+  api({ ratings: { status: 200, body: rated }, reviews: { '': { summary: rated.business, items: [review(1), review(2, { professional_id: null, author_display: 'cliente Koovela', rating: 4 })], next_cursor: null } } });
   await open('/studio-bela');
   expect(screen.getByLabelText('Nota 4,9 de 5, com 127 avaliações')).toBeTruthy();
   await press('tab', 'Avaliações');
@@ -55,7 +55,7 @@ it('C04 mostra a nota e leva à aba Avaliações, com autor, serviço, profissio
   const [first, second] = screen.getAllByTestId('public-review');
   expect(within(first!).getByText('Corte + Escova · com Júlia Ramos · nov 2026')).toBeTruthy();
   expect(within(first!).getByLabelText('Nota 5 de 5')).toBeTruthy();
-  expect(within(second!).getByText('Corte + Escova · nov 2026 · editada')).toBeTruthy();
+  expect(within(second!).getByText('Corte + Escova · nov 2026')).toBeTruthy();
   expect(within(second!).getByText('cliente Koovela')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Ver mais avaliações' })).toBeNull();
 });

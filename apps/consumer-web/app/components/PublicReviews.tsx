@@ -89,7 +89,7 @@ export function PublicReviews({ slug, branchId, first, itemNames, professionalNa
       <ul className="kv-plain kv-stack">
         {items.map((r) => {
           const professional = r.professional_id ? professionalNames[r.professional_id] : undefined;
-          const caption = [itemNames[r.item_id], professional && t('review.public_with', { name: professional }), formatServiceMonth(r.service_month), r.edited && t('review.public_edited')];
+          const caption = [itemNames[r.item_id], professional && t('review.public_with', { name: professional }), formatServiceMonth(r.service_month)];
           return (
             <li key={r.review_id} className="kv-review-card" data-testid="public-review">
               <div className="kv-review-card-head">

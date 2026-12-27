@@ -120,7 +120,7 @@ export default function BusinessReviewsScreen() {
 
         {items.map((r) => {
           const professional = r.professional_id ? names.professionals[r.professional_id] : undefined;
-          const caption = [names.items[r.item_id], professional && t('review.public_with', { name: professional }), formatServiceMonth(r.service_month), r.edited && t('review.public_edited')];
+          const caption = [names.items[r.item_id], professional && t('review.public_with', { name: professional }), formatServiceMonth(r.service_month)];
           return (
             <View key={r.review_id} style={s.card} testID="public-review">
               <View style={s.reviewHead}>

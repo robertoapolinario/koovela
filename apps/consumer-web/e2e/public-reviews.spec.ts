@@ -22,7 +22,7 @@ test('a página mostra a nota e a aba traz as avaliações já no HTML do servid
   await expect(reviews(page)).toHaveCount(2);
   await expect(reviews(page).first()).toContainText('Corte + Escova · com Júlia Ramos · nov 2026');
   await expect(reviews(page).nth(1)).toContainText('cliente Koovela');
-  await expect(reviews(page).nth(1)).toContainText('Corte + Escova · nov 2026 · editada');
+  await expect(reviews(page).nth(1)).toContainText('Corte + Escova · nov 2026');
   await expect(reviews(page).nth(1).getByRole('img', { name: 'Nota 4 de 5' })).toBeVisible();
   await expect(page.getByTestId('public-catalog')).toHaveCount(0);
   await expectNoA11yViolations(page);
@@ -36,7 +36,7 @@ test('"Ver mais avaliações" acrescenta a página seguinte; se falhar, avisa e 
   await page.route('**/v1/public/studio-bela/reviews*', async (r) => {
     if (fail) return r.fulfill({ status: 500, headers: cors, json: {} });
     expect(new URL(r.request().url()).searchParams.get('cursor')).toBe('c2');
-    return r.fulfill({ headers: cors, json: { summary: { average: 4.9, count_12m: 127 }, items: [{ review_id: 'r3', rating: 5, tags: [], comment: 'Comentário 3', author_display: 'Bia L.', service_month: '2026-10', item_id: 'x', professional_id: null, edited: false }], next_cursor: null } });
+    return r.fulfill({ headers: cors, json: { summary: { average: 4.9, count_12m: 127 }, items: [{ review_id: 'r3', rating: 5, tags: [], comment: 'Comentário 3', author_display: 'Bia L.', service_month: '2026-10', item_id: 'x', professional_id: null }], next_cursor: null } });
   });
   await page.goto(`${HOST}/studio-bela?aba=avaliacoes`);
   const more = page.getByRole('button', { name: 'Ver mais avaliações' });

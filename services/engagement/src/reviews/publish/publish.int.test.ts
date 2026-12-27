@@ -164,7 +164,7 @@ describe('nota dos últimos 12 meses (REQ-AVA-012 e 013)', () => {
     const [first, second] = await published(s, [5, 5, 5, 5, 5, 5]);
     expect((await mine(first!, 'PATCH', { rating: 2, comment: 'Pensei melhor' })).statusCode).toBe(200);
     expect((await ratings(s)).business).toEqual({ average: 4.5, count_12m: 6 });
-    expect((await list(s)).items.find((i: { comment: string }) => i.comment === 'Pensei melhor')).toMatchObject({ rating: 2, edited: true });
+    expect((await list(s)).items.find((i: { comment: string }) => i.comment === 'Pensei melhor')).toMatchObject({ rating: 2 });
     expect((await mine(second!, 'DELETE')).statusCode).toBe(204);
     expect((await ratings(s)).business).toEqual({ average: 4.4, count_12m: 5 });
     expect((await list(s)).items).toHaveLength(5);
@@ -200,7 +200,7 @@ describe('a lista pública', () => {
     await publish();
     const { items } = await list(s);
     expect(items).toEqual([
-      { review_id: expect.any(String), rating: 4, tags: ['result'], comment: 'Amei o corte!', author_display: 'cliente Koovela', service_month: '2026-11', item_id: expect.any(String), professional_id: s.professionalId, edited: false },
+      { review_id: expect.any(String), rating: 4, tags: ['result'], comment: 'Amei o corte!', author_display: 'cliente Koovela', service_month: '2026-11', item_id: expect.any(String), professional_id: s.professionalId },
     ]);
   });
 

@@ -134,7 +134,7 @@ components:
         count_12m: { type: integer, minimum: 0 }
     PublicReview:
       type: object
-      required: [review_id, rating, tags, comment, author_display, service_month, item_id, professional_id, edited]
+      required: [review_id, rating, tags, comment, author_display, service_month, item_id, professional_id]
       properties:
         review_id: { type: string, format: uuid }
         rating: { type: integer, minimum: 1, maximum: 5 }
@@ -144,7 +144,6 @@ components:
         service_month: { type: string, examples: ['2026-11'] }
         item_id: { type: string, format: uuid }
         professional_id: { type: [string, 'null'], format: uuid, description: Nulo quando a pessoa não atende mais no estabelecimento }
-        edited: { type: boolean }
     PublicReviewPage:
       type: object
       required: [summary, items, next_cursor]

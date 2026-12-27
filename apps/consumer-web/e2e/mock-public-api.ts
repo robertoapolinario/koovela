@@ -184,7 +184,6 @@ const review = (n: number, over: Record<string, unknown> = {}) => ({
   service_month: '2026-11',
   item_id: '0190f0a1-0000-7000-8000-0000000000a1',
   professional_id: RATED_PRO,
-  edited: false,
   ...over,
 });
 const RATINGS: Record<string, unknown> = {
@@ -198,7 +197,7 @@ const RATINGS: Record<string, unknown> = {
   'clinica-sorriso': { visible: false, business: rating(null, 0), branches: [], professionals: [] },
 };
 const REVIEWS: Record<string, unknown> = {
-  'studio-bela?': { summary: rating(4.9, 127), items: [review(1), review(2, { rating: 4, author_display: 'cliente Koovela', edited: true, professional_id: null })], next_cursor: 'c2' },
+  'studio-bela?': { summary: rating(4.9, 127), items: [review(1), review(2, { rating: 4, author_display: 'cliente Koovela', professional_id: null })], next_cursor: 'c2' },
   'studio-bela?c2': { summary: rating(4.9, 127), items: [review(3)], next_cursor: null },
   'studio-novo?': { summary: rating(null, 4), items: [review(4)], next_cursor: null },
 };
