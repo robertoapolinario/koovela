@@ -129,7 +129,7 @@ export default function ConsumerInboxWeb() {
               <p className="text-sm text-neutral-800">{item.body}</p>
               {item.manage_url ? (
                 <a className="kv-auth-link" href={item.manage_url}>
-                  {t('review.open')}
+                  {t(item.type_code === 'waitlist_slot_available' ? 'waitlist.offer_open' : 'review.open')}
                 </a>
               ) : null}
               <p className="text-xs text-neutral-500">

@@ -6,12 +6,14 @@ import { evaluateFlagsForClient } from '@koovela/sdk/backoffice';
 import {
   confirmMyAppointment,
   createDraftAppointment,
+  getMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
 import { listMyBalances } from '@koovela/sdk/payments';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { ApiStatus, Button, Icon } from '@koovela/ui-web';
 import { appOriginFromLocation, isAppHost } from '../host.ts';
+import { OfferOptinQuestion } from '../offer-optin.tsx';
 import { loadPublicCatalog, loadPublicPage, loadPublicRatings } from '../public-api.ts';
 import { normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/book';
@@ -225,6 +227,24 @@ export default function BookAppointment() {
     void holdSlot(pendingSlot, true);
   }, [search, draft, confirmed, branchId, itemId, holdSlot]);
 
+  // Vaga aceita na fila de espera (spec 014): o horário já está seguro, falta só revisar e confirmar.
+  const held = search.get('reserva');
+  useEffect(() => {
+    if (!held) return;
+    void getMyAppointment(held)
+      .then((r) => {
+        if (r.status === 200 && r.data.state === 'PENDENTE_PAGAMENTO') void navigate(`/${slug}/agendar/pagamento?appointment_id=${encodeURIComponent(held)}`, { replace: true });
+        else if (r.status === 200 && r.data.state === 'CONFIRMADO') setConfirmed(r.data);
+        else if (r.status === 200 && r.data.state === 'RASCUNHO') {
+          setBranchId(r.data.branch_id);
+          setItemKind(r.data.item_kind);
+          setItemId(r.data.item_id);
+          setDraft(r.data);
+        } else setErrorMsg(t('waitlist.offer_hold_gone'));
+      })
+      .catch(() => setErrorMsg(t('waitlist.offer_hold_gone')));
+  }, [held, navigate, slug]);
+
   async function confirmBooking() {
     if (!draft) return;
     setBusy(true);
@@ -324,6 +344,7 @@ export default function BookAppointment() {
                   {t('appointments.add_to_calendar')}
                 </a>
               </div>
+              {confirmed.business_id ? <OfferOptinQuestion businessId={confirmed.business_id} /> : null}
             </section>
           ) : draft ? (
             <section className="kv-stack" data-testid="booking-summary">
