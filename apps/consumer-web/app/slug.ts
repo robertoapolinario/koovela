@@ -22,6 +22,8 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'avaliar',
   // spec 014: fila de espera (W19)
   'fila',
+  // spec 020: consentimento de anotações (W31)
+  'consentimento',
 ]);
 
 /**
