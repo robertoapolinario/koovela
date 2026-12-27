@@ -4,6 +4,7 @@ import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import { getMyProProfile, updateMyProProfile, type SelfProProfile } from '@koovela/sdk/workforce';
 import { router, type Href } from 'expo-router';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
@@ -12,6 +13,7 @@ const c = tokens.color;
 
 /** K05 · Meu perfil profissional (spec 007 US7, D44, app do colaborador). */
 export default function ProfileScreen() {
+  const reviewsOn = useFlag('engagement.reviews');
   const [profile, setProfile] = useState<SelfProProfile>();
   const [bio, setBio] = useState('');
   const [specialties, setSpecialties] = useState('');
@@ -61,6 +63,11 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
         <View style={s.card}>
+          {reviewsOn ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/profile/reviews' as Href)} style={s.linkBtn} testID="row-pro-reviews">
+              <Text style={s.linkText}>{t('review.own_title')}</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/profile/payee' as Href)}
