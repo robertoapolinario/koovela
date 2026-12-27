@@ -3,11 +3,72 @@ info:
   title: Koovela Engagement — avaliações
   version: 1.0.0
   description: >
-    Spec 016. x-koovela-action em toda operação. Este arquivo traz as rotas já no ar: a exibição, a resposta e a
-    moderação entram com as histórias 2 a 4.
+    Spec 016. x-koovela-action em toda operação. Este arquivo traz as rotas já no ar: a resposta e a
+    moderação entram com as histórias 3 e 4.
 servers:
   - url: https://api.koovela.com
+  - url: http://core.internal:8080
+    description: Rota /v1/internal (consumida pela 024)
 paths:
+  /v1/public/{slug}/reviews:
+    get:
+      operationId: listPublicReviews
+      x-koovela-action: public.review.read
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: professional_id, in: query, schema: { type: string, format: uuid } }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 200 } }
+      responses:
+        '200':
+          description: >
+            Avaliações publicadas com comentário, da mais nova para a mais antiga. Vazia em saúde, com a página fora do
+            ar ou com a exibição desligada (REQ-AVA-010 e 011)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicReviewPage' }
+        '400': { description: Filtro ou cursor inválido }
+        '404': { description: Estabelecimento desconhecido }
+  /v1/public/{slug}/ratings:
+    get:
+      operationId: getPublicRatings
+      x-koovela-action: public.review.read
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Notas do negócio, das filiais e da equipe nos últimos 12 meses (REQ-AVA-012 e 013)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageRatings' }
+        '404': { description: Estabelecimento desconhecido }
+  /v1/internal/ratings:
+    get:
+      operationId: listInternalRatings
+      x-koovela-action: internal.review.ratings
+      parameters:
+        - { name: scope, in: query, required: true, schema: { type: string, enum: [business, branch, professional] } }
+        - { name: ids, in: query, required: true, schema: { type: string }, description: De 1 a 100 ids separados por vírgula }
+      responses:
+        '200':
+          description: Notas de quem aparece na vitrine, até 5 minutos atrás das páginas; os outros ids ficam de fora
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/RatingSummary'
+                        - type: object
+                          required: [id]
+                          properties: { id: { type: string, format: uuid } }
+        '401': { description: Sem a credencial de serviço }
   /v1/consumer/appointments/{appointment_id}/review:
     parameters:
       - { name: appointment_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -65,6 +126,54 @@ paths:
 components:
   schemas:
     ReviewTag: { type: string, enum: [result, punctuality, service, ambience, hygiene, fair_price] }
+    RatingSummary:
+      type: object
+      required: [average, count_12m]
+      properties:
+        average: { type: [number, 'null'], minimum: 1, maximum: 5, description: 'Uma casa decimal; nula com menos de 5 avaliações', examples: [4.9] }
+        count_12m: { type: integer, minimum: 0 }
+    PublicReview:
+      type: object
+      required: [review_id, rating, tags, comment, author_display, service_month, item_id, professional_id, edited]
+      properties:
+        review_id: { type: string, format: uuid }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        tags: { type: array, items: { $ref: '#/components/schemas/ReviewTag' } }
+        comment: { type: string }
+        author_display: { type: string, examples: ['Ana S.', cliente Koovela] }
+        service_month: { type: string, examples: ['2026-11'] }
+        item_id: { type: string, format: uuid }
+        professional_id: { type: [string, 'null'], format: uuid, description: Nulo quando a pessoa não atende mais no estabelecimento }
+        edited: { type: boolean }
+    PublicReviewPage:
+      type: object
+      required: [summary, items, next_cursor]
+      properties:
+        summary: { $ref: '#/components/schemas/RatingSummary' }
+        items: { type: array, items: { $ref: '#/components/schemas/PublicReview' } }
+        next_cursor: { type: [string, 'null'] }
+    PageRatings:
+      type: object
+      required: [visible, business, branches, professionals]
+      properties:
+        visible: { type: boolean, description: 'Falso quando a página não mostra avaliações (saúde, fora do ar ou exibição desligada)' }
+        business: { $ref: '#/components/schemas/RatingSummary' }
+        branches:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/RatingSummary'
+              - type: object
+                required: [branch_id]
+                properties: { branch_id: { type: string, format: uuid } }
+        professionals:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/RatingSummary'
+              - type: object
+                required: [professional_id]
+                properties: { professional_id: { type: string, format: uuid } }
     ReviewInput:
       type: object
       required: [rating]
@@ -83,7 +192,7 @@ components:
         comment: { type: [string, 'null'] }
         show_first_name: { type: boolean }
         author_display: { type: string, examples: ['Ana S.'] }
-        state: { type: string, enum: [scheduled, private] }
+        state: { type: string, enum: [scheduled, published, private] }
         publish_at: { type: [string, 'null'], format: date-time, description: Nulo em saúde, que nunca é pública }
         editable_until: { type: string, format: date-time }
         edited: { type: boolean }

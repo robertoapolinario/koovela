@@ -344,6 +344,12 @@ export const keys = {
     description: 'Credencial de serviço da API interna /v1/internal/scheduling (specs 009, 013, 014, 026, 030, 034 e 035; spec 008). Sem ela, a API recusa tudo',
     secret: true,
   },
+  ENGAGEMENT_SERVICE_TOKEN: {
+    schema: z.string().min(32).optional(),
+    group: 'process',
+    description: 'Credencial de serviço da API interna /v1/internal/ratings (spec 016: notas para a busca da 024). Sem ela, a API recusa tudo',
+    secret: true,
+  },
   PAYMENTS_SERVICE_TOKEN: {
     schema: z.string().min(32).optional(),
     group: 'process',

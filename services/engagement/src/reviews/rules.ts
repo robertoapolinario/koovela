@@ -8,6 +8,15 @@ export const COMPLETED = 'CONCLUIDO';
 export const REVIEW_WINDOW_MS = 14 * DAY;
 /** Publicação 48 h depois do envio, com ou sem resposta (REQ-AVA-010). */
 export const PUBLISH_DELAY_MS = 48 * 3_600_000;
+/** A média só aparece a partir de 5 avaliações, das publicadas nos últimos 12 meses (REQ-AVA-012/013). */
+export const MIN_REVIEWS_FOR_AVERAGE = 5;
+export function twelveMonthsBefore(now: Date): Date {
+  const d = new Date(now);
+  d.setUTCFullYear(d.getUTCFullYear() - 1);
+  return d;
+}
+export const averageX10 = (sum: number, count: number): number | null => (count < MIN_REVIEWS_FOR_AVERAGE ? null : Math.round((sum * 10) / count));
+
 /** Pedido 2 h depois da conclusão e um único lembrete no 3º dia (REQ-AVA-002). */
 export const REQUEST_DELAY_MS = 2 * 3_600_000;
 export const REMINDER_DELAY_MS = 3 * DAY;

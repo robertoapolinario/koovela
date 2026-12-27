@@ -1158,6 +1158,21 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/public/{slug}/reviews",
+    "action": "public.review.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/public/{slug}/ratings",
+    "action": "public.review.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/internal/ratings",
+    "action": "internal.review.ratings"
+  },
+  {
+    "method": "GET",
     "path": "/v1/consumer/appointments/{appointment_id}/review",
     "action": "consumer.review.read"
   },
