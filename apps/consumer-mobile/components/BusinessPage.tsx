@@ -3,18 +3,20 @@ import { t } from '@koovela/i18n';
 import { getPublicBusiness, recordPageVisit } from '@koovela/sdk/business';
 import { getPublicCatalog, type PublicCatalog } from '@koovela/sdk/catalog';
 import { listMyBalances } from '@koovela/sdk/payments';
+import { getPublicRatings, type PageRatings } from '@koovela/sdk/reviews';
 import { listPublicProfessionals, type PublicProfessional } from '@koovela/sdk/workforce';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BusinessTabs, Rating } from './Reviews.tsx';
 
 /**
  * C04 · Página do estabelecimento no app (Figma C04; specs 005/006, T052/T049):
  * dados públicos, catálogo agrupado com toque para C05, saúde sem preço nem pacotes on_site_only.
  */
 const c = tokens.color;
-type Branch = { branch_id: string; name: string; address_display: string | null; opening_hours_summary: string[] };
+type Branch = { branch_id: string; slug?: string | null; name: string; address_display: string | null; opening_hours_summary: string[] };
 type Page = { status: 'published'; name: string; description: string; vertical: { category: string }; price_display: 'public' | 'never'; health_deposit: { amount_cents: bigint | string } | null; branches: Branch[] } | { status: 'unavailable' };
 type Balance = {
   readonly account_id: string;
@@ -33,6 +35,8 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
   const [page, setPage] = useState<Page | null>();
   const [catalog, setCatalog] = useState<PublicCatalog | null>(null);
   const [professionals, setProfessionals] = useState<PublicProfessional[]>([]);
+  // Notas da página (spec 016 US2); onde o estabelecimento não mostra avaliações, nada aparece.
+  const [ratings, setRatings] = useState<PageRatings | null>(null);
   // Saldos de sessões do consumidor neste estabelecimento (spec 012 US8, T058); sem sessão, nada aparece.
   const [balances, setBalances] = useState<readonly Balance[]>([]);
 
@@ -43,6 +47,9 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
       .catch(() => undefined);
     void listPublicProfessionals(slug)
       .then((r) => (r.status === 200 && Array.isArray(r.data?.items) ? setProfessionals(r.data.items) : undefined))
+      .catch(() => undefined);
+    void getPublicRatings(slug)
+      .then((r) => setRatings(r.status === 200 && r.data.visible === true ? r.data : null))
       .catch(() => undefined);
     void listMyBalances(slug)
       .then((r) => (r.status === 200 && Array.isArray(r.data?.items) ? setBalances(r.data.items as Balance[]) : undefined))
@@ -64,6 +71,8 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
       </SafeAreaView>
     );
   }
+  const branchId = branch ? page.branches.find((b) => b.slug === branch)?.branch_id : undefined;
+  const rating = branchId ? (ratings?.branches.find((r) => r.branch_id === branchId) ?? { average: null, count_12m: 0 }) : ratings?.business;
   const hidePrice = page.price_display === 'never' || catalog?.price_display === 'never';
   return (
     <SafeAreaView style={s.page} testID="screen-C04">
@@ -72,6 +81,8 @@ export function BusinessPage({ slug, branch, src }: { readonly slug: string; rea
           {page.name}
         </Text>
         <Text style={s.small}>{page.vertical.category}</Text>
+        {ratings ? <Rating rating={rating} few={t('review.public_few')} /> : null}
+        {ratings ? <BusinessTabs slug={slug} branch={branch} active="services" /> : null}
         {page.description ? <Text style={s.rowText}>{page.description}</Text> : null}
         {hidePrice ? (
           <Text style={s.small} testID="no-price">

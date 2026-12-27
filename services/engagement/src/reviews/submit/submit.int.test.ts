@@ -99,6 +99,15 @@ describe('só quem foi atendido avalia (REQ-AVA-001)', () => {
     expect((await app.inject({ method: 'GET', url, headers: actorHeaders('staff', a.consumerId) })).statusCode).toBe(403);
   });
 
+  it.each(['POST', 'PATCH', 'DELETE'] as const)('%s sem credencial responde 401; da equipe, 403; e nada muda', async (method) => {
+    const a = await attended();
+    await call('POST', a, FULL);
+    const request = { method, url: `/v1/consumer/appointments/${a.appointmentId}/review`, ...(method === 'DELETE' ? {} : { payload: { rating: 1 } }) };
+    expect((await app.inject({ ...request, headers: { 'idempotency-key': newId() } })).statusCode).toBe(401);
+    expect((await app.inject({ ...request, headers: { ...actorHeaders('staff', a.consumerId), 'idempotency-key': newId() } })).statusCode).toBe(403);
+    expect(await rowOf(a)).toMatchObject({ rating: 4, state: 'scheduled' });
+  });
+
   it('pré-cadastro só avalia depois de confirmar o celular', async () => {
     const a = await attended();
     world.preRegistered = true;
