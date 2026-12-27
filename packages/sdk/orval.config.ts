@@ -215,4 +215,19 @@ export default defineConfig({
     input: { target: '../contracts/openapi/waitlist-idle.openapi.yaml', parserOptions },
     output: { target: 'src/generated/waitlist/zod.ts', client: 'zod', mode: 'single' },
   },
+  // Spec 020: anotações de atendimento, consentimento e ficha; cada história acrescenta as suas rotas.
+  careNotesClient: {
+    input: { target: '../contracts/openapi/care-records.openapi.yaml', parserOptions },
+    output: {
+      target: 'src/generated/care-notes/client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  careNotesZod: {
+    input: { target: '../contracts/openapi/care-records.openapi.yaml', parserOptions },
+    output: { target: 'src/generated/care-notes/zod.ts', client: 'zod', mode: 'single' },
+  },
 });

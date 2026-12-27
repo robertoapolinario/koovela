@@ -443,6 +443,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/internal/tenancy/businesses/{business_id}/document",
+    "action": "internal.tenancy.business_document"
+  },
+  {
+    "method": "GET",
     "path": "/v1/admin/settings/health-deposit-range",
     "action": "tenancy_setting.health_deposit_range.read"
   },
@@ -455,6 +460,56 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/admin/slugs/{slug}/change",
     "action": "slug.change_by_support"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/care-consents",
+    "action": "consumer.care_consent.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/consumer/care-consents/{business_id}",
+    "action": "consumer.care_consent.decide"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/a/care-consent/{token}",
+    "action": "public.care_consent.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/a/care-consent/{token}/decision",
+    "action": "public.care_consent.decide"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/care/settings",
+    "action": "care.settings.manage"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/care/settings",
+    "action": "care.settings.manage"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/care/consent-requests",
+    "action": "care.consent.request"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/care/consent-requests",
+    "action": "care.consent.request"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/care/consent-requests/{request_id}/otp",
+    "action": "care.consent.request"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/engagement/care-consents/link",
+    "action": "internal.engagement.care_consent_link"
   },
   {
     "method": "GET",
@@ -625,6 +680,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "POST",
     "path": "/v1/internal/identity/consumers/lookup-by-phone",
     "action": "internal.identity.consumer.lookup"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/identity/care-consent/otp",
+    "action": "internal.identity.care_otp_issue"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/internal/identity/care-consent/otp/verify",
+    "action": "internal.identity.care_otp_verify"
   },
   {
     "method": "GET",
@@ -1078,6 +1143,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/internal/payments/idle-fee",
+    "action": "internal.payments.idle_fee.read"
+  },
+  {
+    "method": "GET",
     "path": "/v1/internal/payments/metrics",
     "action": "internal.payments.metrics.read"
   },
@@ -1343,6 +1413,36 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/consumer/offers/{offer_id}",
+    "action": "consumer.offer.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/offers/{offer_id}/accept",
+    "action": "consumer.offer.accept"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/offers/{offer_id}/dismiss",
+    "action": "consumer.offer.dismiss"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/offer-optins",
+    "action": "consumer.offer.optin"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/consumer/offer-optins",
+    "action": "consumer.offer.optin"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/public/offer-optins/unsubscribe/{signed}",
+    "action": "public.offer.unsubscribe"
+  },
+  {
+    "method": "GET",
     "path": "/v1/tenant/waitlist",
     "action": "scheduling.waitlist.read"
   },
@@ -1360,6 +1460,26 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "PUT",
     "path": "/v1/tenant/waitlist/settings",
     "action": "scheduling.waitlist.settings"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/idle-rule",
+    "action": "scheduling.idle_rule.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/idle-rule",
+    "action": "scheduling.idle_rule.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/idle-limits",
+    "action": "scheduling.idle_limits.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/idle-limits",
+    "action": "scheduling.idle_limits.update"
   },
   {
     "method": "GET",

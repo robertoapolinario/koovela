@@ -19,6 +19,8 @@ const catalogSuggestions: NavItem = {
   section: t('nav.section.platform'),
 };
 
+// Limites do horário ocioso (spec 014, G29): Comercial e SRE.
+const idleLimits: NavItem = { key: 'idle_limits', label: t('nav.admin.idle_limits'), screen: 'G29', path: '/idle-limits', icon: 'sparkle', section: t('nav.section.platform') };
 // Notificações (spec 011, G20) e Taxas da Koovela (spec 012, G26): telas da Gestão que só abriam pelo endereço.
 const notifications: NavItem = { key: 'notifications', label: t('nav.admin.notifications'), screen: 'G20', path: '/notifications', icon: 'bell', section: t('nav.section.engineering') };
 const feeConfig: NavItem = { key: 'fee_config', label: t('nav.admin.fee_config'), screen: 'G26', path: '/payments/fee-config', icon: 'percent', section: t('nav.section.finance') };
@@ -78,7 +80,7 @@ export default function AdminLayout() {
       .then((r) => setModerates(r.status === 200))
       .catch(() => undefined);
   }, [profile]);
-  const items = menuFor([...(moderates ? [moderation] : []), catalogSuggestions, feeConfig, reconciliation, notifications, accounts].reduce(withinSection, base), profile);
+  const items = menuFor([...(moderates ? [moderation] : []), catalogSuggestions, idleLimits, feeConfig, reconciliation, notifications, accounts].reduce(withinSection, base), profile);
   return (
     <SidebarLayout
       brand={t('shell.admin_brand')}

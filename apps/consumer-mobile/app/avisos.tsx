@@ -10,6 +10,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
+/** Vaga da fila de espera (spec 014): abre a C17 em vez da avaliação. */
+const WAITLIST_SLOT = 'waitlist_slot_available';
 
 interface InboxItem {
   inbox_item_id: string;
@@ -92,8 +94,8 @@ export default function ConsumerInboxTab() {
               </View>
               <Text style={s.itemBody}>{item.body}</Text>
               {item.manage_url ? (
-                <Pressable accessibilityRole="button" style={s.retryBtn} onPress={() => router.push(`/review/${item.manage_url?.split('/').at(-1) ?? ''}`)}>
-                  <Text style={s.retryText}>{t('review.open')}</Text>
+                <Pressable accessibilityRole="button" style={s.retryBtn} onPress={() => router.push(`${item.type_code === WAITLIST_SLOT ? '/waitlist?offer=' : '/review/'}${item.manage_url?.split('/').at(-1) ?? ''}`)}>
+                  <Text style={s.retryText}>{t(item.type_code === WAITLIST_SLOT ? 'waitlist.offer_open' : 'review.open')}</Text>
                 </Pressable>
               ) : null}
               <Text style={s.itemDate}>

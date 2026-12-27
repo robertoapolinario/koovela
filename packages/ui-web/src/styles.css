@@ -413,6 +413,36 @@ a.kv-button { text-decoration: none; }
   .kv-waitlist[data-with-form='true'] { grid-template-columns: minmax(0, 1fr) 360px; }
 }
 
+/* Vaga aberta para quem está na fila (W19, Figma 220:4035). */
+.kv-offer { padding: var(--space-5); border-radius: var(--radius-lg); background: var(--color-surface-nav); color: var(--color-text-on-brand); }
+.kv-offer .kv-offer-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); }
+.kv-offer .kv-offer-head h2 { font: var(--font-body-strong); }
+.kv-offer .kv-offer-head span { font: var(--font-caption); }
+.kv-offer p { margin: 0; font: var(--font-small); }
+.kv-offer-options { display: grid; gap: var(--space-3); }
+.kv-offer-option { display: flex; align-items: center; gap: var(--space-3); min-height: var(--size-touch-target); padding: var(--space-3); border: 2px solid var(--color-surface-card); border-radius: var(--radius-md); background: var(--color-surface-card); color: var(--color-text-primary); cursor: pointer; }
+.kv-offer-option:has(input:checked) { border-color: var(--color-surface-brand); }
+.kv-offer-option:has(input:focus-visible) { outline: 3px solid var(--color-surface-card); outline-offset: 2px; }
+.kv-offer-option input { flex: none; accent-color: var(--color-surface-brand); }
+.kv-offer-option span { display: grid; }
+.kv-offer-option strong { font: var(--font-body-strong); }
+.kv-offer-option small { font: var(--font-small); color: var(--color-text-secondary); }
+@media (min-width: 960px) {
+  .kv-offer-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Ofertas com desconto: pergunta da confirmação (W14, Figma 220:4183) e seção de Notificações (W20, 220:4269). */
+.kv-offer-optin { max-width: none; }
+.kv-offer-optin h2, .kv-offer-optin h3 { font: var(--font-body-strong); margin: 0; }
+.kv-offer-optin p { margin: 0; }
+.kv-offer-optin .kv-chip[aria-pressed='false'] { background: var(--color-surface-card); }
+.kv-offer-optin .kv-chip[aria-pressed='true'] { background: var(--color-surface-nav); border-color: var(--color-surface-nav); color: var(--color-text-on-brand); }
+.kv-offer-optin-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.kv-offer-optin-row { display: grid; gap: var(--space-2); align-items: center; }
+@media (min-width: 640px) {
+  .kv-offer-optin-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+
 /* Fila de espera e encaixe (P07, Figma 220:14718): tabela à esquerda, vagas à direita. */
 .kv-waitlist-staff h1 { margin: 0; }
 .kv-waitlist-staff h2, .kv-waitlist-staff h3 { font: var(--font-title-3); margin: 0; }
@@ -426,6 +456,46 @@ a.kv-button { text-decoration: none; }
 .kv-waitlist-best .kv-icon { flex: none; color: var(--color-feedback-success); }
 @media (min-width: 1100px) {
   .kv-waitlist-board { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+}
+
+/* Horário ocioso: regra do negócio (P08, Figma 220:14975) e limites da Gestão (G29, Figma 220:20146). */
+.kv-idle h1, .kv-idle h1 + p, .kv-idle h2, .kv-idle h3 { margin: 0; }
+.kv-idle h2, .kv-idle h3 { font: var(--font-title-3); }
+.kv-idle .kv-panel { max-width: none; }
+.kv-idle-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
+.kv-idle, .kv-idle-board > * { grid-template-columns: minmax(0, 1fr); }
+.kv-idle-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.kv-idle-group { display: grid; gap: var(--space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.kv-idle-group > legend { margin-bottom: var(--space-3); padding: 0; font: var(--font-body-strong); }
+.kv-idle-group > p { margin: 0; }
+.kv-idle-group > .kv-button { justify-self: start; }
+.kv-idle .kv-chip[aria-pressed='false'] { background: var(--color-surface-card); }
+.kv-idle .kv-chip[aria-pressed='true'] { background: var(--color-surface-nav); border-color: var(--color-surface-nav); color: var(--color-text-on-brand); }
+.kv-idle-window { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.kv-idle-window .kv-field { flex: 1 1 140px; }
+.kv-idle .kv-field { min-width: 0; }
+.kv-idle .kv-field input { width: 100%; min-width: 0; }
+.kv-idle .kv-field small, .kv-idle-window .kv-field > span { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-idle-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--space-3); align-items: end; }
+.kv-idle-phone { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface-nav); }
+.kv-idle-phone > p { margin: 0; text-align: center; font: var(--font-caption); color: var(--color-text-on-brand); }
+.kv-idle-push { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface-warm); font: var(--font-small); }
+.kv-idle-push p { margin: 0; }
+.kv-idle-push small { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-idle-push-icon { display: grid; place-items: center; flex: none; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-md); background: var(--color-surface-brand); color: var(--color-text-on-brand); }
+.kv-idle-receive { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-feedback-info-bg); color: var(--color-feedback-info-fg); font: var(--font-small); }
+.kv-idle-receive h2, .kv-idle-receive h3 { font: var(--font-body-strong); }
+.kv-idle-receive p, .kv-idle-receive dl, .kv-idle-receive dd { margin: 0; }
+.kv-idle-receive dl { display: grid; gap: var(--space-2); }
+.kv-idle-receive dd { white-space: nowrap; }
+.kv-idle-receive small { font: var(--font-caption); }
+.kv-idle-versions { display: grid; gap: var(--space-3); }
+.kv-idle-versions li { display: grid; }
+.kv-idle-versions strong { font: var(--font-body-strong); }
+.kv-idle-versions small { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-idle-health { justify-items: center; text-align: center; padding-block: var(--space-7); }
+@media (min-width: 1100px) {
+  .kv-idle-board { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
 }
 
 /* Forma de pagamento da série (W16 198:3698): opções em cartões, com o rádio à direita. */
@@ -533,3 +603,5 @@ a.kv-button { text-decoration: none; }
 .kv-moderation-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .kv-moderation-foot > p { flex: 1 1 240px; }
 .kv-moderation [hidden] { display: none; }
+
+.kv-preline { white-space: pre-line; overflow-wrap: anywhere; }

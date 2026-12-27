@@ -14,7 +14,7 @@ export async function startWaitlistEnv(opts: Parameters<typeof startSchedulingEn
   const env = await startSchedulingEnv(opts);
   const all = await loadDomainMigrations(fileURLToPath(new URL('../../../', import.meta.url)), 'scheduling');
   await applyPending(env.admin, 'koovela_platform', globalMigrationsOf(all).filter((m) => m.space === 'koovela_platform'));
-  await applyTableGrants(env.root, 'koovela_platform', { domains: ['scheduling'] });
+  await applyTableGrants(env.root, 'koovela_platform', { domains: ['scheduling'], appendOnly: new Set(all.flatMap((m) => m.appendOnly)) });
   return env;
 }
 

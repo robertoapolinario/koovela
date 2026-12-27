@@ -29,6 +29,8 @@ export interface CommissionAppointmentRow {
   readonly final_amount_cents: bigint | string | null;
   readonly loyalty_discount_cents: bigint | string;
   readonly campaign_discount_cents: bigint | string;
+  /** Desconto do horário ocioso, já fora do preço congelado (spec 014, REQ-FIL-033). */
+  readonly idle_discount_cents?: bigint | string | undefined;
   readonly rescheduled_from_id: Buffer | null;
   readonly created_at: Date;
   readonly frozen: unknown;
@@ -85,7 +87,7 @@ export async function commissionInputFor(
 
   let steps: { position: number; serviceId: string; price: bigint; comboDiscount: bigint }[];
   if (row.item_kind === 'service') {
-    steps = [{ position: 1, serviceId: itemId, price: amount, comboDiscount: 0n }];
+    steps = [{ position: 1, serviceId: itemId, price: amount + BigInt(row.idle_discount_cents ?? 0), comboDiscount: 0n }];
   } else {
     const branchId = binToUuid(row.branch_id);
     const plan = await deps.ports.catalog

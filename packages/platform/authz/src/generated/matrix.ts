@@ -1954,6 +1954,12 @@ export const matrix: Matrix = {
       "description": "Cobrança do sinal de uma ocorrência de série no cartão com consentimento recorrente (013)",
       "cells": {}
     },
+    "internal.payments.idle_fee.read": {
+      "spec": "014",
+      "scope": "internal",
+      "description": "Percentual vigente da taxa de horário ocioso, para o exemplo da P08 (somente leitura)",
+      "cells": {}
+    },
     "internal.payments.metrics.read": {
       "spec": "012",
       "scope": "internal",
@@ -2178,6 +2184,44 @@ export const matrix: Matrix = {
         "consumer": "allow_scoped"
       }
     },
+    "consumer.offer.read": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Ver a vaga que a fila ofereceu (C17/W19)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.offer.accept": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Aceitar a vaga e abrir a reserva",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.offer.dismiss": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Dispensar a vaga e continuar na fila",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.offer.optin": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Escolher de quais estabelecimentos e por qual canal recebe ofertas (C12/W14, C18/W20)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "public.offer.unsubscribe": {
+      "spec": "014",
+      "scope": "public",
+      "description": "Sair das ofertas em um clique, pelo link assinado, sem login",
+      "cells": {}
+    },
     "scheduling.waitlist.read": {
       "spec": "014",
       "scope": "branch",
@@ -2208,6 +2252,116 @@ export const matrix: Matrix = {
       "cells": {
         "owner": "allow"
       }
+    },
+    "scheduling.idle_rule.read": {
+      "spec": "014",
+      "scope": "network",
+      "description": "Spec 014 — Ver a regra de horário ocioso, os limites da plataforma e a taxa (P08)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "scheduling.idle_rule.update": {
+      "spec": "014",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Spec 014 — Ligar, mudar ou desligar a regra de horário ocioso (REQ-FIL-030)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "scheduling.idle_limits.read": {
+      "spec": "014",
+      "scope": "platform",
+      "description": "Limites do horário ocioso e versões anteriores (G29)",
+      "cells": {
+        "growth": "allow",
+        "sre": "allow"
+      }
+    },
+    "scheduling.idle_limits.update": {
+      "spec": "014",
+      "scope": "platform",
+      "audit_category": "management",
+      "sensitive": true,
+      "justification_required": true,
+      "description": "Nova versão dos limites do horário ocioso, sem segunda aprovação (G29; D61)",
+      "cells": {
+        "growth": "allow",
+        "sre": "allow"
+      }
+    },
+    "public.care_consent.read": {
+      "spec": "020",
+      "scope": "public",
+      "description": "Abrir pedido de consentimento para anotações pelo link de uso único (W31)",
+      "cells": {}
+    },
+    "public.care_consent.decide": {
+      "spec": "020",
+      "scope": "public",
+      "description": "Aceitar ou recusar pedido de consentimento pelo link de uso único (W31)",
+      "cells": {}
+    },
+    "consumer.care_consent.read": {
+      "spec": "020",
+      "scope": "self",
+      "description": "Ver pedidos e consentimentos por negócio, com texto vigente e documento (C32/C33/W32)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.care_consent.decide": {
+      "spec": "020",
+      "scope": "self",
+      "description": "Dar, recusar ou revogar consentimento para anotações em um negócio (C32/C33/W32)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "care.settings.manage": {
+      "spec": "020",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Ligar/desligar anotações de atendimento e configurar conjunto de modelos (P26)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "care.consent.request": {
+      "spec": "020",
+      "scope": "branch",
+      "description": "Pedir consentimento (link ou OTP no balcão) e confirmar o código digitado pelo consumidor (P10)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "internal.engagement.care_consent_link": {
+      "spec": "020",
+      "scope": "internal",
+      "description": "Emitir link de uso único do pedido de consentimento na hora do envio pelo notification",
+      "cells": {}
+    },
+    "internal.tenancy.business_document": {
+      "spec": "020",
+      "scope": "internal",
+      "description": "Nome, tipo de pessoa e CNPJ ou CPF mascarado do negócio para o texto de consentimento (D73)",
+      "cells": {}
+    },
+    "internal.identity.care_otp_issue": {
+      "spec": "020",
+      "scope": "internal",
+      "description": "Emitir desafio OTP no celular do consumidor para consentimento no balcão (020)",
+      "cells": {}
+    },
+    "internal.identity.care_otp_verify": {
+      "spec": "020",
+      "scope": "internal",
+      "description": "Conferir código OTP de consentimento no balcão (020)",
+      "cells": {}
     }
   }
 };
@@ -2431,6 +2585,7 @@ export type ActionId =
   | 'internal.payments.balance.write'
   | 'internal.payments.card_consent.read'
   | 'internal.payments.recurring_charge.create'
+  | 'internal.payments.idle_fee.read'
   | 'internal.payments.metrics.read'
   | 'public.payments.psp_webhook'
   | 'consumer.series.create'
@@ -2457,6 +2612,25 @@ export type ActionId =
   | 'consumer.waitlist.join'
   | 'consumer.waitlist.list'
   | 'consumer.waitlist.leave'
+  | 'consumer.offer.read'
+  | 'consumer.offer.accept'
+  | 'consumer.offer.dismiss'
+  | 'consumer.offer.optin'
+  | 'public.offer.unsubscribe'
   | 'scheduling.waitlist.read'
   | 'scheduling.waitlist.book'
-  | 'scheduling.waitlist.settings';
+  | 'scheduling.waitlist.settings'
+  | 'scheduling.idle_rule.read'
+  | 'scheduling.idle_rule.update'
+  | 'scheduling.idle_limits.read'
+  | 'scheduling.idle_limits.update'
+  | 'public.care_consent.read'
+  | 'public.care_consent.decide'
+  | 'consumer.care_consent.read'
+  | 'consumer.care_consent.decide'
+  | 'care.settings.manage'
+  | 'care.consent.request'
+  | 'internal.engagement.care_consent_link'
+  | 'internal.tenancy.business_document'
+  | 'internal.identity.care_otp_issue'
+  | 'internal.identity.care_otp_verify';

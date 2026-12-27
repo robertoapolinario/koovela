@@ -26,6 +26,8 @@ export default [
     route('contas', 'routes/contas.tsx', { id: 'G27' }),
     // Sugestões de catálogo por vertical (spec 006, T018).
     route('catalog-suggestions', 'routes/catalog-suggestions.tsx', { id: 'G25' }),
+    // G29 · Limites do horário ocioso (spec 014, US4; Figma 220:20146).
+    route('idle-limits', 'routes/idle-limits.tsx', { id: 'G29' }),
     // T037 & T051 (spec 011): Modelos, política de canais, limites e custos.
     route('notifications', 'routes/notifications/index.tsx', { id: 'G20' }),
     route('notifications/limits', 'routes/notifications/limits.tsx', { id: 'G22' }),
