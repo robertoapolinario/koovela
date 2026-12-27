@@ -716,3 +716,8 @@ actions:
   consumer.review.create: { spec: '016', scope: self, description: 'Avaliar o próprio atendimento concluído (C16/W18)', cells: { consumer: allow_scoped } }
   consumer.review.edit: { spec: '016', scope: self, description: 'Editar a própria avaliação em até 14 dias', cells: { consumer: allow_scoped } }
   consumer.review.remove: { spec: '016', scope: self, description: 'Remover a própria avaliação a qualquer momento', cells: { consumer: allow_scoped } }
+
+  # ---------------------------------------------------------------- 014 · fila de espera e horário ocioso
+  consumer.waitlist.join: { spec: '014', scope: self, description: 'Entrar na fila de espera de um negócio (C17/W19)', cells: { consumer: allow_scoped } }
+  consumer.waitlist.list: { spec: '014', scope: self, description: 'Ver as próprias entradas na fila de espera (C17/W19)', cells: { consumer: allow_scoped } }
+  consumer.waitlist.leave: { spec: '014', scope: self, description: 'Sair da fila de espera a qualquer momento', cells: { consumer: allow_scoped } }

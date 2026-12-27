@@ -31,7 +31,9 @@
     "./series-payment": "./src/series-payment.ts",
     "./zod/series": "./src/generated/series/zod.ts",
     "./reviews": "./src/generated/reviews/client.ts",
-    "./zod/reviews": "./src/generated/reviews/zod.ts"
+    "./zod/reviews": "./src/generated/reviews/zod.ts",
+    "./waitlist": "./src/generated/waitlist/client.ts",
+    "./zod/waitlist": "./src/generated/waitlist/zod.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

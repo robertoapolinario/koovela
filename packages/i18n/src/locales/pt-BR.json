@@ -760,6 +760,12 @@
         "detail": "Ajuste os canais em Perfil e notificações."
       }
     },
+    "waitlist": {
+      "limit_reached": {
+        "title": "Limite de filas atingido",
+        "detail": "Você já está em 3 filas de espera neste estabelecimento. Saia de uma delas para entrar em outra."
+      }
+    },
     "series": {
       "limit_reached": {
         "title": "Limite de séries atingido",
