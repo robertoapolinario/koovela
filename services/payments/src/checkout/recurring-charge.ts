@@ -8,6 +8,7 @@ import { commissionQuoteLookup, type WorkforceCommissionPort } from '../clients/
 import { buildAndPersistSplit } from '../split/build.ts';
 import { IdempotencyConflictError } from '../webhooks/receiver.ts';
 import { getUsableSavedCard } from './cards.ts';
+import { splitPlanInputFor } from './commission.ts';
 import { payAppointment, type PayAppointmentResult } from './checkout.ts';
 import { resolveCheckoutSplitPlan } from './split-context.ts';
 import type { PspCircuitBreaker } from './unknown-state.ts';
@@ -61,22 +62,7 @@ export async function chargeRecurringOccurrence(
       isHealthBusiness: healthLookup(deps.tenancy, input.tenantId),
       quoteCommission: commissionQuoteLookup(deps.workforceCommission, input.tenantId),
     },
-    {
-      businessId: ctx.business_id,
-      amountCents: ctx.amount_due_cents,
-      totalAmountCents: ctx.amount_cents,
-      ...(ctx.full_price_cents !== undefined ? { fullPriceCents: ctx.full_price_cents } : {}),
-      ...(ctx.loyalty_discount_cents !== undefined ? { loyaltyDiscountCents: ctx.loyalty_discount_cents } : {}),
-      ...(ctx.campaign_discount_cents !== undefined ? { campaignDiscountCents: ctx.campaign_discount_cents } : {}),
-      ...(ctx.professional_id !== undefined ? { professionalId: ctx.professional_id } : {}),
-      ...(ctx.service_id !== undefined ? { serviceId: ctx.service_id } : {}),
-      ...(ctx.frozen?.commission_rule_version_id !== undefined
-        ? { commissionRuleVersionId: ctx.frozen.commission_rule_version_id }
-        : {}),
-      ...(ctx.frozen?.commission_settings_version_id !== undefined
-        ? { commissionSettingsVersionId: ctx.frozen.commission_settings_version_id }
-        : {}),
-    },
+    splitPlanInputFor(ctx, ctx.amount_due_cents),
   );
 
   let result: PayAppointmentResult;
