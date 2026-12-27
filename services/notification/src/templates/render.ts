@@ -104,6 +104,9 @@ export function renderNotification(input: RenderInput): RenderedNotification {
     subject = `${template.subject} — ${business}`;
     // Função na troca: o motivo é texto livre e pode ter "$".
     body = template.body.replaceAll('{business}', business).replace('{moderation}', () => vars.moderationText ?? '') + (vars.manageUrl ? ` ${template.action}: ${vars.manageUrl}` : '');
+  } else if (input.typeCode === 'waitlist_slot_available') {
+    subject = `Abriu uma vaga para você — ${business}`;
+    body = `Abriu uma vaga: ${serviceLabel}${datePart}.${vars.extraText ? ` ${vars.extraText}` : ''}${vars.manageUrl ? ` Reservar: ${vars.manageUrl}` : ''}`;
   } else if (input.typeCode === 'pre_registered_first_notice') {
     subject = `${business} usa a Koovela`;
     body = `${business} agendou ${serviceLabel}${datePart} pela Koovela.${addressPart}${managePart}`;

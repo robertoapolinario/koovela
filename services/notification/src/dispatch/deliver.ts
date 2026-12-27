@@ -2,13 +2,13 @@ import type { Kysely } from 'kysely';
 import { createLogger } from '@koovela/platform-logger';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import { NOTIFICATION_CATALOG, type NotificationChannel } from '../../seeds/catalog.ts';
-import { findAppointmentRef, visiblePlace } from '../appointment-view.ts';
+import { findAppointmentRef, visiblePlace, type PlaceRef } from '../appointment-view.ts';
 import type { ConsumerContact } from '../clients/ports.ts';
 import type { NotificationTenantDb } from '../db.ts';
 import { DeviceStore, type Device } from '../devices/devices.ts';
 import { InboxStore } from '../inbox/inbox.ts';
 import { DbManageLinkStore } from '../manage-link/db-manage-link.ts';
-import { claimMessage, finishMessage, markSending, recordDelivery, retryMessage, type ClaimedMessage } from '../messages/messages.ts';
+import { claimMessage, finishMessage, markSending, recordDelivery, retryMessage, type ClaimedMessage, type OfferContext } from '../messages/messages.ts';
 import { selectChannels } from '../policy/select.ts';
 import { DbPreferencesStore } from '../preferences/db-preferences.ts';
 import { signUnsubscribeLink } from '../preferences/unsubscribe.ts';
@@ -69,7 +69,7 @@ export async function deliverMessage(deps: DeliverDeps, tenantId: string, messag
       return 'skipped';
     }
     const { subject, text } = prepared.compose('inbox');
-    await new InboxStore(deps.spaces.global).add({ id: message.id, consumerId: message.consumerId, tenantId, typeCode: message.typeCode, title: subject, body: text, manageUrl: reviewUrl(deps, message) });
+    await new InboxStore(deps.spaces.global).add({ id: message.id, consumerId: message.consumerId, tenantId, typeCode: message.typeCode, title: subject, body: text, manageUrl: signedInUrl(deps, message) });
     if (prepared.channels.some((c) => c === 'sms' || c === 'email')) link = await prepared.manageUrl();
   } catch (err) {
     log.warn({ err, tenant_id: tenantId, message_id: message.id, type_code: message.typeCode, attempt: message.attempts }, 'aviso não preparado');
@@ -90,9 +90,12 @@ export async function deliverMessage(deps: DeliverDeps, tenantId: string, messag
   return (await retryMessage(db, message, now())) === 'queued' ? 'retry' : 'failed';
 }
 
-/** Link da avaliação, que pede login: pode ficar guardado na central, ao contrário do link de gestão. */
-const reviewUrl = (deps: DeliverDeps, message: ClaimedMessage): string | undefined =>
-  REVIEW_TYPES.includes(message.typeCode) && deps.links.review && message.appointmentId ? `${deps.links.review}/${message.appointmentId}` : undefined;
+/** Link de tela que pede login (avaliação, vaga da fila): pode ficar guardado na central, ao contrário do link de gestão. */
+function signedInUrl(deps: DeliverDeps, message: ClaimedMessage): string | undefined {
+  const { offer } = message.context;
+  if (offer) return deps.links.offer ? `${deps.links.offer}/${offer.offer_id}` : undefined;
+  return REVIEW_TYPES.includes(message.typeCode) && deps.links.review && message.appointmentId ? `${deps.links.review}/${message.appointmentId}` : undefined;
+}
 
 async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tenantId: string, message: ClaimedMessage): Promise<Prepared | null> {
   const { context, consumerId, appointmentId } = message;
@@ -100,6 +103,9 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     const state = await deps.ports.appointmentState(tenantId, appointmentId);
     if (state === null || !context.valid_states.includes(state)) return null;
   }
+  // Vaga com o prazo vencido não serve mais: a pessoa continua na fila e recebe a próxima.
+  const { offer } = context;
+  if (offer && new Date(offer.expires_at) <= (deps.now?.() ?? new Date())) return null;
   const contact = await deps.ports.contact(consumerId);
   if (!contact) return null;
 
@@ -108,12 +114,12 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     new DeviceStore(deps.spaces.global).listActive(consumerId),
     appointmentId ? findAppointmentRef(db, appointmentId) : undefined,
   ]);
-  const { business, branch, timezone, health, discreet, itemName } = await visiblePlace(deps.ports, settings, tenantId, ref);
+  const { business, branch, timezone, health, discreet, itemName } = await visiblePlace(deps.ports, settings, tenantId, offer ? offerPlace(offer) : ref);
   const businesses = context.business_id ? await deps.ports.businesses(tenantId) : [];
   const careBusinessName = context.business_id ? businesses.find((b) => b.business_id === context.business_id)?.name : undefined;
   const businessName = careBusinessName ?? business?.name ?? 'seu estabelecimento';
 
-  const when = ref && !message.typeCode.startsWith(SERIES) ? ref.start_at : context.at ? new Date(context.at) : undefined;
+  const when = offer?.starts[0] ? new Date(offer.starts[0]) : ref && !message.typeCode.startsWith(SERIES) ? ref.start_at : context.at ? new Date(context.at) : undefined;
   const isSeries = message.typeCode.startsWith(SERIES);
   const priceText =
     !health && context.previous_price_cents !== undefined && context.new_price_cents !== undefined && context.previous_price_cents !== context.new_price_cents
@@ -130,7 +136,7 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
   const { allowedChannels } = selectChannels({
     group: entry.group,
     hasApp: pushTokens.length > 0,
-    isScheduling: Boolean(appointmentId),
+    isScheduling: Boolean(appointmentId ?? offer),
     destinations: {
       ...(wants('push') ? { pushTokens } : {}),
       ...(wants('sms') ? { sms: contact.phone } : {}),
@@ -156,7 +162,7 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
           businessName,
           serviceName: typeCode === 'pre_registered_first_notice' ? (itemName ?? 'um horário') : `${itemName ?? 'seu atendimento'} (${businessName})`,
           ...(when ? { dateTime: localDateTime(when, timezone) } : {}),
-          ...(priceText ? { extraText: priceText } : {}),
+          ...(priceText ? { extraText: priceText } : offer ? { extraText: offerNote(offer, timezone) } : {}),
           ...(context.moderation ? { moderationText: moderationText(context.moderation, 'consumer') } : {}),
           // No SMS o link entra depois do corte, para nunca sair pela metade.
           ...(manageUrl && !short ? { manageUrl } : {}),
@@ -175,16 +181,25 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     },
     async manageUrl() {
       if (isSeries) return deps.links.series;
-      if (REVIEW_TYPES.includes(message.typeCode)) return reviewUrl(deps, message);
       if (message.typeCode === 'care_consent_notice' && context.request_id && deps.ports.careConsentLink && deps.links.careConsent) {
         const issued = await deps.ports.careConsentLink(tenantId, context.request_id);
         return issued ? `${deps.links.careConsent}/${issued.token}` : undefined;
       }
+      if (context.offer || REVIEW_TYPES.includes(message.typeCode)) return signedInUrl(deps, message);
       if (!ref || message.typeCode === 'appointment_cancelled') return undefined;
       const { token } = await new DbManageLinkStore(deps.spaces).issue({ tenantId, appointmentId: binToUuid(ref.appointment_id), consumerId, appointmentAt: ref.start_at });
       return `${deps.links.manage}/${token}`;
     },
   };
+}
+
+const offerPlace = (o: OfferContext): PlaceRef => ({ business_id: uuidToBin(o.business_id), branch_id: uuidToBin(o.branch_id), item_kind: o.item_kind, item_id: uuidToBin(o.item_id), start_at: new Date(o.starts[0]!) });
+
+/** Outros horários do mesmo aviso e até quando aceitar, no fuso da filial. */
+function offerNote(o: OfferContext, timezone: string): string {
+  const others = o.starts.length - 1;
+  const until = localDateTime(new Date(o.expires_at), timezone).slice(-5);
+  return `${others > 0 ? `Há mais ${others} ${others === 1 ? 'horário' : 'horários'}. ` : ''}Aceite até ${until}.`;
 }
 
 async function isFirstNotice(db: Kysely<NotificationTenantDb>, message: ClaimedMessage): Promise<boolean> {
@@ -229,7 +244,7 @@ async function callProvider(deps: DeliverDeps, message: ClaimedMessage, p: Prepa
   };
   const out: Attempt[] = [];
   if (channel === 'push' && push) {
-    const data = { type_code: message.typeCode, ...(message.appointmentId ? { appointment_id: message.appointmentId } : {}) };
+    const data = { type_code: message.typeCode, ...(message.appointmentId ? { appointment_id: message.appointmentId } : {}), ...(message.context.offer ? { offer_id: message.context.offer.offer_id } : {}) };
     for (const device of p.devices.filter((d) => d.channel === 'push')) {
       const a = await guarded('expo', async () => {
         const r = await push.send({ token: device.address, title: subject, body: text, data });

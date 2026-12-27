@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from '@koovela/i18n';
 import { Button, Field } from '@koovela/ui-web';
 import { lookupCep } from '@koovela/sdk/business';
+import { loadMapLibrary } from '../map-library.ts';
 
 export interface GeoPointValue {
   readonly lat: number;
@@ -90,8 +91,8 @@ export function BranchAddressFields({
     if (!mapOpen || !mapRef.current) return;
     let alive = true;
     let map: { remove(): void } | undefined;
-    void Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')])
-      .then(([ml]) => {
+    void loadMapLibrary()
+      .then((ml) => {
         if (!alive || !mapRef.current) return;
         const center = latestRef.current.geoPoint ?? DEFAULT_CENTER;
         try {

@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: >
     Spec 014. x-koovela-action em toda operação. Erros em Problem Details (RFC 9457). Este arquivo traz as rotas já
-    no ar: a oferta, a P07, a regra de horário ocioso e os limites entram com as histórias seguintes.
+    no ar: a oferta, a regra de horário ocioso e os limites entram com as histórias seguintes.
 servers:
   - url: https://api.koovela.com
 paths:
@@ -37,7 +37,7 @@ paths:
       x-koovela-action: consumer.waitlist.list
       responses:
         '200':
-          description: Entradas ativas do consumidor em todos os negócios
+          description: Entradas e ofertas ativas do consumidor em todos os negócios
           content:
             application/json:
               schema:
@@ -45,6 +45,7 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/WaitlistEntry' } }
+                  offers: { type: array, description: Vagas ofertadas ainda no prazo; ausente quando não há nenhuma, items: { $ref: '#/components/schemas/Offer' } }
   /v1/consumer/waitlist/{entry_id}:
     delete:
       operationId: leaveWaitlist
@@ -54,8 +55,288 @@ paths:
       responses:
         '204': { description: Saiu da fila }
         '404': { description: 'Entrada desconhecida, encerrada ou de outra pessoa' }
+  /v1/consumer/offers/{offer_id}:
+    get:
+      operationId: getOffer
+      x-koovela-action: consumer.offer.read
+      parameters:
+        - { name: offer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Vaga ofertada, com até 3 horários do mesmo aviso e o prazo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Offer' }
+        '404': { description: offer.not_found }
+        '409': { description: 'offer.slot_already_filled (continua na fila)' }
+        '410': { description: offer.expired }
+  /v1/consumer/offers/{offer_id}/accept:
+    post:
+      operationId: acceptOffer
+      x-koovela-action: consumer.offer.accept
+      description: >
+        Confere o limite de 5 agendamentos futuros, segura o horário (008) e abre o agendamento em RASCUNHO (009) com
+        origem waitlist. Só o primeiro aceite de um horário vence.
+      parameters:
+        - { name: offer_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcceptOfferInput' }
+      responses:
+        '201':
+          description: Horário segurado e agendamento em RASCUNHO
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [appointment_id, state, start_at, hold_expires_at]
+                properties:
+                  appointment_id: { type: string, format: uuid }
+                  state: { type: string }
+                  start_at: { type: string, format: date-time }
+                  hold_expires_at: { type: [string, 'null'], format: date-time }
+        '404': { description: offer.not_found }
+        '409': { description: 'offer.slot_already_filled, scheduling.future_limit_reached ou scheduling.hold_limit_reached' }
+        '410': { description: offer.expired }
+  /v1/consumer/offers/{offer_id}/dismiss:
+    post:
+      operationId: dismissOffer
+      x-koovela-action: consumer.offer.dismiss
+      description: Recusa todos os horários do aviso e libera a vaga para a próxima rodada; a pessoa continua na fila
+      parameters:
+        - { name: offer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Dispensada }
+        '404': { description: offer.not_found }
+        '409': { description: offer.slot_already_filled }
+        '410': { description: offer.expired }
+  /v1/consumer/offer-optins:
+    get:
+      operationId: listOfferOptins
+      x-koovela-action: consumer.offer.optin
+      description: >
+        Seção "Ofertas" do perfil (C18/W20), por estabelecimento e canal. Com business_id, diz se aquele negócio pode
+        perguntar na confirmação (C12/W14): lista vazia em saúde, com a função desligada ou sem agendamento ali.
+      parameters:
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Escolhas da pessoa; sem canal, ela não recebe ofertas daquele negócio
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OfferOptin' } }
+    put:
+      operationId: setOfferOptins
+      x-koovela-action: consumer.offer.optin
+      description: Liga exatamente os canais pedidos e desliga os outros
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OfferOptinsInput' }
+      responses:
+        '200':
+          description: Escolha registrada; publica scheduling.offers_opt_in.{granted,revoked}.v1
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfferOptin' }
+        '404': { description: 'Negócio em que a pessoa nunca agendou, ou função desligada' }
+        '409': { description: idle.not_allowed_in_health }
+  /v1/public/offer-optins/unsubscribe/{signed}:
+    post:
+      operationId: unsubscribeOfferOptin
+      x-koovela-action: public.offer.unsubscribe
+      security: []
+      description: Descadastro em um clique, assinado por consumidor, estabelecimento e canal, sem login; pode ser repetido
+      parameters:
+        - { name: signed, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: A pessoa não recebe mais ofertas daquele negócio por aquele canal }
+        '400': { description: optin.invalid_signature }
+  /v1/tenant/waitlist:
+    get:
+      operationId: listBranchWaitlist
+      x-koovela-action: scheduling.waitlist.read
+      parameters:
+        - { name: branch_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: date, in: query, schema: { type: string, format: date }, description: Primeiro dia dos sete; padrão hoje }
+      responses:
+        '200':
+          description: Fila da filial e horários livres com as entradas compatíveis, por ordem (P07)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BranchWaitlist' }
+        '403': { description: authz.forbidden }
+        '404': { description: 'Filial fora do alcance, ou função desligada' }
+  /v1/tenant/waitlist/{entry_id}/book:
+    post:
+      operationId: bookFromWaitlist
+      x-koovela-action: scheduling.waitlist.book
+      parameters:
+        - { name: entry_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [start]
+              properties:
+                start: { type: string, format: date-time }
+                professional_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Agendamento manual com origem waitlist; a entrada foi encerrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [appointment_id, state, start_at]
+                properties:
+                  appointment_id: { type: string, format: uuid }
+                  state: { type: string }
+                  start_at: { type: string, format: date-time }
+        '403': { description: authz.forbidden }
+        '404': { description: Entrada encerrada ou fora do alcance }
+        '409': { description: 'Horário já ocupado, ou scheduling.future_limit_reached' }
+  /v1/tenant/waitlist/settings:
+    get:
+      operationId: getWaitlistSettings
+      x-koovela-action: scheduling.waitlist.read
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Oferta automática à fila; ligada por padrão
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistSettings' }
+        '404': { description: Negócio de outro tenant }
+    put:
+      operationId: setWaitlistSettings
+      x-koovela-action: scheduling.waitlist.settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WaitlistSettings' }
+      responses:
+        '200':
+          description: Salvo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistSettings' }
+        '403': { description: 'authz.forbidden (só o Proprietário)' }
+        '404': { description: Negócio de outro tenant }
 components:
   schemas:
+    Money:
+      type: object
+      required: [amount_cents, currency]
+      properties:
+        amount_cents: { type: integer, minimum: 0 }
+        currency: { type: string, enum: [BRL] }
+    Offer:
+      type: object
+      required: [offer_id, state, business_name, business_slug, branch_name, item_name, timezone, expires_at, price, deposit, options]
+      properties:
+        offer_id: { type: string, format: uuid }
+        state: { type: string, enum: [sent, accepted, lost, expired, declined] }
+        business_name: { type: string }
+        business_slug: { type: string }
+        branch_name: { type: string }
+        item_name: { type: string }
+        timezone: { type: string }
+        expires_at: { type: string, format: date-time, description: '15 min depois do aviso, ou 5 min se o horário começa em menos de 2 h' }
+        price:
+          description: Nulo quando o negócio não publica preço
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        deposit:
+          description: Sinal que a política exige desta pessoa
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        options: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/OfferOption' } }
+    OfferOption:
+      type: object
+      required: [offer_id, start_at, professional_name]
+      properties:
+        offer_id: { type: string, format: uuid }
+        start_at: { type: string, format: date-time }
+        professional_name: { type: string }
+    AcceptOfferInput:
+      type: object
+      properties:
+        start_at: { type: string, format: date-time, description: Horário escolhido; sem ele, o da oferta do endereço }
+        channel: { type: string, enum: [consumer_app, consumer_web], default: consumer_web }
+    OfferChannel: { type: string, enum: [push, sms, email], description: WhatsApp é proibido para promoções }
+    OfferOptin:
+      type: object
+      required: [business_id, business_name, channels]
+      properties:
+        business_id: { type: string, format: uuid }
+        business_name: { type: string }
+        channels: { type: array, description: Canais ligados, items: { $ref: '#/components/schemas/OfferChannel' } }
+    OfferOptinsInput:
+      type: object
+      required: [business_id, channels, text_version]
+      properties:
+        business_id: { type: string, format: uuid }
+        channels: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/OfferChannel' } }
+        text_version: { type: string, pattern: '^[a-z0-9.-]{1,40}$', description: Versão do texto que a pessoa leu }
+        device: { type: string, enum: [consumer_app, consumer_web], default: consumer_web }
+    WaitlistSettings:
+      type: object
+      required: [business_id, auto_offer_enabled]
+      properties:
+        business_id: { type: string, format: uuid }
+        auto_offer_enabled: { type: boolean }
+    BranchWaitlist:
+      type: object
+      required: [timezone, waiting_count, entries, openings]
+      properties:
+        timezone: { type: string }
+        waiting_count: { type: integer, minimum: 0 }
+        entries: { type: array, description: As 100 mais antigas, items: { $ref: '#/components/schemas/StaffWaitlistEntry' } }
+        openings: { type: array, items: { $ref: '#/components/schemas/WaitlistOpening' } }
+    WaitlistOpening:
+      type: object
+      description: Horários livres de um profissional num dia que servem às mesmas entradas
+      required: [date, professional_id, professional_name, starts, entry_ids]
+      properties:
+        date: { type: string, format: date }
+        professional_id: { type: string, format: uuid }
+        professional_name: { type: string }
+        starts: { type: array, minItems: 1, items: { type: string, format: date-time } }
+        entry_ids: { type: array, minItems: 1, description: Por ordem de chegada na fila, items: { type: string, format: uuid } }
+    StaffWaitlistEntry:
+      type: object
+      required: [entry_id, consumer_name, consumer_phone, item_kind, item_id, item_name, professional_id, professional_name, period_from, period_to, day_window, queued_at]
+      properties:
+        entry_id: { type: string, format: uuid }
+        consumer_name: { type: string }
+        consumer_phone: { type: [string, 'null'] }
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        item_name: { type: string }
+        professional_id: { type: [string, 'null'], format: uuid }
+        professional_name: { type: [string, 'null'] }
+        period_from: { type: string, format: date }
+        period_to: { type: string, format: date }
+        day_window:
+          oneOf:
+            - $ref: '#/components/schemas/DayWindow'
+            - type: 'null'
+        queued_at: { type: string, format: date-time }
     DayWindow:
       type: object
       description: Faixa do dia no fuso da filial; início igual ao fim é um horário específico

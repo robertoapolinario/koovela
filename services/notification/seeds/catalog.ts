@@ -49,6 +49,8 @@ export const NOTIFICATION_CATALOG: NotificationCatalogEntry[] = [
   { code: 'events_quote_notice', group: 'essential', recipients: ['consumer', 'owner'], urgent: false, allowedChannels: ['email', 'push', 'inbox'] },
   { code: 'finance_advance_notice', group: 'operational', recipients: ['owner', 'professional'], urgent: false, allowedChannels: ['push', 'email', 'inbox'] },
   { code: 'partner_notice', group: 'operational', recipients: ['partner', 'owner'], urgent: false, allowedChannels: ['email', 'inbox'] },
+  // Vaga da fila de espera (spec 014, D60): essencial, pedida pela própria pessoa.
+  { code: 'waitlist_slot_available', group: 'essential', recipients: ['consumer'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
   { code: 'series_created', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
   { code: 'series_rule_changed', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
   { code: 'series_paused', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },

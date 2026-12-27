@@ -14,7 +14,10 @@ import type { NoteCrypto } from '../crypto.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { actorUuid, enqueueSchedulingEvent, requestUuid } from '../events.ts';
 import { createOccupancy } from '../occupancy/write.ts';
+import { recordPolicyAcceptance } from '../policy/acceptance.ts';
+import { getPolicyVersionById } from '../policy/versions.ts';
 import { upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts';
+import { closeEntries } from '../waitlist/entry.ts';
 
 export interface CreateManualDeps {
   readonly tenant: Kysely<SchedulingTenantDb>;
@@ -40,6 +43,14 @@ export interface CreateManualInput {
   readonly note?: string | null | undefined;
   readonly override?: { readonly reason: string } | undefined;
   readonly exceedFutureLimit?: boolean | undefined;
+  /** Nome de quem já tem conta, para a agenda (spec 014). */
+  readonly consumerName?: string | undefined;
+  /** Encaixe pela fila de espera (spec 014, REQ-FIL-021): grava a origem e encerra a entrada na mesma transação. */
+  readonly waitlistEntryId?: string | undefined;
+  /** Marcação "informei a política" no agendamento manual (spec 010, T020). */
+  readonly policyInformed?: boolean | undefined;
+  readonly ip?: string | null | undefined;
+  readonly device?: string | null | undefined;
   readonly correlationId: string;
 }
 
@@ -67,7 +78,7 @@ export async function createManualAppointment(
   }
 
   let consumerId = input.consumerId ?? null;
-  let consumerDisplayName: string | undefined;
+  let consumerDisplayName = input.consumerName;
   let preRegistered = false;
 
   if (!consumerId && input.newConsumer) {
@@ -104,6 +115,15 @@ export async function createManualAppointment(
   const sealedNote = input.note?.trim() ? deps.noteCrypto.seal(input.note.trim()) : null;
 
   const txResult = await deps.tenant.transaction().execute(async (trx) => {
+    if (input.waitlistEntryId) {
+      const closed = await closeEntries(trx, [uuidToBin(input.waitlistEntryId)], 'fulfilled', now, {
+        tenantId: input.tenantId,
+        actorType: 'user',
+        actorId: input.caller.accountId,
+        correlationId: input.correlationId,
+      });
+      if (closed === 0) throw new AppError('platform.not_found', 404);
+    }
     await trx
       .insertInto('scheduling_consumer_future_counter')
       .values({ business_id: businessBin, consumer_id: consBin, future_count: 0 })
@@ -185,8 +205,8 @@ export async function createManualAppointment(
         end_at: new Date(occ.shown_end),
         timezone,
         state: 'CONFIRMADO',
-        origin_ref: null,
-        origin: 'manual',
+        origin_ref: input.waitlistEntryId ?? null,
+        origin: input.waitlistEntryId ? 'waitlist' : 'manual',
         channel: 'staff_panel',
         consumer_chose_professional: Boolean(input.professionalId),
         note: sealedNote,
@@ -269,6 +289,25 @@ export async function createManualAppointment(
         correlation_id: uuidToBin(requestUuid(input.correlationId)),
       })
       .execute();
+
+    if (input.policyInformed && frozenResult.frozen.policy_version_id) {
+      const pv = await getPolicyVersionById(trx, frozenResult.frozen.policy_version_id);
+      if (pv) {
+        await recordPolicyAcceptance(trx, {
+          tenantId: input.tenantId,
+          appointmentId,
+          policyVersionId: pv.policy_version_id,
+          textSha256: pv.display_text_sha256,
+          ip: input.ip ? input.ip.slice(0, 64) : null,
+          device: input.device ? input.device.slice(0, 255) : null,
+          channel: 'staff_informed',
+          staffId: actorUuid(input.caller.accountId),
+          actorId: input.caller.accountId,
+          correlationId: input.correlationId,
+          now,
+        });
+      }
+    }
 
     await enqueueSchedulingEvent(
       trx,

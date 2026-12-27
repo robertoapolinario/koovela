@@ -24,6 +24,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'fila',
   // spec 020: consentimento de anotações (W31)
   'consentimento',
+  'oferta',
 ]);
 
 /**

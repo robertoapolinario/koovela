@@ -1408,6 +1408,56 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/consumer/offers/{offer_id}",
+    "action": "consumer.offer.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/offers/{offer_id}/accept",
+    "action": "consumer.offer.accept"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/consumer/offers/{offer_id}/dismiss",
+    "action": "consumer.offer.dismiss"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/offer-optins",
+    "action": "consumer.offer.optin"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/consumer/offer-optins",
+    "action": "consumer.offer.optin"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/public/offer-optins/unsubscribe/{signed}",
+    "action": "public.offer.unsubscribe"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/waitlist",
+    "action": "scheduling.waitlist.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/waitlist/{entry_id}/book",
+    "action": "scheduling.waitlist.book"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/waitlist/settings",
+    "action": "scheduling.waitlist.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/waitlist/settings",
+    "action": "scheduling.waitlist.settings"
+  },
+  {
+    "method": "GET",
     "path": "/v1/tenant/professionals",
     "action": "workforce.read"
   },

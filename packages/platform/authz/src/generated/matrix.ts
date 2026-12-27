@@ -2178,6 +2178,75 @@ export const matrix: Matrix = {
         "consumer": "allow_scoped"
       }
     },
+    "consumer.offer.read": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Ver a vaga que a fila ofereceu (C17/W19)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.offer.accept": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Aceitar a vaga e abrir a reserva",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.offer.dismiss": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Dispensar a vaga e continuar na fila",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.offer.optin": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Escolher de quais estabelecimentos e por qual canal recebe ofertas (C12/W14, C18/W20)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "public.offer.unsubscribe": {
+      "spec": "014",
+      "scope": "public",
+      "description": "Sair das ofertas em um clique, pelo link assinado, sem login",
+      "cells": {}
+    },
+    "scheduling.waitlist.read": {
+      "spec": "014",
+      "scope": "branch",
+      "description": "Spec 014 — Ver a fila de espera da filial com quem encaixa em cada horário livre (P07)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "scheduling.waitlist.book": {
+      "spec": "014",
+      "scope": "branch",
+      "description": "Spec 014 — Encaixar pela fila de espera (agendamento manual)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "scheduling.waitlist.settings": {
+      "spec": "014",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Spec 014 — Ligar ou desligar a oferta automática à fila",
+      "cells": {
+        "owner": "allow"
+      }
+    },
     "public.care_consent.read": {
       "spec": "020",
       "scope": "public",
@@ -2498,6 +2567,14 @@ export type ActionId =
   | 'consumer.waitlist.join'
   | 'consumer.waitlist.list'
   | 'consumer.waitlist.leave'
+  | 'consumer.offer.read'
+  | 'consumer.offer.accept'
+  | 'consumer.offer.dismiss'
+  | 'consumer.offer.optin'
+  | 'public.offer.unsubscribe'
+  | 'scheduling.waitlist.read'
+  | 'scheduling.waitlist.book'
+  | 'scheduling.waitlist.settings'
   | 'public.care_consent.read'
   | 'public.care_consent.decide'
   | 'consumer.care_consent.read'

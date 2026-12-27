@@ -23,9 +23,14 @@ Opções:
   --confirm-token <token>      Token do link de confirmação de cadastro staff (ou URL inteira)
   --consumer-phone <e164>      Telefone do consumidor de teste (padrão: +5511999990001)
   --otp-code <6-digitos>       Código OTP manual do consumidor quando não houver leitura automática
+  --turnstile-token <token>    Token do Turnstile (padrão: o de teste da Cloudflare; ou SMOKE_TURNSTILE_TOKEN)
+  --with-no-show               Registra uma falta de verdade (spec 010); espera cerca de 10 minutos
   --profile <arquivo.json>     Perfil salvo (0600) para reutilizar credenciais entre execuções
   --json <arquivo.json>        Grava relatório JSON completo (sem PII nem segredos)
   --md <arquivo.md>            Grava relatório em Markdown
+
+Variável de ambiente (nunca por argumento, para não ficar no histórico):
+  SMOKE_PSP_WEBHOOK_SECRET     Segredo do provedor de pagamento simulado, para aprovar o recebedor sintético (spec 012)
 `;
 
 function argOf(args: readonly string[], flag: string): string | undefined {
@@ -86,7 +91,7 @@ async function readLocalRedisOtp(e164: string): Promise<string> {
   const deadline = Date.now() + 20_000;
   const composeFile = join(ROOT, 'infra/compose/dev.yml');
   while (Date.now() < deadline) {
-    const { stdout } = await execFileAsync('docker', ['compose', '-f', composeFile, 'exec', '-T', 'redis', 'redis-cli', '--raw', 'LINDEX', `sms:fake:${e164}`, '0']).catch(() => ({ stdout: '' }));
+    const { stdout } = await execFileAsync('docker', ['compose', '-f', composeFile, '--env-file', join(ROOT, '.env'), 'exec', '-T', 'redis', 'redis-cli', '--raw', 'LINDEX', `sms:fake:${e164}`, '0']).catch(() => ({ stdout: '' }));
     const raw = stdout.trim();
     if (raw) {
       const msg = JSON.parse(raw) as { body?: string };
@@ -126,7 +131,8 @@ async function runPlaywrightCheck(input: BrowserCheckInput): Promise<{ ok: boole
   }
   if (!pw?.chromium) return { ok: true, skipped: true, detail: 'Chromium do Playwright não encontrado' };
 
-  const browser = await pw.chromium.launch({ args: ['--disable-gpu', '--disable-software-rasterizer', '--no-sandbox'] });
+  // O mapa do endereço precisa de WebGL2; sem placa de vídeo (CI, nuvem), só a renderização por software o oferece.
+  const browser = await pw.chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--no-sandbox'] });
   try {
     const checks: { url: string; screen?: string }[] = [
       { url: `${input.targets.publicUrl}/${input.slug}`, screen: 'W07' },
@@ -186,6 +192,8 @@ async function main(): Promise<void> {
   const explicitOtp = argOf(args, '--otp-code') ?? process.env.SMOKE_OTP_CODE;
   const sshDb = argOf(args, '--ssh-db') ?? process.env.SMOKE_SSH_DB;
   const runBrowser = args.includes('--browser');
+  const turnstileToken = argOf(args, '--turnstile-token') ?? process.env.SMOKE_TURNSTILE_TOKEN;
+  const pspWebhookSecret = process.env.SMOKE_PSP_WEBHOOK_SECRET;
 
   const report = await runSmokeSuite({
     targets,
@@ -196,6 +204,9 @@ async function main(): Promise<void> {
       displayName: 'Smoke Owner',
     },
     consumerPhone,
+    withNoShow: args.includes('--with-no-show'),
+    ...(turnstileToken ? { turnstileToken } : {}),
+    ...(pspWebhookSecret ? { pspWebhookSecret } : {}),
     runBrowser,
     ...(runBrowser ? { checkBrowser: runPlaywrightCheck } : {}),
     onStaffBootstrapped: (creds) => {
