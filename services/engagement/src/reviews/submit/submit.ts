@@ -51,6 +51,8 @@ export interface ReviewContext {
   /** Como o nome aparece com "Mostrar meu primeiro nome" ligado. */
   readonly author_preview: string | null;
   readonly review: MyReview | null;
+  /** Resposta do estabelecimento a esta avaliação, se houver. */
+  readonly reply?: { readonly body: string };
 }
 
 type AppointmentRef = Selectable<EngagementTenantDb['engagement_appointment_ref']>;
@@ -105,6 +107,10 @@ export class ReviewSubmission {
   async get(consumerId: string, appointmentId: string): Promise<ReviewContext> {
     const { tenantId, ref, health } = await this.own(consumerId, appointmentId);
     const [review, consumer] = await Promise.all([this.find(tenantId, appointmentId), this.deps.ports().consumer(consumerId)]);
+    const visible = review?.state === 'removed' ? undefined : review;
+    const reply = visible
+      ? await this.deps.spaces.tenant(tenantId).selectFrom('engagement_review_reply').select('body').where('review_id', '=', visible.review_id).executeTakeFirst()
+      : undefined;
     const blocked = review ? 'review.already_reviewed' : this.blockedBy(ref, consumer);
     return {
       can_review: blocked === null,
@@ -114,7 +120,8 @@ export class ReviewSubmission {
       visibility: health ? 'private' : 'public',
       available_tags: tagsFor(health),
       author_preview: consumer ? authorDisplay(consumer.name, true) : null,
-      review: review && review.state !== 'removed' ? toView(review) : null,
+      review: visible ? toView(visible) : null,
+      ...(reply ? { reply: { body: reply.body } } : {}),
     };
   }
 
