@@ -7,6 +7,7 @@ import { readAuditOutbox } from '@koovela/platform-audit';
 import { expectContract } from '../../__tests__/contract.ts';
 import { actorHeaders, appointment, completedEvent, GW_TOKEN, outboxOf, startEngagementEnv, type Appointment, type EngagementEnv } from '../../__tests__/engagement-env.ts';
 import { TEST_TERMS } from '../../__tests__/moderation-terms.ts';
+import { INITIAL_MODERATION_TERMS } from '../screening/initial-terms.ts';
 import type { EngagementPorts, StorefrontPort } from '../../clients/ports.ts';
 import { applySchedulingEvent } from '../../events/scheduling.ts';
 import { engagementPlugin } from '../../plugin.ts';
@@ -44,8 +45,8 @@ const team = {
 beforeAll(async () => {
   env = await startEngagementEnv();
   spaces = env.openSpaces();
-  // A plataforma começa sem termos; estes valem só no teste.
-  expect(await spaces.global.selectFrom('engagement_moderation_terms').selectAll().execute()).toMatchObject([{ version: 1, offensive: [], health: [], spike_min: 5 }]);
+  // A lista inicial (R6) já vem preenchida; estes termos menores valem só nos testes abaixo.
+  expect(await spaces.global.selectFrom('engagement_moderation_terms').selectAll().execute()).toMatchObject([{ version: 1, ...INITIAL_MODERATION_TERMS }]);
   await spaces.global.updateTable('engagement_moderation_terms').set({ offensive: JSON.stringify(TEST_TERMS.offensive), health: JSON.stringify(TEST_TERMS.health) }).execute();
   app = Fastify();
   await app.register(engagementPlugin, {

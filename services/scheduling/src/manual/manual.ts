@@ -15,6 +15,7 @@ import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { actorUuid, enqueueSchedulingEvent, requestUuid } from '../events.ts';
 import { createOccupancy } from '../occupancy/write.ts';
 import { upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts';
+import { closeEntries } from '../waitlist/entry.ts';
 
 export interface CreateManualDeps {
   readonly tenant: Kysely<SchedulingTenantDb>;
@@ -40,6 +41,10 @@ export interface CreateManualInput {
   readonly note?: string | null | undefined;
   readonly override?: { readonly reason: string } | undefined;
   readonly exceedFutureLimit?: boolean | undefined;
+  /** Nome de quem já tem conta, para a agenda (spec 014). */
+  readonly consumerName?: string | undefined;
+  /** Encaixe pela fila de espera (spec 014, REQ-FIL-021): grava a origem e encerra a entrada na mesma transação. */
+  readonly waitlistEntryId?: string | undefined;
   readonly correlationId: string;
 }
 
@@ -67,7 +72,7 @@ export async function createManualAppointment(
   }
 
   let consumerId = input.consumerId ?? null;
-  let consumerDisplayName: string | undefined;
+  let consumerDisplayName = input.consumerName;
   let preRegistered = false;
 
   if (!consumerId && input.newConsumer) {
@@ -104,6 +109,15 @@ export async function createManualAppointment(
   const sealedNote = input.note?.trim() ? deps.noteCrypto.seal(input.note.trim()) : null;
 
   const txResult = await deps.tenant.transaction().execute(async (trx) => {
+    if (input.waitlistEntryId) {
+      const closed = await closeEntries(trx, [uuidToBin(input.waitlistEntryId)], 'fulfilled', now, {
+        tenantId: input.tenantId,
+        actorType: 'user',
+        actorId: input.caller.accountId,
+        correlationId: input.correlationId,
+      });
+      if (closed === 0) throw new AppError('platform.not_found', 404);
+    }
     await trx
       .insertInto('scheduling_consumer_future_counter')
       .values({ business_id: businessBin, consumer_id: consBin, future_count: 0 })
@@ -185,8 +199,8 @@ export async function createManualAppointment(
         end_at: new Date(occ.shown_end),
         timezone,
         state: 'CONFIRMADO',
-        origin_ref: null,
-        origin: 'manual',
+        origin_ref: input.waitlistEntryId ?? null,
+        origin: input.waitlistEntryId ? 'waitlist' : 'manual',
         channel: 'staff_panel',
         consumer_chose_professional: Boolean(input.professionalId),
         note: sealedNote,
