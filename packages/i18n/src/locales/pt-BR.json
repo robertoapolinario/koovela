@@ -2626,6 +2626,25 @@
     "login_needed": "Entre na sua conta para avaliar.",
     "login": "Entrar",
     "open": "Avaliar atendimento",
-    "open_existing": "Ver minha avaliação"
+    "open_existing": "Ver minha avaliação",
+    "public_tabs": "Seções da página",
+    "public_tab_services": "Serviços",
+    "public_tab_team": "Profissionais",
+    "public_tab_reviews": "Avaliações",
+    "public_tab_about": "Sobre",
+    "public_rating": "{{average}} ({{count}})",
+    "public_rating_count_one": "{{count}} avaliação",
+    "public_rating_count_other": "{{count}} avaliações",
+    "public_rating_label_one": "Nota {{average}} de 5, com {{count}} avaliação",
+    "public_rating_label_other": "Nota {{average}} de 5, com {{count}} avaliações",
+    "public_basis_one": "{{count}} avaliação nos últimos 12 meses, só de atendimentos concluídos",
+    "public_basis_other": "{{count}} avaliações nos últimos 12 meses, só de atendimentos concluídos",
+    "public_few": "Poucas avaliações",
+    "public_few_title": "Poucas avaliações ainda",
+    "public_few_body": "A nota aparece quando houver pelo menos 5 avaliações.",
+    "public_with": "com {{name}}",
+    "public_item_rating": "Nota {{count}} de 5",
+    "public_more": "Ver mais avaliações",
+    "public_more_failed": "Não foi possível carregar mais avaliações. Tente de novo."
   }
 }

@@ -712,6 +712,8 @@ actions:
     cells: { owner: allow }
 
   # ---------------------------------------------------------------- 016 · avaliações
+  public.review.read: { spec: '016', scope: public, description: 'Avaliações e notas publicadas do estabelecimento (C04/C06, W07/W09)', cells: {} }
+  internal.review.ratings: { spec: '016', scope: internal, description: 'Notas para a busca da spec 024', cells: {} }
   consumer.review.read: { spec: '016', scope: self, description: 'Ver a própria avaliação e se o atendimento pode ser avaliado (C16/W18)', cells: { consumer: allow_scoped } }
   consumer.review.create: { spec: '016', scope: self, description: 'Avaliar o próprio atendimento concluído (C16/W18)', cells: { consumer: allow_scoped } }
   consumer.review.edit: { spec: '016', scope: self, description: 'Editar a própria avaliação em até 14 dias', cells: { consumer: allow_scoped } }

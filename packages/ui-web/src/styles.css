@@ -424,3 +424,20 @@ a.kv-button { text-decoration: none; }
 /* Par rótulo e valor numa linha (P06 198:12001 e 198:12309). */
 .kv-split { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .kv-session-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); }
+
+/* W07 · Avaliações públicas (spec 016, Figma 204:8623) */
+.kv-public-tabs { overflow-x: auto; }
+.kv-public-tabs a { display: inline-flex; align-items: center; min-height: var(--size-touch-target); color: var(--color-text-secondary); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
+.kv-public-tabs a[aria-current='page'] { padding: 0; color: var(--color-text-primary); border-bottom-color: var(--color-surface-brand); }
+.kv-rating { display: inline-flex; align-items: center; gap: var(--space-1); margin: 0; font: var(--font-small); color: var(--color-text-primary); }
+.kv-rating .kv-icon, .kv-stars .kv-icon { width: var(--space-4); height: var(--space-4); fill: currentColor; color: var(--color-surface-brand); }
+.kv-stars { display: inline-flex; gap: var(--space-1); flex: none; }
+.kv-stars [data-on='false'] .kv-icon { color: var(--color-border-input); }
+.kv-stars > span { display: inline-flex; }
+.kv-review-card { display: grid; gap: var(--space-2); padding: var(--space-4) var(--space-5); background: var(--color-surface-card); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); }
+.kv-review-card p { margin: 0; }
+.kv-review-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.kv-review-card-head p, .kv-review-average p { font: var(--font-small); color: var(--color-text-secondary); }
+.kv-review-average { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-4); }
+.kv-review-average > strong { font: var(--font-number); }
+.kv-review-text { white-space: pre-line; overflow-wrap: anywhere; }

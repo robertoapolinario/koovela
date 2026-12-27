@@ -1,6 +1,7 @@
-import type { Kysely, Transaction } from 'kysely';
+import type { Kysely, Selectable, Transaction } from 'kysely';
 import { createLogger } from '@koovela/platform-logger';
 import { createEnvelope, enqueue, newId, relayOnce, type Publisher } from '@koovela/platform-outbox';
+import { binToUuid } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
 import type { EngagementTenantDb } from '../db.ts';
 import { DOMAIN, ENGAGEMENT_EXCHANGE } from '../domain.ts';
@@ -21,7 +22,7 @@ export interface ReviewEventData {
   readonly visibility: 'public' | 'private';
 }
 
-export type ReviewChange = 'submitted' | 'edited' | 'removed';
+export type ReviewChange = 'submitted' | 'published' | 'edited' | 'removed';
 
 /** O ator é o serviço, e não o consumidor: o id do autor identificaria quem avaliou. */
 const ACTOR = { type: 'system', id: 'svc-engagement' } as const;
@@ -42,6 +43,20 @@ export async function enqueueReviewChange(trx: Trx, tenantId: string, change: Re
     rating: d.rating,
     visibility: d.visibility,
     low_rating: d.rating <= 2,
+  });
+}
+
+/** O evento a partir da linha da avaliação. */
+export async function announceReview(trx: Trx, tenantId: string, r: Selectable<EngagementTenantDb['engagement_review']>, change: ReviewChange): Promise<void> {
+  await enqueueReviewChange(trx, tenantId, change, {
+    review_id: binToUuid(r.review_id),
+    appointment_id: binToUuid(r.appointment_id),
+    business_id: binToUuid(r.business_id),
+    branch_id: binToUuid(r.branch_id),
+    professional_id: r.professional_id ? binToUuid(r.professional_id) : null,
+    rating: r.rating,
+    // Só a avaliação de saúde nasce sem data de publicação.
+    visibility: r.publish_at ? 'public' : 'private',
   });
 }
 

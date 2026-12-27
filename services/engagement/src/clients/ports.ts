@@ -10,10 +10,25 @@ export interface BusinessView {
   readonly health_restrictions: boolean;
 }
 
+interface BusinessSummary extends BusinessView {
+  readonly slug: string;
+  readonly state: string;
+}
+
 export interface EngagementPorts {
   /** `null`: a conta não existe mais ou foi desativada. */
   consumer(consumerId: string): Promise<ConsumerIdentity | null>;
   businesses(tenantId: string): Promise<readonly BusinessView[]>;
+}
+
+/** Negócio que o público pode ver agora: assinatura ativa, página publicada e fora da área da saúde. */
+export interface VisibleBusiness {
+  readonly business_id: string;
+  readonly slug: string;
+}
+
+export interface StorefrontPort {
+  visibleBusinesses(tenantId: string): Promise<readonly VisibleBusiness[]>;
 }
 
 export interface HttpPortsOptions {
@@ -22,7 +37,7 @@ export interface HttpPortsOptions {
   readonly fetch?: typeof fetch | undefined;
 }
 
-export function httpPorts(opts: HttpPortsOptions): EngagementPorts {
+export function httpPorts(opts: HttpPortsOptions): EngagementPorts & StorefrontPort {
   const f = opts.fetch ?? fetch;
   async function call<T>(service: keyof HttpPortsOptions['tokens'], path: string, init: RequestInit): Promise<T | null> {
     const token = opts.tokens[service];
@@ -32,6 +47,8 @@ export function httpPorts(opts: HttpPortsOptions): EngagementPorts {
     if (!res.ok) throw new Error(`${service} respondeu ${res.status}`);
     return (await res.json()) as T;
   }
+  const summary = async (tenantId: string) =>
+    (await call<{ items?: BusinessSummary[] }>('tenancy', '/v1/internal/tenancy/businesses/summary', { headers: { 'x-tenant-id': tenantId } }))?.items ?? [];
   return {
     consumer: (consumerId) =>
       call<ConsumerIdentity>('identity', '/v1/internal/identity/consumers/contact', {
@@ -39,8 +56,11 @@ export function httpPorts(opts: HttpPortsOptions): EngagementPorts {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ consumer_id: consumerId }),
       }),
-    async businesses(tenantId) {
-      return (await call<{ items?: BusinessView[] }>('tenancy', '/v1/internal/tenancy/businesses/summary', { headers: { 'x-tenant-id': tenantId } }))?.items ?? [];
+    businesses: summary,
+    async visibleBusinesses(tenantId) {
+      const [tenant, businesses] = await Promise.all([call<{ state?: string }>('tenancy', `/v1/internal/tenancy/tenants/${tenantId}`, {}), summary(tenantId)]);
+      if (tenant?.state !== 'active') return [];
+      return businesses.filter((b) => b.state === 'published' && b.health_restrictions === false).map(({ business_id, slug }) => ({ business_id, slug }));
     },
   };
 }

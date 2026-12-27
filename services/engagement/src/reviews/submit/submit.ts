@@ -6,7 +6,8 @@ import type { ConsumerIdentity, EngagementPorts } from '../../clients/ports.ts';
 import type { EngagementTenantDb } from '../../db.ts';
 import type { Enabled } from '../../release-flag.ts';
 import type { EngagementSpaces } from '../../tenant-db.ts';
-import { enqueueReviewChange, type ReviewChange } from '../events.ts';
+import { announceReview, type ReviewChange } from '../events.ts';
+import { applyRating } from '../projections/ratings.ts';
 import { authorDisplay, COMPLETED, PUBLISH_DELAY_MS, REVIEW_WINDOW_MS, serviceMonth, tagsFor, type ReviewTag } from '../rules.ts';
 import { cancelRequest } from './requests.ts';
 
@@ -178,6 +179,7 @@ export class ReviewSubmission {
         .set({ ...contentOf(input, consumer), edited_at: this.now() })
         .where('review_id', '=', review.review_id)
         .execute();
+      if (review.state === 'published') await applyRating(trx, review, { sum: input.rating - review.rating, count: 0 }, this.now());
       return toView(await announce(trx, tenantId, review.review_id, 'edited'));
     });
   }
@@ -187,6 +189,7 @@ export class ReviewSubmission {
     const { tenantId } = await this.own(consumerId, appointmentId);
     await this.change(tenantId, appointmentId, async (trx, review) => {
       await trx.updateTable('engagement_review').set({ state: 'removed', removed_by: 'consumer', removed_at: this.now() }).where('review_id', '=', review.review_id).execute();
+      if (review.state === 'published') await applyRating(trx, review, { sum: -review.rating, count: -1 }, this.now());
       await announce(trx, tenantId, review.review_id, 'removed');
     });
   }
@@ -217,16 +220,7 @@ const contentOf = (input: ReviewInput, consumer: ConsumerIdentity | null) => ({
 /** Publica o evento a partir da linha gravada, na mesma transação. */
 async function announce(trx: Trx, tenantId: string, reviewId: Buffer, change: ReviewChange): Promise<ReviewRow> {
   const r = await trx.selectFrom('engagement_review').selectAll().where('review_id', '=', reviewId).executeTakeFirstOrThrow();
-  await enqueueReviewChange(trx, tenantId, change, {
-    review_id: binToUuid(r.review_id),
-    appointment_id: binToUuid(r.appointment_id),
-    business_id: binToUuid(r.business_id),
-    branch_id: binToUuid(r.branch_id),
-    professional_id: r.professional_id ? binToUuid(r.professional_id) : null,
-    rating: r.rating,
-    // Só a avaliação de saúde nasce sem data de publicação.
-    visibility: r.publish_at ? 'public' : 'private',
-  });
+  await announceReview(trx, tenantId, r, change);
   return r;
 }
 
