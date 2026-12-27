@@ -1,3 +1,4 @@
+import type { OfferChannel } from '@koovela/platform-crypto';
 import { sql, type Kysely } from 'kysely';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
@@ -13,6 +14,16 @@ export interface OfferContext {
   readonly item_id: string;
   readonly starts: readonly string[];
   readonly expires_at: string;
+  /** Só na oferta de horário ocioso: o que a pessoa ganha e por onde ela aceitou receber. */
+  readonly idle?:
+    | {
+        readonly professional_id: string;
+        readonly discount_bps: number;
+        /** Em texto, já com o desconto; nulo quando o negócio não publica preço. */
+        readonly price_cents: string | null;
+        readonly channels: readonly OfferChannel[];
+      }
+    | undefined;
 }
 
 /** Retenção pela triagem ou decisão da moderação sobre uma avaliação (spec 016). O motivo chega já conferido, sem dado pessoal. */

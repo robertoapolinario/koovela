@@ -31,7 +31,7 @@ export interface PlannedOffer {
   readonly options: readonly FreeSlot[];
 }
 
-const overlaps = (a: FreeSlot, b: FreeSlot): boolean => a.professionalId === b.professionalId && a.start < b.end && b.start < a.end;
+export const overlaps = (a: FreeSlot, b: FreeSlot): boolean => a.professionalId === b.professionalId && a.start < b.end && b.start < a.end;
 
 /** 15 minutos para aceitar, 5 se começa em menos de 2 h, e nunca depois do início (REQ-FIL-012). */
 export function offerDeadline(start: Date, now: Date): Date {

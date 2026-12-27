@@ -62,6 +62,8 @@ import * as m_scheduling_0014_waitlist_settings from '../../../services/scheduli
 import * as m_scheduling_0015_slot_offers from '../../../services/scheduling/migrations/0015_slot_offers.ts';
 import * as m_scheduling_0016_offer_optins from '../../../services/scheduling/migrations/0016_offer_optins.ts';
 import * as m_scheduling_0017_offer_optin_index from '../../../services/scheduling/migrations/0017_offer_optin_index.ts';
+import * as m_scheduling_0018_idle_rule from '../../../services/scheduling/migrations/0018_idle_rule.ts';
+import * as m_scheduling_0019_idle_platform_limits from '../../../services/scheduling/migrations/0019_idle_platform_limits.ts';
 import * as m_tenancy_0001_platform_registry from '../../../services/tenancy/migrations/0001_platform_registry.ts';
 import * as m_tenancy_0002_migration_result_from_version from '../../../services/tenancy/migrations/0002_migration_result_from_version.ts';
 import * as m_tenancy_0003_ops_action_idempotency from '../../../services/tenancy/migrations/0003_ops_action_idempotency.ts';
@@ -135,6 +137,8 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'scheduling', fileName: '0015_slot_offers.ts', path: 'services/scheduling/migrations/0015_slot_offers.ts', checksum: 'c71d40cf8bac1ce47028d41bc04932da8e74d9feb6b73496442913dfe9300dda', mod: m_scheduling_0015_slot_offers },
   { domain: 'scheduling', fileName: '0016_offer_optins.ts', path: 'services/scheduling/migrations/0016_offer_optins.ts', checksum: 'ebccaf7319f4a6a69ce029ef38a5791af657e498c6aca21f1332d3942b5f82ba', mod: m_scheduling_0016_offer_optins },
   { domain: 'scheduling', fileName: '0017_offer_optin_index.ts', path: 'services/scheduling/migrations/0017_offer_optin_index.ts', checksum: '3d3afbc6c08452719272fd6922dd668cd1821e01c31db20b5f82ffdfba972d50', mod: m_scheduling_0017_offer_optin_index },
+  { domain: 'scheduling', fileName: '0018_idle_rule.ts', path: 'services/scheduling/migrations/0018_idle_rule.ts', checksum: '6ef028d521b16ef413118d132ecbde23bd86caef511932a38ac6cf0cb69bf8d0', mod: m_scheduling_0018_idle_rule },
+  { domain: 'scheduling', fileName: '0019_idle_platform_limits.ts', path: 'services/scheduling/migrations/0019_idle_platform_limits.ts', checksum: 'f9fdca39638c11895adfdb86ba9edd5e9749a6d4aba6180bcd279eddb770ca44', mod: m_scheduling_0019_idle_platform_limits },
   { domain: 'tenancy', fileName: '0001_platform_registry.ts', path: 'services/tenancy/migrations/0001_platform_registry.ts', checksum: 'a8cc5b8dfc73061c6a4dea4f6aba9926a4b1a37e29c89dbc30f9272e6dd93104', mod: m_tenancy_0001_platform_registry },
   { domain: 'tenancy', fileName: '0002_migration_result_from_version.ts', path: 'services/tenancy/migrations/0002_migration_result_from_version.ts', checksum: '2506f5521145853cd8de0ca65d808eff3455feea89d0ed3705d69fd41e16190e', mod: m_tenancy_0002_migration_result_from_version },
   { domain: 'tenancy', fileName: '0003_ops_action_idempotency.ts', path: 'services/tenancy/migrations/0003_ops_action_idempotency.ts', checksum: '4910d6f4e2f6595083681d06f4a7aeb89ef89338ff76a8a9212c68c8b9f0d95e', mod: m_tenancy_0003_ops_action_idempotency },

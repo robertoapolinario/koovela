@@ -22,9 +22,9 @@ const draft = {
   start_at: STARTS[1], end_at: STARTS[1], timezone: 'America/Sao_Paulo', allowed_actions: [],
 };
 
-function api({ accept = { status: 201, body: { appointment_id: APPOINTMENT, state: 'RASCUNHO', start_at: STARTS[1], hold_expires_at: null } as unknown }, get = { status: 200, body: offer() as unknown }, open = true } = {}) {
+function api({ accept = { status: 201, body: { appointment_id: APPOINTMENT, state: 'RASCUNHO', start_at: STARTS[1], hold_expires_at: null } as unknown }, get = { status: 200, body: offer() as unknown }, open = true, over = {} as object } = {}) {
   const sent: { path: string; body: unknown }[] = [];
-  let offers = open ? [offer()] : [];
+  let offers = open ? [{ ...offer(), ...over }] : [];
   const res = (status: number, body: unknown) => ({ status, headers: new Headers({ 'content-type': 'application/json' }), json: async () => body, text: async () => JSON.stringify(body ?? {}) }) as unknown as Response;
   global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
     const { pathname } = new URL(String(url));
@@ -79,4 +79,13 @@ it('aviso aberto depois do prazo explica o que houve', async () => {
   api({ open: false, get: { status: 410, body: { code: 'offer.expired' } } });
   await go(`/waitlist?offer=${OFFER}`);
   expect(await screen.findByText('O prazo da vaga acabou')).toBeTruthy();
+});
+
+it('horário ocioso: mostra o desconto e, se a vaga já foi, não diz que a pessoa está numa fila (US4)', async () => {
+  api({ over: { price: { amount_cents: 4800, currency: 'BRL' }, deposit: null, discount_bps: 2000 }, accept: { status: 409, body: { code: 'offer.slot_already_filled' } } });
+  await go('/waitlist');
+  expect(await screen.findByText('Corte · Studio Bela · R$\u00a048,00 (-20%)')).toBeTruthy();
+  await press('Reservar agora');
+  expect(await screen.findByText('A vaga já foi preenchida')).toBeTruthy();
+  expect(screen.queryByText('Você continua na fila. Avisamos quando abrir outra.')).toBeNull();
 });

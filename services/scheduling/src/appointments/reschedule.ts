@@ -184,6 +184,7 @@ export async function rescheduleAppointment(
         campaign_discount_cents: oldRow.campaign_discount_cents,
         campaign_id: oldRow.campaign_id,
         loyalty_discount_cents: oldRow.loyalty_discount_cents,
+        idle_discount_cents: oldRow.idle_discount_cents,
         loyalty_redemption_id: oldRow.loyalty_redemption_id,
         final_amount_cents: oldRow.final_amount_cents,
         frozen: typeof oldRow.frozen === 'string' ? oldRow.frozen : JSON.stringify(parseFrozen(oldRow.frozen)),

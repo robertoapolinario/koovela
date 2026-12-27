@@ -6,8 +6,7 @@ info:
     Outbox do scheduling → scheduling.events. Consome scheduling.appointment.confirmed.v1 (009) e
     identity.consumer.deactivated.v1 (003, LGPD); para achar vaga, scheduling.occupation.released.v1,
     scheduling.hold.released.v1 e scheduling.hold.expired.v1 (008), scheduling.policy.slot_freed_late.v1 (010) e
-    workforce.availability.changed.v1 (007). A 011 avisa a pessoa a partir de scheduling.slot_offer.sent.v1. Os
-    eventos de regra entram com a história seguinte.
+    workforce.availability.changed.v1 (007). A 011 avisa a pessoa a partir de scheduling.slot_offer.sent.v1.
 defaultContentType: application/json
 channels:
   schedulingEvents:
@@ -15,6 +14,7 @@ channels:
     messages:
       waitlistEntryChanged: { $ref: '#/components/messages/WaitlistEntryChanged' }
       offerChanged: { $ref: '#/components/messages/OfferChanged' }
+      idleRuleChanged: { $ref: '#/components/messages/IdleRuleChanged' }
       offersOptInChanged: { $ref: '#/components/messages/OffersOptInChanged' }
 operations:
   publishWaitlistEvents:
@@ -22,6 +22,22 @@ operations:
     channel: { $ref: '#/channels/schedulingEvents' }
 components:
   messages:
+    IdleRuleChanged:
+      name: scheduling.idle_rule.changed
+      summary: 'event_type = scheduling.idle_rule.changed.v1'
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [business_id, version, enabled, discount_bps]
+            properties:
+              business_id: { type: string, format: uuid }
+              version: { type: integer, minimum: 1 }
+              enabled: { type: boolean }
+              discount_bps: { type: integer, minimum: 0, maximum: 10000 }
     OffersOptInChanged:
       name: scheduling.offers_opt_in.changed
       summary: 'event_type ∈ scheduling.offers_opt_in.{granted,revoked}.v1'
@@ -64,6 +80,8 @@ components:
               expires_at: { type: string, format: date-time, description: '15 min, ou 5 min se faltar menos de 2 h; nunca depois do início' }
               discount_bps: { type: [integer, 'null'], description: Só nas ofertas de horário ocioso }
               round: { type: integer, minimum: 1 }
+              price_cents: { type: [integer, 'null'], description: 'Só no sent de horário ocioso: preço já com o desconto; nulo se o negócio não publica preço' }
+              channels: { type: array, description: 'Só no sent de horário ocioso: canais que a pessoa aceitou', items: { type: string, enum: [push, sms, email] } }
               group_starts: { type: array, description: 'Só no sent: os horários do aviso, por ordem', items: { type: string, format: date-time } }
     WaitlistEntryChanged:
       name: scheduling.waitlist_entry.changed

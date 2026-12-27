@@ -8,6 +8,7 @@ import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { NoteCrypto } from '../crypto.ts';
 import type { AppointmentChannel, AppointmentOrigin, OccupancyOrigin, SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
+import { frozenIdlePrice } from '../idle/pricing.ts';
 import { createOccupancy } from '../occupancy/write.ts';
 import { upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts';
 import { assertFutureLimitForConsumer } from './counters.ts';
@@ -42,8 +43,16 @@ export interface CreateDraftInput {
   readonly originRef?: string | null | undefined;
   /** Sessão de um pacote que o consumidor já tem (T057): a confirmação reserva em vez de cobrar. */
   readonly balanceAccountId?: string | null | undefined;
-  /** Vaga da fila aceita (spec 014, T047): origem "fila de espera", com o id da oferta em `origin_ref`. */
-  readonly waitlistOffer?: { readonly offerId: string; onDraft(trx: Transaction<SchedulingTenantDb>): Promise<void> } | undefined;
+  /** Oferta aceita, da fila ou de horário ocioso (spec 014, T047): vira a origem, com o id da oferta em `origin_ref`. */
+  readonly slotOffer?:
+    | {
+        readonly offerId: string;
+        readonly origin: Extract<AppointmentOrigin, 'waitlist' | 'idle_offer'>;
+        /** Preço prometido na oferta com desconto; sem ele, vale o preço vigente. */
+        readonly priceCents?: bigint | undefined;
+        onDraft(trx: Transaction<SchedulingTenantDb>): Promise<void>;
+      }
+    | undefined;
   readonly correlationId: string;
 }
 
@@ -77,8 +86,8 @@ export async function createDraftAppointment(
     throw new AppError('scheduling.branch_not_bookable', 422);
   }
 
-  const origin: AppointmentOrigin = input.waitlistOffer ? 'waitlist' : input.campaignToken ? 'campaign' : input.src;
-  const occOrigin: OccupancyOrigin = input.waitlistOffer ? 'waitlist' : input.channel;
+  const origin: AppointmentOrigin = input.slotOffer?.origin ?? (input.campaignToken ? 'campaign' : input.src);
+  const occOrigin: OccupancyOrigin = input.slotOffer?.origin ?? input.channel;
   const appointmentId = newId();
   const appointmentBin = uuidToBin(appointmentId);
   const businessBin = uuidToBin(business.business_id);
@@ -147,6 +156,8 @@ export async function createDraftAppointment(
       }));
 
     const proBin = uuidToBin(occ.professional_id);
+    const fullPriceCents = frozenResult.priceSnapshotCents;
+    const price = frozenIdlePrice(fullPriceCents, input.slotOffer?.priceCents ?? fullPriceCents);
     const timezone = branch.timezone || 'America/Sao_Paulo';
 
     await trx
@@ -164,14 +175,15 @@ export async function createDraftAppointment(
         end_at: new Date(occ.shown_end),
         timezone,
         state: 'RASCUNHO',
-        origin_ref: input.waitlistOffer?.offerId ?? input.originRef ?? null,
+        origin_ref: input.slotOffer?.offerId ?? input.originRef ?? null,
         origin,
         channel: input.channel,
         consumer_chose_professional: Boolean(input.professionalId),
         note: null,
         occupancy_id: uuidToBin(occ.occupancy_id),
         rescheduled_from_id: null,
-        price_snapshot_cents: frozenResult.priceSnapshotCents,
+        price_snapshot_cents: price.netCents,
+        idle_discount_cents: price.discountCents,
         currency: 'BRL',
         gift_card_applied_cents: 0n,
         gift_card_id: null,
@@ -252,7 +264,7 @@ export async function createDraftAppointment(
       correlationId: input.correlationId,
     });
 
-    await input.waitlistOffer?.onDraft(trx);
+    await input.slotOffer?.onDraft(trx);
 
     return { row, frozenResult };
   });

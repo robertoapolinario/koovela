@@ -6,10 +6,11 @@ import { z } from 'zod';
 import type { AppointmentView } from '../appointments/view.ts';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import { acceptOffer, dismissOffer, getOffer, type OfferDeps, type OfferView } from '../offers/accept.ts';
+import { offerOptinTenantsOf } from '../idle/optin.ts';
 import { waitlistTenantsOf } from '../waitlist/entry.ts';
 import { createIdempotencyStore } from './idempotency.ts';
 import { parseWith } from './problem.ts';
-import type { WaitlistRoutesOptions } from './waitlist.ts';
+import { offerTenantsOf, type WaitlistRoutesOptions } from './waitlist.ts';
 
 const uuid = z.uuid();
 const idemHeader = z.string().min(1).max(128);
@@ -23,6 +24,7 @@ const acceptBody = z.strictObject({
 /** Operações usadas pelas rotas; injetáveis para o teste de contrato. */
 export interface OfferOps {
   tenantsOf(consumerId: string): Promise<readonly string[]>;
+  idleTenantsOf?(consumerId: string): Promise<readonly string[]>;
   get(input: Parameters<typeof getOffer>[1]): Promise<OfferView>;
   accept(input: Parameters<typeof acceptOffer>[1]): Promise<AppointmentView>;
   dismiss(input: Parameters<typeof dismissOffer>[1]): Promise<void>;
@@ -44,6 +46,7 @@ function defaultOps(opts: OfferRoutesOptions): OfferOps {
   });
   return {
     tenantsOf: (consumerId) => waitlistTenantsOf(opts.spaces.platform, consumerId),
+    idleTenantsOf: (consumerId) => offerOptinTenantsOf(opts.spaces.platform, consumerId),
     get: (input) => getOffer(deps(input.tenantId), input),
     accept: (input) => acceptOffer(deps(input.tenantId), input),
     dismiss: (input) => dismissOffer(deps(input.tenantId), input),
@@ -62,11 +65,11 @@ export function registerOfferRoutes(app: FastifyInstance, opts: OfferRoutesOptio
     return actor.subject_id;
   };
 
-  /** A oferta não diz o tenant: procura nos poucos em que a própria pessoa está na fila. */
+  /** A oferta não diz o tenant: procura nos poucos em que a pessoa está na fila ou aceita ofertas. */
   const onOffer = async <T>(req: FastifyRequest, params: { offer_id: string }, run: (who: { tenantId: string; consumerId: string; offerId: string }) => Promise<T>): Promise<T> => {
     const consumerId = requireConsumer(req);
     const offerId = parseWith(uuid, params.offer_id, '/params/offer_id');
-    for (const tenantId of (await ops.tenantsOf(consumerId)).filter((id) => opts.releaseWaitlistOn({ tenantId: id }))) {
+    for (const tenantId of await offerTenantsOf(ops, opts, consumerId)) {
       try {
         return await run({ tenantId, consumerId, offerId });
       } catch (err) {

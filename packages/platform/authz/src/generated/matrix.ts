@@ -1954,6 +1954,12 @@ export const matrix: Matrix = {
       "description": "Cobrança do sinal de uma ocorrência de série no cartão com consentimento recorrente (013)",
       "cells": {}
     },
+    "internal.payments.idle_fee.read": {
+      "spec": "014",
+      "scope": "internal",
+      "description": "Percentual vigente da taxa de horário ocioso, para o exemplo da P08 (somente leitura)",
+      "cells": {}
+    },
     "internal.payments.metrics.read": {
       "spec": "012",
       "scope": "internal",
@@ -2246,6 +2252,44 @@ export const matrix: Matrix = {
       "cells": {
         "owner": "allow"
       }
+    },
+    "scheduling.idle_rule.read": {
+      "spec": "014",
+      "scope": "network",
+      "description": "Spec 014 — Ver a regra de horário ocioso, os limites da plataforma e a taxa (P08)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "scheduling.idle_rule.update": {
+      "spec": "014",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Spec 014 — Ligar, mudar ou desligar a regra de horário ocioso (REQ-FIL-030)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "scheduling.idle_limits.read": {
+      "spec": "014",
+      "scope": "platform",
+      "description": "Limites do horário ocioso e versões anteriores (G29)",
+      "cells": {
+        "growth": "allow",
+        "sre": "allow"
+      }
+    },
+    "scheduling.idle_limits.update": {
+      "spec": "014",
+      "scope": "platform",
+      "audit_category": "management",
+      "sensitive": true,
+      "justification_required": true,
+      "description": "Nova versão dos limites do horário ocioso, sem segunda aprovação (G29; D61)",
+      "cells": {
+        "growth": "allow",
+        "sre": "allow"
+      }
     }
   }
 };
@@ -2469,6 +2513,7 @@ export type ActionId =
   | 'internal.payments.balance.write'
   | 'internal.payments.card_consent.read'
   | 'internal.payments.recurring_charge.create'
+  | 'internal.payments.idle_fee.read'
   | 'internal.payments.metrics.read'
   | 'public.payments.psp_webhook'
   | 'consumer.series.create'
@@ -2502,4 +2547,8 @@ export type ActionId =
   | 'public.offer.unsubscribe'
   | 'scheduling.waitlist.read'
   | 'scheduling.waitlist.book'
-  | 'scheduling.waitlist.settings';
+  | 'scheduling.waitlist.settings'
+  | 'scheduling.idle_rule.read'
+  | 'scheduling.idle_rule.update'
+  | 'scheduling.idle_limits.read'
+  | 'scheduling.idle_limits.update';

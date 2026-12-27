@@ -4,7 +4,7 @@ import { getPublicBusiness } from '@koovela/sdk/business';
 import { getPublicCatalogItem } from '@koovela/sdk/catalog';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { getOffer, joinWaitlist, leaveWaitlist, listMyWaitlist, type Offer, type WaitlistEntry } from '@koovela/sdk/waitlist';
-import { offerClosedReason, type OfferClosed } from '@koovela/sdk/waitlist-offer';
+import { isIdleOffer, offerClosedReason, type OfferClosed } from '@koovela/sdk/waitlist-offer';
 import { brDate, DAY_CHOICES, dayWindowOf, describeWaitlistWish, isTime, localIsoDate, parseBrDate, type DayChoice } from '@koovela/sdk/waitlist-period';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 import { Icon } from '@koovela/ui-native/icon';
@@ -40,7 +40,7 @@ function MyWaitlist({ joined, asked }: { readonly joined: boolean; readonly aske
   const [screen, setScreen] = useState<'loading' | 'ready' | 'login' | 'error'>('loading');
   const [entries, setEntries] = useState<readonly WaitlistEntry[]>([]);
   const [offers, setOffers] = useState<readonly Offer[]>([]);
-  const [closed, setClosed] = useState<OfferClosed | null>(null);
+  const [closed, setClosed] = useState<{ readonly reason: OfferClosed; readonly idle: boolean } | null>(null);
   const [notice, setNotice] = useState<string | null>(joined ? t('waitlist.joined') : null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,12 +54,12 @@ function MyWaitlist({ joined, asked }: { readonly joined: boolean; readonly aske
     setScreen('ready');
   }, []);
 
-  /** A vaga saiu da tela: a pessoa continua na fila e vê o porquê. */
+  /** A vaga saiu da tela e a pessoa vê o porquê; quem estava na fila continua nela. */
   const closeOffer = useCallback(
-    async (reason: OfferClosed | 'dismissed') => {
+    async (reason: OfferClosed | 'dismissed', idle = false) => {
       setError(null);
-      setNotice(reason === 'dismissed' ? t('waitlist.offer_dismissed') : null);
-      setClosed(reason === 'dismissed' ? null : reason);
+      setNotice(reason === 'dismissed' ? t(idle ? 'waitlist.idle_dismissed' : 'waitlist.offer_dismissed') : null);
+      setClosed(reason === 'dismissed' ? null : { reason, idle });
       await load();
     },
     [load],
@@ -99,8 +99,8 @@ function MyWaitlist({ joined, asked }: { readonly joined: boolean; readonly aske
       ) : null}
       {closed ? (
         <View accessible accessibilityLiveRegion="polite" style={s.info}>
-          <Text style={s.infoTitle}>{t(`waitlist.offer_${closed}`)}</Text>
-          <Text style={s.infoText}>{t('waitlist.offer_still_waiting')}</Text>
+          <Text style={s.infoTitle}>{t(`waitlist.offer_${closed.reason}`)}</Text>
+          {closed.idle ? null : <Text style={s.infoText}>{t('waitlist.offer_still_waiting')}</Text>}
         </View>
       ) : null}
       {error ? (
@@ -120,7 +120,7 @@ function MyWaitlist({ joined, asked }: { readonly joined: boolean; readonly aske
               key={o.offer_id}
               offer={o}
               onAccepted={(id) => router.replace({ pathname: '/[slug]/book', params: { slug: o.business_slug, appointment_id: id } })}
-              onClosed={(reason) => void closeOffer(reason)}
+              onClosed={(reason) => void closeOffer(reason, isIdleOffer(o))}
               onError={setError}
               onLogin={() => router.push('/(auth)/entrar')}
             />

@@ -91,7 +91,7 @@ export async function runDueRounds(deps: RoundsDeps, tenantId: string): Promise<
   return invited;
 }
 
-type Opening = { readonly opening_id: Buffer; readonly professionalId: string; readonly from: Date; readonly to: Date };
+export type Opening = { readonly opening_id: Buffer; readonly professionalId: string; readonly from: Date; readonly to: Date };
 
 /** Uma rodada com todas as vagas prontas da filial, para a pessoa receber um aviso só com até três horários. */
 async function runBranchRound(deps: RoundsDeps, tenantId: string, branch: Buffer, now: Date): Promise<number> {
@@ -109,7 +109,7 @@ async function runBranchRound(deps: RoundsDeps, tenantId: string, branch: Buffer
   const allowed = ctx !== null && (await autoOfferEnabled(deps.tenant, ctx.business.business_id));
   const timeZone = ctx?.branch.timezone || 'America/Sao_Paulo';
   const quietEnd = quietUntil(now, timeZone);
-  const live = await overlappingOffers(deps.tenant, openings, now);
+  const live = await liveOffers(deps.tenant, openings.map((o) => o.professionalId), now);
   const candidates = allowed ? await candidatesFor(deps, tenantId, { branchId, businessId: ctx.business.business_id, slug: ctx.business.slug, timeZone }, openings, now) : [];
   const plan = planRound({ now, timeZone, quietEnd, live: live.map(slotOf), candidates });
 
@@ -138,16 +138,16 @@ async function runBranchRound(deps: RoundsDeps, tenantId: string, branch: Buffer
   });
 }
 
-const slotOf = (o: OfferRow): FreeSlot => ({ professionalId: binToUuid(o.professional_id), start: new Date(o.start_at), end: new Date(o.end_at) });
+export const slotOf = (o: OfferRow): FreeSlot => ({ professionalId: binToUuid(o.professional_id), start: new Date(o.start_at), end: new Date(o.end_at) });
 
-/** Ofertas ainda no prazo que tocam as vagas desta rodada. */
-async function overlappingOffers(db: Kysely<SchedulingTenantDb>, openings: readonly Opening[], now: Date): Promise<OfferRow[]> {
+/** Ofertas ainda no prazo destes profissionais, da fila e de horário ocioso. */
+export async function liveOffers(db: Kysely<SchedulingTenantDb>, professionalIds: readonly string[], now: Date): Promise<OfferRow[]> {
   return db
     .selectFrom('scheduling_slot_offer')
     .selectAll()
     .where('state', '=', 'sent')
     .where('expires_at', '>', now)
-    .where('professional_id', 'in', [...new Set(openings.map((o) => o.professionalId))].map(uuidToBin))
+    .where('professional_id', 'in', [...new Set(professionalIds)].map(uuidToBin))
     .execute();
 }
 
@@ -163,48 +163,52 @@ async function insertGroup(
   const group = uuidToBin(newId());
   const rows: OfferRow[] = [];
   for (const slot of offer.options) {
-    const professional = uuidToBin(slot.professionalId);
-    const last = await trx
-      .selectFrom('scheduling_slot_offer')
-      .select((eb) => eb.fn.max('round').as('round'))
-      .where('branch_id', '=', uuidToBin(where.branchId))
-      .where('professional_id', '=', professional)
-      .where('start_at', '=', slot.start)
-      .where('sent_at', '<', now)
-      .executeTakeFirst();
-    const row: OfferRow = {
+    const row = await insertOffer(trx, {
       offer_id: uuidToBin(newId()),
       offer_group_id: group,
       kind: 'waitlist',
       business_id: uuidToBin(where.businessId),
       branch_id: uuidToBin(where.branchId),
-      professional_id: professional,
+      professional_id: uuidToBin(slot.professionalId),
       start_at: slot.start,
       end_at: slot.end,
       item_kind: where.itemKind,
       item_id: uuidToBin(where.itemId),
       consumer_id: uuidToBin(offer.consumerId),
       entry_id: entry.entry_id,
-      round: Number(last?.round ?? 0) + 1,
       sent_at: now,
       expires_at: offer.expiresAt,
-      state: 'sent',
-      updated_at: now,
-    };
-    const r = await trx.insertInto('scheduling_slot_offer').ignore().values(row).executeTakeFirst();
-    if (Number(r.numInsertedOrUpdatedRows ?? 0n) > 0) rows.push(row);
+      discount_bps: null,
+      price_cents: null,
+    });
+    if (row) rows.push(row);
   }
   return rows;
 }
 
-interface Candidate extends RoundCandidate {
+/** Grava a oferta na rodada seguinte daquele horário. Nulo se a pessoa já recebeu este horário antes (REQ-FIL-061). */
+export async function insertOffer(trx: Transaction<SchedulingTenantDb>, offer: Omit<OfferRow, 'round' | 'state' | 'updated_at'>): Promise<OfferRow | null> {
+  const last = await trx
+    .selectFrom('scheduling_slot_offer')
+    .select((eb) => eb.fn.max('round').as('round'))
+    .where('branch_id', '=', offer.branch_id)
+    .where('professional_id', '=', offer.professional_id)
+    .where('start_at', '=', offer.start_at)
+    .where('sent_at', '<', offer.sent_at)
+    .executeTakeFirst();
+  const row: OfferRow = { ...offer, round: Number(last?.round ?? 0) + 1, state: 'sent', updated_at: offer.sent_at };
+  const r = await trx.insertInto('scheduling_slot_offer').ignore().values(row).executeTakeFirst();
+  return Number(r.numInsertedOrUpdatedRows ?? 0n) > 0 ? row : null;
+}
+
+export interface Candidate extends RoundCandidate {
   readonly itemKind: 'service' | 'combo';
   readonly itemId: string;
 }
 
 /** Quem está na fila da filial e pode receber alguma destas vagas, por ordem de chegada. */
-async function candidatesFor(
-  deps: RoundsDeps,
+export async function candidatesFor(
+  deps: Omit<RoundsDeps, 'now'>,
   tenantId: string,
   where: { readonly branchId: string; readonly businessId: string; readonly slug?: string | undefined; readonly timeZone: string },
   openings: readonly Opening[],
@@ -233,7 +237,7 @@ async function candidatesFor(
   // Uma consulta por vez: o `workers` divide poucas conexões entre todas as tarefas.
   const atLimit = await db.selectFrom('scheduling_consumer_future_counter').select('consumer_id').where('business_id', '=', business).where('consumer_id', 'in', consumers).where('future_count', '>=', FUTURE_APPOINTMENT_LIMIT).execute();
   // Quem já aceitou uma vaga e está concluindo a reserva não recebe outra.
-  const booking = await db.selectFrom('scheduling_appointment').select('consumer_id').where('business_id', '=', business).where('consumer_id', 'in', consumers).where('origin', '=', 'waitlist').where('state', 'in', ['RASCUNHO', 'PENDENTE_PAGAMENTO']).execute();
+  const booking = await db.selectFrom('scheduling_appointment').select('consumer_id').where('business_id', '=', business).where('consumer_id', 'in', consumers).where('origin', 'in', ['waitlist', 'idle_offer']).where('state', 'in', ['RASCUNHO', 'PENDENTE_PAGAMENTO']).execute();
   // Quem cancelou ou remarcou não recebe a oferta do próprio horário (REQ-FIL-015).
   const cancelled = await db
     .selectFrom('scheduling_appointment')
@@ -256,13 +260,14 @@ async function candidatesFor(
   const out = new Set([...atLimit, ...booking].map((r) => hex(r.consumer_id)));
   const received = new Set(offered.map((o) => `${hex(o.consumer_id)}|${binToUuid(o.professional_id)}|${new Date(o.start_at).getTime()}`));
 
+  const uses = (professionalId: string, from: number, to: number) => openings.some((o) => o.professionalId === professionalId && from < o.to.getTime() && to > o.from.getTime());
   const slotsByItem = new Map<string, FreeSlot[]>();
   const candidates: Candidate[] = [];
   for (const r of rows) {
     if (out.has(hex(r.consumer_id))) continue;
     const itemId = binToUuid(r.item_id);
     const key = `${r.item_kind}:${itemId}`;
-    const slots = slotsByItem.get(key) ?? (await freeSlotsIn(deps, { tenantId, ...where, itemKind: r.item_kind, itemId, first, last }, openings, now));
+    const slots = slotsByItem.get(key) ?? (await freeSlotsIn(deps, { tenantId, ...where, itemKind: r.item_kind, itemId, first, last }, uses, now));
     slotsByItem.set(key, slots);
     const own = cancelled.filter((c) => c.consumer_id.equals(r.consumer_id));
     candidates.push({
@@ -287,10 +292,11 @@ async function candidatesFor(
  * Inícios em que o serviço cabe inteiro e que usam o tempo liberado (REQ-FIL-011). É a mesma conta que o consumidor
  * vê ao agendar: respeita antecedência mínima, horizonte, filial pausada e tenant fora do ar.
  */
-async function freeSlotsIn(
-  deps: RoundsDeps,
+export async function freeSlotsIn(
+  deps: Omit<RoundsDeps, 'now'>,
   q: { readonly tenantId: string; readonly branchId: string; readonly slug?: string | undefined; readonly itemKind: 'service' | 'combo'; readonly itemId: string; readonly first: string; readonly last: string },
-  openings: readonly Opening[],
+  /** Profissional e tempo protegido (com preparo e limpeza) do início. */
+  uses: (professionalId: string, from: number, to: number) => boolean,
   now: Date,
 ): Promise<FreeSlot[]> {
   const item = { tenantId: q.tenantId, branchId: q.branchId, itemKind: q.itemKind, itemId: q.itemId };
@@ -313,7 +319,7 @@ async function freeSlotsIn(
       const end = new Date(start.getTime() + (durationOf.get(professionalId) ?? durations.shown) * 60_000);
       const from = start.getTime() - durations.before * 60_000;
       const to = end.getTime() + durations.after * 60_000;
-      if (openings.some((o) => o.professionalId === professionalId && from < o.to.getTime() && to > o.from.getTime())) out.push({ professionalId, start, end });
+      if (uses(professionalId, from, to)) out.push({ professionalId, start, end });
     }
   }
   return out;
