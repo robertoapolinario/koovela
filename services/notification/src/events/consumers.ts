@@ -4,6 +4,7 @@ import type { DomainModule } from '@koovela/platform-runtime';
 import { deliverMessage, type DeliverDeps } from '../dispatch/deliver.ts';
 import { appointmentsTopology, applyAppointmentEvent } from './appointments.ts';
 import { applyReviewRequestEvent, reviewRequestsTopology } from './review-requests.ts';
+import { applySlotOfferEvent, slotOffersTopology } from './slot-offers.ts';
 import { applySeriesEvent, seriesTopology } from './series.ts';
 
 const log = createLogger({ service: 'notification', level: 'info' });
@@ -31,6 +32,7 @@ export function schedulingConsumers(deps: () => DeliverDeps): Consumer[] {
   return [
     { topology: appointmentsTopology, handle: handle((d, env) => applyAppointmentEvent(d.spaces, env, d.now?.())) },
     { topology: seriesTopology, handle: handle((d, env) => applySeriesEvent(d.spaces, env)) },
+    { topology: slotOffersTopology, handle: handle((d, env) => applySlotOfferEvent(d.spaces, env)) },
     { topology: reviewRequestsTopology, handle: handle((d, env) => applyReviewRequestEvent(d.spaces, env)) },
   ];
 }

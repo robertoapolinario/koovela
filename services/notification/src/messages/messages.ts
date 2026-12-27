@@ -5,6 +5,16 @@ import { fromJson, type NotificationTenantDb } from '../db.ts';
 
 type Db = Kysely<NotificationTenantDb>;
 
+export interface OfferContext {
+  readonly offer_id: string;
+  readonly business_id: string;
+  readonly branch_id: string;
+  readonly item_kind: string;
+  readonly item_id: string;
+  readonly starts: readonly string[];
+  readonly expires_at: string;
+}
+
 /** Dados do evento para montar o texto na hora do envio. Só identificadores, datas e valores; nunca nome ou contato. */
 export interface MessageContext {
   /** Estados do agendamento em que o aviso ainda faz sentido (REQ-NOT-031). */
@@ -13,6 +23,8 @@ export interface MessageContext {
   /** Centavos em texto: o contexto é gravado em JSON, que não tem inteiro grande. */
   readonly previous_price_cents?: string | undefined;
   readonly new_price_cents?: string | undefined;
+  /** Vaga ofertada (spec 014): sem agendamento ainda, o lugar e o serviço vêm do próprio evento. */
+  readonly offer?: OfferContext | undefined;
 }
 
 export interface NewMessage {

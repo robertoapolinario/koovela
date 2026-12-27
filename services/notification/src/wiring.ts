@@ -51,7 +51,7 @@ export function deliveryFromConfig(): DeliverDeps {
     spaces: sharedSpaces(),
     ports: portsFromConfig(),
     senders: sendersFrom({ ...cfg, KOOVELA_ENV: env }),
-    links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar` },
+    links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar`, offer: `${web}/oferta` },
     unsubscribeSecret: unsubscribeSecretFromConfig(),
   };
   return delivery;

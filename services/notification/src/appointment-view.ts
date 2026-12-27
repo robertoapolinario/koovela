@@ -9,6 +9,9 @@ export type AppointmentRef = Selectable<NotificationTenantDb['notification_appoi
 export const findAppointmentRef = (db: Kysely<NotificationTenantDb>, appointmentId: string): Promise<AppointmentRef | undefined> =>
   db.selectFrom('notification_appointment_ref').selectAll().where('appointment_id', '=', uuidToBin(appointmentId)).executeTakeFirst();
 
+/** O bastante para achar nomes e fuso; a vaga ofertada ainda não tem agendamento nem fuso próprio. */
+export type PlaceRef = Pick<AppointmentRef, 'business_id' | 'branch_id' | 'item_kind' | 'item_id' | 'start_at'> & { readonly timezone?: string | undefined };
+
 export interface VisiblePlace {
   readonly business: BusinessView | undefined;
   readonly branch: BusinessView['branches'][number] | undefined;
@@ -21,7 +24,7 @@ export interface VisiblePlace {
 }
 
 /** Nomes que podem aparecer num aviso ou no link sem login, lidos na hora dos outros domínios. */
-export async function visiblePlace(ports: NotificationPorts, settings: TenantNotificationSettings, tenantId: string, ref: AppointmentRef | undefined): Promise<VisiblePlace> {
+export async function visiblePlace(ports: NotificationPorts, settings: TenantNotificationSettings, tenantId: string, ref: PlaceRef | undefined): Promise<VisiblePlace> {
   const businesses = await ports.businesses(tenantId);
   const business = ref ? businesses.find((b) => b.business_id === binToUuid(ref.business_id)) : businesses.length === 1 ? businesses[0] : undefined;
   const branch = ref ? business?.branches.find((b) => b.branch_id === binToUuid(ref.branch_id)) : business?.branches[0];

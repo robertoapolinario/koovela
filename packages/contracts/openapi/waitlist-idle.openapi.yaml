@@ -37,7 +37,7 @@ paths:
       x-koovela-action: consumer.waitlist.list
       responses:
         '200':
-          description: Entradas ativas do consumidor em todos os negócios
+          description: Entradas e ofertas ativas do consumidor em todos os negócios
           content:
             application/json:
               schema:
@@ -45,6 +45,7 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/WaitlistEntry' } }
+                  offers: { type: array, description: Vagas ofertadas ainda no prazo; ausente quando não há nenhuma, items: { $ref: '#/components/schemas/Offer' } }
   /v1/consumer/waitlist/{entry_id}:
     delete:
       operationId: leaveWaitlist
@@ -54,6 +55,63 @@ paths:
       responses:
         '204': { description: Saiu da fila }
         '404': { description: 'Entrada desconhecida, encerrada ou de outra pessoa' }
+  /v1/consumer/offers/{offer_id}:
+    get:
+      operationId: getOffer
+      x-koovela-action: consumer.offer.read
+      parameters:
+        - { name: offer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Vaga ofertada, com até 3 horários do mesmo aviso e o prazo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Offer' }
+        '404': { description: offer.not_found }
+        '409': { description: 'offer.slot_already_filled (continua na fila)' }
+        '410': { description: offer.expired }
+  /v1/consumer/offers/{offer_id}/accept:
+    post:
+      operationId: acceptOffer
+      x-koovela-action: consumer.offer.accept
+      description: >
+        Confere o limite de 5 agendamentos futuros, segura o horário (008) e abre o agendamento em RASCUNHO (009) com
+        origem waitlist. Só o primeiro aceite de um horário vence.
+      parameters:
+        - { name: offer_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcceptOfferInput' }
+      responses:
+        '201':
+          description: Horário segurado e agendamento em RASCUNHO
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [appointment_id, state, start_at, hold_expires_at]
+                properties:
+                  appointment_id: { type: string, format: uuid }
+                  state: { type: string }
+                  start_at: { type: string, format: date-time }
+                  hold_expires_at: { type: [string, 'null'], format: date-time }
+        '404': { description: offer.not_found }
+        '409': { description: 'offer.slot_already_filled, scheduling.future_limit_reached ou scheduling.hold_limit_reached' }
+        '410': { description: offer.expired }
+  /v1/consumer/offers/{offer_id}/dismiss:
+    post:
+      operationId: dismissOffer
+      x-koovela-action: consumer.offer.dismiss
+      description: Recusa todos os horários do aviso e libera a vaga para a próxima rodada; a pessoa continua na fila
+      parameters:
+        - { name: offer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Dispensada }
+        '404': { description: offer.not_found }
+        '409': { description: offer.slot_already_filled }
+        '410': { description: offer.expired }
   /v1/tenant/waitlist:
     get:
       operationId: listBranchWaitlist
@@ -132,6 +190,47 @@ paths:
         '404': { description: Negócio de outro tenant }
 components:
   schemas:
+    Money:
+      type: object
+      required: [amount_cents, currency]
+      properties:
+        amount_cents: { type: integer, minimum: 0 }
+        currency: { type: string, enum: [BRL] }
+    Offer:
+      type: object
+      required: [offer_id, state, business_name, business_slug, branch_name, item_name, timezone, expires_at, price, deposit, options]
+      properties:
+        offer_id: { type: string, format: uuid }
+        state: { type: string, enum: [sent, accepted, lost, expired, declined] }
+        business_name: { type: string }
+        business_slug: { type: string }
+        branch_name: { type: string }
+        item_name: { type: string }
+        timezone: { type: string }
+        expires_at: { type: string, format: date-time, description: '15 min depois do aviso, ou 5 min se o horário começa em menos de 2 h' }
+        price:
+          description: Nulo quando o negócio não publica preço
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        deposit:
+          description: Sinal que a política exige desta pessoa
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        options: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/OfferOption' } }
+    OfferOption:
+      type: object
+      required: [offer_id, start_at, professional_name]
+      properties:
+        offer_id: { type: string, format: uuid }
+        start_at: { type: string, format: date-time }
+        professional_name: { type: string }
+    AcceptOfferInput:
+      type: object
+      properties:
+        start_at: { type: string, format: date-time, description: Horário escolhido; sem ele, o da oferta do endereço }
+        channel: { type: string, enum: [consumer_app, consumer_web], default: consumer_web }
     WaitlistSettings:
       type: object
       required: [business_id, auto_offer_enabled]

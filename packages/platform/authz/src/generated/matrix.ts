@@ -2108,6 +2108,30 @@ export const matrix: Matrix = {
         "consumer": "allow_scoped"
       }
     },
+    "consumer.offer.read": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Ver a vaga que a fila ofereceu (C17/W19)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.offer.accept": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Aceitar a vaga e abrir a reserva",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.offer.dismiss": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Dispensar a vaga e continuar na fila",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
     "scheduling.waitlist.read": {
       "spec": "014",
       "scope": "branch",
@@ -2379,6 +2403,9 @@ export type ActionId =
   | 'consumer.waitlist.join'
   | 'consumer.waitlist.list'
   | 'consumer.waitlist.leave'
+  | 'consumer.offer.read'
+  | 'consumer.offer.accept'
+  | 'consumer.offer.dismiss'
   | 'scheduling.waitlist.read'
   | 'scheduling.waitlist.book'
   | 'scheduling.waitlist.settings';

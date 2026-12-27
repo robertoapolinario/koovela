@@ -7,6 +7,7 @@ import type { BranchSummaryView, BusinessSummaryView } from '../clients/tenancy.
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingGlobalDb, SchedulingTenantDb, WaitlistEntryState } from '../db.ts';
 import { enqueueSchedulingEvent, type SchedulingEventContext } from '../events.ts';
+import { settleOffers } from '../offers/state.ts';
 
 /** Entradas ativas por consumidor e negócio (REQ-FIL-003; CONST 5). */
 export const WAITLIST_ENTRY_LIMIT = 3;
@@ -303,6 +304,11 @@ export async function closeEntries(
       { entry_id: binToUuid(row.entry_id), consumer_id: binToUuid(row.consumer_id), branch_id: binToUuid(row.branch_id), state },
       ctx,
     );
+  }
+  // Fora da fila, a oferta que ainda corria deixa de valer e a vaga segue para as próximas pessoas.
+  if (rows.length > 0) {
+    const offers = await trx.selectFrom('scheduling_slot_offer').selectAll().where('entry_id', 'in', rows.map((r) => r.entry_id)).where('state', '=', 'sent').execute();
+    await settleOffers(trx, offers, 'declined', now, ctx);
   }
   return rows.length;
 }

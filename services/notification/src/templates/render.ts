@@ -94,6 +94,9 @@ export function renderNotification(input: RenderInput): RenderedNotification {
     const template = REVIEW_TEMPLATES[input.typeCode] as { subject: string; body: string };
     subject = `${template.subject} — ${business}`;
     body = template.body.replaceAll('{business}', business) + (vars.manageUrl ? ` Avaliar: ${vars.manageUrl}` : '');
+  } else if (input.typeCode === 'waitlist_slot_available') {
+    subject = `Abriu uma vaga para você — ${business}`;
+    body = `Abriu uma vaga: ${serviceLabel}${datePart}.${vars.extraText ? ` ${vars.extraText}` : ''}${vars.manageUrl ? ` Reservar: ${vars.manageUrl}` : ''}`;
   } else if (input.typeCode === 'pre_registered_first_notice') {
     subject = `${business} usa a Koovela`;
     body = `${business} agendou ${serviceLabel}${datePart} pela Koovela.${addressPart}${managePart}`;
