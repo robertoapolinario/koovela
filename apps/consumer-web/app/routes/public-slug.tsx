@@ -6,13 +6,17 @@ import { apiBaseFromHost, configureSdk } from '@koovela/sdk';
 import { recordPageVisit } from '@koovela/sdk/business';
 import { listMyBalances } from '@koovela/sdk/payments';
 import { isAppHost } from '../host.ts';
-import { loadPublicCatalog, loadPublicPage, loadPublicProfessionals, type PublicBusiness } from '../public-api.ts';
+import { PublicReviews, RatingHeader, RatingInline } from '../components/PublicReviews.tsx';
+import { loadPublicCatalog, loadPublicPage, loadPublicProfessionals, loadPublicRatings, loadPublicReviews, type PublicBusiness } from '../public-api.ts';
 import { RESERVED_SLUGS, normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/public-slug';
 
+const REVIEWS_TAB = 'avaliacoes';
+
 /**
  * W04/W07/W09 · Chegada pelo link ou QR, catálogo agrupado por filial e equipe pública (Figma 47:125,
- * 47:362; specs 005/006/007): SSR sem PII nem comissões na vitrine.
+ * 47:362; specs 005/006/007): SSR sem PII nem comissões na vitrine. Com `?aba=avaliacoes`, a aba Avaliações
+ * (204:8623; spec 016 US2), só onde o estabelecimento mostra avaliações.
  */
 export async function loader({ params, request }: Route.LoaderArgs) {
   if (isAppHost(request)) throw data(null, { status: 404 });
@@ -28,14 +32,20 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const selectedBranchId = page.kind === 'page'
     ? (branch ? page.body.branches.find((b) => b.slug === branch)?.branch_id : page.body.branches[0]?.branch_id)
     : undefined;
-  const [catalog, professionals] = page.kind === 'page'
+  // As avaliações são de todas as unidades, menos no link de uma filial; os nomes delas saem das mesmas listas.
+  const reviewsBranchId = branch ? selectedBranchId : undefined;
+  const reviewsTab = new URL(request.url).searchParams.get('aba') === REVIEWS_TAB;
+  const listsBranchId = reviewsTab ? reviewsBranchId : selectedBranchId;
+  const [catalog, professionals, ratings, firstReviews] = page.kind === 'page'
     ? await Promise.all([
-        loadPublicCatalog(request, slug, selectedBranchId),
-        loadPublicProfessionals(request, slug, selectedBranchId),
+        loadPublicCatalog(request, slug, listsBranchId),
+        loadPublicProfessionals(request, slug, listsBranchId),
+        loadPublicRatings(request, slug),
+        reviewsTab ? loadPublicReviews(request, slug, reviewsBranchId) : null,
       ])
-    : [null, []];
+    : [null, [], null, null];
   return data(
-    { slug, branch: branch ?? null, page: page.kind === 'page' ? page.body : null, catalog, professionals },
+    { slug, branch: branch ?? null, page: page.kind === 'page' ? page.body : null, catalog, professionals, ratings, reviews: ratings ? firstReviews : null, reviewsBranchId },
     { headers: { 'cache-control': 'public, s-maxage=60, stale-while-revalidate=300', ...(page.kind === 'unavailable' ? { 'x-robots-tag': 'noindex' } : {}) } },
   );
 }
@@ -138,8 +148,27 @@ function BranchMap({ branches }: { readonly branches: PublicBusiness['branches']
   return <div ref={ref} className="kv-map" role="region" aria-label={t('public.map_label')} />;
 }
 
+/** Seções da página (Figma 204:8623). Fora de Avaliações, os serviços, a equipe e as unidades ficam na mesma página. */
+function PageTabs({ base, reviews }: { readonly base: string; readonly reviews: boolean }) {
+  const tabs = [
+    { to: base, key: 'services', active: !reviews },
+    { to: `${base}#equipe`, key: 'team', active: false },
+    { to: `${base}?aba=${REVIEWS_TAB}`, key: 'reviews', active: reviews },
+    { to: `${base}#sobre`, key: 'about', active: false },
+  ];
+  return (
+    <nav className="kv-tabs kv-public-tabs" aria-label={t('review.public_tabs')}>
+      {tabs.map(({ to, key, active }) => (
+        <Link key={key} to={to} preventScrollReset={!to.includes('#')} aria-current={active ? 'page' : undefined}>
+          {t(`review.public_tab_${key}`)}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export default function PublicSlug() {
-  const { slug, branch, page, catalog, professionals } = useLoaderData<typeof loader>();
+  const { slug, branch, page, catalog, professionals, ratings, reviews, reviewsBranchId } = useLoaderData<typeof loader>();
   useVisit(slug, branch);
   if (!page) {
     return (
@@ -157,6 +186,8 @@ export default function PublicSlug() {
   const activeBranch = (branch ? page.branches.find((b) => b.slug === branch) : undefined) ?? page.branches[0];
   const first = activeBranch ?? page.branches[0];
   const firstBookable = catalog?.groups.flatMap((g) => g.items).find((it) => it.kind === 'service' || it.kind === 'combo');
+  const headerRating = ratings && (reviewsBranchId ? (ratings.branches.find((b) => b.branch_id === reviewsBranchId) ?? { average: null, count_12m: 0 }) : ratings.business);
+  const ratingOf = (professionalId: string) => ratings?.professionals.find((r) => r.professional_id === professionalId);
   const hidePrice = page.price_display === 'never' || catalog?.price_display === 'never';
   return (
     <>
@@ -169,84 +200,100 @@ export default function PublicSlug() {
               <div>
                 <h1>{page.name}</h1>
                 <p className="kv-muted">{[page.vertical.category, first?.address_display, first?.opening_hours_summary.find((h) => !h.endsWith('fechado'))].filter(Boolean).join(' · ')}</p>
+                {headerRating ? <RatingHeader rating={headerRating} /> : null}
               </div>
             </header>
-            {page.description ? <p>{page.description}</p> : null}
+            {ratings ? <PageTabs base={`/${slug}${branch ? `/${branch}` : ''}`} reviews={reviews !== null} /> : null}
+            {reviews ? (
+              <PublicReviews
+                key={`${slug}/${branch ?? ''}`}
+                slug={slug}
+                branchId={reviewsBranchId}
+                first={reviews}
+                itemNames={Object.fromEntries((catalog?.groups ?? []).flatMap((g) => g.items.map((it) => [it.id, it.name])))}
+                professionalNames={Object.fromEntries(professionals.map((p) => [p.professional_id, p.display_name]))}
+              />
+            ) : (
+              <>
+                {page.description ? <p>{page.description}</p> : null}
 
-            <h2>{t('public.catalog_title')}</h2>
-            {catalog && catalog.groups.length > 0 ? (
-              <div className="kv-stack" data-testid="public-catalog">
-                {catalog.groups.map((grp) => (
-                  <section key={grp.name} className="kv-stack">
-                    <h3>{grp.name}</h3>
-                    <ul className="kv-plain kv-stack">
-                      {grp.items.map((it) => (
-                        <li key={`${it.kind}-${it.id}`} className="kv-panel kv-device" data-testid="public-catalog-item">
-                          <Link to={`/${slug}/servico/${it.id}?kind=${it.kind}`} className="kv-cell-text">
-                            <strong>{it.name}</strong>
-                            <small>
-                              {t('public.duration_min', { min: it.duration_min })}
-                              {it.sessions ? ` · ${t('public.sessions_count', { count: it.sessions })}` : ''}
-                            </small>
-                          </Link>
-                          {!hidePrice && it.price ? (
-                            <div className="kv-cell-text">
-                              <strong>
-                                {it.price_kind === 'from'
-                                  ? t('public.price_from', { value: brl(BigInt(it.price.amount_cents)) })
-                                  : Number(it.price.amount_cents) === 0
-                                    ? t('public.price_free')
-                                    : brl(BigInt(it.price.amount_cents))}
-                              </strong>
-                              {it.savings ? <small>{t('public.savings', { value: brl(BigInt(it.savings.amount_cents)) })}</small> : null}
-                            </div>
+                <h2>{t('public.catalog_title')}</h2>
+                {catalog && catalog.groups.length > 0 ? (
+                  <div className="kv-stack" data-testid="public-catalog">
+                    {catalog.groups.map((grp) => (
+                      <section key={grp.name} className="kv-stack">
+                        <h3>{grp.name}</h3>
+                        <ul className="kv-plain kv-stack">
+                          {grp.items.map((it) => (
+                            <li key={`${it.kind}-${it.id}`} className="kv-panel kv-device" data-testid="public-catalog-item">
+                              <Link to={`/${slug}/servico/${it.id}?kind=${it.kind}`} className="kv-cell-text">
+                                <strong>{it.name}</strong>
+                                <small>
+                                  {t('public.duration_min', { min: it.duration_min })}
+                                  {it.sessions ? ` · ${t('public.sessions_count', { count: it.sessions })}` : ''}
+                                </small>
+                              </Link>
+                              {!hidePrice && it.price ? (
+                                <div className="kv-cell-text">
+                                  <strong>
+                                    {it.price_kind === 'from'
+                                      ? t('public.price_from', { value: brl(BigInt(it.price.amount_cents)) })
+                                      : Number(it.price.amount_cents) === 0
+                                        ? t('public.price_free')
+                                        : brl(BigInt(it.price.amount_cents))}
+                                  </strong>
+                                  {it.savings ? <small>{t('public.savings', { value: brl(BigInt(it.savings.amount_cents)) })}</small> : null}
+                                </div>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="kv-muted">{t('public.catalog_empty')}</p>
+                )}
+
+                <section id="equipe" className="kv-stack" data-testid="screen-W09" aria-labelledby="team-title">
+                  <h2 id="team-title">{t('workforce.public_team_title')}</h2>
+                  {professionals.length > 0 ? (
+                    <ul className="kv-plain kv-stack" data-testid="public-professionals">
+                      {professionals.map((pro) => (
+                        <li key={pro.professional_id} className="kv-panel kv-stack" data-testid="public-professional-card">
+                          <strong>{pro.display_name}</strong>
+                          <RatingInline rating={ratingOf(pro.professional_id)} />
+                          {pro.council && pro.registration_number ? (
+                            <small>{`${pro.council} ${pro.registration_number}${pro.registration_uf ? `-${pro.registration_uf}` : ''}`}</small>
                           ) : null}
+                          {pro.specialties.length > 0 ? <small className="kv-muted">{pro.specialties.join(' · ')}</small> : null}
+                          {pro.bio ? <p className="kv-muted">{pro.bio}</p> : null}
                         </li>
                       ))}
                     </ul>
-                  </section>
-                ))}
-              </div>
-            ) : (
-              <p className="kv-muted">{t('public.catalog_empty')}</p>
-            )}
+                  ) : (
+                    <p className="kv-muted">{t('workforce.public_no_professionals')}</p>
+                  )}
+                </section>
 
-            <section className="kv-stack" data-testid="screen-W09" aria-labelledby="team-title">
-              <h2 id="team-title">{t('workforce.public_team_title')}</h2>
-              {professionals.length > 0 ? (
-                <ul className="kv-plain kv-stack" data-testid="public-professionals">
-                  {professionals.map((pro) => (
-                    <li key={pro.professional_id} className="kv-panel kv-stack" data-testid="public-professional-card">
-                      <strong>{pro.display_name}</strong>
-                      {pro.council && pro.registration_number ? (
-                        <small>{`${pro.council} ${pro.registration_number}${pro.registration_uf ? `-${pro.registration_uf}` : ''}`}</small>
-                      ) : null}
-                      {pro.specialties.length > 0 ? <small className="kv-muted">{pro.specialties.join(' · ')}</small> : null}
-                      {pro.bio ? <p className="kv-muted">{pro.bio}</p> : null}
+                <h2 id="sobre">{page.branches.length > 1 ? t('public.branches') : t('public.where')}</h2>
+                <ul className="kv-plain kv-stack">
+                  {page.branches.map((b) => (
+                    <li key={b.branch_id} className="kv-panel kv-stack" data-testid="public-branch">
+                      <strong>{b.name}</strong>
+                      {b.address_display ? <span>{b.address_display}</span> : null}
+                      <ul className="kv-plain kv-hours-summary" aria-label={t('public.hours_of', { name: b.name })}>
+                        {b.opening_hours_summary.map((h) => (
+                          <li key={h}>{h}</li>
+                        ))}
+                      </ul>
+                      {b.contact_phone ? <a href={`tel:${b.contact_phone}`}>{b.contact_phone}</a> : null}
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <p className="kv-muted">{t('workforce.public_no_professionals')}</p>
-              )}
-            </section>
-
-            <h2>{page.branches.length > 1 ? t('public.branches') : t('public.where')}</h2>
-            <ul className="kv-plain kv-stack">
-              {page.branches.map((b) => (
-                <li key={b.branch_id} className="kv-panel kv-stack" data-testid="public-branch">
-                  <strong>{b.name}</strong>
-                  {b.address_display ? <span>{b.address_display}</span> : null}
-                  <ul className="kv-plain kv-hours-summary" aria-label={t('public.hours_of', { name: b.name })}>
-                    {b.opening_hours_summary.map((h) => (
-                      <li key={h}>{h}</li>
-                    ))}
-                  </ul>
-                  {b.contact_phone ? <a href={`tel:${b.contact_phone}`}>{b.contact_phone}</a> : null}
-                </li>
-              ))}
-            </ul>
-            <BranchMap branches={page.branches} />
+                <BranchMap branches={page.branches} />
+              </>
+            )}
           </section>
           <aside className="kv-panel kv-stack" aria-labelledby="book-title">
             <h2 id="book-title">{t('public.book_title')}</h2>

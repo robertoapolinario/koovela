@@ -21,6 +21,7 @@ export function localDefaults(): Record<string, string> {
     CATALOG_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
     WORKFORCE_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
     SCHEDULING_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
+    ENGAGEMENT_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
     PAYMENTS_SERVICE_TOKEN: randomBytes(32).toString('base64url'),
     SMS_WEBHOOK_SECRET: randomBytes(24).toString('base64url'),
     // spec 003: chaves só do ambiente local

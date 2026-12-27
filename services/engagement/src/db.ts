@@ -1,17 +1,27 @@
 import type { Generated } from 'kysely';
 
-/** Tabela global do domínio, em `koovela_platform` (migração 0002). */
+/** Tabelas globais do domínio, em `koovela_platform` (migrações 0002 e 0004). */
 export interface EngagementGlobalDb {
   engagement_appointment_tenant: {
     appointment_id: Buffer;
     tenant_id: Buffer;
   };
+  engagement_rating_summary: {
+    scope: RatingScope;
+    scope_id: Buffer;
+    tenant_id: Buffer;
+    average_x10: number | null;
+    count_12m: number;
+    updated_at: Date;
+  };
 }
 
-export type ReviewState = 'scheduled' | 'private' | 'removed';
+export type RatingScope = 'business' | 'branch' | 'professional';
+
+export type ReviewState = 'scheduled' | 'published' | 'private' | 'removed';
 export type RequestStage = 'request' | 'reminder' | 'done';
 
-/** Tabelas do domínio no schema do tenant (migração 0001). */
+/** Tabelas do domínio no schema do tenant (migrações 0001 e 0003). */
 export interface EngagementTenantDb {
   engagement_inbox: {
     consumer: string;
@@ -41,6 +51,23 @@ export interface EngagementTenantDb {
     stage: Generated<RequestStage>;
     next_at: Date;
     created_at: Generated<Date>;
+  };
+  engagement_rating_projection: {
+    scope: RatingScope;
+    scope_id: Buffer;
+    business_id: Buffer;
+    sum_12m: number;
+    count_12m: number;
+    updated_at: Date;
+  };
+  engagement_review_settings: {
+    business_id: Buffer;
+    show_reviews_on_page: Generated<number | boolean>;
+    updated_at: Generated<Date>;
+  };
+  engagement_former_professional: {
+    professional_id: Buffer;
+    ended_at: Date;
   };
   engagement_review: {
     review_id: Buffer;

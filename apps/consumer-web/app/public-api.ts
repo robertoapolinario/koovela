@@ -1,6 +1,7 @@
 import { apiBaseFromHost, configureSdk } from '@koovela/sdk';
 import { getPublicBusiness } from '@koovela/sdk/business';
 import { getPublicCatalog, getPublicCatalogItem, type PublicCatalog, type PublicCatalogItemDetail } from '@koovela/sdk/catalog';
+import { getPublicRatings, listPublicReviews, type PageRatings, type PublicReviewPage } from '@koovela/sdk/reviews';
 import { listPublicProfessionals, type PublicProfessional } from '@koovela/sdk/workforce';
 
 /**
@@ -91,4 +92,19 @@ export async function loadPublicProfessionals(
     ...(serviceId ? { service_id: serviceId } : {}),
   }).catch(() => undefined);
   return r?.status === 200 ? r.data.items : [];
+}
+
+/** Notas da página (spec 016); `null` quando o estabelecimento não mostra avaliações ou a consulta falha. */
+export async function loadPublicRatings(request: Request, slug: string): Promise<PageRatings | null> {
+  const url = new URL(request.url);
+  configureSdk({ baseUrl: process.env.KOOVELA_API_INTERNAL_URL ?? apiBaseFromHost(url.hostname, url.protocol) });
+  const r = await getPublicRatings(slug).catch(() => undefined);
+  return r?.status === 200 && r.data.visible ? r.data : null;
+}
+
+export async function loadPublicReviews(request: Request, slug: string, branchId?: string): Promise<PublicReviewPage | null> {
+  const url = new URL(request.url);
+  configureSdk({ baseUrl: process.env.KOOVELA_API_INTERNAL_URL ?? apiBaseFromHost(url.hostname, url.protocol) });
+  const r = await listPublicReviews(slug, branchId ? { branch_id: branchId } : undefined).catch(() => undefined);
+  return r?.status === 200 ? r.data : null;
 }

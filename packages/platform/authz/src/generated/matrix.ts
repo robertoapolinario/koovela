@@ -2040,6 +2040,18 @@ export const matrix: Matrix = {
         "owner": "allow"
       }
     },
+    "public.review.read": {
+      "spec": "016",
+      "scope": "public",
+      "description": "Avaliações e notas publicadas do estabelecimento (C04/C06, W07/W09)",
+      "cells": {}
+    },
+    "internal.review.ratings": {
+      "spec": "016",
+      "scope": "internal",
+      "description": "Notas para a busca da spec 024",
+      "cells": {}
+    },
     "consumer.review.read": {
       "spec": "016",
       "scope": "self",
@@ -2303,6 +2315,8 @@ export type ActionId =
   | 'series.occurrence.change'
   | 'series.command'
   | 'scheduling.series.configure'
+  | 'public.review.read'
+  | 'internal.review.ratings'
   | 'consumer.review.read'
   | 'consumer.review.create'
   | 'consumer.review.edit'

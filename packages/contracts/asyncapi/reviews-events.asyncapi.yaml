@@ -21,7 +21,7 @@ components:
   messages:
     ReviewChanged:
       name: engagement.review.changed
-      summary: 'event_type ∈ engagement.review.{submitted,edited,removed}.v1 (held e published entram com as histórias 4 e 2)'
+      summary: 'event_type ∈ engagement.review.{submitted,published,edited,removed}.v1 (held entra com a história 4)'
       payload:
         type: object
         properties:
