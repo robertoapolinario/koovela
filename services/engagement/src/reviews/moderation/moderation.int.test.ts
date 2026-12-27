@@ -6,6 +6,7 @@ import { ACTOR_HEADER, BRANCH_SCOPE_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, R
 import { readAuditOutbox } from '@koovela/platform-audit';
 import { expectContract } from '../../__tests__/contract.ts';
 import { actorHeaders, appointment, completedEvent, GW_TOKEN, outboxOf, startEngagementEnv, type Appointment, type EngagementEnv } from '../../__tests__/engagement-env.ts';
+import { TEST_TERMS } from '../../__tests__/moderation-terms.ts';
 import type { EngagementPorts, StorefrontPort } from '../../clients/ports.ts';
 import { applySchedulingEvent } from '../../events/scheduling.ts';
 import { engagementPlugin } from '../../plugin.ts';
@@ -43,6 +44,9 @@ const team = {
 beforeAll(async () => {
   env = await startEngagementEnv();
   spaces = env.openSpaces();
+  // A plataforma começa sem termos; estes valem só no teste.
+  expect(await spaces.global.selectFrom('engagement_moderation_terms').selectAll().execute()).toMatchObject([{ version: 1, offensive: [], health: [], spike_min: 5 }]);
+  await spaces.global.updateTable('engagement_moderation_terms').set({ offensive: JSON.stringify(TEST_TERMS.offensive), health: JSON.stringify(TEST_TERMS.health) }).execute();
   app = Fastify();
   await app.register(engagementPlugin, {
     spaces, ports, storefront, team, gatewayToken: GW_TOKEN, enabled: () => world.enabled, now: () => world.now,

@@ -43,8 +43,8 @@ export const auditCoverage: AuditCoverage<EngagementAuditHarness> = {
         enabled: async () => everyone,
         ports: () => ({ consumer: async () => ({ name: 'Ana Souza', pre_registered: false }), businesses: async () => [{ business_id: a.businessId, health_restrictions: false }] }),
       });
-      const held = await reviews.submit(a.consumerId, a.appointmentId, { rating: 1, tags: [], comment: 'Seu idiota', show_first_name: true }, newId());
-      await decideModeration({ spaces: h.spaces, enabled: everyone }, support(), { reviewId: held.review_id, decision: 'remove', reason: 'Tem ofensa.' }, new Date());
+      const held = await reviews.submit(a.consumerId, a.appointmentId, { rating: 1, tags: [], comment: 'Meu CPF é 529.982.247-25', show_first_name: true }, newId());
+      await decideModeration({ spaces: h.spaces, enabled: everyone }, support(), { reviewId: held.review_id, decision: 'remove', reason: 'Tem dado pessoal.' }, new Date());
     },
     async 'admin.review.terms.update'(h) {
       const { version, ...terms } = await currentTerms(h.spaces.global);

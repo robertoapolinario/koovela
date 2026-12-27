@@ -1,6 +1,5 @@
 import { type Kysely, sql } from 'kysely';
 import { createOutboxTables, dropOutboxTables } from '@koovela/platform-outbox';
-import { INITIAL_SPIKE_MIN, INITIAL_TERMS } from '../seeds/moderation-terms.ts';
 
 export const phase = 'expand';
 export const space = 'koovela_platform';
@@ -27,7 +26,8 @@ export async function up(db: Kysely<any>): Promise<void> {
     .execute();
   await db
     .insertInto('engagement_moderation_terms')
-    .values({ version: 1, offensive: JSON.stringify(INITIAL_TERMS.offensive), health: JSON.stringify(INITIAL_TERMS.health), spike_min: INITIAL_SPIKE_MIN })
+    // As listas começam vazias: nenhum documento do projeto as define, e o Suporte as preenche na G31. O mínimo do pico vem da D66.
+    .values({ version: 1, offensive: '[]', health: '[]', spike_min: 5 })
     .execute();
 
   // Só identificadores e prazo: o texto e a nota ficam no schema do tenant.

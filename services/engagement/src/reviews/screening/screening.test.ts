@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_TERMS } from '../../../seeds/moderation-terms.ts';
+import { TEST_TERMS as terms } from '../../__tests__/moderation-terms.ts';
 import { maskPersonalData } from './personal-data.ts';
 import { screen } from './screening.ts';
 
-const terms = { ...INITIAL_TERMS, spike_min: 5 };
 const outsideHealth = (text: string) => screen(text, terms, false);
 
 describe('triagem do comentário (REQ-AVA-031)', () => {
