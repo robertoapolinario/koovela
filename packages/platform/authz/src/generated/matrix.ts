@@ -1758,6 +1758,14 @@ export const matrix: Matrix = {
         "consumer": "allow_scoped"
       }
     },
+    "consumer.card.consent": {
+      "spec": "012",
+      "scope": "self",
+      "description": "Autorizar cobrança recorrente num cartão salvo do consumidor",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
     "consumer.balance.list": {
       "spec": "012",
       "scope": "self",
@@ -1841,6 +1849,17 @@ export const matrix: Matrix = {
         "professional": "allow_scoped",
         "manager": "allow_scoped",
         "owner": "allow"
+      }
+    },
+    "payments.consumer_balance.list": {
+      "spec": "012",
+      "scope": "branch",
+      "description": "Listar pacotes de sessões de um cliente (P06, criação de série pela equipe)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
       }
     },
     "payments.finance.read": {
@@ -2019,6 +2038,38 @@ export const matrix: Matrix = {
       "description": "Spec 013 — Configurar séries do negócio (criação pelo consumidor, N faltas seguidas para pausa)",
       "cells": {
         "owner": "allow"
+      }
+    },
+    "consumer.review.read": {
+      "spec": "016",
+      "scope": "self",
+      "description": "Ver a própria avaliação e se o atendimento pode ser avaliado (C16/W18)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.review.create": {
+      "spec": "016",
+      "scope": "self",
+      "description": "Avaliar o próprio atendimento concluído (C16/W18)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.review.edit": {
+      "spec": "016",
+      "scope": "self",
+      "description": "Editar a própria avaliação em até 14 dias",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.review.remove": {
+      "spec": "016",
+      "scope": "self",
+      "description": "Remover a própria avaliação a qualquer momento",
+      "cells": {
+        "consumer": "allow_scoped"
       }
     }
   }
@@ -2223,6 +2274,7 @@ export type ActionId =
   | 'consumer.payment.create'
   | 'consumer.card.list'
   | 'consumer.card.remove'
+  | 'consumer.card.consent'
   | 'consumer.balance.list'
   | 'consumer.payment_request.read'
   | 'payments.payee.register'
@@ -2231,6 +2283,7 @@ export type ActionId =
   | 'payments.on_site.record'
   | 'payments.on_site.void'
   | 'payments.payment_request.create'
+  | 'payments.consumer_balance.list'
   | 'payments.finance.read'
   | 'payments.refund.manual'
   | 'payments.fee_config.update'
@@ -2249,4 +2302,8 @@ export type ActionId =
   | 'scheduling.series.create'
   | 'series.occurrence.change'
   | 'series.command'
-  | 'scheduling.series.configure';
+  | 'scheduling.series.configure'
+  | 'consumer.review.read'
+  | 'consumer.review.create'
+  | 'consumer.review.edit'
+  | 'consumer.review.remove';

@@ -1,5 +1,6 @@
 /* eslint-disable i18next/no-literal-string */
 import { useEffect, useState } from 'react';
+import { t } from '@koovela/i18n';
 import { apiBaseFromHost } from '@koovela/sdk';
 import { Button } from '@koovela/ui-web';
 
@@ -12,6 +13,8 @@ interface InboxItem {
   title: string;
   body: string;
   type_code: string;
+  /** Só nos pedidos de avaliação (spec 016): abre a W18. */
+  manage_url?: string | null;
   created_at: string;
   read_at: string | null;
 }
@@ -124,6 +127,11 @@ export default function ConsumerInboxWeb() {
                 )}
               </div>
               <p className="text-sm text-neutral-800">{item.body}</p>
+              {item.manage_url ? (
+                <a className="kv-auth-link" href={item.manage_url}>
+                  {t('review.open')}
+                </a>
+              ) : null}
               <p className="text-xs text-neutral-500">
                 {new Date(item.created_at).toLocaleString('pt-BR')}
               </p>
