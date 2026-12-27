@@ -330,16 +330,41 @@ export async function removeSavedCard(
 }
 
 /**
+ * Autoriza a cobrança recorrente num cartão já salvo (REQ-PAG-024, REQ-SER-003). Só o dono, com o
+ * cartão vigente. Repetir renova a data: a 013 cobra o cartão de autorização mais recente
+ * (`findRecurringConsent`), que precisa ser o último que o consumidor escolheu.
+ */
+export async function grantRecurringConsent(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  platformDb: Kysely<any>,
+  input: { readonly consumerId: string; readonly cardId: string; readonly now?: Date | undefined },
+): Promise<{ readonly consentRecurringAt: string }> {
+  const now = input.now ?? new Date();
+  await getUsableSavedCard(platformDb, input.consumerId, input.cardId, 'purchase', now);
+  await platformDb
+    .updateTable('payments_saved_card')
+    .set({ consent_recurring_at: now, consent_recurring_revoked_at: null })
+    .where('id', '=', input.cardId)
+    .where(ownedBy(input.consumerId))
+    .where('removed_at', 'is', null)
+    .execute();
+  return { consentRecurringAt: now.toISOString() };
+}
+
+/**
  * Revokes recurring consent on a saved card and enqueues `payments.card_consent.revoked.v1`
  * via `@koovela/platform-outbox` (REQ-PAG-024).
+ *
+ * Na borda, a credencial do consumidor não traz estabelecimento: a revogação vale mesmo assim, sem o
+ * evento. A cobrança por ocorrência relê a autorização e recusa o cartão (`payments.card_consent_required`).
  */
 export async function revokeRecurringConsent(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   platformDb: Kysely<any>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  tenantDb: Kysely<any>,
+  tenantDb: Kysely<any> | undefined,
   input: {
-    readonly tenantId: string;
+    readonly tenantId?: string | undefined;
     readonly consumerId: string;
     readonly cardId: string;
     readonly correlationId: string;
@@ -368,6 +393,7 @@ export async function revokeRecurringConsent(
     .where(ownedBy(input.consumerId))
     .execute();
 
+  if (!tenantDb || !input.tenantId) return;
   await enqueue(tenantDb as never, PAYMENTS_DOMAIN, PAYMENTS_EXCHANGE, {
     event_id: randomUUID(),
     event_type: 'payments.card_consent.revoked.v1',
