@@ -14,8 +14,6 @@ const OUTSIDE: Readonly<Record<string, string>> = {
   'GET /v1/admin/tenancy/migration-runs': 'repasse próprio, atrás do Cloudflare Access (cf-access.ts)',
   'GET /v1/admin/tenancy/migration-runs/{run_id}/failures': 'repasse próprio, atrás do Cloudflare Access (cf-access.ts)',
   'POST /v1/admin/staff/{account_id}/mfa-reset': 'pendente: ainda sem tela que a use',
-  'PUT /v1/admin/notification/templates/{code}': 'pendente: o caminho no core difere do contrato (011)',
-  'PUT /v1/admin/notification/channel-policy': 'pendente: o caminho no core difere do contrato (011)',
 };
 const ID = '01900000-0000-7000-8000-000000000001';
 

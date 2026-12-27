@@ -45,12 +45,13 @@ export const notificationPlugin = fp(
         unsubscribeSecret: () => opts.unsubscribeSecret ?? unsubscribeSecretFromConfig(),
       });
       registerAppointmentLinkRoutes(sub, new DbManageLinkStore(spaces), describeAppointment(spaces, () => opts.ports ?? portsFromConfig()));
+      const gatewayToken = opts.gatewayToken ?? gatewayTokenFromConfig();
+      registerTenantRoutes(sub, undefined, { spaces, gatewayToken });
+      registerAdminRoutes(sub, { spaces, gatewayToken });
     });
 
-    // Entregas, consumo e modelos ainda em memória (pendências da spec 011).
+    // Entregas e consumo ainda em memória (pendências da spec 011).
     registerWebhookRoutes(app, new DeliveryRecorder(), opts.webhookSecret ?? webhookSecretFromConfig() ?? '');
-    registerTenantRoutes(app);
-    registerAdminRoutes(app);
   },
   { name: 'koovela-notification', fastify: '5.x' },
 );
