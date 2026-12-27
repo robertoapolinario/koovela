@@ -5,7 +5,7 @@ import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import { updateConsumerAppointmentState } from '../projections/consumer-index.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { incrementFutureCounter } from './counters.ts';
-import { transitionAppointment, type AppointmentRow } from './transition.ts';
+import { parseFrozen, transitionAppointment, type AppointmentRow } from './transition.ts';
 
 export const PAYMENTS_EXCHANGE = 'payments.events';
 
@@ -99,6 +99,20 @@ export function paymentApprovedConsumer(
           });
         }
 
+        const amountObj =
+          data.amount && typeof data.amount === 'object' ? (data.amount as Record<string, unknown>) : undefined;
+        const rawAmount = data.amount_cents ?? amountObj?.amount_cents;
+        const paidCents =
+          typeof rawAmount === 'number' && Number.isFinite(rawAmount) && rawAmount > 0
+            ? BigInt(Math.trunc(rawAmount))
+            : typeof rawAmount === 'bigint' && rawAmount > 0n
+              ? rawAmount
+              : undefined;
+        const extraPatch =
+          paidCents !== undefined
+            ? { frozen: JSON.stringify({ ...parseFrozen(row.frozen), deposit_paid_cents: paidCents.toString() }) }
+            : undefined;
+
         const { updatedRow, eventType } = await transitionAppointment(trx, {
           tenantId,
           row: row as AppointmentRow,
@@ -107,6 +121,7 @@ export function paymentApprovedConsumer(
           actorId: 'system:payments',
           origin: row.origin,
           reason: 'payment_approved',
+          extraPatch,
           occurredAt: now,
           correlationId: env.correlation_id,
         });

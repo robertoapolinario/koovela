@@ -3,6 +3,7 @@ import type { Envelope } from '@koovela/platform-outbox';
 import type { DomainModule } from '@koovela/platform-runtime';
 import { deliverMessage, type DeliverDeps } from '../dispatch/deliver.ts';
 import { appointmentsTopology, applyAppointmentEvent } from './appointments.ts';
+import { applyReviewRequestEvent, reviewRequestsTopology } from './review-requests.ts';
 import { applySeriesEvent, seriesTopology } from './series.ts';
 
 const log = createLogger({ service: 'notification', level: 'info' });
@@ -10,7 +11,7 @@ const log = createLogger({ service: 'notification', level: 'info' });
 type Consumer = NonNullable<DomainModule['consumers']>[number];
 
 /**
- * Consumidores de `scheduling.events` (REQ-NOT-031). O aviso é gravado na transação do evento e enviado logo
+ * Consumidores de `scheduling.events` e `engagement.events` (REQ-NOT-031). O aviso é gravado na transação do evento e enviado logo
  * depois; se o envio não terminar, a tarefa `dispatch-due` continua dali, e o evento não volta para a fila.
  */
 export function schedulingConsumers(deps: () => DeliverDeps): Consumer[] {
@@ -30,5 +31,6 @@ export function schedulingConsumers(deps: () => DeliverDeps): Consumer[] {
   return [
     { topology: appointmentsTopology, handle: handle((d, env) => applyAppointmentEvent(d.spaces, env, d.now?.())) },
     { topology: seriesTopology, handle: handle((d, env) => applySeriesEvent(d.spaces, env)) },
+    { topology: reviewRequestsTopology, handle: handle((d, env) => applyReviewRequestEvent(d.spaces, env)) },
   ];
 }
