@@ -10,12 +10,22 @@ export interface AppointmentPaymentContext {
   readonly business_id: string;
   readonly branch_id: string;
   readonly consumer_id: string;
+  readonly professional_id?: string | null | undefined;
+  readonly service_id?: string | null | undefined;
   readonly state: string;
   readonly amount_cents: bigint;
   readonly amount_due_cents: bigint;
+  readonly full_price_cents?: bigint | undefined;
+  readonly loyalty_discount_cents?: bigint | undefined;
+  readonly campaign_discount_cents?: bigint | undefined;
   readonly charge_kind: 'deposit' | 'full';
   readonly currency: string;
   readonly hold_expires_at: string | null;
+  readonly frozen?: {
+    readonly commission_rule_version_id?: string | null | undefined;
+    readonly commission_settings_version_id?: string | null | undefined;
+    readonly [key: string]: unknown;
+  } | undefined;
 }
 
 export interface SchedulingPort {
@@ -48,6 +58,15 @@ export function httpSchedulingClient(opts: {
         ...(body as unknown as AppointmentPaymentContext),
         amount_cents: BigInt(String(body.amount_cents)),
         amount_due_cents: BigInt(String(body.amount_due_cents)),
+        ...(body.full_price_cents !== undefined && body.full_price_cents !== null
+          ? { full_price_cents: BigInt(String(body.full_price_cents)) }
+          : {}),
+        ...(body.loyalty_discount_cents !== undefined && body.loyalty_discount_cents !== null
+          ? { loyalty_discount_cents: BigInt(String(body.loyalty_discount_cents)) }
+          : {}),
+        ...(body.campaign_discount_cents !== undefined && body.campaign_discount_cents !== null
+          ? { campaign_discount_cents: BigInt(String(body.campaign_discount_cents)) }
+          : {}),
       };
     },
     async getAppointmentStates(tenantId, appointmentIds) {

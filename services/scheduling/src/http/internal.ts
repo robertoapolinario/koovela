@@ -325,9 +325,13 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
           'branch_id',
           'consumer_id',
           'professional_id',
+          'item_kind',
+          'item_id',
           'state',
           'occupancy_id',
           'price_snapshot_cents',
+          'campaign_discount_cents',
+          'loyalty_discount_cents',
           'final_amount_cents',
           'currency',
           'frozen',
@@ -337,6 +341,20 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
 
       if (!row) {
         throw new AppError('scheduling.appointment_not_found', 404);
+      }
+
+      let serviceId: string | null = null;
+      if (row.item_kind === 'service') {
+        serviceId = binToUuid(row.item_id);
+      } else {
+        const firstStep = await tenant
+          .selectFrom('scheduling_appointment_step')
+          .select(['service_id'])
+          .where('appointment_id', '=', row.appointment_id)
+          .orderBy('step_index', 'asc')
+          .limit(1)
+          .executeTakeFirst();
+        serviceId = firstStep ? binToUuid(firstStep.service_id) : null;
       }
 
       let holdExpiresAt: string | null = null;
@@ -363,9 +381,13 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
         branch_id: binToUuid(row.branch_id),
         consumer_id: binToUuid(row.consumer_id),
         professional_id: binToUuid(row.professional_id),
+        ...(serviceId ? { service_id: serviceId } : {}),
         state: row.state,
         amount_cents: amountCents,
         amount_due_cents: depositDue ?? amountCents,
+        full_price_cents: Number(row.price_snapshot_cents),
+        loyalty_discount_cents: Number(row.loyalty_discount_cents),
+        campaign_discount_cents: Number(row.campaign_discount_cents),
         charge_kind: depositDue !== null ? 'deposit' : 'full',
         currency: row.currency,
         hold_expires_at: holdExpiresAt,

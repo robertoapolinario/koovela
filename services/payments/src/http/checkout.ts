@@ -20,6 +20,7 @@ import type { PspCircuitBreaker } from '../checkout/unknown-state.ts';
 import { checkoutTotal } from '../metrics.ts';
 import type { SchedulingPort } from '../clients/scheduling.ts';
 import { healthLookup, type TenancyVerticalPort } from '../clients/tenancy.ts';
+import { commissionQuoteLookup, type WorkforceCommissionPort } from '../clients/workforce.ts';
 import { buildAndPersistSplit } from '../split/build.ts';
 
 const payAppointmentParamsSchema = z.object({
@@ -121,6 +122,8 @@ export interface CheckoutRouteOptions {
   readonly scheduling?: SchedulingPort | undefined;
   /** Vertical do negócio na 005 (REQ-PAG-046). O plugin sempre a liga fora de testes. */
   readonly tenancy?: TenancyVerticalPort | undefined;
+  /** Cotação real de comissão na 007 (T023 / D17 / D68). */
+  readonly workforceCommission?: WorkforceCommissionPort | undefined;
   /**
    * Resolução server-side de tenant para rotas do consumidor sem `{slug}` no caminho (T091).
    * A credencial do consumidor não traz `tid` atrás do gateway; nunca confia em `tenant_id` do cliente.
@@ -149,8 +152,24 @@ async function checkoutFromAppointment(
       tenantDb,
       platformDb: opts.platformDb,
       isHealthBusiness: healthLookup(opts.tenancy, input.tenantId),
+      quoteCommission: commissionQuoteLookup(opts.workforceCommission, input.tenantId),
     },
-    { businessId: ctx.business_id, amountCents: ctx.amount_due_cents },
+    {
+      businessId: ctx.business_id,
+      amountCents: ctx.amount_due_cents,
+      totalAmountCents: ctx.amount_cents,
+      ...(ctx.full_price_cents !== undefined ? { fullPriceCents: ctx.full_price_cents } : {}),
+      ...(ctx.loyalty_discount_cents !== undefined ? { loyaltyDiscountCents: ctx.loyalty_discount_cents } : {}),
+      ...(ctx.campaign_discount_cents !== undefined ? { campaignDiscountCents: ctx.campaign_discount_cents } : {}),
+      ...(ctx.professional_id !== undefined ? { professionalId: ctx.professional_id } : {}),
+      ...(ctx.service_id !== undefined ? { serviceId: ctx.service_id } : {}),
+      ...(ctx.frozen?.commission_rule_version_id !== undefined
+        ? { commissionRuleVersionId: ctx.frozen.commission_rule_version_id }
+        : {}),
+      ...(ctx.frozen?.commission_settings_version_id !== undefined
+        ? { commissionSettingsVersionId: ctx.frozen.commission_settings_version_id }
+        : {}),
+    },
   );
 
   const result = await runPayAppointment(

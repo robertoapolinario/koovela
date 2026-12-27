@@ -19,7 +19,12 @@ import { reconciliationDailyJob } from './reconciliation/job.ts';
 import { httpCatalogPackageClient, type CatalogPackagePort } from './clients/catalog.ts';
 import { httpSchedulingClient, type SchedulingPort } from './clients/scheduling.ts';
 import { httpTenancyVerticalClient, type TenancyVerticalPort } from './clients/tenancy.ts';
-import { httpWorkforceSelfClient, type WorkforceSelfPort } from './clients/workforce.ts';
+import {
+  httpWorkforceCommissionClient,
+  httpWorkforceSelfClient,
+  type WorkforceCommissionPort,
+  type WorkforceSelfPort,
+} from './clients/workforce.ts';
 import { registerOnSiteRoutes } from './http/on-site.ts';
 import { registerPayeeRoutes } from './http/payees.ts';
 import { registerRecurringChargeRoute } from './http/recurring-charge.ts';
@@ -72,6 +77,8 @@ export interface PaymentsPluginOptions {
   readonly catalog?: CatalogPackagePort | undefined;
   /** Identidade canônica `professional_id` do colaborador autenticado via 007 (`GET /v1/pro/profile`). */
   readonly workforce?: WorkforceSelfPort | undefined;
+  /** Cotação real de comissão via 007 (`POST /v1/internal/workforce/commission/quote`, T023). */
+  readonly workforceCommission?: WorkforceCommissionPort | undefined;
   readonly webhookStore?: WebhookEventStore | undefined;
   readonly webhookSecret?: (() => string) | undefined;
   readonly onEvent?: ((event: WebhookEvent) => Promise<void>) | undefined;
@@ -235,6 +242,14 @@ export const paymentsPlugin = fp(
       opts.workforce ??
       httpWorkforceSelfClient({
         baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
+      });
+
+    // Workforce (007): cotação real de comissão no checkout (T023 / D17 / D68).
+    const workforceCommission =
+      opts.workforceCommission ??
+      httpWorkforceCommissionClient({
+        baseUrl: process.env.CORE_URL ?? 'http://127.0.0.1:8080',
+        token: () => process.env.WORKFORCE_SERVICE_TOKEN,
       });
 
     const circuitBreaker = opts.circuitBreaker ?? new PspCircuitBreaker();
@@ -491,6 +506,7 @@ export const paymentsPlugin = fp(
           provider,
           scheduling,
           tenancy,
+          workforceCommission,
           circuitBreaker,
           serviceToken: opts.serviceToken ?? (() => process.env.PAYMENTS_SERVICE_TOKEN),
           isPaymentsEnabled,
@@ -507,6 +523,7 @@ export const paymentsPlugin = fp(
           payAppointment: opts.payAppointment,
           scheduling,
           tenancy,
+          workforceCommission,
           ...(resolveAppointmentTenant
             ? { resolveTenantByAppointmentId: resolveAppointmentTenant }
             : {}),
