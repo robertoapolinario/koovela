@@ -201,7 +201,11 @@ export async function confirmMyAppointment(
       (typeof frozen.policy_version_id === 'string' ? frozen.policy_version_id : null) ??
       policy?.policy_version_id ??
       null;
-    if (policyVersionId) {
+    if (
+      policyVersionId &&
+      input.policyVersionAck &&
+      input.policyVersionAck === policyVersionId
+    ) {
       const pv = await getPolicyVersionById(trx, policyVersionId);
       if (pv) {
         await recordPolicyAcceptance(trx, {

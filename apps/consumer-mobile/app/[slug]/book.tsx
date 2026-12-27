@@ -107,7 +107,10 @@ export default function ConsumerMobileBookScreen() {
     setErr(null);
     const r = await confirmMyAppointment(
       draft.appointment_id,
-      { note: note.trim() || null },
+      {
+        note: note.trim() || null,
+        policy_version_ack: draft.frozen?.policy_version_id ?? null,
+      },
       { headers: { 'Idempotency-Key': String(Date.now()) } },
     );
     if (r.status === 200) {
@@ -136,6 +139,9 @@ export default function ConsumerMobileBookScreen() {
             <Text style={s.muted}>{fmtDate(draft.start_at)}</Text>
             {draft.payment_source?.kind === 'balance' ? (
               <Text style={s.muted} testID="c08-package-session">{t('payments.balance_paid_with_session')}</Text>
+            ) : null}
+            {draft.policy_consequences?.text ? (
+              <Text style={s.muted} testID="c08-policy-text">{draft.policy_consequences.text}</Text>
             ) : null}
             <TextInput
               style={s.input}

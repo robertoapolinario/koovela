@@ -162,6 +162,85 @@ describe('aceite da política (spec 010, T017/T020)', () => {
     expect(fee.form).toBe('retain_deposit_and_charge_card');
   });
 
+  it('confirmação pelo consumidor sem policy_version_ack confirma sem gravar aceite e multa cai para record_only', async () => {
+    const { world, tenant, ports } = await setupWorld();
+    const consumerId = newId();
+
+    const draft = await createDraftAppointment(
+      {
+        tenant,
+        projections: env.spaces.projections,
+        ports,
+        getRedis: async () => env.redis,
+        now: () => NOW,
+      },
+      {
+        tenantId: world.tenantId,
+        slug: world.slug,
+        consumerId,
+        branchId: world.branchId,
+        itemKind: 'service',
+        itemId: world.serviceId,
+        professionalId: world.professionalId,
+        startIso: START_ISO,
+        src: 'direct',
+        channel: 'consumer_app',
+        correlationId: newId(),
+      },
+    );
+
+    const confirmed = await confirmMyAppointment(
+      {
+        tenantFor: (tid) => env.spaces.tenant(tid),
+        projections: env.spaces.projections,
+        ports,
+        noteCrypto: testNoteCrypto(),
+        now: () => NOW,
+      },
+      {
+        appointmentId: draft.appointment_id,
+        consumerId,
+        ip: '203.0.113.11',
+        device: 'KoovelaApp/1.0 iOS',
+        correlationId: newId(),
+      },
+    );
+
+    expect(confirmed.state).toBe('CONFIRMADO');
+
+    const acc = await tenant
+      .selectFrom('scheduling_policy_acceptance')
+      .select('appointment_id')
+      .where('appointment_id', '=', uuidToBin(draft.appointment_id))
+      .executeTakeFirst();
+    expect(acc).toBeUndefined();
+
+    await cancelAppointment(
+      {
+        tenantFor: (tid) => env.spaces.tenant(tid),
+        projections: env.spaces.projections,
+        ports,
+        now: () => NOW,
+      },
+      {
+        appointmentId: draft.appointment_id,
+        actorType: 'consumer',
+        actorId: consumerId,
+        tenantId: world.tenantId,
+        correlationId: newId(),
+      },
+    );
+
+    const fee = await tenant
+      .selectFrom('scheduling_policy_fee')
+      .select(['form', 'kind'])
+      .where('appointment_id', '=', uuidToBin(draft.appointment_id))
+      .executeTakeFirstOrThrow();
+
+    expect(fee.kind).toBe('late_cancel');
+    expect(fee.form).toBe('record_only');
+  });
+
   it('agendamento manual com "informei a política" grava aceite staff_informed com staff_id e mantém a multa; sem marcar, rebaixa a record_only', async () => {
     const { world, tenant, pv, ports } = await setupWorld();
     const caller = ownerCaller(world.tenantId);
