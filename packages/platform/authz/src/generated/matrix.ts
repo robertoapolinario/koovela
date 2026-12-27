@@ -2083,6 +2083,32 @@ export const matrix: Matrix = {
       "cells": {
         "consumer": "allow_scoped"
       }
+    },
+    "engagement.review.read": {
+      "spec": "016",
+      "scope": "branch",
+      "description": "Ver as avaliações do negócio (P24), as da filial ou, para o colaborador, as próprias (K05)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "engagement.review.settings": {
+      "spec": "016",
+      "scope": "network",
+      "description": "Mostrar ou não as avaliações na página (REQ-AVA-010)",
+      "cells": {
+        "owner": "allow"
+      }
+    },
+    "internal.identity.staff_contacts": {
+      "spec": "016",
+      "scope": "internal",
+      "description": "Nome e e-mail de quem recebe um aviso da equipe",
+      "cells": {}
     }
   }
 };
@@ -2320,4 +2346,7 @@ export type ActionId =
   | 'consumer.review.read'
   | 'consumer.review.create'
   | 'consumer.review.edit'
-  | 'consumer.review.remove';
+  | 'consumer.review.remove'
+  | 'engagement.review.read'
+  | 'engagement.review.settings'
+  | 'internal.identity.staff_contacts';
