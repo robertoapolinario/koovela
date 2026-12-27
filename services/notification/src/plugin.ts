@@ -3,9 +3,11 @@ import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 import { DeliveryRecorder } from './delivery/record.ts';
 import { DeviceStore } from './devices/devices.ts';
+import type { StaffTransport } from './dispatch/staff.ts';
 import { registerAdminRoutes } from './http/admin.ts';
 import { consumerCaller } from './http/caller.ts';
 import { registerConsumerRoutes } from './http/consumer.ts';
+import { registerInternalRoutes } from './http/internal.ts';
 import { registerAppointmentLinkRoutes } from './http/manage-link.ts';
 import { registerNotificationPreferencesRoutes } from './http/preferences.ts';
 import { problemHandler } from './http/problem.ts';
@@ -25,6 +27,8 @@ export interface NotificationPluginOptions {
   readonly spaces?: NotificationSpaces | undefined;
   readonly ports?: NotificationPorts | undefined;
   readonly gatewayToken?: string | undefined;
+  readonly serviceToken?: string | undefined;
+  readonly staffTransport?: StaffTransport | undefined;
   readonly unsubscribeSecret?: string | undefined;
   readonly webhookSecret?: string | undefined;
 }
@@ -45,6 +49,7 @@ export const notificationPlugin = fp(
         unsubscribeSecret: () => opts.unsubscribeSecret ?? unsubscribeSecretFromConfig(),
       });
       registerAppointmentLinkRoutes(sub, new DbManageLinkStore(spaces), describeAppointment(spaces, () => opts.ports ?? portsFromConfig()));
+      registerInternalRoutes(sub, { spaces, serviceToken: opts.serviceToken, staffTransport: opts.staffTransport });
     });
 
     // Entregas, consumo e modelos ainda em memória (pendências da spec 011).

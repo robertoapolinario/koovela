@@ -1,5 +1,6 @@
 import type { DomainModule } from '@koovela/platform-runtime';
 import { dispatchDueJob } from './dispatch/due-job.ts';
+import { ownerDailyDigestJob } from './dispatch/owner-digest-job.ts';
 import { DOMAIN } from './domain.ts';
 import { schedulingConsumers } from './events/consumers.ts';
 import { notificationPlugin } from './plugin.ts';
@@ -14,5 +15,5 @@ export const domainModule: DomainModule = {
   plugin: notificationPlugin,
   hasOutbox: false,
   consumers: schedulingConsumers(deliveryFromConfig),
-  jobs: [dispatchDueJob(deliveryFromConfig)],
+  jobs: [dispatchDueJob(deliveryFromConfig), ownerDailyDigestJob()],
 };
