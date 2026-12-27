@@ -10,8 +10,14 @@ import {
 } from '@koovela/sdk/appointments';
 import { getMyReview } from '@koovela/sdk/reviews';
 import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
-import { loadSeriesPackages, type SeriesPackage } from '@koovela/sdk/series-payment';
-import { Button } from '@koovela/ui-web';
+import {
+  authorizeCardForRecurring,
+  loadSeriesCards,
+  loadSeriesPackages,
+  type SeriesCard,
+  type SeriesPackage,
+} from '@koovela/sdk/series-payment';
+import { Alert, Button } from '@koovela/ui-web';
 
 const FREQUENCIES: readonly SeriesInput['frequency'][] = ['weekly', 'every_2_weeks', 'every_3_weeks', 'every_4_weeks', 'monthly_by_weekday_position'];
 const ENDS: readonly SeriesInput['ends'][] = ['after_n', 'on_date', 'never'];
@@ -52,6 +58,11 @@ export default function AppointmentDetail() {
   const [appt, setAppt] = useState<Appointment | null>(null);
   const [mode, setMode] = useState<'view' | 'reschedule' | 'cancel' | 'repeat'>('view');
   const [packages, setPackages] = useState<readonly SeriesPackage[]>([]);
+  const [cards, setCards] = useState<readonly SeriesCard[]>([]);
+  const [selectedCardId, setSelectedCardId] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [series, setSeries] = useState<SeriesInput>({ frequency: 'weekly', ends: 'after_n', after_n: 10, payment_mode: 'on_site' });
   const [newStart, setNewStart] = useState('');
   const [cancelReason, setCancelReason] = useState('');
@@ -73,6 +84,11 @@ export default function AppointmentDetail() {
       setAppt(r.data);
       if (params.get(REPEAT_PARAM) && r.data.state === 'CONFIRMADO') setMode('repeat');
       if (r.data.business?.slug) void loadSeriesPackages(r.data.business.slug, t('series.package_choice')).then((all) => setPackages(all.filter((p) => p.available > 0)));
+      void loadSeriesCards().then((list) => {
+        setCards(list);
+        const firstUnconsented = list.find((c) => !c.consent_recurring_at && c.card_id);
+        if (firstUnconsented?.card_id) setSelectedCardId(firstUnconsented.card_id);
+      });
     }
     if (r.status === 200 && r.data.state === 'CONCLUIDO') {
       const review = await getMyReview(appointment_id).catch(() => null);
@@ -161,6 +177,31 @@ export default function AppointmentDetail() {
       }
     } finally {
       setBusy(false);
+    }
+  }
+
+  const consentedCard = cards.find((c) => Boolean(c.consent_recurring_at)) ?? null;
+  const unconsentedCards = consentedCard ? [] : cards.filter((c) => !c.consent_recurring_at && Boolean(c.card_id));
+
+  async function authorizeSavedCard() {
+    const targetId = selectedCardId || unconsentedCards[0]?.card_id;
+    if (!targetId) return;
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      const r = await authorizeCardForRecurring(targetId);
+      if (r.ok) {
+        setCards((prev) =>
+          prev.map((c) => (c.card_id === targetId ? { ...c, consent_recurring_at: r.consent_recurring_at } : c)),
+        );
+        setSeries((prev) => ({ ...prev, authorize_auto_charge: true }));
+        setAuthNotice(t('series.payment_authorize_saved_card_ok'));
+      } else {
+        setAuthError(r.detail ?? t('series.payment_authorize_saved_card_error'));
+      }
+    } finally {
+      setAuthBusy(false);
     }
   }
 
@@ -338,14 +379,61 @@ export default function AppointmentDetail() {
             </label>
           ) : null}
           {series.payment_mode === 'deposit_per_occurrence' ? (
-            <label className="kv-row">
-              <input
-                type="checkbox"
-                checked={series.authorize_auto_charge === true}
-                onChange={(e) => setSeries({ ...series, authorize_auto_charge: e.target.checked })}
-              />
-              <span>{t('series.authorize_auto_charge')}</span>
-            </label>
+            <div className="kv-stack">
+              {authNotice ? <Alert tone="success" title={authNotice} /> : null}
+              {authError ? <Alert tone="error" title={authError} /> : null}
+              {consentedCard ? (
+                <p className="kv-muted" data-testid="repeat-consented-card">
+                  {t('series.payment_deposit_detail_no_amount', { brand: consentedCard.brand, last4: consentedCard.last4 })}
+                </p>
+              ) : null}
+              {unconsentedCards.length > 0 ? (
+                <div className="kv-stack" data-testid="repeat-authorize-saved-card">
+                  <p className="kv-muted">{t('series.payment_authorize_saved_card_hint')}</p>
+                  {unconsentedCards.length > 1 ? (
+                    <label className="kv-field">
+                      <span>{t('series.payment_authorize_saved_card_select')}</span>
+                      <select className="kv-select" value={selectedCardId} onChange={(e) => setSelectedCardId(e.target.value)}>
+                        {unconsentedCards.map((c) => (
+                          <option key={c.card_id} value={c.card_id}>
+                            {t('series.payment_authorize_saved_card_option', { brand: c.brand, last4: c.last4 })}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <p>
+                      <strong>
+                        {t('series.payment_authorize_saved_card_option', {
+                          brand: unconsentedCards[0]!.brand,
+                          last4: unconsentedCards[0]!.last4,
+                        })}
+                      </strong>
+                    </p>
+                  )}
+                  <div className="kv-row">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy || authBusy}
+                      onClick={() => void authorizeSavedCard()}
+                      data-testid="repeat-authorize-card-btn"
+                    >
+                      {authBusy ? t('series.payment_authorize_saved_card_busy') : t('series.payment_authorize_saved_card_btn')}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <label className="kv-row">
+                  <input
+                    type="checkbox"
+                    checked={series.authorize_auto_charge === true}
+                    onChange={(e) => setSeries({ ...series, authorize_auto_charge: e.target.checked })}
+                  />
+                  <span>{t('series.authorize_auto_charge')}</span>
+                </label>
+              )}
+            </div>
           ) : null}
           <div className="kv-row">
             <Button type="button" variant="primary" onClick={() => void doRepeat()} disabled={busy} data-testid="repeat-confirm">

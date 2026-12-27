@@ -170,3 +170,77 @@ test('W10: a reserva confirmada sem pagamento também oferece "Repetir este agen
   await page.getByRole('button', { name: 'Confirmar agendamento' }).click();
   await expect(page.getByRole('link', { name: 'Repetir este agendamento' })).toHaveAttribute('href', `http://app.koovela.localhost:4170/appointments/${APPT}?repeat=1`);
 });
+
+test('W16: sem cartão autorizado, permite autorizar cartão salvo para cobrança recorrente com axe AA', async ({ page }) => {
+  let consented = false;
+  let grantCalls = 0;
+  let savedChoice: unknown = null;
+  const current = series('awaiting_payment', { payment_mode: 'package', package_account_id: OLD });
+
+  await page.context().route('**/v1/**', async (route) => {
+    const req = route.request();
+    const key = `${req.method()} ${new URL(req.url()).pathname}`;
+    if (key === 'GET /v1/consumer/series') return route.fulfill({ json: { items: [current] } });
+    if (key === 'GET /v1/consumer/businesses/salao-agata/balances') return route.fulfill({ json: { items: [balance(OLD, 'Fisioterapia 5', 0)] } });
+    if (key === 'GET /v1/consumer/cards') {
+      return route.fulfill({ json: { cards: [card('crd_saved_1', '8842', consented ? '2026-12-26T12:00:00.000Z' : null)] } });
+    }
+    if (key === 'POST /v1/consumer/cards/crd_saved_1/grant-recurring-consent') {
+      grantCalls += 1;
+      consented = true;
+      return route.fulfill({ json: { card_id: 'crd_saved_1', consent: 'recurring', consent_recurring_at: '2026-12-26T12:00:00.000Z' } });
+    }
+    if (key === `POST /v1/series/${SERIES}/change-payment`) {
+      savedChoice = req.postDataJSON();
+      return route.fulfill({ json: series('active', { payment_mode: 'deposit_per_occurrence' }) });
+    }
+    return route.fulfill({ status: 200, json: { items: [] } });
+  });
+
+  await page.goto('/series');
+  await expect(page.getByTestId('series-authorize-saved-card')).toBeVisible();
+  await expect(page.getByTestId('series-authorize-saved-card')).toContainText('Visa •••• 8842');
+  await expectNoA11yViolations(page);
+  await page.getByTestId('series-authorize-card-btn').click();
+  await expect(page.getByText('Cartão autorizado para cobrança recorrente.')).toBeVisible();
+  await expect(page.getByTestId('series-payment-form')).toContainText(/R\$\s36,00 no Visa •••• 8842 por vez/);
+  await page.getByTestId('series-payment-save').click();
+  expect(grantCalls).toBe(1);
+  expect(savedChoice).toEqual({ payment_mode: 'deposit_per_occurrence', authorize_auto_charge: true });
+});
+
+test('W11: em Repetir com sinal, autoriza cartão salvo para cobrança recorrente com axe AA', async ({ page }) => {
+  let grantCalls = 0;
+  let created: unknown = null;
+
+  await page.context().route('**/v1/**', async (route) => {
+    const req = route.request();
+    const key = `${req.method()} ${new URL(req.url()).pathname}`;
+    if (key === `GET /v1/consumer/appointments/${APPT}`) return route.fulfill({ json: appt });
+    if (key === 'GET /v1/consumer/series') return route.fulfill({ json: { items: [] } });
+    if (key === 'GET /v1/consumer/businesses/salao-agata/balances') return route.fulfill({ json: { items: [] } });
+    if (key === 'GET /v1/consumer/cards') return route.fulfill({ json: { cards: [card('crd_w11', '9912', null)] } });
+    if (key === 'POST /v1/consumer/cards/crd_w11/grant-recurring-consent') {
+      grantCalls += 1;
+      return route.fulfill({ json: { card_id: 'crd_w11', consent: 'recurring', consent_recurring_at: '2026-12-26T12:00:00.000Z' } });
+    }
+    if (key === `POST /v1/consumer/appointments/${APPT}/series`) {
+      created = req.postDataJSON();
+      return route.fulfill({ status: 201, json: series('active', { payment_mode: 'deposit_per_occurrence' }) });
+    }
+    return route.fulfill({ status: 200, json: { items: [] } });
+  });
+
+  await page.goto(`/appointments/${APPT}?repeat=1`);
+  await expect(page.getByTestId('repeat-panel')).toBeVisible();
+  await page.getByLabel('Pagamento das próximas vezes').selectOption('deposit_per_occurrence');
+  await expect(page.getByTestId('repeat-authorize-saved-card')).toBeVisible();
+  await expect(page.getByTestId('repeat-authorize-saved-card')).toContainText('Visa •••• 9912');
+  await expectNoA11yViolations(page);
+  await page.getByTestId('repeat-authorize-card-btn').click();
+  await expect(page.getByText('Cartão autorizado para cobrança recorrente.')).toBeVisible();
+  await page.getByTestId('repeat-confirm').click();
+  await expect(page.locator('[data-screen-code="W16"]')).toBeVisible();
+  expect(grantCalls).toBe(1);
+  expect(created).toEqual({ frequency: 'weekly', ends: 'after_n', after_n: 10, payment_mode: 'deposit_per_occurrence', authorize_auto_charge: true });
+});
