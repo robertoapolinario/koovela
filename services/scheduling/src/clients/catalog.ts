@@ -20,6 +20,8 @@ export interface ComboPlanStep {
   readonly duration_min: number;
   readonly prep_min: number;
   readonly cleanup_min: number;
+  /** Rateio do desconto do combo nesta etapa (REQ-CAT-034). */
+  readonly discount_share?: { readonly amount_cents: bigint | string; readonly currency: string } | undefined;
 }
 
 export interface ResolvedComboPlan {
