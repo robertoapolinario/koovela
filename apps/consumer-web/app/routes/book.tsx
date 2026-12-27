@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, data, useLoaderData, useNavigate, useSearchParams } from 'react-router';
-import { t } from '@koovela/i18n';
+import { formatAverage, t } from '@koovela/i18n';
 import { apiBaseFromHost } from '@koovela/sdk';
 import {
   confirmMyAppointment,
@@ -11,7 +11,7 @@ import { listMyBalances } from '@koovela/sdk/payments';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { ApiStatus, Button } from '@koovela/ui-web';
 import { appOriginFromLocation, isAppHost } from '../host.ts';
-import { loadPublicCatalog, loadPublicPage } from '../public-api.ts';
+import { loadPublicCatalog, loadPublicPage, loadPublicRatings } from '../public-api.ts';
 import { normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/book';
 
@@ -30,8 +30,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   if (page.kind !== 'page') throw data(null, { status: 404 });
   const url = new URL(request.url);
   const branchId = url.searchParams.get('branch_id') ?? page.body.branches[0]?.branch_id ?? '';
-  const catalog = await loadPublicCatalog(request, slug, branchId || undefined);
-  return { slug, business: page.body, catalog };
+  const [catalog, ratings] = await Promise.all([loadPublicCatalog(request, slug, branchId || undefined), loadPublicRatings(request, slug)]);
+  return { slug, business: page.body, catalog, ratings };
 }
 
 export function meta({ data: d }: Route.MetaArgs) {
@@ -42,7 +42,7 @@ const brl = (cents: unknown) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(cents ?? 0) / 100);
 
 export default function BookAppointment() {
-  const { slug, business, catalog } = useLoaderData<typeof loader>();
+  const { slug, business, catalog, ratings } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const initialKind = (search.get('kind') === 'combo' ? 'combo' : 'service') as 'service' | 'combo';
@@ -57,6 +57,12 @@ export default function BookAppointment() {
     }
     return out;
   }, [catalog]);
+
+  /** Nota de quem atende, na escolha (W09; spec 016): " · ★ 4,9 (86)", ou nada com poucas avaliações. */
+  const ratingSuffix = (id: string): string => {
+    const rating = ratings?.professionals.find((r) => r.professional_id === id);
+    return rating?.average ? ` · ★ ${t('review.public_rating', { average: formatAverage(rating.average), count: rating.count_12m })}` : '';
+  };
 
   const [branchId, setBranchId] = useState(search.get('branch_id') ?? business.branches[0]?.branch_id ?? '');
   const [itemKind, setItemKind] = useState<'service' | 'combo'>(initialKind);
@@ -394,6 +400,7 @@ export default function BookAppointment() {
                     {pros.map((p) => (
                       <option key={p.professional_id} value={p.professional_id}>
                         {p.display_name}
+                        {ratingSuffix(p.professional_id)}
                       </option>
                     ))}
                   </select>

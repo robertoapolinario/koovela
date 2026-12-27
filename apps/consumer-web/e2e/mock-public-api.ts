@@ -171,9 +171,56 @@ const ITEMS: Record<string, unknown> = {
   },
 };
 
+// Spec 016 (US2): o Studio Bela mostra avaliações, o Studio Novo ainda tem poucas; os outros, nenhuma (404, função desligada).
+const RATED_PRO = '01950000-0000-7000-8000-000000000092';
+const NEW_PRO = '01950000-0000-7000-8000-000000000093';
+const rating = (average: number | null, count_12m: number) => ({ average, count_12m });
+const review = (n: number, over: Record<string, unknown> = {}) => ({
+  review_id: `01950000-0000-7000-8000-0000000003${String(n).padStart(2, '0')}`,
+  rating: 5,
+  tags: ['result'],
+  comment: `Comentário ${n}`,
+  author_display: 'Ana S.',
+  service_month: '2026-11',
+  item_id: '0190f0a1-0000-7000-8000-0000000000a1',
+  professional_id: RATED_PRO,
+  edited: false,
+  ...over,
+});
+const RATINGS: Record<string, unknown> = {
+  'studio-bela': {
+    visible: true,
+    business: rating(4.9, 127),
+    branches: [{ branch_id: '0190f0a1-0000-7000-8000-0000000000c1', ...rating(4.9, 120) }, { branch_id: '0190f0a1-0000-7000-8000-0000000000c2', ...rating(null, 2) }],
+    professionals: [{ professional_id: RATED_PRO, ...rating(4.9, 86) }, { professional_id: NEW_PRO, ...rating(null, 2) }],
+  },
+  'studio-novo': { visible: true, business: rating(null, 4), branches: [], professionals: [] },
+  'clinica-sorriso': { visible: false, business: rating(null, 0), branches: [], professionals: [] },
+};
+const REVIEWS: Record<string, unknown> = {
+  'studio-bela?': { summary: rating(4.9, 127), items: [review(1), review(2, { rating: 4, author_display: 'cliente Koovela', edited: true, professional_id: null })], next_cursor: 'c2' },
+  'studio-bela?c2': { summary: rating(4.9, 127), items: [review(3)], next_cursor: null },
+  'studio-novo?': { summary: rating(null, 4), items: [review(4)], next_cursor: null },
+};
+for (const slug of ['studio-bela', 'studio-novo']) {
+  PAGES[slug] = { ...(PAGES['salao-agata'] as object), name: slug === 'studio-bela' ? 'Studio Bela' : 'Studio Novo' };
+  CATALOGS[slug] = CATALOGS['salao-agata'];
+}
+const TEAM = [
+  { professional_id: RATED_PRO, display_name: 'Júlia Ramos', specialties: ['Cabelo'] },
+  { professional_id: NEW_PRO, display_name: 'Bia Nova', specialties: ['Unhas'] },
+].map((p) => ({ ...p, photo_url: null, bio: null, branch_ids: ['0190f0a1-0000-7000-8000-0000000000c1'], council: null, registration_number: null, registration_uf: null }));
+
 createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   if (url.pathname === '/v1/health') return res.writeHead(200, { 'content-type': 'application/json' }).end('{"status":"ok","version":"mock","checked_at":"2026-11-30T00:00:00Z","checks":[]}');
+
+  const reviewsMatch = /^\/v1\/public\/([a-z0-9-]+)\/(ratings|reviews)$/.exec(url.pathname);
+  if (reviewsMatch) {
+    const s = reviewsMatch[1] as string;
+    const body = reviewsMatch[2] === 'ratings' ? RATINGS[s] : REVIEWS[`${s}?${url.searchParams.get('cursor') ?? ''}`];
+    return res.writeHead(body ? 200 : 404, { 'content-type': 'application/json' }).end(JSON.stringify(body ?? { status: 404 }));
+  }
 
   const itemMatch = /^\/v1\/public\/([a-z0-9-]+)\/catalog\/items\/(service|combo|package)\/([0-9a-f-]+)$/.exec(url.pathname);
   if (itemMatch) {
@@ -204,6 +251,7 @@ createServer((req, res) => {
         }),
       );
     }
+    if (s === 'studio-bela') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ items: TEAM }));
     if (s === 'salao-agata') {
       return res.writeHead(200, { 'content-type': 'application/json' }).end(
         JSON.stringify({
