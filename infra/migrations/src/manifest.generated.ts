@@ -48,6 +48,8 @@ import * as m_scheduling_0007_series from '../../../services/scheduling/migratio
 import * as m_scheduling_0008_series_price_notice from '../../../services/scheduling/migrations/0008_series_price_notice.ts';
 import * as m_scheduling_0010_series_professional_end from '../../../services/scheduling/migrations/0010_series_professional_end.ts';
 import * as m_scheduling_0011_series_deposit_charge from '../../../services/scheduling/migrations/0011_series_deposit_charge.ts';
+import * as m_scheduling_0012_waitlist from '../../../services/scheduling/migrations/0012_waitlist.ts';
+import * as m_scheduling_0013_waitlist_consumer_index from '../../../services/scheduling/migrations/0013_waitlist_consumer_index.ts';
 import * as m_tenancy_0001_platform_registry from '../../../services/tenancy/migrations/0001_platform_registry.ts';
 import * as m_tenancy_0002_migration_result_from_version from '../../../services/tenancy/migrations/0002_migration_result_from_version.ts';
 import * as m_tenancy_0003_ops_action_idempotency from '../../../services/tenancy/migrations/0003_ops_action_idempotency.ts';
@@ -107,6 +109,8 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'scheduling', fileName: '0008_series_price_notice.ts', path: 'services/scheduling/migrations/0008_series_price_notice.ts', checksum: '479c6da16ed6a9d7ab70e607f8bfd685fe2f3f2a8192ffe23199c5aa35a1a9c2', mod: m_scheduling_0008_series_price_notice },
   { domain: 'scheduling', fileName: '0010_series_professional_end.ts', path: 'services/scheduling/migrations/0010_series_professional_end.ts', checksum: '9695301c8145c5e9872dc3b1754b8e4ec86bc8ae6391dbeaf0c6143e653e05cc', mod: m_scheduling_0010_series_professional_end },
   { domain: 'scheduling', fileName: '0011_series_deposit_charge.ts', path: 'services/scheduling/migrations/0011_series_deposit_charge.ts', checksum: '3b546e58b89169c5137587c37339f228b88f96eea1da2124be806b08bd9575a8', mod: m_scheduling_0011_series_deposit_charge },
+  { domain: 'scheduling', fileName: '0012_waitlist.ts', path: 'services/scheduling/migrations/0012_waitlist.ts', checksum: '0d5ef40287ac941fe5c8e8b3220f046bfc734ba7f96f0c4cd8d4323fdb7356ca', mod: m_scheduling_0012_waitlist },
+  { domain: 'scheduling', fileName: '0013_waitlist_consumer_index.ts', path: 'services/scheduling/migrations/0013_waitlist_consumer_index.ts', checksum: 'f6c406a302709935440732481e1218c421cef0f5b105ae39fe01b863d0c11292', mod: m_scheduling_0013_waitlist_consumer_index },
   { domain: 'tenancy', fileName: '0001_platform_registry.ts', path: 'services/tenancy/migrations/0001_platform_registry.ts', checksum: 'a8cc5b8dfc73061c6a4dea4f6aba9926a4b1a37e29c89dbc30f9272e6dd93104', mod: m_tenancy_0001_platform_registry },
   { domain: 'tenancy', fileName: '0002_migration_result_from_version.ts', path: 'services/tenancy/migrations/0002_migration_result_from_version.ts', checksum: '2506f5521145853cd8de0ca65d808eff3455feea89d0ed3705d69fd41e16190e', mod: m_tenancy_0002_migration_result_from_version },
   { domain: 'tenancy', fileName: '0003_ops_action_idempotency.ts', path: 'services/tenancy/migrations/0003_ops_action_idempotency.ts', checksum: '4910d6f4e2f6595083681d06f4a7aeb89ef89338ff76a8a9212c68c8b9f0d95e', mod: m_tenancy_0003_ops_action_idempotency },
