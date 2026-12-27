@@ -186,14 +186,21 @@ export function businessApi(d: ApiDeps): BusinessApi {
     },
     async internalBusinessesSummary(tenantId) {
       const t = tenantOf(tenantId);
-      const businesses = await t.selectFrom('tenancy_business').select(['business_id', 'name', 'slug', 'state', 'vertical_code', 'price_display']).orderBy('created_at').execute();
+      const businesses = await t.selectFrom('tenancy_business').select(['business_id', 'name', 'slug', 'state', 'vertical_code', 'price_display', 'health_deposit_cents']).orderBy('created_at').execute();
       const branches = await t.selectFrom('tenancy_branch').select(['branch_id', 'business_id', 'name', 'slug', 'timezone', 'state']).orderBy('created_at').execute();
       const verticals = await d.spaces.platform.selectFrom('tenancy_vertical').select(['vertical_code', 'cluster', 'category', 'health_restrictions']).execute();
+      const range = await getDepositRange(d.spaces.platform);
       const vertByCode = new Map(verticals.map((v) => [v.vertical_code, v]));
       return {
         items: businesses.map((biz) => {
           const id = binToUuid(biz.business_id);
           const v = vertByCode.get(biz.vertical_code);
+          const healthRestricted = Boolean(Number(v?.health_restrictions ?? 0));
+          const rawDeposit = biz.health_deposit_cents === null ? null : BigInt(biz.health_deposit_cents);
+          const effectiveDepositCents =
+            healthRestricted && rawDeposit !== null && range && rawDeposit >= range.min_cents && rawDeposit <= range.max_cents
+              ? String(rawDeposit)
+              : null;
           return {
             business_id: id,
             name: biz.name,
@@ -202,7 +209,8 @@ export function businessApi(d: ApiDeps): BusinessApi {
             vertical_code: biz.vertical_code,
             cluster: v?.cluster ?? 'beauty',
             category: v?.category ?? biz.vertical_code,
-            health_restrictions: Boolean(Number(v?.health_restrictions ?? 0)),
+            health_restrictions: healthRestricted,
+            health_deposit_cents: effectiveDepositCents,
             price_display: biz.price_display,
             branches: branches
               .filter((br) => binToUuid(br.business_id) === id)

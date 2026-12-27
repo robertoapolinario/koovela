@@ -3,6 +3,7 @@ import { binToUuid } from '@koovela/platform-tenancy';
 import type { Kysely, Transaction } from 'kysely';
 import { packageSessionOf } from '../appointments/package-sessions.ts';
 import { parseFrozen, type AppointmentRow } from '../appointments/transition.ts';
+import type { TenancyPort } from '../clients/tenancy.ts';
 import type { SchedulingTenantDb } from '../db.ts';
 import { getNoShowCounter } from './counter.ts';
 import { getActivePolicyVersionAt, getPolicyVersionById, type PolicyVersionRecord } from './versions.ts';
@@ -22,6 +23,28 @@ export async function policyVersionOf(
   return typeof frozen.policy_version_id === 'string' ? getPolicyVersionById(db, frozen.policy_version_id) : getActivePolicyVersionAt(db, binToUuid(appt.business_id), now);
 }
 
+export interface HealthPolicyContext {
+  readonly isHealth: boolean;
+  readonly healthDepositCents: bigint | null;
+}
+
+/**
+ * Lê da `005` (`tenancy`) se o negócio é de saúde e qual o sinal fixo efetivo configurado (D48; REQ-POL-003).
+ */
+export async function resolveBusinessHealth(
+  tenancy: TenancyPort | undefined,
+  tenantId: string,
+  businessId: string,
+): Promise<HealthPolicyContext> {
+  if (!tenancy) return { isHealth: false, healthDepositCents: null };
+  const businesses = await tenancy.getBusinessesSummary({ tenantId }).catch(() => []);
+  const biz = businesses.find((b) => b.business_id === businessId);
+  const isHealth = Boolean(biz?.health_restrictions);
+  const rawDeposit = biz?.health_deposit_cents;
+  const healthDepositCents = isHealth && rawDeposit && /^\d+$/.test(rawDeposit) ? BigInt(rawDeposit) : null;
+  return { isHealth, healthDepositCents };
+}
+
 /**
  * Consequência da política congelada no agendamento (REQ-POL-022; sem versão congelada, a vigente agora). A
  * mesma conta mostra o total antes e aplica a multa depois. Com sessão de pacote (DF D58), a falta só consome
@@ -32,6 +55,7 @@ export async function policyConsequence(
   appt: AppointmentRow,
   now: Date,
   action: 'cancel' | 'no_show',
+  health?: HealthPolicyContext,
 ): Promise<PolicyEvaluation | null> {
   const frozen = parseFrozen(appt.frozen);
   const businessId = binToUuid(appt.business_id);
@@ -50,8 +74,8 @@ export async function policyConsequence(
       deposit_paid_cents: parseCents(frozen.deposit_paid_cents),
       reschedule_count: 0,
       is_package: packageSessionOf(frozen) !== null,
-      is_health: false,
-      health_deposit_cents: null,
+      is_health: health?.isHealth ?? false,
+      health_deposit_cents: health?.healthDepositCents ?? null,
     },
     now,
     { no_show_count_12m: counter.count_12m, has_recent_no_show_90d: counter.has_recent_90d, is_new_consumer: false },
