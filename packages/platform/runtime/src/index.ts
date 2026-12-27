@@ -45,11 +45,23 @@ export interface DomainJob {
   readonly run: (db: Kysely<any>) => Promise<unknown>;
 }
 
-/** Roda uma tarefa periódica com a trava do banco; sem a trava (outro `workers` rodando), pula. */
+/**
+ * Tarefas de um domínio que rodam ao mesmo tempo em cada `workers`. Cada uma segura uma conexão da trava
+ * até terminar; as demais esperam a vez.
+ */
+export const JOB_CONCURRENCY = 2;
+
+/**
+ * Roda uma tarefa periódica com a trava do banco; sem a trava (outro `workers` rodando), pula.
+ *
+ * A trava fica em `lockDb` (`domainLockDb`), nunca em `db`: a conexão da trava só é devolvida quando a
+ * tarefa acaba, e a tarefa precisa de conexões de `db` para acabar. Com as duas no mesmo pool, tarefas
+ * disparadas juntas tomavam todas as conexões e o domínio parava para sempre, com relay e consumidores.
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function runJobOnce(db: Kysely<any>, domain: string, job: DomainJob): Promise<'ran' | 'skipped'> {
+export async function runJobOnce(db: Kysely<any>, lockDb: Kysely<any>, domain: string, job: DomainJob): Promise<'ran' | 'skipped'> {
   const name = `koovela:job:${domain}:${job.name}`;
-  return db.connection().execute(async (c) => {
+  return lockDb.connection().execute(async (c) => {
     const got = await sql<{ got: number | null }>`SELECT GET_LOCK(${name}, 0) AS got`.execute(c);
     if (Number(got.rows[0]?.got) !== 1) return 'skipped';
     try {
@@ -63,14 +75,20 @@ export async function runJobOnce(db: Kysely<any>, domain: string, job: DomainJob
 
 /** Conexão do domínio com a credencial própria e o schema `koovela_<domínio>` (REQ-FND-028). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function domainDb(domain: string, host: string, port: number, database: string | null = `koovela_${domain}`, plugins: readonly KyselyPlugin[] = []): Kysely<any> {
+export function domainDb(domain: string, host: string, port: number, database: string | null = `koovela_${domain}`, plugins: readonly KyselyPlugin[] = [], connectionLimit = 5): Kysely<any> {
   const { user, password } = domainDbCredentials(domain);
   return new Kysely({
     dialect: new MysqlDialect({
-      pool: createPool({ host, port, user, password, ...(database ? { database } : {}), timezone: 'Z', connectionLimit: 5, ...mysqlSslOptions() }),
+      pool: createPool({ host, port, user, password, ...(database ? { database } : {}), timezone: 'Z', connectionLimit, ...mysqlSslOptions() }),
     }),
     plugins: [...plugins],
   });
+}
+
+/** Conexões só para as travas das tarefas periódicas do domínio (ver `runJobOnce`). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function domainLockDb(domain: string, host: string, port: number, database?: string | null): Kysely<any> {
+  return domainDb(domain, host, port, database, [], JOB_CONCURRENCY);
 }
 
 export async function selectDomains(registry: Readonly<Record<string, () => Promise<DomainModule>>>, names: readonly string[]): Promise<DomainModule[]> {
