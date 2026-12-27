@@ -445,6 +445,13 @@ export interface SchedulingTenantDb {
     updated_by: Buffer | null;
     updated_at: Date;
   };
+  /** Oferta automática à fila, por negócio (spec 014, migração 0014). */
+  scheduling_waitlist_settings: {
+    business_id: Buffer;
+    auto_offer_enabled: boolean | number;
+    updated_by: Buffer | null;
+    updated_at: Date;
+  };
   scheduling_waitlist_entry: {
     entry_id: Buffer;
     business_id: Buffer;

@@ -4,7 +4,7 @@ import { getPublicBusiness } from '@koovela/sdk/business';
 import { getPublicCatalogItem } from '@koovela/sdk/catalog';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { joinWaitlist, leaveWaitlist, listMyWaitlist, type WaitlistEntry } from '@koovela/sdk/waitlist';
-import { brDate, DAY_CHOICES, dayWindowOf, describeWaitlistEntry, isTime, localIsoDate, parseBrDate, type DayChoice } from '@koovela/sdk/waitlist-period';
+import { brDate, DAY_CHOICES, dayWindowOf, describeWaitlistWish, isTime, localIsoDate, parseBrDate, type DayChoice } from '@koovela/sdk/waitlist-period';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 import { Icon } from '@koovela/ui-native/icon';
 import { Text } from '@koovela/ui-native/text';
@@ -98,7 +98,7 @@ function MyWaitlist({ joined }: { readonly joined: boolean }) {
               <Icon name="bell" size={20} color={c.text.brand} />
               <View style={s.grow}>
                 <Text style={s.strong}>{t('waitlist.entry', { item: e.item_name, business: e.business_name })}</Text>
-                <Text style={s.caption}>{describeWaitlistEntry(e, t)}</Text>
+                <Text style={s.caption}>{describeWaitlistWish(e, t)}</Text>
                 <Text style={s.caption}>{t('waitlist.position', { position: e.position })}</Text>
               </View>
               <Pressable

@@ -13,6 +13,7 @@ import { proAppointmentRoutes } from './http/pro.ts';
 import { schedulingRoutes } from './http/routes.ts';
 import { registerSeriesRoutes } from './http/series.ts';
 import { staffAppointmentRoutes } from './http/staff-appointments.ts';
+import { registerWaitlistStaffRoutes } from './http/waitlist-staff.ts';
 import { registerWaitlistRoutes } from './http/waitlist.ts';
 import { sharedRedis } from './redis.ts';
 import { localPolicyPort } from './policy/port.ts';
@@ -176,14 +177,9 @@ export const schedulingPlugin = fp(
         releaseSeriesOn: opts.releaseSeriesOn ?? releaseSeriesFromSnapshot(),
         now: opts.now,
       });
-      registerWaitlistRoutes(sub, {
-        spaces,
-        ports,
-        getRedis,
-        gatewayToken,
-        releaseWaitlistOn: opts.releaseWaitlistOn ?? releaseWaitlistFromSnapshot(),
-        now: opts.now,
-      });
+      const waitlist = { spaces, ports, getRedis, gatewayToken, releaseWaitlistOn: opts.releaseWaitlistOn ?? releaseWaitlistFromSnapshot(), now: opts.now };
+      registerWaitlistRoutes(sub, waitlist);
+      registerWaitlistStaffRoutes(sub, { ...waitlist, getNoteCrypto, cache });
     });
   },
   { name: 'koovela-scheduling', fastify: '5.x' },

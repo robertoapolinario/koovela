@@ -20,7 +20,7 @@ components:
   messages:
     WaitlistEntryChanged:
       name: scheduling.waitlist_entry.changed
-      summary: 'event_type ∈ scheduling.waitlist_entry.{joined,cancelled,expired,closed_auto}.v1 (fulfilled entra com as histórias 2 e 3)'
+      summary: 'event_type ∈ scheduling.waitlist_entry.{joined,fulfilled,cancelled,expired,closed_auto}.v1'
       payload:
         type: object
         properties:

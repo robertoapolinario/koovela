@@ -7,14 +7,13 @@ import type { AppointmentPaymentContext, SchedulingPort } from '../clients/sched
 import { healthLookup, type TenancyVerticalPort } from '../clients/tenancy.ts';
 import { commissionQuoteLookup, type WorkforceCommissionPort } from '../clients/workforce.ts';
 import type { OnSiteActor } from '../on-site/on-site.ts';
+import { enqueuePaymentsEvent } from '../outbox.ts';
 import { buildAndPersistSplit } from '../split/build.ts';
 import { splitPlanInputFor } from './commission.ts';
 import { payAppointment, type PayAppointmentResult } from './checkout.ts';
 import { payeeOwnerOf } from '../payees/payees.ts';
 import { resolveCheckoutSplitPlan } from './split-context.ts';
 import type { PspCircuitBreaker } from './unknown-state.ts';
-
-const PAYMENTS_EXCHANGE = 'payments.events';
 
 export type PaymentRequestKind = 'remainder' | 'difference';
 
@@ -94,26 +93,20 @@ export async function createPaymentRequest(
       correlationId: input.actor.correlationId,
     });
 
-    await trx
-      .insertInto('payments_outbox')
-      .values({
-        event_id: randomUUID(),
-        event_type: 'payments.payment_request.created.v1',
-        exchange: PAYMENTS_EXCHANGE,
-        routing_key: 'payments.payment_request.created.v1',
-        payload: JSON.stringify({
-          event_type: 'payments.payment_request.created.v1',
-          tenant_id: input.tenantId,
-          request_id: requestId,
-          appointment_id: input.appointmentId,
-          kind: input.kind,
-          amount_cents: Number(input.amountCents),
-          pay_path: payPath,
-          occurred_at: now.toISOString(),
-        }),
-        headers: JSON.stringify({ 'x-tenant-id': input.tenantId }),
-      })
-      .execute();
+    await enqueuePaymentsEvent(trx, {
+      eventType: 'payments.payment_request.created.v1',
+      tenantId: input.tenantId,
+      occurredAt: now,
+      actor: { id: input.actor.id, type: 'user' },
+      correlationId: input.actor.correlationId,
+      data: {
+        request_id: requestId,
+        appointment_id: input.appointmentId,
+        kind: input.kind,
+        amount_cents: Number(input.amountCents),
+        pay_path: payPath,
+      },
+    });
   });
 
   return {
