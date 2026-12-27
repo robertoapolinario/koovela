@@ -27,6 +27,8 @@ export default [
     route('perfil/pagamentos', 'routes/perfil.pagamentos.tsx', { id: 'W23' }),
     // T082 (spec 012): Pagamento de pedido de restante/diferença (sem quadro próprio no Figma).
     route('pagamento-pedido/:requestId', 'routes/pagamento-pedido.tsx', { id: 'W24-payment-request' }),
+    // Spec 016: W18 — Avaliação pós-atendimento.
+    route('avaliar/:appointmentId', 'routes/avaliar.$appointmentId.tsx', { id: 'W18' }),
   ]),
   // T031 (spec 011): Link de gestão sem login.
   route('a/:token', 'routes/a.$token.tsx', { id: 'W30' }),

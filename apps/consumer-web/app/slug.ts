@@ -18,6 +18,8 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'businesses', 'public', 'v1', 'criar-conta', 'confirmar-conta', 'onboarding',
   // spec 012: pagamento de pedido do restante/diferença
   'pagamento-pedido',
+  // spec 016: avaliação do atendimento (W18)
+  'avaliar',
 ]);
 
 /**

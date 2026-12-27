@@ -2039,6 +2039,38 @@ export const matrix: Matrix = {
       "cells": {
         "owner": "allow"
       }
+    },
+    "consumer.review.read": {
+      "spec": "016",
+      "scope": "self",
+      "description": "Ver a própria avaliação e se o atendimento pode ser avaliado (C16/W18)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.review.create": {
+      "spec": "016",
+      "scope": "self",
+      "description": "Avaliar o próprio atendimento concluído (C16/W18)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.review.edit": {
+      "spec": "016",
+      "scope": "self",
+      "description": "Editar a própria avaliação em até 14 dias",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.review.remove": {
+      "spec": "016",
+      "scope": "self",
+      "description": "Remover a própria avaliação a qualquer momento",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
     }
   }
 };
@@ -2270,4 +2302,8 @@ export type ActionId =
   | 'scheduling.series.create'
   | 'series.occurrence.change'
   | 'series.command'
-  | 'scheduling.series.configure';
+  | 'scheduling.series.configure'
+  | 'consumer.review.read'
+  | 'consumer.review.create'
+  | 'consumer.review.edit'
+  | 'consumer.review.remove';

@@ -29,7 +29,9 @@
     "./policy": "./src/generated/policy/client.ts",
     "./series": "./src/generated/series/client.ts",
     "./series-payment": "./src/series-payment.ts",
-    "./zod/series": "./src/generated/series/zod.ts"
+    "./zod/series": "./src/generated/series/zod.ts",
+    "./reviews": "./src/generated/reviews/client.ts",
+    "./zod/reviews": "./src/generated/reviews/zod.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

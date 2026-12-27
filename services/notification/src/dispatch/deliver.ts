@@ -28,6 +28,8 @@ export interface DeliverDeps {
     readonly manage: string;
     /** Página das séries do consumidor (ação "encerrar sem custo", D59). */
     readonly series: string;
+    /** Base da tela de avaliar (W18), sem barra no fim: `{base}/{agendamento}`. */
+    readonly review?: string | undefined;
     /** Base do descadastro; sem ela ou sem o segredo, o e-mail sai sem o link. */
     readonly unsubscribe?: string | undefined;
   };
@@ -49,6 +51,7 @@ interface Prepared {
 
 const SMS_MAX = 160;
 const SERIES = 'series_';
+const REVIEW_REQUEST = 'review_request';
 
 /** Data e hora no fuso da filial (REQ-NOT-011), ex.: "15/12 às 14:00". */
 export function localDateTime(at: Date, timezone: string): string {
@@ -75,7 +78,7 @@ export async function deliverMessage(deps: DeliverDeps, tenantId: string, messag
       return 'skipped';
     }
     const { subject, text } = prepared.compose('inbox');
-    await new InboxStore(deps.spaces.global).add({ id: message.id, consumerId: message.consumerId, tenantId, typeCode: message.typeCode, title: subject, body: text });
+    await new InboxStore(deps.spaces.global).add({ id: message.id, consumerId: message.consumerId, tenantId, typeCode: message.typeCode, title: subject, body: text, manageUrl: reviewUrl(deps, message) });
     if (prepared.channels.some((c) => c === 'sms' || c === 'email')) link = await prepared.manageUrl();
   } catch (err) {
     log.warn({ err, tenant_id: tenantId, message_id: message.id, type_code: message.typeCode, attempt: message.attempts }, 'aviso não preparado');
@@ -95,6 +98,10 @@ export async function deliverMessage(deps: DeliverDeps, tenantId: string, messag
   }
   return (await retryMessage(db, message, now())) === 'queued' ? 'retry' : 'failed';
 }
+
+/** Link da avaliação, que pede login: pode ficar guardado na central, ao contrário do link de gestão. */
+const reviewUrl = (deps: DeliverDeps, message: ClaimedMessage): string | undefined =>
+  message.typeCode.startsWith(REVIEW_REQUEST) && deps.links.review && message.appointmentId ? `${deps.links.review}/${message.appointmentId}` : undefined;
 
 async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tenantId: string, message: ClaimedMessage): Promise<Prepared | null> {
   const { context, consumerId, appointmentId } = message;
@@ -174,6 +181,7 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     },
     async manageUrl() {
       if (isSeries) return deps.links.series;
+      if (message.typeCode.startsWith(REVIEW_REQUEST)) return reviewUrl(deps, message);
       if (!ref || message.typeCode === 'appointment_cancelled') return undefined;
       const { token } = await new DbManageLinkStore(deps.spaces).issue({ tenantId, appointmentId: binToUuid(ref.appointment_id), consumerId, appointmentAt: ref.start_at });
       return `${deps.links.manage}/${token}`;

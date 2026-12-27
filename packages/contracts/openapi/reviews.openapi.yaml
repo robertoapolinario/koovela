@@ -1,0 +1,104 @@
+openapi: 3.1.0
+info:
+  title: Koovela Engagement — avaliações
+  version: 1.0.0
+  description: >
+    Spec 016. x-koovela-action em toda operação. Este arquivo traz as rotas já no ar: a exibição, a resposta e a
+    moderação entram com as histórias 2 a 4.
+servers:
+  - url: https://api.koovela.com
+paths:
+  /v1/consumer/appointments/{appointment_id}/review:
+    parameters:
+      - { name: appointment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMyReview
+      x-koovela-action: consumer.review.read
+      responses:
+        '200':
+          description: A própria avaliação (`review` nulo se ainda não houver) e se o atendimento pode ser avaliado (REQ-AVA-004)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewContext' }
+        '404': { description: Atendimento desconhecido ou de outra pessoa }
+    post:
+      operationId: createReview
+      x-koovela-action: consumer.review.create
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewInput' }
+      responses:
+        '201':
+          description: Recebida; publicação em 48 h, ou privada em saúde
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyReview' }
+        '403': { description: review.otp_required }
+        '404': { description: Atendimento desconhecido ou de outra pessoa }
+        '409': { description: 'review.not_completed, review.already_reviewed ou review.window_closed' }
+    patch:
+      operationId: editReview
+      x-koovela-action: consumer.review.edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewInput' }
+      responses:
+        '200':
+          description: Editada (até 14 dias depois do atendimento)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyReview' }
+        '404': { description: Atendimento de outra pessoa ou sem avaliação }
+        '409': { description: review.window_closed }
+    delete:
+      operationId: removeReview
+      x-koovela-action: consumer.review.remove
+      responses:
+        '204': { description: Removida pelo autor; o atendimento não pode ser avaliado de novo }
+        '404': { description: Atendimento de outra pessoa ou sem avaliação }
+components:
+  schemas:
+    ReviewTag: { type: string, enum: [result, punctuality, service, ambience, hygiene, fair_price] }
+    ReviewInput:
+      type: object
+      required: [rating]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        tags: { type: array, maxItems: 6, items: { $ref: '#/components/schemas/ReviewTag' }, description: 'fair_price é recusada em saúde' }
+        show_first_name: { type: boolean, default: true, description: Desmarcado, o autor aparece como "cliente Koovela" }
+        comment: { type: [string, 'null'], maxLength: 1000 }
+    MyReview:
+      type: object
+      required: [review_id, rating, tags, comment, show_first_name, author_display, state, publish_at, editable_until, edited]
+      properties:
+        review_id: { type: string, format: uuid }
+        rating: { type: integer }
+        tags: { type: array, items: { $ref: '#/components/schemas/ReviewTag' } }
+        comment: { type: [string, 'null'] }
+        show_first_name: { type: boolean }
+        author_display: { type: string, examples: ['Ana S.'] }
+        state: { type: string, enum: [scheduled, private] }
+        publish_at: { type: [string, 'null'], format: date-time, description: Nulo em saúde, que nunca é pública }
+        editable_until: { type: string, format: date-time }
+        edited: { type: boolean }
+    ReviewContext:
+      type: object
+      required: [can_review, can_edit, blocked_reason, closes_at, visibility, available_tags, author_preview, review]
+      properties:
+        can_review: { type: boolean }
+        can_edit: { type: boolean }
+        blocked_reason: { type: [string, 'null'], enum: [review.not_completed, review.window_closed, review.otp_required, review.already_reviewed, null] }
+        closes_at: { type: [string, 'null'], format: date-time }
+        visibility: { type: string, enum: [public, private] }
+        available_tags: { type: array, items: { $ref: '#/components/schemas/ReviewTag' } }
+        author_preview: { type: [string, 'null'], description: Como o nome aparece com "Mostrar meu primeiro nome" ligado }
+        review:
+          oneOf:
+            - $ref: '#/components/schemas/MyReview'
+            - type: 'null'
