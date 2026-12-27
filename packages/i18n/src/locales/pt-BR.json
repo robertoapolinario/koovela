@@ -3006,6 +3006,23 @@
     "health_action": "Ver fila de espera",
     "failed": "Não foi possível concluir. Tente de novo.",
     "load_failed": "Não foi possível carregar a regra de horário ocioso.",
-    "no_business": "Configure o seu negócio para criar a regra."
+    "no_business": "Configure o seu negócio para criar a regra.",
+    "results": "Resultado",
+    "period_this_month": "Este mês",
+    "period_last_month": "Mês passado",
+    "period_last_90": "Últimos 90 dias",
+    "period_dates": "Escolher datas",
+    "date_from": "Primeiro dia",
+    "date_to": "Último dia",
+    "dates_order": "O último dia precisa ser igual ou depois do primeiro.",
+    "sent": "Ofertas enviadas",
+    "accepted": "Ofertas aceitas",
+    "completed": "Concluídos",
+    "revenue": "Receita",
+    "discounts": "Descontos dados",
+    "koovela_fee": "Taxa da Koovela",
+    "fee_unavailable": "Indisponível",
+    "results_note": "A taxa soma o que foi retido nos pagamentos feitos pela Koovela.",
+    "results_failed": "Não foi possível carregar o resultado. Tente de novo."
   }
 }
