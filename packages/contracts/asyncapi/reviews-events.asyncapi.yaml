@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Koovela Engagement — eventos de avaliação (spec 016)
-  version: 1.1.0
+  version: 1.3.0
   description: >
     Outbox do engagement → engagement.events. Sem texto do comentário nem dados do autor: o ator dos eventos de
     avaliação é o serviço. Consome scheduling.appointment.*.v1 (009) e
@@ -12,6 +12,9 @@ channels:
     address: engagement.events
     messages:
       reviewChanged: { $ref: '#/components/messages/ReviewChanged' }
+      reviewReplyPosted: { $ref: '#/components/messages/ReviewReplyPosted' }
+      reviewReportOpened: { $ref: '#/components/messages/ReviewReportOpened' }
+      reviewReportDecided: { $ref: '#/components/messages/ReviewReportDecided' }
       reviewRequestDue: { $ref: '#/components/messages/ReviewRequestDue' }
 operations:
   publishReviewEvents:
@@ -21,7 +24,7 @@ components:
   messages:
     ReviewChanged:
       name: engagement.review.changed
-      summary: 'event_type ∈ engagement.review.{submitted,published,edited,removed}.v1 (held entra com a história 4)'
+      summary: 'event_type ∈ engagement.review.{submitted,held,published,edited,removed}.v1. Retida no envio, `submitted` só sai quando for liberada'
       payload:
         type: object
         properties:
@@ -39,6 +42,56 @@ components:
               rating: { type: integer, minimum: 1, maximum: 5 }
               visibility: { type: string, enum: [public, private] }
               low_rating: { type: boolean, description: 1 ou 2 estrelas (aviso à equipe) }
+              hold_reason: { type: string, enum: [offensive, personal_data, health_terms, volume_spike], description: Só em held }
+    ReviewReplyPosted:
+      name: engagement.review_reply.posted.v1
+      summary: Primeira resposta do estabelecimento; a 011 avisa o consumidor. Sem o texto nem quem respondeu
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [review_id, appointment_id, consumer_id]
+            properties:
+              review_id: { type: string, format: uuid }
+              appointment_id: { type: string, format: uuid }
+              consumer_id: { type: string, format: uuid }
+    ReviewReportOpened:
+      name: engagement.review_report.opened.v1
+      summary: O estabelecimento denunciou uma avaliação. Sem o detalhe que ele escreveu
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [report_id, review_id, reason, due_at]
+            properties:
+              report_id: { type: string, format: uuid }
+              review_id: { type: string, format: uuid }
+              reason: { type: string, enum: [offensive, personal_data, health_data, unrelated, conflict_of_interest, spam] }
+              due_at: { type: string, format: date-time }
+    ReviewReportDecided:
+      name: engagement.review_report.decided.v1
+      summary: Decisão da moderação sobre uma avaliação retida ou denunciada; a 011 avisa os dois lados
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [review_id, report_id, appointment_id, branch_id, decision, reason]
+            properties:
+              review_id: { type: string, format: uuid }
+              report_id: { type: [string, 'null'], format: uuid, description: Nulo quando foi a triagem que reteve }
+              appointment_id: { type: string, format: uuid }
+              branch_id: { type: string, format: uuid }
+              decision: { type: string, enum: [publish, keep, remove] }
+              reason: { type: string, maxLength: 1000, description: 'Escrito por quem modera para os dois lados; recusado na entrada se tiver dado pessoal' }
     ReviewRequestDue:
       name: engagement.review_request.due.v1
       summary: Hora de pedir a avaliação (2 h depois da conclusão) ou de lembrar (3º dia); a 011 avisa o consumidor

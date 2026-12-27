@@ -119,7 +119,12 @@ export function httpWorkforceCommissionClient(opts: {
         throw new AppError('platform.dependency_unavailable', 503, { cause: err });
       }
 
-      if (res.status === 404 || res.status === 422) return null;
+      // Só a falta de regra é comissão zero (REQ-EQP-046). Outro 404, ou a versão congelada que não existe mais,
+      // para a cobrança em vez de zerar em silêncio a parte do colaborador.
+      if (res.status === 404 && !input.ruleVersionId) {
+        const problem = (await res.json().catch(() => null)) as { code?: unknown } | null;
+        if (!problem?.code || problem.code === 'workforce.commission_rule_missing') return null;
+      }
       if (!res.ok) throw new AppError('platform.dependency_unavailable', 503);
 
       const body = (await res.json()) as {

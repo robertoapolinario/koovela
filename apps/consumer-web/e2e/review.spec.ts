@@ -142,6 +142,15 @@ test('o prazo encerrado e a função desligada fecham a tela sem formulário', a
   await expect(dialog(page)).toContainText('Avaliação indisponível');
 });
 
+test('quem avaliou lê a resposta do estabelecimento na própria avaliação, mesmo sem poder editar (US3)', async ({ page }) => {
+  const review = { review_id: APPT, rating: 3, tags: [], comment: 'Bom', show_first_name: true, author_display: 'Ana S.', state: 'private', publish_at: null, editable_until: '2026-12-12T14:30:00.000Z', edited: false };
+  await api(page, { can_review: false, blocked_reason: 'review.already_reviewed' as never, visibility: 'private', review, reply: { body: 'Obrigada pela visita!' } } as never);
+  await page.goto(`/avaliar/${APPT}`);
+  await expect(dialog(page).getByTestId('review-reply')).toContainText('Resposta do estabelecimento');
+  await expect(dialog(page).getByTestId('review-reply')).toContainText('Obrigada pela visita!');
+  await expectNoA11yViolations(page);
+});
+
 for (const [name, status, visible] of [['ligada', 200, 1], ['desligada', 404, 0]] as const) {
   test(`com a função ${name}, o detalhe do atendimento concluído ${visible ? 'oferece' : 'não oferece'} a avaliação`, async ({ page }) => {
     await api(page, {}, status);
@@ -151,3 +160,11 @@ for (const [name, status, visible] of [['ligada', 200, 1], ['desligada', 404, 0]
     await expect(page.getByRole('link', { name: 'Avaliar atendimento' })).toHaveCount(visible);
   });
 }
+
+test('quem é da equipe do estabelecimento lê o motivo, sem formulário (US5)', async ({ page }) => {
+  await api(page, { can_review: false, blocked_reason: 'review.staff_member' as never });
+  await page.goto(`/avaliar/${APPT}`);
+  await expect(dialog(page)).toContainText('Quem trabalha no estabelecimento não pode avaliar os atendimentos dele.');
+  await expect(dialog(page).getByRole('radio')).toHaveCount(0);
+  await expectNoA11yViolations(page);
+});

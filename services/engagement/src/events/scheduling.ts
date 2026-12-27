@@ -4,6 +4,7 @@ import { uuidToBin } from '@koovela/platform-tenancy';
 import type { DomainModule } from '@koovela/platform-runtime';
 import { z } from 'zod';
 import type { EngagementTenantDb } from '../db.ts';
+import { recordCompleted } from '../metrics.ts';
 import { scheduleRequest } from '../reviews/submit/requests.ts';
 import { COMPLETED } from '../reviews/rules.ts';
 import type { EngagementSpaces } from '../tenant-db.ts';
@@ -33,6 +34,7 @@ const appointmentData = z.object({
   to_state: z.string().min(1),
   start_at: z.coerce.date(),
   timezone: z.string().min(1),
+  origin: z.string().max(16).nullish(),
 });
 type AppointmentEvent = z.infer<typeof appointmentData>;
 
@@ -60,7 +62,9 @@ export async function applySchedulingEvent(spaces: EngagementSpaces, env: Envelo
   return applyOnce(spaces, event, async (trx) => {
     const occurredAt = new Date(env.occurred_at);
     if (!(await recordAppointment(trx, e, occurredAt))) return;
-    if (e.to_state === COMPLETED) await scheduleRequest(trx, { appointmentId: e.appointment_id, consumerId: e.consumer_id, completedAt: occurredAt });
+    if (e.to_state !== COMPLETED) return;
+    await scheduleRequest(trx, { appointmentId: e.appointment_id, consumerId: e.consumer_id, completedAt: occurredAt });
+    recordCompleted();
   });
 }
 
@@ -78,6 +82,7 @@ async function recordAppointment(trx: Trx, e: AppointmentEvent, occurredAt: Date
     state: e.to_state,
     completed_at: e.to_state === COMPLETED ? occurredAt : null,
     last_event_at: occurredAt,
+    origin: e.origin ?? null,
   };
   const inserted = await trx.insertInto('engagement_appointment_ref').ignore().values({ appointment_id: id, ...values }).executeTakeFirst();
   if (Number(inserted.numInsertedOrUpdatedRows ?? 0n) > 0) return true;

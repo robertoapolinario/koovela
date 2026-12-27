@@ -3,7 +3,7 @@ import { index, layout, prefix, route, type RouteConfig } from '@react-router/de
 /** painel.koovela.com: menu lateral P01…P26 com seletor de filial; /pro (KD1…KD7); onboarding O01–O05 fora do menu. */
 const tenant: [string, string][] = [
   ['clients', 'P11'], ['loyalty', 'P20'],
-  ['idle-slots', 'P08'], ['reviews', 'P24'], ['invoices', 'P23'],
+  ['idle-slots', 'P08'], ['invoices', 'P23'],
 ];
 
 export default [
@@ -16,6 +16,8 @@ export default [
     route('agenda/pending', 'routes/agenda-pending.tsx', { id: 'P03-pending' }),
     // P21 · Financeiro: recebimentos, split e estorno manual (spec 012 US6, T046; Figma 14:2693).
     route('finance', 'routes/finance.tsx', { id: 'P21' }),
+    // P24 · Avaliações e respostas (spec 016 US3, T025; Figma 202:16956).
+    route('reviews', 'routes/reviews.tsx', { id: 'P24' }),
     // P06 · Gestão de séries recorrentes (spec 013, T035) e P06 › Nova série (T016).
     route('series', 'routes/series.tsx', { id: 'P06' }),
     route('series/settings', 'routes/series-settings.tsx', { id: 'P06-settings' }),
@@ -61,6 +63,8 @@ export default [
       route('commissions', 'routes/pro/commissions.tsx', { id: 'KD3' }),
       route('time-off', 'routes/pro/time-off.tsx', { id: 'KD4' }),
       route('profile', 'routes/pro/profile.tsx', { id: 'KD5' }),
+      // Avaliações próprias e resposta (spec 016 US3, T025; Figma 204:9623), a partir da KD5.
+      route('profile/reviews', 'routes/pro/profile-reviews.tsx', { id: 'KD5-reviews' }),
       // T045 (spec 011): KD6 — Preferências de avisos da equipe.
       route('profile/notifications', 'routes/pro/profile/notifications.tsx', { id: 'KD6' }),
       // T019 (spec 012): KD7 — Recebedor do colaborador.

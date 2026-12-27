@@ -23,6 +23,16 @@ export function Rating({ rating, few }: { readonly rating: RatingSummary | undef
   );
 }
 
+/** Resposta do estabelecimento, logo abaixo da avaliação (Figma 204:6779). */
+export function ReviewReply({ body }: { readonly body: string }) {
+  return (
+    <View style={s.reply} testID="review-reply">
+      <Text style={s.replyTitle}>{t('review.public_reply')}</Text>
+      <Text style={s.replyBody}>{body}</Text>
+    </View>
+  );
+}
+
 type Tab = 'services' | 'team' | 'reviews';
 
 /** Seções da página do estabelecimento (C04, Figma 204:6779): Serviços, Profissionais e Avaliações. */
@@ -48,6 +58,9 @@ export function BusinessTabs({ slug, branch, active }: { readonly slug: string; 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: px(tokens.space['1']) },
   small: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.secondary },
+  reply: { alignSelf: 'stretch', gap: 2, paddingHorizontal: px(tokens.space['3']), paddingVertical: 10, borderRadius: 12, backgroundColor: c.surface.warm },
+  replyTitle: { fontFamily: fontFamilyFor(600), fontSize: 13, color: c.text.primary },
+  replyBody: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.text.primary },
   tabs: { flexDirection: 'row', gap: px(tokens.space['5']) },
   tab: { minHeight: px(tokens.size['touch-target']), justifyContent: 'center', gap: px(tokens.space['1']) },
   tabText: { fontFamily: fontFamilyFor(500), fontSize: 14, color: c.text.secondary },

@@ -318,6 +318,45 @@ paths:
                   expires_at: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/staff/contacts:
+    post:
+      operationId: listStaffContactsInternal
+      tags: [internal]
+      x-koovela-action: internal.identity.staff_contacts
+      summary: 'Quem recebe um aviso da filial (spec 016): Proprietários, Gerentes que a alcançam e o colaborador indicado; credencial de serviço'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant_id, branch_id]
+              properties:
+                tenant_id: { type: string, format: uuid }
+                branch_id: { type: string, format: uuid }
+                person_id: { type: [string, 'null'], format: uuid, description: Colaborador do atendimento }
+      responses:
+        '200':
+          description: Uma entrada por pessoa, com o papel de maior alcance; só contas ativas com e-mail confirmado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [person_id, role, name, email]
+                      properties:
+                        person_id: { type: string, format: uuid }
+                        role: { type: string, enum: [owner, manager, professional] }
+                        name: { type: string }
+                        email: { type: string, format: email }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/internal/identity/staff/revoke-role:
     post:
       operationId: revokeStaffRoleInternal

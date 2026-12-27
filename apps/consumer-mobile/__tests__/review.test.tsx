@@ -111,6 +111,20 @@ it('quem já avaliou abre preenchido, edita, e remove só depois de confirmar', 
   expect(sent.map((x) => [x.method, x.body?.rating])).toEqual([['PATCH', 5], ['DELETE', undefined]]);
 });
 
+it('quem avaliou lê a resposta do estabelecimento na própria avaliação (US3)', async () => {
+  api({ status: 200, body: { ...fresh, can_review: false, blocked_reason: 'review.already_reviewed', visibility: 'private', review: mine, reply: { body: 'Obrigada pela visita!' } } });
+  await open(`/review/${APPT}`);
+  expect(await screen.findByText('Resposta do estabelecimento')).toBeTruthy();
+  expect(screen.getByText('Obrigada pela visita!')).toBeTruthy();
+});
+
+it('quem é da equipe do estabelecimento lê o motivo, sem formulário (US5)', async () => {
+  api({ status: 200, body: { ...fresh, can_review: false, blocked_reason: 'review.staff_member' } });
+  await open(`/review/${APPT}`);
+  expect(await screen.findByText('Quem trabalha no estabelecimento não pode avaliar os atendimentos dele.')).toBeTruthy();
+  expect(screen.queryAllByRole('radio')).toHaveLength(0);
+});
+
 it('mostra a recusa da API e mantém o que foi escrito', async () => {
   api({ status: 200, body: fresh }, { status: 409, body: { code: 'review.window_closed', detail: 'O prazo acabou.' } });
   await open(`/review/${APPT}`);

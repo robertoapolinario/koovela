@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AppError } from '@koovela/platform-errors';
 import { parseWith, problemHandler } from './problem.ts';
 import type { ConsumerContact } from '../consumer/contact.ts';
+import type { StaffContact } from '../team/contacts.ts';
 import { auditOf } from './audit-context.ts';
 import type { IdentityAudit } from '../audit.ts';
 
@@ -15,7 +16,7 @@ export interface InternalService {
   preRegister(input: { name: string; phone: string; tenantId: string }): Promise<{ consumer_id: string }>;
   lookupByPhone?(input: { phone: string }): Promise<{ consumer_id: string }>;
   /** Spec 011: contato para o envio de avisos (nome, celular e e-mail confirmado). */
-  consumerContact?(consumerId: string): Promise<ConsumerContact>;
+  consumerContact?(consumerId: string, tenantId?: string): Promise<ConsumerContact>;
   /** Primeiro Proprietário de um tenant (CLI `staff create-owner`, perfil SRE; T055). */
   inviteOwner(input: { tenantId: string; email: string }, audit?: IdentityAudit): Promise<{ invitation_id: string; expires_at: string }>;
   /** Primeiro SRE (CLI `staff create-sre`; T066). */
@@ -26,6 +27,8 @@ export interface InternalService {
   grantTenantOwner?(input: { tenantId: string; accountId: string; roles: ('owner' | 'professional')[] }, audit?: IdentityAudit): Promise<{ person_id: string; roles: string[] }>;
   /** Spec 007: resolve display_name por person_id sem PII. */
   resolvePeople?(personIds: readonly string[]): Promise<{ items: { person_id: string; display_name: string }[] }>;
+  /** Spec 016: quem da equipe recebe um aviso da filial. */
+  staffContacts?(input: { tenantId: string; branchId: string; personId: string | null }): Promise<{ items: StaffContact[] }>;
   /** Spec 007: dispara convite de colaborador pelo workforce. */
   inviteStaff?(input: { tenantId: string; email: string; role: 'professional'; branchIds?: readonly string[] | undefined; invitedBy: string }, audit?: IdentityAudit): Promise<{ invitation_id: string; expires_at: string }>;
   /** Spec 007: remove papel professional ao encerrar vínculo. */
@@ -36,12 +39,13 @@ const sreBody = z.strictObject({ email: z.string().max(254), display_name: z.str
 const ownerBody = z.strictObject({ tenant_id: z.uuid(), email: z.string().max(254) });
 const tenantOwnerBody = z.strictObject({ tenant_id: z.uuid(), account_id: z.uuid(), roles: z.array(z.enum(['owner', 'professional'])).min(1).max(2) });
 const peopleResolveBody = z.strictObject({ person_ids: z.array(z.uuid()).min(1).max(200) });
+const staffContactsBody = z.strictObject({ tenant_id: z.uuid(), branch_id: z.uuid(), person_id: z.uuid().nullish() });
 const staffInviteBody = z.strictObject({ tenant_id: z.uuid(), email: z.string().max(254), role: z.literal('professional'), branch_ids: z.array(z.uuid()).optional(), invited_by: z.uuid() });
 const staffRevokeBody = z.strictObject({ tenant_id: z.uuid(), person_id: z.uuid(), role: z.literal('professional'), actor_account_id: z.uuid().optional() });
 const body = z.strictObject({ name: z.string().trim().min(1).max(80), phone: z.string().min(8).max(20), tenant_id: z.uuid() });
 const lookupPhoneBody = z.strictObject({ phone: z.string().min(8).max(20) });
 
-const contactBody = z.strictObject({ consumer_id: z.uuid() });
+const contactBody = z.strictObject({ consumer_id: z.uuid(), tenant_id: z.uuid().optional() });
 
 export async function internalRoutes(app: FastifyInstance, opts: { readonly service: InternalService; readonly token: () => string | undefined }): Promise<void> {
   problemHandler(app);
@@ -63,7 +67,8 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly serv
   });
   app.post('/v1/internal/identity/consumers/contact', async (req) => {
     if (!opts.service.consumerContact) throw new AppError('platform.not_found', 404);
-    return opts.service.consumerContact(parseWith(contactBody, req.body, '/body').consumer_id);
+    const b = parseWith(contactBody, req.body, '/body');
+    return opts.service.consumerContact(b.consumer_id, b.tenant_id);
   });
   app.post('/v1/internal/identity/platform-admins', async (req, reply) => {
     const b = parseWith(sreBody, req.body, '/body');
@@ -86,6 +91,11 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly serv
     if (!opts.service.resolvePeople) throw new AppError('platform.not_found', 404);
     const b = parseWith(peopleResolveBody, req.body, '/body');
     return opts.service.resolvePeople(b.person_ids);
+  });
+  app.post('/v1/internal/identity/staff/contacts', async (req) => {
+    if (!opts.service.staffContacts) throw new AppError('platform.not_found', 404);
+    const b = parseWith(staffContactsBody, req.body, '/body');
+    return opts.service.staffContacts({ tenantId: b.tenant_id, branchId: b.branch_id, personId: b.person_id ?? null });
   });
   app.post('/v1/internal/identity/staff/invite', async (req, reply) => {
     if (!opts.service.inviteStaff) throw new AppError('platform.not_found', 404);

@@ -1,10 +1,8 @@
 openapi: 3.1.0
 info:
   title: Koovela Engagement — avaliações
-  version: 2.0.0
-  description: >
-    Spec 016. x-koovela-action em toda operação. Este arquivo traz as rotas já no ar: a resposta e a
-    moderação entram com as histórias 3 e 4.
+  version: 4.0.0
+  description: Spec 016. x-koovela-action em toda operação.
 servers:
   - url: https://api.koovela.com
   - url: http://core.internal:8080
@@ -94,11 +92,11 @@ paths:
             schema: { $ref: '#/components/schemas/ReviewInput' }
       responses:
         '201':
-          description: Recebida; publicação em 48 h, ou privada em saúde
+          description: Recebida; publicação em 48 h, privada em saúde ou retida pela triagem (REQ-AVA-031)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MyReview' }
-        '403': { description: review.otp_required }
+        '403': { description: review.staff_member ou review.otp_required }
         '404': { description: Atendimento desconhecido ou de outra pessoa }
         '409': { description: 'review.not_completed, review.already_reviewed ou review.window_closed' }
     patch:
@@ -116,15 +114,331 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MyReview' }
         '404': { description: Atendimento de outra pessoa ou sem avaliação }
-        '409': { description: review.window_closed }
+        '409': { description: 'review.window_closed, ou review.removed_by_moderation se o comentário não mudou' }
     delete:
       operationId: removeReview
       x-koovela-action: consumer.review.remove
       responses:
         '204': { description: Removida pelo autor; o atendimento não pode ser avaliado de novo }
         '404': { description: Atendimento de outra pessoa ou sem avaliação }
+  /v1/tenant/reviews:
+    get:
+      operationId: listTenantReviews
+      x-koovela-action: engagement.review.read
+      parameters:
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: professional_id, in: query, schema: { type: string, format: uuid } }
+        - { name: rating_lte, in: query, schema: { type: integer, minimum: 1, maximum: 5 } }
+        - { name: unanswered, in: query, schema: { type: boolean } }
+        - { name: from, in: query, schema: { type: string, format: date-time }, description: 'Enviadas a partir de, inclusive' }
+        - { name: to, in: query, schema: { type: string, format: date-time }, description: Enviadas antes de }
+        - { name: cursor, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: >
+            Avaliações da mais nova para a mais antiga (P24, K05), com as ainda não publicadas e as privadas. O colaborador
+            recebe só as dos próprios atendimentos; Gerente e Recepção, as das próprias filiais
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamReviewPage' }
+        '400': { description: Filtro inválido }
+        '403': { description: Sem permissão }
+  /v1/tenant/reviews/{review_id}/reply:
+    put:
+      operationId: replyToReview
+      x-koovela-action: review.reply
+      parameters:
+        - { name: review_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties: { body: { type: string, minLength: 1, maxLength: 1000 } }
+      responses:
+        '200':
+          description: Resposta criada, com aviso ao consumidor, ou corrigida em até 24 h (REQ-AVA-020 e 021)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewReply' }
+        '403': { description: Quem só vê as avaliações não responde }
+        '404': { description: 'Avaliação desconhecida, removida pelo autor ou fora do alcance de quem pediu' }
+        '409': { description: review.reply_locked }
+  /v1/tenant/reviews/{review_id}/report:
+    post:
+      operationId: reportReview
+      x-koovela-action: engagement.review.report
+      parameters:
+        - { name: review_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/ReportReason' }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: Denúncia aberta; a avaliação continua visível até a decisão, em até 3 dias úteis (REQ-AVA-032)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewReport' }
+        '400': { description: Motivo fora da lista ou detalhe longo demais }
+        '403': { description: Quem só vê as avaliações não denuncia }
+        '404': { description: 'Avaliação desconhecida, removida, retida ou fora do alcance de quem pediu' }
+        '409': { description: review.already_reported ou review.not_published }
+  /v1/admin/reviews/moderation:
+    get:
+      operationId: listModerationQueue
+      x-koovela-action: admin.review.queue
+      parameters:
+        - { name: kind, in: query, schema: { type: string, enum: [held, reported] } }
+      responses:
+        '200':
+          description: Até 100 avaliações à espera de decisão, as de prazo mais curto primeiro (G30)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModerationQueue' }
+        '403': { description: Só o Suporte da Gestão }
+        '404': { description: Função desligada em todos os estabelecimentos }
+  /v1/admin/reviews/{review_id}/decision:
+    post:
+      operationId: decideModeration
+      x-koovela-action: admin.review.moderate
+      parameters:
+        - { name: review_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, reason]
+              properties:
+                decision: { type: string, enum: [publish, keep, remove], description: '`publish` só para as retidas; `keep` só para as denunciadas' }
+                reason: { type: string, minLength: 1, maxLength: 1000, description: 'Enviado aos dois lados; não pode ter dado pessoal' }
+      responses:
+        '204': { description: Decisão registrada na auditoria e avisada aos dois lados (REQ-AVA-033) }
+        '400': { description: 'Sem motivo, ou motivo com dado pessoal' }
+        '403': { description: Só o Suporte da Gestão }
+        '404': { description: Avaliação que não espera decisão }
+        '409': { description: 'review.moderation_changed: a decisão não serve mais para a avaliação' }
+  /v1/admin/reviews/terms:
+    get:
+      operationId: getModerationTerms
+      x-koovela-action: admin.review.terms.read
+      responses:
+        '200':
+          description: Termos e limites da triagem em vigor e as últimas 50 versões, da mais nova para a mais antiga (G31)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [current, versions]
+                properties:
+                  current: { $ref: '#/components/schemas/ModerationTermsVersion' }
+                  versions: { type: array, items: { $ref: '#/components/schemas/ModerationTermsVersion' } }
+        '403': { description: Só o Suporte da Gestão }
+    put:
+      operationId: saveModerationTerms
+      x-koovela-action: admin.review.terms.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [base_version, offensive, health, spike_min]
+              properties:
+                base_version: { type: integer, minimum: 1, description: Versão que a pessoa editou }
+                offensive: { $ref: '#/components/schemas/ModerationTermList' }
+                health: { $ref: '#/components/schemas/ModerationTermList' }
+                spike_min: { type: integer, minimum: 1, maximum: 1000, description: 'Pico de avaliações: abaixo deste número no dia, nunca retém' }
+      responses:
+        '200':
+          description: Nova versão, em vigor desde já
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModerationTermsVersion' }
+        '400': { description: Lista ou limite inválido }
+        '403': { description: Só o Suporte da Gestão }
+        '409': { description: 'review.terms_changed: outra pessoa salvou uma versão nesse meio-tempo' }
+  /v1/tenant/reviews/settings:
+    get:
+      operationId: getReviewSettings
+      x-koovela-action: engagement.review.settings
+      responses:
+        '200':
+          description: '"Mostrar avaliações na página" de cada negócio (REQ-AVA-010)'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/ReviewSettings' } } }
+        '403': { description: Só o Proprietário }
+    put:
+      operationId: setReviewSettings
+      x-koovela-action: engagement.review.settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [business_id, show_reviews_on_page]
+              properties:
+                business_id: { type: string, format: uuid }
+                show_reviews_on_page: { type: boolean }
+      responses:
+        '200':
+          description: Salvo; em saúde a escolha não se aplica
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewSettings' }
+        '403': { description: Só o Proprietário }
+        '404': { description: Negócio desconhecido }
 components:
   schemas:
+    ReportReason: { type: string, enum: [offensive, personal_data, health_data, unrelated, conflict_of_interest, spam] }
+    HoldReason: { type: string, enum: [offensive, personal_data, health_terms, volume_spike] }
+    ReviewReport:
+      type: object
+      required: [reason, state, due_at, decision_note]
+      properties:
+        reason: { $ref: '#/components/schemas/ReportReason' }
+        state: { type: string, enum: [open, upheld, rejected, closed], description: '`closed`: o autor removeu a avaliação antes da decisão' }
+        due_at: { type: string, format: date-time, description: Prazo da decisão }
+        decision_note: { type: [string, 'null'], description: Motivo escrito por quem decidiu }
+    ModerationTermList:
+      type: array
+      maxItems: 1000
+      items: { type: string, minLength: 2, maxLength: 60 }
+    ModerationTermsVersion:
+      type: object
+      required: [version, offensive, health, spike_min, created_at]
+      properties:
+        version: { type: integer, minimum: 1 }
+        offensive: { $ref: '#/components/schemas/ModerationTermList' }
+        health: { $ref: '#/components/schemas/ModerationTermList' }
+        spike_min: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+    ModerationItem:
+      type: object
+      required: [review_id, kind, reason, report_note, due_at, rating, comment, author_display, service_month, business_name, branch_name, professional_name]
+      properties:
+        review_id: { type: string, format: uuid }
+        kind: { type: string, enum: [held, reported] }
+        reason:
+          anyOf:
+            - $ref: '#/components/schemas/HoldReason'
+            - $ref: '#/components/schemas/ReportReason'
+        report_note: { type: [string, 'null'], description: 'Detalhe da denúncia, com os dados pessoais cobertos' }
+        due_at: { type: string, format: date-time }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: [string, 'null'], description: Com os dados pessoais cobertos }
+        author_display: { type: string }
+        service_month: { type: string, examples: ['2026-11'] }
+        business_name: { type: [string, 'null'] }
+        branch_name: { type: [string, 'null'] }
+        professional_name: { type: [string, 'null'] }
+    ModerationQueue:
+      type: object
+      required: [counts, items]
+      properties:
+        counts:
+          type: object
+          required: [held, reported]
+          properties:
+            held: { type: integer, minimum: 0 }
+            reported: { type: integer, minimum: 0 }
+        items: { type: array, items: { $ref: '#/components/schemas/ModerationItem' } }
+    ReviewReply:
+      type: object
+      required: [body, author_role, created_at, editable_until]
+      properties:
+        body: { type: string }
+        author_role: { type: string, enum: [owner, branch_manager, professional] }
+        created_at: { type: string, format: date-time }
+        editable_until: { type: string, format: date-time }
+    PublicReply:
+      type: object
+      description: 'Resposta do estabelecimento, sem quem a escreveu; ausente enquanto não houver'
+      required: [body]
+      properties: { body: { type: string } }
+    ReviewSettings:
+      type: object
+      required: [business_id, show_reviews_on_page, always_private]
+      properties:
+        business_id: { type: string, format: uuid }
+        show_reviews_on_page: { type: boolean, description: O que vale agora; sempre falso em saúde }
+        always_private: { type: boolean, description: 'Negócio de saúde, em que as avaliações nunca são públicas' }
+    TeamReview:
+      type: object
+      required: [review_id, rating, tags, comment, author_display, created_at, state, publish_at, edited, branch_id, item_id, professional_id, reply, can_reply]
+      properties:
+        review_id: { type: string, format: uuid }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        tags: { type: array, items: { $ref: '#/components/schemas/ReviewTag' } }
+        comment: { type: [string, 'null'] }
+        author_display: { type: string, examples: ['Ana S.', cliente Koovela] }
+        created_at: { type: string, format: date-time }
+        state: { type: string, enum: [scheduled, published, private] }
+        publish_at: { type: [string, 'null'], format: date-time, description: 'Nulo em saúde, que nunca é pública' }
+        edited: { type: boolean, description: O autor mudou a avaliação depois da resposta }
+        branch_id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid }
+        professional_id: { type: [string, 'null'], format: uuid }
+        reply:
+          oneOf:
+            - $ref: '#/components/schemas/ReviewReply'
+            - type: 'null'
+        can_reply: { type: boolean, description: Quem pediu pode responder agora ou ainda corrigir a resposta }
+        can_report: { type: boolean, const: true, description: 'Quem pediu pode denunciar agora; ausente quando não pode' }
+        report:
+          description: Última denúncia; ausente se nunca houve
+          allOf: [{ $ref: '#/components/schemas/ReviewReport' }]
+    TeamReviewPage:
+      type: object
+      required: [summary, professionals, unanswered_count, items, next_cursor]
+      properties:
+        summary:
+          description: Últimos 12 meses, na filial e no profissional do filtro
+          allOf:
+            - $ref: '#/components/schemas/RatingSummary'
+            - type: object
+              required: [distribution]
+              properties:
+                distribution:
+                  type: array
+                  description: De 5 a 1 estrela
+                  items:
+                    type: object
+                    required: [rating, count]
+                    properties:
+                      rating: { type: integer, minimum: 1, maximum: 5 }
+                      count: { type: integer, minimum: 0 }
+        professionals:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/RatingSummary'
+              - type: object
+                required: [professional_id]
+                properties: { professional_id: { type: string, format: uuid } }
+        unanswered_count: { type: integer, minimum: 0, description: 'Sem resposta, na filial, no profissional e no período do filtro' }
+        items: { type: array, items: { $ref: '#/components/schemas/TeamReview' } }
+        next_cursor: { type: [string, 'null'], format: uuid }
     ReviewTag: { type: string, enum: [result, punctuality, service, ambience, hygiene, fair_price] }
     RatingSummary:
       type: object
@@ -144,6 +458,8 @@ components:
         service_month: { type: string, examples: ['2026-11'] }
         item_id: { type: string, format: uuid }
         professional_id: { type: [string, 'null'], format: uuid, description: Nulo quando a pessoa não atende mais no estabelecimento }
+        reply: { $ref: '#/components/schemas/PublicReply' }
+        edited: { type: boolean, description: 'Vem com a resposta: o autor mudou a avaliação depois dela' }
     PublicReviewPage:
       type: object
       required: [summary, items, next_cursor]
@@ -191,7 +507,7 @@ components:
         comment: { type: [string, 'null'] }
         show_first_name: { type: boolean }
         author_display: { type: string, examples: ['Ana S.'] }
-        state: { type: string, enum: [scheduled, published, private] }
+        state: { type: string, enum: [held, scheduled, published, private, removed], description: '`removed` só quando foi a moderação que removeu' }
         publish_at: { type: [string, 'null'], format: date-time, description: Nulo em saúde, que nunca é pública }
         editable_until: { type: string, format: date-time }
         edited: { type: boolean }
@@ -201,7 +517,7 @@ components:
       properties:
         can_review: { type: boolean }
         can_edit: { type: boolean }
-        blocked_reason: { type: [string, 'null'], enum: [review.not_completed, review.window_closed, review.otp_required, review.already_reviewed, null] }
+        blocked_reason: { type: [string, 'null'], enum: [review.not_completed, review.window_closed, review.otp_required, review.already_reviewed, review.staff_member, null] }
         closes_at: { type: [string, 'null'], format: date-time }
         visibility: { type: string, enum: [public, private] }
         available_tags: { type: array, items: { $ref: '#/components/schemas/ReviewTag' } }
@@ -210,3 +526,17 @@ components:
           oneOf:
             - $ref: '#/components/schemas/MyReview'
             - type: 'null'
+        moderation:
+          description: 'Só com a avaliação retida, ou removida pela moderação'
+          oneOf:
+            - type: object
+              required: [status, reason]
+              properties:
+                status: { type: string, const: held }
+                reason: { $ref: '#/components/schemas/HoldReason' }
+            - type: object
+              required: [status, note]
+              properties:
+                status: { type: string, const: removed }
+                note: { type: string, description: Motivo escrito por quem decidiu }
+        reply: { $ref: '#/components/schemas/PublicReply' }

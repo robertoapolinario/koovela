@@ -1,7 +1,7 @@
 import i18next, { type i18n as I18n } from 'i18next';
 import ptBR from './locales/pt-BR.json' with { type: 'json' };
 
-export { formatAverage, formatServiceMonth } from './reviews.ts';
+export { daysLate, formatAverage, formatDeadline, formatReviewDay, formatServiceMonth } from './reviews.ts';
 
 export const resources = { 'pt-BR': { translation: ptBR } } as const;
 export const defaultLocale = 'pt-BR';

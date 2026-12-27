@@ -4,6 +4,7 @@ import { t } from '@koovela/i18n';
 import { getMyAppointment, type Appointment } from '@koovela/sdk/appointments';
 import { createReview, editReview, getMyReview, removeReview, type ReviewContext, type ReviewInput, type ReviewTag } from '@koovela/sdk/reviews';
 import { Alert, Avatar, Button, Chip, Icon, Skeleton, Switch } from '@koovela/ui-web';
+import { ReviewReply } from '../components/PublicReviews.tsx';
 
 export function meta() {
   return [{ title: `${t('review.page_title')} · Koovela` }];
@@ -73,7 +74,8 @@ export default function ReviewAppointment() {
     setError(null);
     try {
       const r = await action();
-      if (r.status < 300) {
+      if ((r.data as { state?: string } | undefined)?.state === 'held') await load();
+      else if (r.status < 300) {
         setOutcome(done);
         setScreen('done');
       } else setError((r.data as { detail?: string } | undefined)?.detail ?? t('review.failed'));
@@ -131,6 +133,7 @@ export default function ReviewAppointment() {
             void save();
           }}
         >
+          <ModerationNotice context={context} />
           <Avatar name={professional} size={88} />
           <h1 id={`${id}-title`}>{t('review.title', { name: professional.split(' ')[0] })}</h1>
           <p className="kv-review-context">
@@ -185,6 +188,7 @@ export default function ReviewAppointment() {
           </div>
 
           {error ? <Alert tone="error" title={error} /> : null}
+          {context?.reply ? <ReviewReply body={context.reply.body} /> : null}
           {existing && context?.can_edit ? <p className="kv-review-context">{t('review.editable_until', { date: shortDate(existing.editable_until, appointment?.timezone ?? 'America/Sao_Paulo') })}</p> : null}
 
           {removing ? (
@@ -204,7 +208,7 @@ export default function ReviewAppointment() {
                   {existing ? t('review.save') : t('review.send')}
                 </Button>
               )}
-              {existing ? (
+              {existing && context?.moderation?.status !== 'removed' ? (
                 <Button type="button" variant="ghost" size="lg" disabled={busy} onClick={() => setRemoving(true)}>
                   {t('review.remove')}
                 </Button>
@@ -214,5 +218,23 @@ export default function ReviewAppointment() {
         </form>
       )}
     </dialog>
+  );
+}
+
+/** O autor sabe por que a avaliação está retida ou foi removida (REQ-AVA-031 e 033). */
+function ModerationNotice({ context }: { readonly context: ReviewContext | null }) {
+  const moderation = context?.moderation;
+  if (!moderation) return null;
+  if (moderation.status === 'held') {
+    return (
+      <Alert tone="warning" title={t('review.held_title')}>
+        {t(`review.held_${moderation.reason}`)} {t(context.can_edit ? 'review.held_next' : 'review.held_wait')}
+      </Alert>
+    );
+  }
+  return (
+    <Alert tone="error" title={t('review.moderated_title')}>
+      {t('review.moderated_reason', { note: moderation.note })} {context.can_edit ? t('review.moderated_next') : null}
+    </Alert>
   );
 }

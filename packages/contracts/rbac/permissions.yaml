@@ -718,6 +718,26 @@ actions:
   consumer.review.create: { spec: '016', scope: self, description: 'Avaliar o próprio atendimento concluído (C16/W18)', cells: { consumer: allow_scoped } }
   consumer.review.edit: { spec: '016', scope: self, description: 'Editar a própria avaliação em até 14 dias', cells: { consumer: allow_scoped } }
   consumer.review.remove: { spec: '016', scope: self, description: 'Remover a própria avaliação a qualquer momento', cells: { consumer: allow_scoped } }
+  engagement.review.read:
+    spec: '016'
+    scope: branch
+    description: Ver as avaliações do negócio (P24), as da filial ou, para o colaborador, as próprias (K05)
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow, support: allow_in_support_session }
+  engagement.review.settings:
+    spec: '016'
+    scope: network
+    description: Mostrar ou não as avaliações na página (REQ-AVA-010)
+    cells: { owner: allow }
+  engagement.review.report:
+    spec: '016'
+    scope: branch
+    description: Denunciar uma avaliação publicada à moderação (P24, REQ-AVA-032)
+    cells: { professional: allow_scoped, manager: allow_scoped, owner: allow }
+  admin.review.queue: { spec: '016', scope: platform, description: 'Fila de moderação das avaliações retidas e denunciadas (G30)', cells: { support: allow } }
+  admin.review.moderate: { spec: '016', scope: platform, audit_category: management, description: 'Publicar, manter ou remover uma avaliação, com motivo (REQ-AVA-033)', cells: { support: allow } }
+  admin.review.terms.read: { spec: '016', scope: platform, description: 'Termos e limites da triagem (G31)', cells: { support: allow } }
+  admin.review.terms.update: { spec: '016', scope: platform, audit_category: management, description: 'Nova versão dos termos e limites da triagem (REQ-AVA-031)', cells: { support: allow } }
+  internal.identity.staff_contacts: { spec: '016', scope: internal, description: 'Nome e e-mail de quem recebe um aviso da equipe', cells: {} }
 
   # ---------------------------------------------------------------- 014 · fila de espera e horário ocioso
   consumer.waitlist.join: { spec: '014', scope: self, description: 'Entrar na fila de espera de um negócio (C17/W19)', cells: { consumer: allow_scoped } }

@@ -9,6 +9,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ReviewReply } from '../../components/Reviews.tsx';
 
 const c = tokens.color;
 const px = (v: string) => Number.parseFloat(v);
@@ -73,7 +74,8 @@ export default function ReviewAppointment() {
     setError(null);
     try {
       const r = await action();
-      if (r.status < 300) {
+      if ((r.data as { state?: string } | undefined)?.state === 'held') await load();
+      else if (r.status < 300) {
         setOutcome(done);
         setScreen('done');
       } else setError((r.data as { detail?: string } | undefined)?.detail ?? t('review.failed'));
@@ -111,6 +113,7 @@ export default function ReviewAppointment() {
   const author = form.show_first_name && context?.author_preview ? context.author_preview : t('review.anonymous');
   return (
     <Page>
+      <ModerationNotice context={context} />
       <View style={s.head}>
         <View style={s.avatar} accessible={false} importantForAccessibility="no-hide-descendants">
           <Text style={s.avatarText}>{initials(professional)}</Text>
@@ -195,6 +198,7 @@ export default function ReviewAppointment() {
           {error}
         </Text>
       ) : null}
+      {context?.reply ? <ReviewReply body={context.reply.body} /> : null}
       {existing && context?.can_edit ? <Text style={s.caption}>{t('review.editable_until', { date: shortDate(existing.editable_until, appointment?.timezone ?? 'America/Sao_Paulo') })}</Text> : null}
 
       {removing ? (
@@ -206,10 +210,25 @@ export default function ReviewAppointment() {
       ) : (
         <>
           {locked ? null : <Action label={existing ? t('review.save') : t('review.send')} disabled={busy || form.rating === 0} onPress={() => void save()} />}
-          {existing ? <Action ghost label={t('review.remove')} disabled={busy} onPress={() => setRemoving(true)} /> : null}
+          {existing && context?.moderation?.status !== 'removed' ? <Action ghost label={t('review.remove')} disabled={busy} onPress={() => setRemoving(true)} /> : null}
         </>
       )}
     </Page>
+  );
+}
+
+/** O autor sabe por que a avaliação está retida ou foi removida (REQ-AVA-031 e 033). */
+function ModerationNotice({ context }: { readonly context: ReviewContext | null }) {
+  const moderation = context?.moderation;
+  if (!moderation) return null;
+  const held = moderation.status === 'held';
+  const why = held ? t(`review.held_${moderation.reason}`) : t('review.moderated_reason', { note: moderation.note });
+  const next = held ? t(context.can_edit ? 'review.held_next' : 'review.held_wait') : context.can_edit ? t('review.moderated_next') : '';
+  return (
+    <View accessibilityRole="alert" style={[s.notice, held ? s.noticeHeld : s.noticeRemoved]}>
+      <Text style={s.noticeTitle}>{t(held ? 'review.held_title' : 'review.moderated_title')}</Text>
+      <Text style={s.noticeText}>{`${why} ${next}`.trim()}</Text>
+    </View>
   );
 }
 
@@ -255,6 +274,11 @@ const s = StyleSheet.create({
   avatarText: { ...font(f.title['1']), color: c.text.brand },
   title: { ...font(f.title['1']), color: c.text.primary, textAlign: 'center' },
   body: { ...font(f.body.DEFAULT), color: c.text.primary, textAlign: 'center' },
+  notice: { gap: px(tokens.space['1']), padding: px(tokens.space['3']), borderRadius: px(tokens.radius.md), borderWidth: 1 },
+  noticeHeld: { backgroundColor: c.feedback.warning.bg, borderColor: c.feedback.warning.DEFAULT },
+  noticeRemoved: { backgroundColor: c.feedback.error.bg, borderColor: c.feedback.error.DEFAULT },
+  noticeTitle: { ...font(f.body.strong), color: c.text.primary },
+  noticeText: { ...font(f.small), color: c.text.primary },
   context: { ...font(f.small), color: c.text.secondary },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: px(tokens.space['1']) },
   star: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },

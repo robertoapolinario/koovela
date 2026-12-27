@@ -3,7 +3,7 @@ import { createLogger } from '@koovela/platform-logger';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import { NOTIFICATION_CATALOG, type NotificationChannel } from '../../seeds/catalog.ts';
 import { findAppointmentRef, visiblePlace } from '../appointment-view.ts';
-import type { ConsumerContact, NotificationPorts } from '../clients/ports.ts';
+import type { ConsumerContact } from '../clients/ports.ts';
 import type { NotificationTenantDb } from '../db.ts';
 import { DeviceStore, type Device } from '../devices/devices.ts';
 import { InboxStore } from '../inbox/inbox.ts';
@@ -14,30 +14,14 @@ import { DbPreferencesStore } from '../preferences/db-preferences.ts';
 import { signUnsubscribeLink } from '../preferences/unsubscribe.ts';
 import { loadSettings } from '../settings.ts';
 import { renderNotification } from '../templates/render.ts';
-import type { NotificationSpaces } from '../tenant-db.ts';
-import type { Senders } from './senders.ts';
+import { moderationText } from '../templates/review-moderation.ts';
+import { deliverToStaff, STAFF_TYPES } from './deliver-staff.ts';
+import type { DeliverDeps, DeliverResult } from './deliver-types.ts';
+
+export type { DeliverDeps, DeliverResult } from './deliver-types.ts';
 
 const log = createLogger({ service: 'notification', level: 'info' });
 
-export interface DeliverDeps {
-  readonly spaces: NotificationSpaces;
-  readonly ports: NotificationPorts;
-  readonly senders: Senders;
-  readonly links: {
-    /** Base do link de gestão, sem barra no fim: `{base}/{token}`. */
-    readonly manage: string;
-    /** Página das séries do consumidor (ação "encerrar sem custo", D59). */
-    readonly series: string;
-    /** Base da tela de avaliar (W18), sem barra no fim: `{base}/{agendamento}`. */
-    readonly review?: string | undefined;
-    /** Base do descadastro; sem ela ou sem o segredo, o e-mail sai sem o link. */
-    readonly unsubscribe?: string | undefined;
-  };
-  readonly unsubscribeSecret?: string | undefined;
-  readonly now?: (() => Date) | undefined;
-}
-
-export type DeliverResult = 'sent' | 'inbox_only' | 'skipped' | 'retry' | 'failed' | 'not_claimed';
 type Channel = Exclude<NotificationChannel, 'inbox' | 'whatsapp'> | 'browser';
 
 interface Prepared {
@@ -51,7 +35,8 @@ interface Prepared {
 
 const SMS_MAX = 160;
 const SERIES = 'series_';
-const REVIEW_REQUEST = 'review_request';
+/** Avisos que levam à tela da própria avaliação (C16, W18). */
+const REVIEW_TYPES: readonly string[] = ['review_request', 'review_request_reminder', 'review_reply', 'review_held', 'review_decision'];
 
 /** Data e hora no fuso da filial (REQ-NOT-011), ex.: "15/12 às 14:00". */
 export function localDateTime(at: Date, timezone: string): string {
@@ -68,6 +53,12 @@ export async function deliverMessage(deps: DeliverDeps, tenantId: string, messag
   const db = deps.spaces.tenant(tenantId);
   const message = await claimMessage(db, messageId, now());
   if (!message) return 'not_claimed';
+
+  if (STAFF_TYPES.includes(message.typeCode)) {
+    return deliverToStaff(deps, db, tenantId, message, now(), (err) =>
+      log.warn({ reason: (err as { code?: string }).code ?? (err as Error).name, tenant_id: tenantId, message_id: message.id, type_code: message.typeCode, attempt: message.attempts }, 'aviso à equipe não saiu'),
+    );
+  }
 
   let prepared: Prepared | null;
   let link: string | undefined;
@@ -101,7 +92,7 @@ export async function deliverMessage(deps: DeliverDeps, tenantId: string, messag
 
 /** Link da avaliação, que pede login: pode ficar guardado na central, ao contrário do link de gestão. */
 const reviewUrl = (deps: DeliverDeps, message: ClaimedMessage): string | undefined =>
-  message.typeCode.startsWith(REVIEW_REQUEST) && deps.links.review && message.appointmentId ? `${deps.links.review}/${message.appointmentId}` : undefined;
+  REVIEW_TYPES.includes(message.typeCode) && deps.links.review && message.appointmentId ? `${deps.links.review}/${message.appointmentId}` : undefined;
 
 async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tenantId: string, message: ClaimedMessage): Promise<Prepared | null> {
   const { context, consumerId, appointmentId } = message;
@@ -164,6 +155,7 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
           serviceName: typeCode === 'pre_registered_first_notice' ? (itemName ?? 'um horário') : `${itemName ?? 'seu atendimento'} (${businessName})`,
           ...(when ? { dateTime: localDateTime(when, timezone) } : {}),
           ...(priceText ? { extraText: priceText } : {}),
+          ...(context.moderation ? { moderationText: moderationText(context.moderation, 'consumer') } : {}),
           // No SMS o link entra depois do corte, para nunca sair pela metade.
           ...(manageUrl && !short ? { manageUrl } : {}),
           ...(channel === 'email' && deps.links.unsubscribe && deps.unsubscribeSecret
@@ -181,7 +173,7 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     },
     async manageUrl() {
       if (isSeries) return deps.links.series;
-      if (message.typeCode.startsWith(REVIEW_REQUEST)) return reviewUrl(deps, message);
+      if (REVIEW_TYPES.includes(message.typeCode)) return reviewUrl(deps, message);
       if (!ref || message.typeCode === 'appointment_cancelled') return undefined;
       const { token } = await new DbManageLinkStore(deps.spaces).issue({ tenantId, appointmentId: binToUuid(ref.appointment_id), consumerId, appointmentAt: ref.start_at });
       return `${deps.links.manage}/${token}`;

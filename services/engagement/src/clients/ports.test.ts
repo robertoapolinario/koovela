@@ -19,6 +19,12 @@ describe('APIs internas dos outros domínios', () => {
     expect(s.calls[0]?.headers.authorization).toBe('Bearer tok-i');
   });
 
+  it('pergunta também se a pessoa é da equipe do tenant (US5)', async () => {
+    const s = server(200, { name: 'Ana Souza', pre_registered: false, tenant_staff: true });
+    expect((await s.ports.consumer('c1', 't1'))?.tenant_staff).toBe(true);
+    expect(s.calls[0]?.body).toBe('{"consumer_id":"c1","tenant_id":"t1"}');
+  });
+
   it('conta que não existe mais vira null; queda do serviço vira erro', async () => {
     expect(await server(404, {}).ports.consumer('c1')).toBeNull();
     await expect(server(500, {}).ports.businesses('t1')).rejects.toThrow('tenancy respondeu 500');

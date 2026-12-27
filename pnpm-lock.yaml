@@ -276,6 +276,9 @@ importers:
       '@koovela/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@koovela/platform-flags':
+        specifier: workspace:*
+        version: link:../../packages/platform/flags
       '@koovela/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -352,6 +355,9 @@ importers:
       '@koovela/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@koovela/platform-flags':
+        specifier: workspace:*
+        version: link:../../packages/platform/flags
       '@koovela/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -806,6 +812,10 @@ importers:
       mysql2:
         specifier: 3.25.0
         version: 3.25.0(@types/node@24.19.4)
+    devDependencies:
+      '@koovela/testing':
+        specifier: workspace:*
+        version: link:../../testing
 
   packages/platform/sms: {}
 
@@ -1320,6 +1330,12 @@ importers:
       '@koovela/migrations':
         specifier: workspace:*
         version: link:../../infra/migrations
+      '@koovela/platform-audit':
+        specifier: workspace:*
+        version: link:../../packages/platform/audit
+      '@koovela/platform-authz':
+        specifier: workspace:*
+        version: link:../../packages/platform/authz
       '@koovela/platform-config':
         specifier: workspace:*
         version: link:../../packages/platform/config
@@ -1332,6 +1348,9 @@ importers:
       '@koovela/platform-logger':
         specifier: workspace:*
         version: link:../../packages/platform/logger
+      '@koovela/platform-otel':
+        specifier: workspace:*
+        version: link:../../packages/platform/otel
       '@koovela/platform-outbox':
         specifier: workspace:*
         version: link:../../packages/platform/outbox
@@ -1344,6 +1363,9 @@ importers:
       '@koovela/platform-tenant-context':
         specifier: workspace:*
         version: link:../../packages/platform/tenant-context
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -1369,6 +1391,12 @@ importers:
       '@koovela/testing-tenants':
         specifier: workspace:*
         version: link:../../packages/testing/tenants
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: 3.0.1
+        version: 3.0.1(ajv@8.20.0)
       yaml:
         specifier: 2.9.1
         version: 2.9.1

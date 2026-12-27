@@ -678,6 +678,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/internal/identity/staff/contacts",
+    "action": "internal.identity.staff_contacts"
+  },
+  {
+    "method": "POST",
     "path": "/v1/internal/identity/staff/revoke-role",
     "action": "internal.identity.staff_revoke_role"
   },
@@ -1190,6 +1195,51 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "DELETE",
     "path": "/v1/consumer/appointments/{appointment_id}/review",
     "action": "consumer.review.remove"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/reviews",
+    "action": "engagement.review.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/reviews/{review_id}/reply",
+    "action": "review.reply"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/reviews/{review_id}/report",
+    "action": "engagement.review.report"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/reviews/moderation",
+    "action": "admin.review.queue"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/reviews/{review_id}/decision",
+    "action": "admin.review.moderate"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/reviews/terms",
+    "action": "admin.review.terms.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/reviews/terms",
+    "action": "admin.review.terms.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/reviews/settings",
+    "action": "engagement.review.settings"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/reviews/settings",
+    "action": "engagement.review.settings"
   },
   {
     "method": "POST",

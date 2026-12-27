@@ -6,6 +6,7 @@ import type { EngagementTenantDb } from '../../db.ts';
 import type { Enabled } from '../../release-flag.ts';
 import type { EngagementSpaces } from '../../tenant-db.ts';
 import { toSummary, type RatingSummary } from '../projections/ratings.ts';
+import { editedAfterReply } from '../rules.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
 
 export interface PublicDeps {
@@ -24,6 +25,10 @@ export interface PublicReview {
   readonly item_id: string;
   /** Nulo quando a pessoa não atende mais no estabelecimento. */
   readonly professional_id: string | null;
+  /** Resposta do estabelecimento, se houver; quem a escreveu não aparece. */
+  readonly reply?: { readonly body: string };
+  /** Vem junto da resposta: o autor mudou a avaliação depois dela (spec 016, casos de borda). */
+  readonly edited?: boolean;
 }
 
 export interface ReviewPage {
@@ -106,7 +111,8 @@ export class PublicReviews {
     let query = tenant
       .selectFrom('engagement_review as r')
       .leftJoin('engagement_former_professional as f', 'f.professional_id', 'r.professional_id')
-      .select(['r.review_id', 'r.rating', 'r.tags', 'r.comment', 'r.author_display', 'r.service_month', 'r.item_id', 'r.professional_id', 'r.publish_at', 'f.professional_id as former_id'])
+      .leftJoin('engagement_review_reply as a', 'a.review_id', 'r.review_id')
+      .select(['r.review_id', 'r.rating', 'r.tags', 'r.comment', 'r.author_display', 'r.service_month', 'r.item_id', 'r.professional_id', 'r.publish_at', 'r.edited_at', 'f.professional_id as former_id', 'a.body as reply_body', 'a.created_at as reply_at'])
       .where('r.business_id', '=', businessId)
       .where('r.state', '=', 'published')
       // Só a nota conta na média, mas não vira item da lista (REQ-AVA-003).
@@ -135,6 +141,7 @@ export class PublicReviews {
         service_month: r.service_month,
         item_id: binToUuid(r.item_id),
         professional_id: r.professional_id && !r.former_id ? binToUuid(r.professional_id) : null,
+        ...(r.reply_body === null ? {} : { reply: { body: r.reply_body }, edited: editedAfterReply(r.edited_at, r.reply_at) }),
       })),
       next_cursor: rows.length > PAGE_SIZE && last ? encodeCursor({ publishAt: last.publish_at as Date, reviewId: binToUuid(last.review_id) }) : null,
     };
