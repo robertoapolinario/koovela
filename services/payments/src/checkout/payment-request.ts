@@ -3,10 +3,12 @@ import { record } from '@koovela/platform-audit';
 import { AppError } from '@koovela/platform-errors';
 import type { PaymentProvider } from '@koovela/platform-payments';
 import type { Kysely } from 'kysely';
-import type { SchedulingPort } from '../clients/scheduling.ts';
+import type { AppointmentPaymentContext, SchedulingPort } from '../clients/scheduling.ts';
 import { healthLookup, type TenancyVerticalPort } from '../clients/tenancy.ts';
+import { commissionQuoteLookup, type WorkforceCommissionPort } from '../clients/workforce.ts';
 import type { OnSiteActor } from '../on-site/on-site.ts';
 import { buildAndPersistSplit } from '../split/build.ts';
+import { splitPlanInputFor } from './commission.ts';
 import { payAppointment, type PayAppointmentResult } from './checkout.ts';
 import { payeeOwnerOf } from '../payees/payees.ts';
 import { resolveCheckoutSplitPlan } from './split-context.ts';
@@ -155,6 +157,8 @@ export async function getPaymentRequest(
 export interface PayPaymentRequestDeps {
   /** Vertical do negócio na 005 (REQ-PAG-046). */
   readonly tenancy?: TenancyVerticalPort | undefined;
+  /** Comissão da 007 no restante pago online (REQ-PAG-043). */
+  readonly workforceCommission?: WorkforceCommissionPort | undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly tenantDb: Kysely<any>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -274,15 +278,20 @@ export async function payPaymentRequest(
   const amountCents = BigInt(reqRow.amount_cents);
   let businessId: string | undefined;
   let branchId: string | undefined;
+  let context: AppointmentPaymentContext | null = null;
 
   if (deps.scheduling) {
     try {
-      const ctx = await deps.scheduling.getPaymentContext(input.tenantId, appointmentId);
-      if (ctx) {
-        businessId = ctx.business_id;
-        branchId = ctx.branch_id;
+      context = await deps.scheduling.getPaymentContext(input.tenantId, appointmentId);
+      if (context) {
+        businessId = context.business_id;
+        branchId = context.branch_id;
       }
-    } catch {
+    } catch (err) {
+      // Com a comissão ligada, cobrar sem a 009 zeraria a parte do colaborador (REQ-PAG-043).
+      if (deps.workforceCommission) {
+        throw new AppError('platform.dependency_unavailable', 503, { cause: err });
+      }
       // Fallback to tenant business payee lookup below if scheduling is unreachable.
     }
   }
@@ -308,8 +317,9 @@ export async function payPaymentRequest(
           tenantDb: deps.tenantDb,
           platformDb: deps.platformDb,
           isHealthBusiness: healthLookup(deps.tenancy, input.tenantId),
+          quoteCommission: commissionQuoteLookup(deps.workforceCommission, input.tenantId),
         },
-        { businessId, amountCents, now },
+        { ...(context ? splitPlanInputFor(context, amountCents) : { businessId, amountCents }), now },
       )
     : null;
 

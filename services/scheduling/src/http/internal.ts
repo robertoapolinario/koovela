@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AppError } from '@koovela/platform-errors';
 import { redisKey, runWithTenant, TENANT_HEADER, trustedTenant } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
+import { commissionInputFor } from '../appointments/commission-items.ts';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { Caller } from '../context.ts';
@@ -335,6 +336,8 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
           'final_amount_cents',
           'currency',
           'frozen',
+          'rescheduled_from_id',
+          'created_at',
         ])
         .where('appointment_id', '=', uuidToBin(appointmentId))
         .executeTakeFirst();
@@ -374,6 +377,7 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
       // Valor a cobrar no checkout da 012 (T028): o sinal congelado na confirmação; sem ele, o valor cheio.
       const frozen = parseFrozen(row.frozen);
       const depositDue = frozen.deposit_due_cents ? Number(frozen.deposit_due_cents) : null;
+      const commission = await commissionInputFor({ tenant, ports: opts.ports, tenantId }, row);
 
       return {
         appointment_id: binToUuid(row.appointment_id),
@@ -392,6 +396,14 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
         currency: row.currency,
         hold_expires_at: holdExpiresAt,
         frozen,
+        commission: commission && {
+          ...commission,
+          items: commission.items.map((item) => ({
+            ...item,
+            full_price_cents: Number(item.full_price_cents),
+            discount_cents: Number(item.discount_cents),
+          })),
+        },
       };
     },
   );

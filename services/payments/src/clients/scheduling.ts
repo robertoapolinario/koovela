@@ -26,6 +26,23 @@ export interface AppointmentPaymentContext {
     readonly commission_settings_version_id?: string | null | undefined;
     readonly [key: string]: unknown;
   } | undefined;
+  /**
+   * Serviço ou etapas do combo para o cálculo de comissão da 007. `null` quando a 009 não conseguiu montar as
+   * etapas do combo; a cobrança então para, em vez de repassar comissão errada.
+   */
+  readonly commission?: AppointmentCommissionInput | null | undefined;
+}
+
+export interface AppointmentCommissionInput {
+  readonly settings_version_id: string | null;
+  readonly priced_at: string;
+  readonly items: readonly {
+    readonly position: number;
+    readonly service_id: string;
+    readonly full_price_cents: bigint;
+    readonly discount_cents: bigint;
+    readonly rule_version_id: string | null;
+  }[];
 }
 
 export interface SchedulingPort {
@@ -38,6 +55,17 @@ export interface SchedulingPort {
     tenantId: string,
     appointmentIds: readonly string[],
   ): Promise<ReadonlyMap<string, string>>;
+}
+
+function parseCommission(raw: AppointmentCommissionInput): AppointmentCommissionInput {
+  return {
+    ...raw,
+    items: raw.items.map((item) => ({
+      ...item,
+      full_price_cents: BigInt(String(item.full_price_cents)),
+      discount_cents: BigInt(String(item.discount_cents)),
+    })),
+  };
 }
 
 export function httpSchedulingClient(opts: {
@@ -67,6 +95,7 @@ export function httpSchedulingClient(opts: {
         ...(body.campaign_discount_cents !== undefined && body.campaign_discount_cents !== null
           ? { campaign_discount_cents: BigInt(String(body.campaign_discount_cents)) }
           : {}),
+        ...(body.commission ? { commission: parseCommission(body.commission as AppointmentCommissionInput) } : {}),
       };
     },
     async getAppointmentStates(tenantId, appointmentIds) {

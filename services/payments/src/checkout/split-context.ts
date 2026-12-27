@@ -1,4 +1,4 @@
-import { computeSplit, SplitExceedsNetError } from '@koovela/domain-split';
+import { computeComboStepSplits, computeSplit, SplitExceedsNetError } from '@koovela/domain-split';
 import { AppError } from '@koovela/platform-errors';
 import { money } from '@koovela/platform-money';
 import type { SplitRule } from '@koovela/platform-payments';
@@ -7,8 +7,10 @@ import { MissingFeeConfigError } from '../fees/config.ts';
 import { isMysqlMissingTableError, loadActiveFeeConfig } from '../fees/repository.ts';
 import { extractMoneyCents } from '../ledger/persist.ts';
 import { payeeOwnerIs } from '../payees/payees.ts';
+import type { AppointmentCommissionInput } from '../clients/scheduling.ts';
 import type { CommissionQuoteInput, CommissionQuoteResult } from '../clients/workforce.ts';
 import type { Money } from '@koovela/platform-money';
+import type { CommissionStep } from '../split/build.ts';
 
 /**
  * Matches Worker A's `BuildSplitInput` contract in SCOPE.md.
@@ -22,12 +24,22 @@ export interface SplitContextInput {
   readonly professionalHasActivePayee?: boolean;
   readonly commissionCents?: Money;
   readonly commissionRuleVersionId?: string | null;
+  /** `commissionCents` aberta por etapa: uma parte do split por etapa, com a regra dela. */
+  readonly commissionSteps?: readonly CommissionStep[];
   readonly isHealthVertical?: boolean;
   readonly businessPayeeId: string;
   readonly professionalPayeeId?: string | null;
 }
 
 const DEFAULT_KOOVELA_RECIPIENT_REF = 'koovela_platform';
+
+interface SerializedCommissionStep {
+  readonly stepIndex: number;
+  readonly servicePriceCents: string;
+  readonly discountShareCents: string;
+  readonly commissionCents: string;
+  readonly commissionRuleVersionId: string;
+}
 
 interface SerializedSplitContext {
   readonly feeConfigVersionId: string;
@@ -38,6 +50,7 @@ interface SerializedSplitContext {
   readonly professionalHasActivePayee?: boolean | undefined;
   readonly commissionCents?: string | undefined;
   readonly commissionRuleVersionId?: string | null | undefined;
+  readonly commissionSteps?: readonly SerializedCommissionStep[] | undefined;
   readonly isHealthVertical?: boolean | undefined;
   readonly businessPayeeId: string;
   readonly professionalPayeeId?: string | null | undefined;
@@ -76,6 +89,8 @@ export interface ResolveCheckoutSplitPlanInput {
   readonly serviceId?: string | null | undefined;
   readonly commissionRuleVersionId?: string | null | undefined;
   readonly commissionSettingsVersionId?: string | null | undefined;
+  /** Serviço ou etapas do combo informados pela 009; quando presente, vale no lugar de `serviceId`. */
+  readonly commission?: AppointmentCommissionInput | null | undefined;
   readonly now?: Date | undefined;
 }
 
@@ -94,6 +109,17 @@ export function serializeSplitContext(ctx: SplitContextInput): string {
       : {}),
     ...(ctx.commissionRuleVersionId !== undefined
       ? { commissionRuleVersionId: ctx.commissionRuleVersionId }
+      : {}),
+    ...(ctx.commissionSteps
+      ? {
+          commissionSteps: ctx.commissionSteps.map((step) => ({
+            stepIndex: step.stepIndex,
+            servicePriceCents: step.servicePriceCents.toString(),
+            discountShareCents: step.discountShareCents.toString(),
+            commissionCents: step.commissionCents.toString(),
+            commissionRuleVersionId: step.commissionRuleVersionId,
+          })),
+        }
       : {}),
     ...(ctx.isHealthVertical !== undefined ? { isHealthVertical: ctx.isHealthVertical } : {}),
     businessPayeeId: ctx.businessPayeeId,
@@ -133,6 +159,17 @@ export function deserializeSplitContext(raw: unknown): SplitContextInput {
       : {}),
     ...(parsed.commissionRuleVersionId !== undefined
       ? { commissionRuleVersionId: parsed.commissionRuleVersionId }
+      : {}),
+    ...(parsed.commissionSteps
+      ? {
+          commissionSteps: parsed.commissionSteps.map((step) => ({
+            stepIndex: step.stepIndex,
+            servicePriceCents: BigInt(step.servicePriceCents),
+            discountShareCents: BigInt(step.discountShareCents),
+            commissionCents: BigInt(step.commissionCents),
+            commissionRuleVersionId: step.commissionRuleVersionId,
+          })),
+        }
       : {}),
     ...(parsed.isHealthVertical !== undefined ? { isHealthVertical: parsed.isHealthVertical } : {}),
     businessPayeeId: parsed.businessPayeeId,
@@ -264,63 +301,91 @@ export async function resolveCheckoutSplitPlan(
   let professionalHasActivePayee = false;
   const professionalId = input.professionalId ?? null;
 
+  const commissionSteps: CommissionStep[] = [];
   if (!isHealthVertical && professionalId && input.serviceId && deps.quoteCommission) {
+    if (input.commission === null) throw new AppError('platform.dependency_unavailable', 503);
     const discountCents = loyaltyDiscountCents > 0n ? loyaltyDiscountCents : campaignDiscountCents;
     const totalForProportion = input.totalAmountCents ?? input.amountCents;
-    const fullPriceCents = input.fullPriceCents ?? (totalForProportion + discountCents);
+    const items = input.commission?.items ?? [
+      {
+        position: 1,
+        service_id: input.serviceId,
+        full_price_cents: input.fullPriceCents ?? totalForProportion + discountCents,
+        discount_cents: discountCents,
+        rule_version_id: input.commissionRuleVersionId,
+      },
+    ];
 
-    const quote = await deps.quoteCommission({
-      professionalId,
-      serviceId: input.serviceId,
-      fullPriceCents,
-      discountCents,
-      ruleVersionId: input.commissionRuleVersionId,
-      settingsVersionId: input.commissionSettingsVersionId,
-      at: now,
-    });
-
-    if (quote && quote.commissionCents > 0n) {
-      commissionRuleVersionId = quote.ruleVersionId;
+    for (const item of items) {
+      const quote = await deps.quoteCommission({
+        professionalId,
+        serviceId: item.service_id,
+        fullPriceCents: item.full_price_cents,
+        discountCents: item.discount_cents,
+        ruleVersionId: item.rule_version_id,
+        settingsVersionId: input.commissionSettingsVersionId,
+        // Sem versão congelada, vale a regra da criação do agendamento (REQ-EQP-045).
+        at: input.commission ? new Date(input.commission.priced_at) : now,
+      });
+      if (!quote) continue;
       // D68: em sinal online + restante no local, a comissão entra proporcional em cada pagamento (divisão inteira em bigint).
-      commissionCents =
+      const stepCents =
         totalForProportion > 0n && input.amountCents < totalForProportion
           ? (quote.commissionCents * input.amountCents) / totalForProportion
           : quote.commissionCents;
+      if (stepCents <= 0n) continue;
+      commissionCents += stepCents;
+      commissionRuleVersionId ??= quote.ruleVersionId;
+      commissionSteps.push({
+        stepIndex: item.position,
+        servicePriceCents: item.full_price_cents,
+        discountShareCents: item.discount_cents,
+        commissionCents: stepCents,
+        commissionRuleVersionId: quote.ruleVersionId,
+      });
+    }
 
-      if (commissionCents > 0n) {
-        const proPayeeRow = await deps.tenantDb
-          .selectFrom('payments_payee')
-          .select(['id', 'psp_recipient_ref', 'state'])
-          .where('level', '=', 'professional')
-          .where(payeeOwnerIs(professionalId))
-          .where('state', 'in', ['active', 'payouts_held'])
-          .orderBy('created_at', 'desc')
-          .limit(1)
-          .executeTakeFirst();
-        if (proPayeeRow) {
-          professionalPayeeId = String(proPayeeRow.id);
-          professionalPspRecipientRef = String(proPayeeRow.psp_recipient_ref);
-          professionalHasActivePayee = true;
-        }
+    if (commissionCents > 0n) {
+      const proPayeeRow = await deps.tenantDb
+        .selectFrom('payments_payee')
+        .select(['id', 'psp_recipient_ref', 'state'])
+        .where('level', '=', 'professional')
+        .where(payeeOwnerIs(professionalId))
+        .where('state', 'in', ['active', 'payouts_held'])
+        .orderBy('created_at', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      if (proPayeeRow) {
+        professionalPayeeId = String(proPayeeRow.id);
+        professionalPspRecipientRef = String(proPayeeRow.psp_recipient_ref);
+        professionalHasActivePayee = true;
       }
     }
   }
 
   let computed;
   try {
-    computed = computeSplit({
+    const base = {
       grossCents: input.amountCents,
       pspFeeCents: 0n,
       takeRateBps: activeFee.takeRateBps,
       bookingFeeCents: activeFee.bookingFeeCents.cents,
       idleFeeBps: 0,
-      commissionCents,
       isHealthVertical,
       businessPayeeId,
-      professionalId,
-      professionalPayeeId,
-      professionalHasActivePayee,
-    });
+    };
+    computed =
+      commissionSteps.length > 0 && professionalId
+        ? computeComboStepSplits({
+            ...base,
+            steps: commissionSteps.map((step) => ({
+              ...step,
+              professionalId,
+              professionalPayeeId,
+              professionalHasActivePayee,
+            })),
+          })
+        : computeSplit(base);
   } catch (err) {
     if (err instanceof SplitExceedsNetError) {
       throw new AppError('payments.split_exceeds_net', 422);
@@ -381,7 +446,7 @@ export async function resolveCheckoutSplitPlan(
     bookingFeeCents: activeFee.bookingFeeCents,
     idleFeeBps: 0,
     ...(professionalId ? { professionalId, professionalHasActivePayee } : {}),
-    ...(commissionCents > 0n ? { commissionCents: money(commissionCents) } : {}),
+    ...(commissionCents > 0n ? { commissionCents: money(commissionCents), commissionSteps } : {}),
     ...(commissionRuleVersionId !== undefined ? { commissionRuleVersionId } : {}),
     ...(professionalPayeeId ? { professionalPayeeId } : {}),
     ...(isHealthVertical !== undefined ? { isHealthVertical } : {}),

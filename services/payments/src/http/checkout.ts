@@ -14,6 +14,7 @@ import {
   removeSavedCard,
   revokeRecurringConsent,
 } from '../checkout/cards.ts';
+import { splitPlanInputFor } from '../checkout/commission.ts';
 import { payAppointment as runPayAppointment } from '../checkout/checkout.ts';
 import { resolveCheckoutSplitPlan } from '../checkout/split-context.ts';
 import type { PspCircuitBreaker } from '../checkout/unknown-state.ts';
@@ -154,22 +155,7 @@ async function checkoutFromAppointment(
       isHealthBusiness: healthLookup(opts.tenancy, input.tenantId),
       quoteCommission: commissionQuoteLookup(opts.workforceCommission, input.tenantId),
     },
-    {
-      businessId: ctx.business_id,
-      amountCents: ctx.amount_due_cents,
-      totalAmountCents: ctx.amount_cents,
-      ...(ctx.full_price_cents !== undefined ? { fullPriceCents: ctx.full_price_cents } : {}),
-      ...(ctx.loyalty_discount_cents !== undefined ? { loyaltyDiscountCents: ctx.loyalty_discount_cents } : {}),
-      ...(ctx.campaign_discount_cents !== undefined ? { campaignDiscountCents: ctx.campaign_discount_cents } : {}),
-      ...(ctx.professional_id !== undefined ? { professionalId: ctx.professional_id } : {}),
-      ...(ctx.service_id !== undefined ? { serviceId: ctx.service_id } : {}),
-      ...(ctx.frozen?.commission_rule_version_id !== undefined
-        ? { commissionRuleVersionId: ctx.frozen.commission_rule_version_id }
-        : {}),
-      ...(ctx.frozen?.commission_settings_version_id !== undefined
-        ? { commissionSettingsVersionId: ctx.frozen.commission_settings_version_id }
-        : {}),
-    },
+    splitPlanInputFor(ctx, ctx.amount_due_cents),
   );
 
   const result = await runPayAppointment(
