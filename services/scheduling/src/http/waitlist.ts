@@ -17,6 +17,7 @@ import {
   type WaitlistDeps,
   type WaitlistEntryView,
 } from '../waitlist/entry.ts';
+import { offerOptinTenantsOf } from '../idle/optin.ts';
 import { publicTenant } from './caller.ts';
 import { createIdempotencyStore } from './idempotency.ts';
 import { parseWith } from './problem.ts';
@@ -40,6 +41,8 @@ const joinBody = z.strictObject({
 export interface WaitlistOps {
   join(input: JoinWaitlistInput): Promise<WaitlistEntryView>;
   tenantsOf(consumerId: string): Promise<readonly string[]>;
+  /** Tenants em que a pessoa escolheu receber ofertas de horário ocioso (US4). */
+  idleTenantsOf?(consumerId: string): Promise<readonly string[]>;
   list(tenantId: string, consumerId: string): Promise<readonly WaitlistEntryView[]>;
   tenantOfEntry(consumerId: string, entryId: string): Promise<string | null>;
   leave(input: { readonly tenantId: string; readonly consumerId: string; readonly entryId: string; readonly correlationId: string }): Promise<void>;
@@ -53,6 +56,8 @@ export interface WaitlistRoutesOptions {
   readonly getRedis: () => Promise<Redis | null>;
   readonly gatewayToken: () => string | undefined;
   readonly releaseWaitlistOn: (ctx: { readonly tenantId?: string | undefined }) => boolean;
+  /** Liberação do horário ocioso; sem ela, só as ofertas da fila aparecem. */
+  readonly releaseIdleOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   readonly now?: (() => Date) | undefined;
   readonly ops?: WaitlistOps | undefined;
 }
@@ -63,10 +68,23 @@ function defaultOps(opts: WaitlistRoutesOptions): WaitlistOps {
     offers: (tenantId, consumerId) => listOpenOffers(deps(tenantId), tenantId, consumerId),
     join: (input) => joinWaitlist(deps(input.tenantId), input),
     tenantsOf: (consumerId) => waitlistTenantsOf(opts.spaces.platform, consumerId),
+    idleTenantsOf: (consumerId) => offerOptinTenantsOf(opts.spaces.platform, consumerId),
     list: (tenantId, consumerId) => listTenantWaitlist(deps(tenantId), tenantId, consumerId),
     tenantOfEntry: (consumerId, entryId) => waitlistEntryTenant(opts.spaces.platform, consumerId, entryId),
     leave: (input) => leaveWaitlist(deps(input.tenantId), input),
   };
+}
+
+/** Tenants em que a pessoa pode ter uma oferta: onde está na fila e onde escolheu receber ofertas. */
+export async function offerTenantsOf(
+  ops: Pick<WaitlistOps, 'tenantsOf' | 'idleTenantsOf'>,
+  released: Pick<WaitlistRoutesOptions, 'releaseWaitlistOn' | 'releaseIdleOn'>,
+  consumerId: string,
+): Promise<string[]> {
+  const waiting = (await ops.tenantsOf(consumerId)).filter((tenantId) => released.releaseWaitlistOn({ tenantId }));
+  const { releaseIdleOn } = released;
+  const idle = releaseIdleOn ? ((await ops.idleTenantsOf?.(consumerId)) ?? []).filter((tenantId) => releaseIdleOn({ tenantId })) : [];
+  return [...new Set([...waiting, ...idle])];
 }
 
 /** Rotas da fila de espera (spec 014, T012). */
@@ -111,9 +129,10 @@ export function registerWaitlistRoutes(app: FastifyInstance, opts: WaitlistRoute
   app.get('/v1/consumer/waitlist', async (req) => {
     const consumerId = requireConsumer(req);
     const tenants = (await ops.tenantsOf(consumerId)).filter((tenantId) => opts.releaseWaitlistOn({ tenantId }));
+    const offerTenants = await offerTenantsOf(ops, opts, consumerId);
     const [items, offers] = await Promise.all([
       Promise.all(tenants.map((tenantId) => ops.list(tenantId, consumerId))),
-      Promise.all(tenants.map((tenantId) => ops.offers?.(tenantId, consumerId) ?? [])),
+      Promise.all(offerTenants.map((tenantId) => ops.offers?.(tenantId, consumerId) ?? [])),
     ]);
     return {
       items: items.flat().sort((a, b) => a.queued_at.localeCompare(b.queued_at)),

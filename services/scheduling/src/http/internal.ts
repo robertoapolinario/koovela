@@ -333,6 +333,7 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
           'price_snapshot_cents',
           'campaign_discount_cents',
           'loyalty_discount_cents',
+          'idle_discount_cents',
           'final_amount_cents',
           'currency',
           'frozen',

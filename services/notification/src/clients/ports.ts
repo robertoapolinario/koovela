@@ -19,13 +19,15 @@ export interface NotificationPorts {
   contact(consumerId: string): Promise<ConsumerContact | null>;
   businesses(tenantId: string): Promise<readonly BusinessView[]>;
   itemName(input: { readonly tenantId: string; readonly branchId: string; readonly itemKind: string; readonly itemId: string; readonly at: Date }): Promise<string | null>;
+  /** Nome público de quem atende, na oferta de horário ocioso; `null` se a pessoa não atende mais aquele serviço. */
+  professionalName?(input: { readonly tenantId: string; readonly branchId: string; readonly itemKind: string; readonly itemId: string; readonly professionalId: string }): Promise<string | null>;
   /** Estado atual do agendamento na 009; `null` se ele não existe. */
   appointmentState(tenantId: string, appointmentId: string): Promise<string | null>;
 }
 
 export interface HttpPortsOptions {
   readonly baseUrl: string;
-  readonly tokens: { readonly identity?: string | undefined; readonly tenancy?: string | undefined; readonly catalog?: string | undefined; readonly scheduling?: string | undefined };
+  readonly tokens: { readonly identity?: string | undefined; readonly tenancy?: string | undefined; readonly catalog?: string | undefined; readonly scheduling?: string | undefined; readonly workforce?: string | undefined };
   readonly fetch?: typeof fetch | undefined;
 }
 
@@ -57,6 +59,11 @@ export function httpPorts(opts: HttpPortsOptions): NotificationPorts {
       const query = new URLSearchParams({ branch_id: branchId, at: at.toISOString() }).toString();
       const path = itemKind === 'combo' ? `combos/${itemId}/plan` : `services/${itemId}/version`;
       return (await call<{ name?: string }>('catalog', `/v1/internal/catalog/${path}?${query}`, { tenantId }))?.name ?? null;
+    },
+    async professionalName({ tenantId, branchId, itemKind, itemId, professionalId }) {
+      const query = new URLSearchParams({ branch_id: branchId, item_kind: itemKind, item_id: itemId }).toString();
+      const r = await call<{ items: { professional_id: string; display_name: string }[] }>('workforce', `/v1/internal/workforce/eligible-professionals?${query}`, { tenantId });
+      return r?.items.find((p) => p.professional_id === professionalId)?.display_name ?? null;
     },
     async appointmentState(tenantId, appointmentId) {
       const r = await call<{ items: { appointment_id: string; state: string }[] }>('scheduling', '/v1/internal/scheduling/appointments/states', {

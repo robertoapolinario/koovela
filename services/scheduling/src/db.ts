@@ -78,6 +78,18 @@ export interface SchedulingGlobalDb {
     entry_id: Buffer;
     tenant_id: Buffer;
   };
+  /** Limites do horário ocioso definidos pela Gestão (spec 014, migração 0019); vale a versão mais nova. */
+  scheduling_idle_platform_limits: {
+    version: number;
+    max_discount_bps: number;
+    lead_min_hours: number;
+    lead_max_hours: number;
+    max_offers_per_week: number;
+    eligible_since_days: number;
+    /** Nulo nos valores iniciais. */
+    created_by: Buffer | null;
+    created_at: Generated<Date>;
+  };
   /** Negócios em que o consumidor já escolheu sobre ofertas (spec 014, migração 0017). */
   scheduling_offer_optin_index: {
     consumer_id: Buffer;
@@ -208,6 +220,8 @@ export interface SchedulingTenantDb {
     campaign_id: Buffer | null;
     loyalty_discount_cents: Generated<bigint | string>;
     loyalty_redemption_id: Buffer | null;
+    /** Desconto do horário ocioso congelado no aceite (spec 014, migração 0018); `price_snapshot_cents` já é o líquido. */
+    idle_discount_cents: Generated<bigint | string>;
     final_amount_cents: bigint | string | null;
     frozen: unknown;
     checked_in_at: Date | null;
@@ -482,6 +496,27 @@ export interface SchedulingTenantDb {
     expires_at: Date;
     state: SlotOfferState;
     updated_at: Date;
+    /** Só nas ofertas de horário ocioso: desconto e preço já com ele, prometidos no aviso (migração 0018). */
+    discount_bps: number | null;
+    price_cents: bigint | string | null;
+  };
+  /** Versões da regra de horário ocioso do negócio; vale a de maior número (migração 0018). */
+  scheduling_idle_rule_version: {
+    version_id: Buffer;
+    business_id: Buffer;
+    number: number;
+    enabled: boolean | number;
+    service_ids: unknown;
+    professional_ids: unknown;
+    weekdays: unknown;
+    time_windows: unknown;
+    lead_min_hours: number;
+    lead_max_hours: number;
+    discount_bps: number;
+    eligible_since_days: number;
+    max_offers_per_consumer_week: number;
+    valid_from: Date;
+    author_id: Buffer;
   };
   /** Consentimento de ofertas por canal; sem linha ou com `opted_out_at`, a pessoa não recebe (REQ-FIL-040). */
   scheduling_offer_optin: {

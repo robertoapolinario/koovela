@@ -3,7 +3,7 @@ import { Link, useLoaderData, useLocation, useNavigate, useSearchParams } from '
 import { t } from '@koovela/i18n';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { getOffer, joinWaitlist, leaveWaitlist, listMyWaitlist, type Offer, type WaitlistEntry } from '@koovela/sdk/waitlist';
-import { offerClosedReason, type OfferClosed } from '@koovela/sdk/waitlist-offer';
+import { isIdleOffer, offerClosedReason, type OfferClosed } from '@koovela/sdk/waitlist-offer';
 import { DAY_CHOICES, dayWindowOf, describeWaitlistWish, localIsoDate, WAITLIST_MAX_DAYS, type DayChoice } from '@koovela/sdk/waitlist-period';
 import { Alert, Button, Chip, Field, Icon, Skeleton } from '@koovela/ui-web';
 import { loadPublicCatalog, loadPublicPage } from '../public-api.ts';
@@ -68,10 +68,14 @@ export default function Waitlist() {
     setScreen('ready');
   }, []);
 
-  /** A vaga saiu da tela: a pessoa continua na fila e vê o porquê. */
+  /** A vaga saiu da tela e a pessoa vê o porquê; quem estava na fila continua nela. */
   const closeOffer = useCallback(
-    async (reason: OfferClosed | 'dismissed') => {
-      setNotice(reason === 'dismissed' ? { tone: 'success', text: t('waitlist.offer_dismissed') } : { tone: 'info', text: t(`waitlist.offer_${reason}`), detail: t('waitlist.offer_still_waiting') });
+    async (reason: OfferClosed | 'dismissed', idle = false) => {
+      setNotice(
+        reason === 'dismissed'
+          ? { tone: 'success', text: t(idle ? 'waitlist.idle_dismissed' : 'waitlist.offer_dismissed') }
+          : { tone: 'info', text: t(`waitlist.offer_${reason}`), ...(idle ? {} : { detail: t('waitlist.offer_still_waiting') }) },
+      );
       await load();
     },
     [load],
@@ -124,7 +128,7 @@ export default function Waitlist() {
           </Alert>
         ) : null}
         {offers.map((o) => (
-          <OfferCard key={o.offer_id} offer={o} onClosed={(reason) => void closeOffer(reason)} onError={(text) => setNotice({ tone: 'error', text })} onLogin={() => void navigate(loginUrl)} />
+          <OfferCard key={o.offer_id} offer={o} onClosed={(reason) => void closeOffer(reason, isIdleOffer(o))} onError={(text) => setNotice({ tone: 'error', text })} onLogin={() => void navigate(loginUrl)} />
         ))}
         <h2>{t('waitlist.waiting')}</h2>
         {screen === 'loading' ? (

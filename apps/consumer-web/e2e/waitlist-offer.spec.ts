@@ -94,3 +94,12 @@ test('o prazo acaba com a tela aberta, e o link antigo explica o que houve', asy
   await page.goto(`/oferta/${OFFER}`);
   await expect(page.getByText('O prazo da vaga acabou')).toBeVisible();
 });
+
+test('horário ocioso: mostra o desconto e, ao dispensar, não diz que a pessoa está numa fila (US4)', async ({ page }) => {
+  await api(page, { offers: [{ ...offer(), price: { amount_cents: 4800, currency: 'BRL' }, deposit: null, discount_bps: 2000, options: offer().options.slice(0, 1) }] });
+  await page.goto('/fila');
+  await expect(page.getByRole('region', { name: 'Abriu 1 vaga para você' })).toContainText('Corte feminino · Salão Ágata · R$ 48,00 (-20%)');
+  await page.getByRole('button', { name: 'Dispensar' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Oferta dispensada.' })).toBeVisible();
+  await expect(page.getByText('Você continua na fila')).toHaveCount(0);
+});

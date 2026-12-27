@@ -62,6 +62,12 @@ async function appointmentTenantsOf(projections: Kysely<SchedulingProjectionsDb>
   return rows.map((r) => binToUuid(r.tenant_id));
 }
 
+/** Tenants dos negócios em que o consumidor já escolheu sobre ofertas. */
+export async function offerOptinTenantsOf(platform: Kysely<SchedulingGlobalDb>, consumerId: string): Promise<string[]> {
+  const rows = await platform.selectFrom('scheduling_offer_optin_index').select('tenant_id').distinct().where('consumer_id', '=', uuidToBin(consumerId)).execute();
+  return rows.map((r) => binToUuid(r.tenant_id));
+}
+
 async function locate(deps: OptinDeps, consumerId: string, businessId: string): Promise<{ readonly tenantId: string; readonly business: BusinessSummaryView } | null> {
   const known = await deps.spaces.platform
     .selectFrom('scheduling_offer_optin_index')

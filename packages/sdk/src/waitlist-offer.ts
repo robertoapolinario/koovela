@@ -12,9 +12,16 @@ export function offerStart(option: Pick<OfferOption, 'start_at'>, timeZone: stri
   return `${weekday.charAt(0).toLocaleUpperCase('pt-BR')}${weekday.slice(1)}, ${p('day')} ${p('month')} · ${p('hour')}:${p('minute')}`;
 }
 
-/** "Corte + Escova · Studio Bela · R$ 170,00"; sem preço quando o negócio não publica. */
-export const offerSummary = (offer: Pick<Offer, 'item_name' | 'business_name' | 'price'>): string =>
-  [offer.item_name, offer.business_name, ...(offer.price ? [brl(offer.price)] : [])].join(' · ');
+const percent = (bps: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(bps / 100);
+
+/** "Corte + Escova · Studio Bela · R$ 170,00", com "(-20%)" no horário ocioso; sem preço quando o negócio não publica. */
+export function offerSummary(offer: Pick<Offer, 'item_name' | 'business_name' | 'price' | 'discount_bps'>): string {
+  const discount = offer.discount_bps ? ` (-${percent(offer.discount_bps)}%)` : '';
+  return [offer.item_name, offer.business_name, ...(offer.price ? [`${brl(offer.price)}${discount}`] : [])].join(' · ');
+}
+
+/** Oferta de horário ocioso: vai também para quem não está na fila, então a tela não diz que a pessoa continua nela. */
+export const isIdleOffer = (offer: Pick<Offer, 'discount_bps'>): boolean => Boolean(offer.discount_bps);
 
 export const offerDeposit = (offer: Pick<Offer, 'deposit'>): string | null => (offer.deposit ? brl(offer.deposit) : null);
 
