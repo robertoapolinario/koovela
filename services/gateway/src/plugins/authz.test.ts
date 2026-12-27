@@ -130,3 +130,107 @@ describe('sessão de suporte na borda (spec 003, T073)', () => {
     expect(can(m, support(true), 'payout.recipient.manage', { tenant_id: T2 })).toBe('forbidden');
   });
 });
+
+async function runWithScope(d: AuthzDeps, method: string, url: string, a: ActorContext) {
+  const app = Fastify();
+  app.decorateRequest('actor', null);
+  app.addHook('onRequest', async (req) => {
+    req.actor = a;
+  });
+  app.setErrorHandler((err, req, reply) => {
+    const e = err as unknown as Parameters<typeof toProblem>[0];
+    void reply.status(e.status ?? 500).send(toProblem(e, req.id, (k) => k));
+  });
+  const authorize = authorizer(d);
+  app.all('/*', async (req: FastifyRequest) => {
+    await authorize(req);
+    return { branchScope: req.authzBranchScope ?? null };
+  });
+  return app.inject({ method: method as 'GET', url });
+}
+
+describe('alcance de filial na borda (R8)', () => {
+  const B1 = '0190f0a1-0000-7000-8000-0000000000b1';
+  const B2 = '0190f0a1-0000-7000-8000-0000000000b2';
+
+  it('professional (null) + manager ([B1]) resulta em [B1], nunca rede inteira', async () => {
+    const ctx: AuthzContext = {
+      subject_id: 'p',
+      tenant_id: T,
+      roles: [
+        { role: 'professional', tenant_id: T, branch_scope: null, grants: [] },
+        { role: 'manager', tenant_id: T, branch_scope: [B1], grants: ['manager.billing.view'] },
+      ],
+    };
+    const series = await runWithScope(deps(ctx), 'GET', '/v1/tenant/series', actor());
+    expect(series.statusCode).toBe(200);
+    expect(series.json()).toEqual({ branchScope: [B1] });
+
+    const finance = await runWithScope(deps(ctx), 'GET', '/v1/tenant/finance/summary', actor());
+    expect(finance.statusCode).toBe(200);
+    expect(finance.json()).toEqual({ branchScope: [B1] });
+
+    const branches = await runWithScope(deps(ctx), 'GET', '/v1/tenant/branches', actor());
+    expect(branches.statusCode).toBe(200);
+    expect(branches.json()).toEqual({ branchScope: [B1] });
+  });
+
+  it('o escopo vem apenas dos papéis que concedem a ação', async () => {
+    const ctx: AuthzContext = {
+      subject_id: 'p',
+      tenant_id: T,
+      roles: [
+        { role: 'manager', tenant_id: T, branch_scope: [B1], grants: ['manager.billing.view'] },
+        { role: 'receptionist', tenant_id: T, branch_scope: [B2], grants: [] },
+      ],
+    };
+    const finance = await runWithScope(deps(ctx), 'GET', '/v1/tenant/finance/summary', actor());
+    expect(finance.statusCode).toBe(200);
+    expect(finance.json()).toEqual({ branchScope: [B1] });
+  });
+
+  it('Proprietário continua com null e dois vínculos de Gerente somam as filiais', async () => {
+    const onlyOwner = await runWithScope(deps(owner), 'GET', '/v1/tenant/series', actor());
+    expect(onlyOwner.statusCode).toBe(200);
+    expect(onlyOwner.json()).toEqual({ branchScope: null });
+
+    const ownerAndManager: AuthzContext = {
+      subject_id: 'p',
+      tenant_id: T,
+      roles: [
+        { role: 'owner', tenant_id: T, branch_scope: null },
+        { role: 'manager', tenant_id: T, branch_scope: [B1] },
+      ],
+    };
+    const both = await runWithScope(deps(ownerAndManager), 'GET', '/v1/tenant/series', actor());
+    expect(both.statusCode).toBe(200);
+    expect(both.json()).toEqual({ branchScope: null });
+
+    const twoManagers: AuthzContext = {
+      subject_id: 'p',
+      tenant_id: T,
+      roles: [
+        { role: 'manager', tenant_id: T, branch_scope: [B1] },
+        { role: 'manager', tenant_id: T, branch_scope: [B1, B2] },
+      ],
+    };
+    const summed = await runWithScope(deps(twoManagers), 'GET', '/v1/tenant/series', actor());
+    expect(summed.statusCode).toBe(200);
+    expect(summed.json()).toEqual({ branchScope: [B1, B2] });
+  });
+
+  it('Colaborador sozinho continua com null nas ações que ele concede', async () => {
+    const onlyPro: AuthzContext = {
+      subject_id: 'p',
+      tenant_id: T,
+      roles: [{ role: 'professional', tenant_id: T, branch_scope: null, grants: [] }],
+    };
+    const branches = await runWithScope(deps(onlyPro), 'GET', '/v1/tenant/branches', actor());
+    expect(branches.statusCode).toBe(200);
+    expect(branches.json()).toEqual({ branchScope: null });
+
+    const commissions = await runWithScope(deps(onlyPro), 'GET', '/v1/pro/commissions', actor());
+    expect(commissions.statusCode).toBe(200);
+    expect(commissions.json()).toEqual({ branchScope: null });
+  });
+});
