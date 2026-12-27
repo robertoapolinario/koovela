@@ -7,6 +7,7 @@ import { MissingFeeConfigError } from '../fees/config.ts';
 import { isMysqlMissingTableError, loadActiveFeeConfig } from '../fees/repository.ts';
 import { extractMoneyCents } from '../ledger/persist.ts';
 import { payeeOwnerIs } from '../payees/payees.ts';
+import type { CommissionQuoteInput, CommissionQuoteResult } from '../clients/workforce.ts';
 import type { Money } from '@koovela/platform-money';
 
 /**
@@ -56,11 +57,25 @@ export interface ResolveCheckoutSplitPlanDeps {
   readonly koovelaRecipientRef?: string | undefined;
   /** Vertical do negócio (005): em saúde a Koovela fica só com a taxa de agendamento (REQ-PAG-046). */
   readonly isHealthBusiness?: ((businessId: string) => Promise<boolean>) | undefined;
+  /** Cotação real de comissão no domínio 007 (T023 / D17 / D68). */
+  readonly quoteCommission?: ((input: Omit<CommissionQuoteInput, 'tenantId'>) => Promise<CommissionQuoteResult | null>) | undefined;
 }
 
 export interface ResolveCheckoutSplitPlanInput {
   readonly businessId: string;
   readonly amountCents: bigint;
+  /** Valor total do agendamento (após desconto), para proporcionalizar a comissão no sinal (D68). */
+  readonly totalAmountCents?: bigint | undefined;
+  /** Preço cheio antes de desconto (base da D17). */
+  readonly fullPriceCents?: bigint | undefined;
+  /** Desconto de fidelidade (mutuamente exclusivo com campanha, D17). */
+  readonly loyaltyDiscountCents?: bigint | undefined;
+  /** Desconto de campanha (mutuamente exclusivo com fidelidade, D17). */
+  readonly campaignDiscountCents?: bigint | undefined;
+  readonly professionalId?: string | null | undefined;
+  readonly serviceId?: string | null | undefined;
+  readonly commissionRuleVersionId?: string | null | undefined;
+  readonly commissionSettingsVersionId?: string | null | undefined;
   readonly now?: Date | undefined;
 }
 
@@ -233,6 +248,64 @@ export async function resolveCheckoutSplitPlan(
 
   const isHealthVertical = await deps.isHealthBusiness?.(input.businessId);
 
+  const loyaltyDiscountCents = input.loyaltyDiscountCents ?? 0n;
+  const campaignDiscountCents = input.campaignDiscountCents ?? 0n;
+  if (loyaltyDiscountCents < 0n || campaignDiscountCents < 0n) {
+    throw new AppError('platform.validation', 422);
+  }
+  if (loyaltyDiscountCents > 0n && campaignDiscountCents > 0n) {
+    throw new AppError('payments.mutually_exclusive_discount', 422);
+  }
+
+  let commissionCents = 0n;
+  let commissionRuleVersionId: string | null | undefined;
+  let professionalPayeeId: string | null = null;
+  let professionalPspRecipientRef: string | null = null;
+  let professionalHasActivePayee = false;
+  const professionalId = input.professionalId ?? null;
+
+  if (!isHealthVertical && professionalId && input.serviceId && deps.quoteCommission) {
+    const discountCents = loyaltyDiscountCents > 0n ? loyaltyDiscountCents : campaignDiscountCents;
+    const totalForProportion = input.totalAmountCents ?? input.amountCents;
+    const fullPriceCents = input.fullPriceCents ?? (totalForProportion + discountCents);
+
+    const quote = await deps.quoteCommission({
+      professionalId,
+      serviceId: input.serviceId,
+      fullPriceCents,
+      discountCents,
+      ruleVersionId: input.commissionRuleVersionId,
+      settingsVersionId: input.commissionSettingsVersionId,
+      at: now,
+    });
+
+    if (quote && quote.commissionCents > 0n) {
+      commissionRuleVersionId = quote.ruleVersionId;
+      // D68: em sinal online + restante no local, a comissão entra proporcional em cada pagamento (divisão inteira em bigint).
+      commissionCents =
+        totalForProportion > 0n && input.amountCents < totalForProportion
+          ? (quote.commissionCents * input.amountCents) / totalForProportion
+          : quote.commissionCents;
+
+      if (commissionCents > 0n) {
+        const proPayeeRow = await deps.tenantDb
+          .selectFrom('payments_payee')
+          .select(['id', 'psp_recipient_ref', 'state'])
+          .where('level', '=', 'professional')
+          .where(payeeOwnerIs(professionalId))
+          .where('state', 'in', ['active', 'payouts_held'])
+          .orderBy('created_at', 'desc')
+          .limit(1)
+          .executeTakeFirst();
+        if (proPayeeRow) {
+          professionalPayeeId = String(proPayeeRow.id);
+          professionalPspRecipientRef = String(proPayeeRow.psp_recipient_ref);
+          professionalHasActivePayee = true;
+        }
+      }
+    }
+  }
+
   let computed;
   try {
     computed = computeSplit({
@@ -241,9 +314,12 @@ export async function resolveCheckoutSplitPlan(
       takeRateBps: activeFee.takeRateBps,
       bookingFeeCents: activeFee.bookingFeeCents.cents,
       idleFeeBps: 0,
-      commissionCents: 0n,
+      commissionCents,
       isHealthVertical,
       businessPayeeId,
+      professionalId,
+      professionalPayeeId,
+      professionalHasActivePayee,
     });
   } catch (err) {
     if (err instanceof SplitExceedsNetError) {
@@ -254,6 +330,7 @@ export async function resolveCheckoutSplitPlan(
 
   let koovelaTotalCents = 0n;
   let businessTotalCents = 0n;
+  let professionalTotalCents = 0n;
   for (const part of computed.parts) {
     if (
       part.party === 'koovela_take' ||
@@ -261,6 +338,13 @@ export async function resolveCheckoutSplitPlan(
       part.party === 'koovela_idle_fee'
     ) {
       koovelaTotalCents += part.amountCents;
+    } else if (part.party === 'professional') {
+      if (part.status === 'settled' && professionalPspRecipientRef) {
+        professionalTotalCents += part.amountCents;
+      } else {
+        // Sem recebedor ativo do profissional, a parte fica pendente junto ao recebedor do negócio.
+        businessTotalCents += part.amountCents;
+      }
     } else if (part.party === 'business') {
       businessTotalCents += part.amountCents;
     }
@@ -271,6 +355,12 @@ export async function resolveCheckoutSplitPlan(
     pspSplits.push({
       pspRecipientRef: koovelaRecipientRef,
       amountCents: money(koovelaTotalCents),
+    });
+  }
+  if (professionalTotalCents > 0n && professionalPspRecipientRef) {
+    pspSplits.push({
+      pspRecipientRef: professionalPspRecipientRef,
+      amountCents: money(professionalTotalCents),
     });
   }
   if (businessTotalCents > 0n) {
@@ -290,6 +380,10 @@ export async function resolveCheckoutSplitPlan(
     takeRateBps: activeFee.takeRateBps,
     bookingFeeCents: activeFee.bookingFeeCents,
     idleFeeBps: 0,
+    ...(professionalId ? { professionalId, professionalHasActivePayee } : {}),
+    ...(commissionCents > 0n ? { commissionCents: money(commissionCents) } : {}),
+    ...(commissionRuleVersionId !== undefined ? { commissionRuleVersionId } : {}),
+    ...(professionalPayeeId ? { professionalPayeeId } : {}),
     ...(isHealthVertical !== undefined ? { isHealthVertical } : {}),
     businessPayeeId,
   };

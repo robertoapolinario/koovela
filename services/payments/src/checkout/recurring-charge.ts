@@ -4,6 +4,7 @@ import type { PaymentProvider } from '@koovela/platform-payments';
 import type { Kysely } from 'kysely';
 import type { SchedulingPort } from '../clients/scheduling.ts';
 import { healthLookup, type TenancyVerticalPort } from '../clients/tenancy.ts';
+import { commissionQuoteLookup, type WorkforceCommissionPort } from '../clients/workforce.ts';
 import { buildAndPersistSplit } from '../split/build.ts';
 import { IdempotencyConflictError } from '../webhooks/receiver.ts';
 import { getUsableSavedCard } from './cards.ts';
@@ -22,6 +23,7 @@ export interface RecurringChargeDeps {
   readonly provider: PaymentProvider;
   readonly scheduling: SchedulingPort;
   readonly tenancy?: TenancyVerticalPort | undefined;
+  readonly workforceCommission?: WorkforceCommissionPort | undefined;
   readonly circuitBreaker?: PspCircuitBreaker | undefined;
 }
 
@@ -53,8 +55,28 @@ export async function chargeRecurringOccurrence(
 
   const tenantDb = deps.tenantDb(input.tenantId);
   const splitPlan = await resolveCheckoutSplitPlan(
-    { tenantDb, platformDb: deps.platformDb, isHealthBusiness: healthLookup(deps.tenancy, input.tenantId) },
-    { businessId: ctx.business_id, amountCents: ctx.amount_due_cents },
+    {
+      tenantDb,
+      platformDb: deps.platformDb,
+      isHealthBusiness: healthLookup(deps.tenancy, input.tenantId),
+      quoteCommission: commissionQuoteLookup(deps.workforceCommission, input.tenantId),
+    },
+    {
+      businessId: ctx.business_id,
+      amountCents: ctx.amount_due_cents,
+      totalAmountCents: ctx.amount_cents,
+      ...(ctx.full_price_cents !== undefined ? { fullPriceCents: ctx.full_price_cents } : {}),
+      ...(ctx.loyalty_discount_cents !== undefined ? { loyaltyDiscountCents: ctx.loyalty_discount_cents } : {}),
+      ...(ctx.campaign_discount_cents !== undefined ? { campaignDiscountCents: ctx.campaign_discount_cents } : {}),
+      ...(ctx.professional_id !== undefined ? { professionalId: ctx.professional_id } : {}),
+      ...(ctx.service_id !== undefined ? { serviceId: ctx.service_id } : {}),
+      ...(ctx.frozen?.commission_rule_version_id !== undefined
+        ? { commissionRuleVersionId: ctx.frozen.commission_rule_version_id }
+        : {}),
+      ...(ctx.frozen?.commission_settings_version_id !== undefined
+        ? { commissionSettingsVersionId: ctx.frozen.commission_settings_version_id }
+        : {}),
+    },
   );
 
   let result: PayAppointmentResult;
