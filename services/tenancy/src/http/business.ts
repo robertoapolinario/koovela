@@ -59,6 +59,7 @@ export interface BusinessApi {
   fakeEvent(input: { tenantId: string; eventType: string; data: Record<string, unknown> }): Promise<{ event_id: string }>;
   internalBranchHours(tenantId: string, branchId: string): Promise<Any>;
   internalBusinessesSummary(tenantId: string): Promise<Any>;
+  internalBusinessDocument?(tenantId: string, businessId: string): Promise<Any>;
 }
 
 const uuid = z.uuid();
@@ -319,6 +320,13 @@ export async function businessRoutes(
     requireBearer(req, opts.serviceToken?.());
     const t = parse(uuid, req.headers[TENANT_HEADER], `/headers/${TENANT_HEADER}`);
     return opts.api.internalBusinessesSummary(t);
+  });
+  app.get<{ Params: { business_id: string } }>('/v1/internal/tenancy/businesses/:business_id/document', async (req) => {
+    requireBearer(req, opts.serviceToken?.());
+    if (!opts.api.internalBusinessDocument) throw new AppError('platform.not_found', 404);
+    const t = parse(uuid, req.headers[TENANT_HEADER], `/headers/${TENANT_HEADER}`);
+    const businessId = parse(uuid, req.params.business_id, '/path/business_id');
+    return opts.api.internalBusinessDocument(t, businessId);
   });
 
   // Back-office mínimo: faixa do sinal de saúde (SRE) e troca de slug (Suporte e SRE).
