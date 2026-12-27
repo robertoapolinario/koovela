@@ -8,6 +8,8 @@ import type { SchedulingPorts } from '../clients/index.ts';
 import type { NoteCrypto } from '../crypto.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { confirmOccupancy } from '../occupancy/hold.ts';
+import { recordPolicyAcceptance } from '../policy/acceptance.ts';
+import { getPolicyVersionById } from '../policy/versions.ts';
 import { resolveConsumerAppointmentTenant, updateConsumerAppointmentState } from '../projections/consumer-index.ts';
 import { incrementFutureCounter } from './counters.ts';
 import { packageSessionOf, reservePackageSession } from './package-sessions.ts';
@@ -28,6 +30,8 @@ export interface ConfirmAppointmentInput {
   readonly consumerId: string;
   readonly note?: string | null | undefined;
   readonly policyVersionAck?: string | null | undefined;
+  readonly ip?: string | null | undefined;
+  readonly device?: string | null | undefined;
   readonly paymentSatisfied?: boolean | undefined;
   readonly correlationId: string;
 }
@@ -192,6 +196,28 @@ export async function confirmMyAppointment(
           ? { ...(sealedNote !== undefined ? { note: sealedNote } : {}), ...(depositPatch ?? {}) }
           : undefined,
     });
+
+    const policyVersionId =
+      (typeof frozen.policy_version_id === 'string' ? frozen.policy_version_id : null) ??
+      policy?.policy_version_id ??
+      null;
+    if (policyVersionId) {
+      const pv = await getPolicyVersionById(trx, policyVersionId);
+      if (pv) {
+        await recordPolicyAcceptance(trx, {
+          tenantId,
+          appointmentId: input.appointmentId,
+          policyVersionId: pv.policy_version_id,
+          textSha256: pv.display_text_sha256,
+          ip: input.ip ? input.ip.slice(0, 64) : null,
+          device: input.device ? input.device.slice(0, 255) : null,
+          channel: 'consumer',
+          actorId: input.consumerId,
+          correlationId: input.correlationId,
+          now,
+        });
+      }
+    }
 
     return { updatedRow, toState, eventType };
   });
