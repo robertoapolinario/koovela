@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoA11yViolations } from '@koovela/testing/a11y';
 
-/** T018 (spec 016, US2): avaliações públicas na W07, notas na W09 e na escolha de quem atende (Figma 204:8623 e 204:6920). */
+/** T020 (spec 016, US2): avaliações públicas na W07, notas na W09 e na escolha de quem atende (Figma 204:8623 e 204:6920). */
 const HOST = 'http://koovela.localhost:4170';
 const cors = { 'access-control-allow-origin': HOST, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*' };
 

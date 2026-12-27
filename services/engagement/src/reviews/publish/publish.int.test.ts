@@ -11,7 +11,7 @@ import type { EngagementSpaces } from '../../tenant-db.ts';
 import { syncRatingSummary, syncRatingSummaryJob } from '../projections/summary.ts';
 import { publishReviewsJob, rebuildRatingsJob } from './publish.ts';
 
-/** História 2 da spec 016 (T015 a T020): publicação em 48 h, nota de 12 meses e o que o público vê. MySQL real, da rota à rota. */
+/** História 2 da spec 016 (T015 a T019): publicação em 48 h, nota de 12 meses e o que o público vê. MySQL real, da rota à rota. */
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const START = new Date('2026-11-28T14:00:00Z');

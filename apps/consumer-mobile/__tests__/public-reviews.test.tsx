@@ -1,6 +1,6 @@
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 
-/** T019 (spec 016, US2): C04 e C06 com as avaliações públicas, com a API simulada. */
+/** T020 (spec 016, US2): C04 e C06 com as avaliações públicas, com a API simulada. */
 jest.mock('expo-secure-store', () => ({
   AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 1,
   setItemAsync: jest.fn(async () => undefined),
