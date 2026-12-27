@@ -548,6 +548,32 @@ paths:
                 required: [idle_fee_bps]
                 properties:
                   idle_fee_bps: { type: [integer, 'null'], minimum: 0, maximum: 10000 }
+  /v1/internal/payments/idle-fee/charged:
+    post:
+      operationId: getChargedIdleFee
+      x-koovela-action: internal.payments.idle_fee.read
+      description: 'Para a 014: taxa de horário ocioso retida nos pagamentos destes agendamentos, já sem a parte estornada (REQ-FIL-052)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [appointment_ids]
+              properties:
+                appointment_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Total em centavos; agendamento sem a taxa, ou de outro tenant, não soma
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [charged_cents]
+                properties:
+                  charged_cents: { type: integer, minimum: 0 }
   /v1/internal/payments/metrics:
     get:
       operationId: monthlyMetrics

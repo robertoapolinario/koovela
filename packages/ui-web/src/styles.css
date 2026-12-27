@@ -489,6 +489,13 @@ a.kv-button { text-decoration: none; }
 .kv-idle-receive dl { display: grid; gap: var(--space-2); }
 .kv-idle-receive dd { white-space: nowrap; }
 .kv-idle-receive small { font: var(--font-caption); }
+.kv-idle-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.kv-idle-results > small { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-idle-period { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.kv-idle-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); margin: 0; }
+.kv-idle-cards > div { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-surface-card); }
+.kv-idle-cards dt { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-idle-cards dd { margin: 0; font: var(--font-title-3); }
 .kv-idle-versions { display: grid; gap: var(--space-3); }
 .kv-idle-versions li { display: grid; }
 .kv-idle-versions strong { font: var(--font-body-strong); }

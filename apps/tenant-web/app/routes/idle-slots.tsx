@@ -5,10 +5,12 @@ import { loadServices, loadTeam } from '@koovela/sdk/names';
 import { getIdleRule, saveIdleRule, type IdleRuleInput, type IdleRuleView } from '@koovela/sdk/waitlist';
 import { Alert, Button, Chip, EmptyScreen, EmptyState, Icon, Skeleton } from '@koovela/ui-web';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
+import { IdleResults } from '../components/IdleResults.tsx';
 
 /**
  * P08 · Horário ocioso (spec 014, T031; REQ-FIL-030 a 034; Figma 220:14975, saúde 220:15298): a regra das ofertas
- * automáticas com desconto, dentro dos limites da Gestão, com a prévia do aviso e o exemplo de quanto o negócio recebe.
+ * automáticas com desconto, dentro dos limites da Gestão, com a prévia do aviso, o exemplo de quanto o negócio recebe
+ * e o resultado do período (T041).
  */
 export const meta = () => [{ title: `${t('idle_rule.title')} · Koovela` }];
 
@@ -167,7 +169,7 @@ export default function IdleSlots() {
   const setWindow = (at: number, patch: Partial<Form['windows'][number]>) => set({ windows: form.windows.map((w, i) => (i === at ? { ...w, ...patch } : w)) });
 
   return (
-    <form className="kv-stack kv-idle" data-screen-code="P08" onSubmit={save}>
+    <section className="kv-stack kv-idle" data-screen-code="P08">
       <div className="kv-idle-head">
         <div>
           <h1>{t('idle_rule.title')}</h1>
@@ -179,7 +181,7 @@ export default function IdleSlots() {
               {t('idle_rule.deactivate')}
             </Button>
           ) : null}
-          <Button type="submit" loading={busy === 'save'} disabled={busy !== null}>
+          <Button type="submit" form={`${id}-rule`} loading={busy === 'save'} disabled={busy !== null}>
             {t('idle_rule.save')}
           </Button>
         </div>
@@ -190,7 +192,8 @@ export default function IdleSlots() {
           <p>{t('idle_rule.off_hint')}</p>
         </Alert>
       )}
-      <div className="kv-idle-board">
+      <IdleResults businessId={view.business_id} />
+      <form id={`${id}-rule`} className="kv-idle-board" onSubmit={save}>
         <div className="kv-panel kv-stack">
           <h2>{t('idle_rule.rule')}</h2>
           <Choices legend={t('idle_rule.services')} options={services} chosen={form.services} onChange={(next) => set({ services: next })} />
@@ -235,8 +238,8 @@ export default function IdleSlots() {
           </Group>
         </div>
         <Example form={form} services={services} team={team} businessName={business?.name ?? ''} feeBps={view.idle_fee_bps} />
-      </div>
-    </form>
+      </form>
+    </section>
   );
 }
 

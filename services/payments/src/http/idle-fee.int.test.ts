@@ -24,7 +24,7 @@ beforeAll(async () => {
   await sql`USE idle_fee_platform`.execute(platformDb);
   await upPlatform0003(platformDb);
   app = Fastify();
-  registerIdleFeeRoute(app, { platformDb, serviceToken: () => TOKEN, now: () => new Date('2026-08-03T13:00:00.000Z') });
+  registerIdleFeeRoute(app, { platformDb, tenantDb: () => platformDb, serviceToken: () => TOKEN, now: () => new Date('2026-08-03T13:00:00.000Z') });
 }, 180_000);
 afterAll(async () => {
   await app?.close();

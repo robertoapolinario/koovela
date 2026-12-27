@@ -269,6 +269,23 @@ paths:
         '404': { description: 'Negócio de outro tenant, ou função desligada' }
         '409': { description: idle.not_allowed_in_health }
         '422': { description: 'idle.exceeds_platform_limits, ou regra ligada sem desconto' }
+  /v1/tenant/idle-rule/results:
+    get:
+      operationId: idleResults
+      x-koovela-action: scheduling.idle_rule.read
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: O que as ofertas de horário ocioso renderam entre os dois dias, no fuso de cada filial (REQ-FIL-052)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdleResults' }
+        '400': { description: 'platform.validation_failed (datas trocadas ou mais de 366 dias)' }
+        '403': { description: 'authz.forbidden (só o Proprietário)' }
+        '404': { description: 'Negócio de outro tenant, ou função desligada' }
   /v1/admin/idle-limits:
     get:
       operationId: getIdlePlatformLimits
@@ -358,6 +375,18 @@ components:
             - type: 'null'
         limits: { $ref: '#/components/schemas/IdleLimits' }
         idle_fee_bps: { type: [integer, 'null'], description: Taxa de horário ocioso em vigor; nula sem configuração aprovada }
+    IdleResults:
+      type: object
+      required: [from, to, sent, accepted, completed, revenue_cents, discount_cents, fee_cents]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        sent: { type: integer, minimum: 0, description: Ofertas enviadas no período }
+        accepted: { type: integer, minimum: 0, description: Ofertas aceitas no período }
+        completed: { type: integer, minimum: 0, description: Atendimentos do período já concluídos }
+        revenue_cents: { type: integer, minimum: 0, description: Quanto os clientes pagaram por esses atendimentos, com o desconto }
+        discount_cents: { type: integer, minimum: 0, description: Descontos dados nesses atendimentos }
+        fee_cents: { type: [integer, 'null'], minimum: 0, description: Taxa retida nos pagamentos pela Koovela; nula quando a 012 não respondeu }
     IdleLimits:
       type: object
       required: [eligible_since_days_max, discount_bps_max, lead_min_hours, lead_max_hours, max_offers_per_consumer_week]
