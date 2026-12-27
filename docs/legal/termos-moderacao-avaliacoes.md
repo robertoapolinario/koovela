@@ -1,6 +1,6 @@
 # Critérios de moderação das avaliações
 
-Texto para os termos de uso (spec 016, REQ-AVA-034; decisão D66). **Minuta**: só entra em vigor depois da revisão jurídica e da publicação de uma versão nova dos termos (`pnpm koovela terms publish`).
+Texto para os termos de uso (spec 016, REQ-AVA-030; decisão D66). **Minuta**: só entra em vigor depois da revisão jurídica e da publicação de uma versão nova dos termos (`pnpm koovela terms publish`).
 
 ## Quem avalia e quando aparece
 
