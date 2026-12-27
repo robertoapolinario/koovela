@@ -10,6 +10,9 @@ const VariablesSchema = z.object({
   unsubscribeUrl: z.string().url().optional(),
   priceCents: z.number().int().nonnegative().optional(),
   extraText: z.string().max(160).optional(),
+  /** Oferta de horário ocioso: quando e com quem, e o preço ou o desconto. */
+  offerTitle: z.string().min(1).max(200).optional(),
+  offerPrice: z.string().min(1).max(60).optional(),
   /** Retenção ou decisão da moderação, com o motivo (até 1000 caracteres). */
   moderationText: z.string().max(1300).optional(),
 });
@@ -107,6 +110,11 @@ export function renderNotification(input: RenderInput): RenderedNotification {
   } else if (input.typeCode === 'waitlist_slot_available') {
     subject = `Abriu uma vaga para você — ${business}`;
     body = `Abriu uma vaga: ${serviceLabel}${datePart}.${vars.extraText ? ` ${vars.extraText}` : ''}${vars.manageUrl ? ` Reservar: ${vars.manageUrl}` : ''}`;
+  } else if (input.typeCode === 'idle_slot_offer') {
+    const title = vars.offerTitle ?? 'Vaga com desconto';
+    subject = input.channel === 'email' ? `${title} — ${business}` : title;
+    // O título não aparece no SMS.
+    body = `${input.channel === 'sms' ? `${title}. ` : ''}${serviceLabel}${vars.offerPrice ? ` ${vars.offerPrice}` : ''}.${vars.extraText ? ` ${vars.extraText}` : ''}${vars.manageUrl ? ` Reservar: ${vars.manageUrl}` : ''}`;
   } else if (input.typeCode === 'pre_registered_first_notice') {
     subject = `${business} usa a Koovela`;
     body = `${business} agendou ${serviceLabel}${datePart} pela Koovela.${addressPart}${managePart}`;

@@ -29,6 +29,8 @@ export interface PaymentsPort {
     readonly savedCardId: string;
     readonly seriesId: string;
   }): Promise<{ readonly payment_id: string; readonly state: string }>;
+  /** Taxa de horário ocioso vigente (012, G26), em pontos-base; nula sem configuração aprovada. */
+  getIdleFeeBps?(): Promise<number | null>;
 }
 
 export function httpPaymentsClient(opts: { readonly baseUrl: string; readonly token: () => string | undefined }): PaymentsPort {
@@ -65,6 +67,12 @@ export function httpPaymentsClient(opts: { readonly baseUrl: string; readonly to
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`payments getRecurringConsent falhou: ${res.status}`);
       return (await res.json()) as { saved_card_id: string; consent_recurring_at: string };
+    },
+    async getIdleFeeBps() {
+      const res = await fetch(`${opts.baseUrl}/v1/internal/payments/idle-fee`, { headers: { authorization: auth() }, signal: AbortSignal.timeout(3000) });
+      if (!res.ok) throw new Error(`payments getIdleFee falhou: ${res.status}`);
+      // eslint-disable-next-line koovela/no-number-money -- pontos-base inteiros
+      return ((await res.json()) as { idle_fee_bps: number | null }).idle_fee_bps;
     },
     async createRecurringCharge({ tenantId, appointmentId, savedCardId, seriesId }) {
       const res = await fetch(`${opts.baseUrl}/v1/internal/payments/appointments/${encodeURIComponent(appointmentId)}/recurring-charge`, {

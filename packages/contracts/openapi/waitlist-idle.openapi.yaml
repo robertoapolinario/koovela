@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: >
     Spec 014. x-koovela-action em toda operação. Erros em Problem Details (RFC 9457). Este arquivo traz as rotas já
-    no ar: a oferta, a regra de horário ocioso e os limites entram com as histórias seguintes.
+    no ar: os resultados do horário ocioso entram com a história seguinte.
 servers:
   - url: https://api.koovela.com
 paths:
@@ -76,7 +76,7 @@ paths:
       x-koovela-action: consumer.offer.accept
       description: >
         Confere o limite de 5 agendamentos futuros, segura o horário (008) e abre o agendamento em RASCUNHO (009) com
-        origem waitlist. Só o primeiro aceite de um horário vence.
+        origem waitlist, ou idle_offer com o preço da oferta congelado. Só o primeiro aceite de um horário vence.
       parameters:
         - { name: offer_id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
@@ -235,8 +235,158 @@ paths:
               schema: { $ref: '#/components/schemas/WaitlistSettings' }
         '403': { description: 'authz.forbidden (só o Proprietário)' }
         '404': { description: Negócio de outro tenant }
+  /v1/tenant/idle-rule:
+    get:
+      operationId: getIdleRule
+      x-koovela-action: scheduling.idle_rule.read
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Regra em vigor, limites da plataforma e taxa vigente (P08)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdleRuleView' }
+        '403': { description: 'authz.forbidden (só o Proprietário)' }
+        '404': { description: 'Negócio de outro tenant, ou função desligada' }
+    put:
+      operationId: saveIdleRule
+      x-koovela-action: scheduling.idle_rule.update
+      description: Grava uma versão nova; o que não vier continua como estava. Publica scheduling.idle_rule.changed.v1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdleRuleInput' }
+      responses:
+        '200':
+          description: Versão nova, em vigor desde já
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdleRuleView' }
+        '400': { description: platform.validation_failed }
+        '403': { description: 'authz.forbidden (só o Proprietário)' }
+        '404': { description: 'Negócio de outro tenant, ou função desligada' }
+        '409': { description: idle.not_allowed_in_health }
+        '422': { description: 'idle.exceeds_platform_limits, ou regra ligada sem desconto' }
+  /v1/admin/idle-limits:
+    get:
+      operationId: getIdlePlatformLimits
+      x-koovela-action: scheduling.idle_limits.read
+      responses:
+        '200':
+          description: Limites em vigor e as últimas 50 versões, da mais nova para a mais antiga (G29)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [current, versions]
+                properties:
+                  current: { $ref: '#/components/schemas/IdleLimitsVersion' }
+                  versions: { type: array, items: { $ref: '#/components/schemas/IdleLimitsVersion' } }
+        '403': { description: Só Growth e SRE da Gestão }
+    put:
+      operationId: setIdlePlatformLimits
+      x-koovela-action: scheduling.idle_limits.update
+      description: Edição única, sem segunda aprovação, com segundo fator e justificativa (D61). A taxa fica na G26
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdleLimitsInput' }
+      responses:
+        '200':
+          description: Versão nova, em vigor na próxima busca de horários
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdleLimitsVersion' }
+        '400': { description: platform.validation_failed }
+        '403': { description: 'Só Growth e SRE da Gestão; identity.step_up_required sem segundo fator recente' }
 components:
   schemas:
+    IdleTimeWindow:
+      type: object
+      description: 'Início do atendimento no fuso da filial: a partir de from e antes de to'
+      additionalProperties: false
+      required: [from, to]
+      properties:
+        from: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        to: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+    IdleRuleInput:
+      type: object
+      description: Lista vazia de serviços, profissionais, dias ou faixas vale "todos"
+      additionalProperties: false
+      required: [business_id, enabled]
+      properties:
+        business_id: { type: string, format: uuid }
+        enabled: { type: boolean }
+        service_ids: { type: array, maxItems: 500, description: Serviços e combos, items: { type: string, format: uuid } }
+        professional_ids: { type: array, maxItems: 500, items: { type: string, format: uuid } }
+        weekdays: { type: array, maxItems: 7, description: 1 é segunda e 7 é domingo, items: { type: integer, minimum: 1, maximum: 7 } }
+        time_windows: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/IdleTimeWindow' } }
+        lead_min_hours: { type: integer, minimum: 0, maximum: 720 }
+        lead_max_hours: { type: integer, minimum: 0, maximum: 720 }
+        discount_bps: { type: integer, minimum: 0, maximum: 10000 }
+        eligible_since_days: { type: integer, minimum: 1, maximum: 3650, description: Clientes atendidos nos últimos dias }
+        max_offers_per_consumer_week: { type: integer, minimum: 1, maximum: 50 }
+    IdleRule:
+      type: object
+      required: [version, valid_from, enabled, service_ids, professional_ids, weekdays, time_windows, lead_min_hours, lead_max_hours, discount_bps, eligible_since_days, max_offers_per_consumer_week]
+      properties:
+        version: { type: integer, minimum: 1 }
+        valid_from: { type: string, format: date-time }
+        enabled: { type: boolean }
+        service_ids: { type: array, items: { type: string, format: uuid } }
+        professional_ids: { type: array, items: { type: string, format: uuid } }
+        weekdays: { type: array, items: { type: integer, minimum: 1, maximum: 7 } }
+        time_windows: { type: array, items: { $ref: '#/components/schemas/IdleTimeWindow' } }
+        lead_min_hours: { type: integer }
+        lead_max_hours: { type: integer }
+        discount_bps: { type: integer }
+        eligible_since_days: { type: integer }
+        max_offers_per_consumer_week: { type: integer }
+    IdleRuleView:
+      type: object
+      required: [business_id, allowed, rule, limits, idle_fee_bps]
+      properties:
+        business_id: { type: string, format: uuid }
+        allowed: { type: boolean, description: 'Falso em saúde, onde não existe oferta com desconto (PEN-06)' }
+        rule:
+          description: Nula enquanto o negócio não gravar a primeira
+          oneOf:
+            - $ref: '#/components/schemas/IdleRule'
+            - type: 'null'
+        limits: { $ref: '#/components/schemas/IdleLimits' }
+        idle_fee_bps: { type: [integer, 'null'], description: Taxa de horário ocioso em vigor; nula sem configuração aprovada }
+    IdleLimits:
+      type: object
+      required: [eligible_since_days_max, discount_bps_max, lead_min_hours, lead_max_hours, max_offers_per_consumer_week]
+      properties:
+        eligible_since_days_max: { type: integer, minimum: 1, maximum: 3650, description: valor inicial 180 }
+        discount_bps_max: { type: integer, minimum: 0, maximum: 10000, description: valor inicial 5000 }
+        lead_min_hours: { type: integer, minimum: 0, maximum: 720, description: valor inicial 2 }
+        lead_max_hours: { type: integer, minimum: 0, maximum: 720, description: valor inicial 48 }
+        max_offers_per_consumer_week: { type: integer, minimum: 1, maximum: 50, description: 'por negócio, valor inicial 2' }
+    IdleLimitsInput:
+      type: object
+      additionalProperties: false
+      required: [justification, eligible_since_days_max, discount_bps_max, lead_min_hours, lead_max_hours, max_offers_per_consumer_week]
+      properties:
+        justification: { type: string, minLength: 10, maxLength: 500 }
+        eligible_since_days_max: { type: integer, minimum: 1, maximum: 3650 }
+        discount_bps_max: { type: integer, minimum: 0, maximum: 10000 }
+        lead_min_hours: { type: integer, minimum: 0, maximum: 720 }
+        lead_max_hours: { type: integer, minimum: 0, maximum: 720 }
+        max_offers_per_consumer_week: { type: integer, minimum: 1, maximum: 50 }
+    IdleLimitsVersion:
+      allOf:
+        - $ref: '#/components/schemas/IdleLimits'
+        - type: object
+          required: [version, author_id, created_at]
+          properties:
+            version: { type: integer, minimum: 1 }
+            author_id: { type: [string, 'null'], format: uuid, description: Nulo nos valores iniciais }
+            created_at: { type: string, format: date-time }
     Money:
       type: object
       required: [amount_cents, currency]
@@ -256,10 +406,11 @@ components:
         timezone: { type: string }
         expires_at: { type: string, format: date-time, description: '15 min depois do aviso, ou 5 min se o horário começa em menos de 2 h' }
         price:
-          description: Nulo quando o negócio não publica preço
+          description: Já com o desconto, na oferta de horário ocioso; nulo quando o negócio não publica preço
           oneOf:
             - $ref: '#/components/schemas/Money'
             - type: 'null'
+        discount_bps: { type: integer, minimum: 0, maximum: 10000, description: Só na oferta de horário ocioso }
         deposit:
           description: Sinal que a política exige desta pessoa
           oneOf:

@@ -21,7 +21,7 @@ export function offerEventData(o: OfferRow, options?: readonly OfferRow[]): Reco
     start_at: new Date(o.start_at).toISOString(),
     end_at: new Date(o.end_at).toISOString(),
     expires_at: new Date(o.expires_at).toISOString(),
-    discount_bps: null,
+    discount_bps: o.discount_bps,
     round: o.round,
     ...(options ? { group_starts: options.map((x) => new Date(x.start_at).toISOString()) } : {}),
   };

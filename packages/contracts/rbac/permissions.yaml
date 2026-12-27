@@ -669,6 +669,7 @@ actions:
   internal.payments.balance.write: { spec: '012', scope: internal, audit_category: financial, description: 'Operação interna de saldo de sessões', cells: {} }
   internal.payments.card_consent.read: { spec: '012', scope: internal, description: 'Consentimento recorrente do cartão salvo, para a 013 (somente leitura)', cells: {} }
   internal.payments.recurring_charge.create: { spec: '012', scope: internal, audit_category: financial, description: 'Cobrança do sinal de uma ocorrência de série no cartão com consentimento recorrente (013)', cells: {} }
+  internal.payments.idle_fee.read: { spec: '014', scope: internal, description: 'Percentual vigente da taxa de horário ocioso, para o exemplo da P08 (somente leitura)', cells: {} }
   internal.payments.metrics.read: { spec: '012', scope: internal, description: 'Métricas mensais de pagamentos', cells: {} }
   public.payments.psp_webhook: { spec: '012', scope: public, description: 'Webhook do PSP autenticado por assinatura', cells: {} }
 
@@ -764,6 +765,19 @@ actions:
     audit_category: tenant_admin
     description: Spec 014 — Ligar ou desligar a oferta automática à fila
     cells: { owner: allow }
+  scheduling.idle_rule.read:
+    spec: '014'
+    scope: network
+    description: Spec 014 — Ver a regra de horário ocioso, os limites da plataforma e a taxa (P08)
+    cells: { owner: allow }
+  scheduling.idle_rule.update:
+    spec: '014'
+    scope: network
+    audit_category: tenant_admin
+    description: Spec 014 — Ligar, mudar ou desligar a regra de horário ocioso (REQ-FIL-030)
+    cells: { owner: allow }
+  scheduling.idle_limits.read: { spec: '014', scope: platform, description: 'Limites do horário ocioso e versões anteriores (G29)', cells: { growth: allow, sre: allow } }
+  scheduling.idle_limits.update: { spec: '014', scope: platform, audit_category: management, sensitive: true, justification_required: true, description: 'Nova versão dos limites do horário ocioso, sem segunda aprovação (G29; D61)', cells: { growth: allow, sre: allow } }
 
   # ---------------------------------------------------------------- 020 · anotações e ficha
   public.care_consent.read: { spec: '020', scope: public, description: 'Abrir pedido de consentimento para anotações pelo link de uso único (W31)', cells: {} }

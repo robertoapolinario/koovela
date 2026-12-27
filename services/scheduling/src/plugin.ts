@@ -9,6 +9,7 @@ import { defaultPorts, type SchedulingPorts } from './clients/index.ts';
 import { noteCryptoFromConfig, type NoteCrypto } from './crypto.ts';
 import type { SchedulingGlobalDb } from './db.ts';
 import { consumerAppointmentRoutes } from './http/consumer.ts';
+import { registerIdleRoutes } from './http/idle.ts';
 import { registerOfferRoutes } from './http/offers.ts';
 import { registerOfferOptinRoutes } from './http/optins.ts';
 import { problemHandler } from './http/problem.ts';
@@ -192,14 +193,16 @@ export const schedulingPlugin = fp(
         now: opts.now,
       });
       const waitlist = { spaces, ports, getRedis, gatewayToken, releaseWaitlistOn: opts.releaseWaitlistOn ?? releaseWaitlistFromSnapshot(), now: opts.now };
-      registerWaitlistRoutes(sub, waitlist);
-      registerOfferRoutes(sub, { ...waitlist, cache });
+      const releaseIdleOn = opts.releaseIdleOn ?? releaseIdleFromSnapshot();
+      registerWaitlistRoutes(sub, { ...waitlist, releaseIdleOn });
+      registerOfferRoutes(sub, { ...waitlist, releaseIdleOn, cache });
+      registerIdleRoutes(sub, { spaces, ports, gatewayToken, releaseIdleOn, now: opts.now });
       registerWaitlistStaffRoutes(sub, { ...waitlist, getNoteCrypto, cache });
       registerOfferOptinRoutes(sub, {
         spaces,
         ports,
         gatewayToken,
-        releaseIdleOn: opts.releaseIdleOn ?? releaseIdleFromSnapshot(),
+        releaseIdleOn,
         unsubscribeSecret: () => opts.offerUnsubscribeSecret ?? unsubscribeSecretFromConfig(),
         now: opts.now,
       });

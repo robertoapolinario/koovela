@@ -1143,6 +1143,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/internal/payments/idle-fee",
+    "action": "internal.payments.idle_fee.read"
+  },
+  {
+    "method": "GET",
     "path": "/v1/internal/payments/metrics",
     "action": "internal.payments.metrics.read"
   },
@@ -1455,6 +1460,26 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "PUT",
     "path": "/v1/tenant/waitlist/settings",
     "action": "scheduling.waitlist.settings"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/idle-rule",
+    "action": "scheduling.idle_rule.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/idle-rule",
+    "action": "scheduling.idle_rule.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/idle-limits",
+    "action": "scheduling.idle_limits.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/idle-limits",
+    "action": "scheduling.idle_limits.update"
   },
   {
     "method": "GET",

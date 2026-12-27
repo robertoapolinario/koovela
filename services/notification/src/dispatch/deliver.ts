@@ -1,4 +1,5 @@
 import type { Kysely } from 'kysely';
+import { signOfferUnsubscribe, type OfferChannel } from '@koovela/platform-crypto';
 import { createLogger } from '@koovela/platform-logger';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import { NOTIFICATION_CATALOG, type NotificationChannel } from '../../seeds/catalog.ts';
@@ -12,6 +13,7 @@ import { claimMessage, finishMessage, markSending, recordDelivery, retryMessage,
 import { selectChannels } from '../policy/select.ts';
 import { DbPreferencesStore } from '../preferences/db-preferences.ts';
 import { signUnsubscribeLink } from '../preferences/unsubscribe.ts';
+import { inQuietHours } from '../reminders/schedule.ts';
 import { loadSettings } from '../settings.ts';
 import { renderNotification } from '../templates/render.ts';
 import { moderationText } from '../templates/review-moderation.ts';
@@ -118,6 +120,16 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
   const businesses = context.business_id ? await deps.ports.businesses(tenantId) : [];
   const careBusinessName = context.business_id ? businesses.find((b) => b.business_id === context.business_id)?.name : undefined;
   const businessName = careBusinessName ?? business?.name ?? 'seu estabelecimento';
+  const idle = offer?.idle;
+  // Oferta com desconto não existe em saúde nem sai no silêncio (REQ-FIL-031 e 035); o prazo dela venceria antes do fim dele.
+  if (idle && (health || inQuietHours(deps.now?.() ?? new Date(), settings.reminders, timezone))) return null;
+  const professionalName = idle
+    ? await deps.ports.professionalName?.({ tenantId, branchId: offer.branch_id, itemKind: offer.item_kind, itemId: offer.item_id, professionalId: idle.professional_id }).catch(() => null)
+    : null;
+  const optOutUrl = (channel: Channel | 'inbox'): string | undefined =>
+    offer && isOfferChannel(channel) && deps.links.offerUnsubscribe && deps.offerUnsubscribeSecret
+      ? `${deps.links.offerUnsubscribe}${signOfferUnsubscribe({ tenantId, consumerId, businessId: offer.business_id, channel }, deps.offerUnsubscribeSecret)}`
+      : undefined;
 
   const when = offer?.starts[0] ? new Date(offer.starts[0]) : ref && !message.typeCode.startsWith(SERIES) ? ref.start_at : context.at ? new Date(context.at) : undefined;
   const isSeries = message.typeCode.startsWith(SERIES);
@@ -130,8 +142,10 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
 
   const entry = NOTIFICATION_CATALOG.find((e) => e.code === message.typeCode);
   if (!entry) throw new Error(`tipo de aviso fora do catálogo: ${message.typeCode}`);
-  const chosen = await new DbPreferencesStore(deps.spaces.global).get(consumerId, entry.group);
-  const wants = (c: Channel) => chosen.includes(c) && Boolean(deps.senders[c]);
+  // A oferta com desconto usa os canais aceitos para aquele estabelecimento; os outros avisos, as preferências da pessoa.
+  const chosen: readonly string[] = idle ? idle.channels : await new DbPreferencesStore(deps.spaces.global).get(consumerId, entry.group);
+  // Sem o link para sair, SMS e e-mail com oferta não saem (REQ-FIL-041).
+  const wants = (c: Channel) => chosen.includes(c) && Boolean(deps.senders[c]) && (!idle || c === 'push' || optOutUrl(c) !== undefined);
   const pushTokens = devices.filter((d) => d.channel === 'push').map((d) => d.address);
   const { allowedChannels } = selectChannels({
     group: entry.group,
@@ -162,11 +176,13 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
           businessName,
           serviceName: typeCode === 'pre_registered_first_notice' ? (itemName ?? 'um horário') : `${itemName ?? 'seu atendimento'} (${businessName})`,
           ...(when ? { dateTime: localDateTime(when, timezone) } : {}),
-          ...(priceText ? { extraText: priceText } : offer ? { extraText: offerNote(offer, timezone) } : {}),
+          ...(idle ? { offerTitle: idleTitle(offer, timezone, deps.now?.() ?? new Date(), professionalName), offerPrice: idlePrice(idle) } : {}),
+          ...(priceText ? { extraText: priceText } : idle ? { extraText: idleDeadline(offer, timezone, channel, deps.now?.() ?? new Date()) } : offer ? { extraText: offerNote(offer, timezone) } : {}),
           ...(context.moderation ? { moderationText: moderationText(context.moderation, 'consumer') } : {}),
           // No SMS o link entra depois do corte, para nunca sair pela metade.
           ...(manageUrl && !short ? { manageUrl } : {}),
-          ...(channel === 'email' && deps.links.unsubscribe && deps.unsubscribeSecret
+          ...(idle && channel === 'email' ? { unsubscribeUrl: optOutUrl('email') } : {}),
+          ...(!idle && channel === 'email' && deps.links.unsubscribe && deps.unsubscribeSecret
             ? { unsubscribeUrl: `${deps.links.unsubscribe}/${signUnsubscribeLink({ consumerId, group: entry.group, channel: 'email' }, deps.unsubscribeSecret)}` }
             : {}),
         },
@@ -176,6 +192,8 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
         ...(health ? { isHealthCategory: true } : {}),
       });
       if (!short || !manageUrl) return rendered;
+      // Os dois links da oferta entram inteiros, fora dos 160 caracteres do texto.
+      if (idle) return { ...rendered, text: `${rendered.text} ${manageUrl} Sair: ${optOutUrl('sms')}` };
       const tail = ` ${manageUrl}`;
       return { ...rendered, text: `${rendered.text.slice(0, SMS_MAX - tail.length).trimEnd()}${tail}` };
     },
@@ -200,6 +218,27 @@ function offerNote(o: OfferContext, timezone: string): string {
   const others = o.starts.length - 1;
   const until = localDateTime(new Date(o.expires_at), timezone).slice(-5);
   return `${others > 0 ? `Há mais ${others} ${others === 1 ? 'horário' : 'horários'}. ` : ''}Aceite até ${until}.`;
+}
+
+const isOfferChannel = (c: string): c is OfferChannel => c === 'push' || c === 'sms' || c === 'email';
+
+/** "Vaga hoje às 15:30 com Júlia", no fuso da filial. */
+function idleTitle(o: OfferContext, timezone: string, now: Date, professionalName: string | null | undefined): string {
+  const at = new Date(o.starts[0]!);
+  const text = localDateTime(at, timezone);
+  const [day, today, tomorrow] = [at, now, new Date(now.getTime() + 86_400_000)].map((d) => localDateTime(d, timezone).slice(0, 5));
+  const when = day === today ? `hoje às ${text.slice(-5)}` : day === tomorrow ? `amanhã às ${text.slice(-5)}` : `em ${text}`;
+  return `Vaga ${when}${professionalName ? ` com ${professionalName}` : ''}`;
+}
+
+const percent = (bps: number): string => `${String(bps / 100).replace('.', ',')}%`;
+const idlePrice = (o: NonNullable<OfferContext['idle']>): string => (o.price_cents === null ? `com ${percent(o.discount_bps)} de desconto` : `por ${brl(o.price_cents)} (-${percent(o.discount_bps)})`);
+
+/** Na central o aviso é lido depois: ali vale a hora do fim, e não quantos minutos faltavam no envio. */
+function idleDeadline(o: OfferContext, timezone: string, channel: Channel | 'inbox', now: Date): string {
+  const expires = new Date(o.expires_at);
+  if (channel === 'inbox') return `Reserve até ${localDateTime(expires, timezone).slice(-5)}.`;
+  return `Reserve em até ${Math.max(1, Math.floor((expires.getTime() - now.getTime()) / 60_000))} min.`;
 }
 
 async function isFirstNotice(db: Kysely<NotificationTenantDb>, message: ClaimedMessage): Promise<boolean> {

@@ -18,6 +18,8 @@ export interface DeliverDeps {
     readonly review?: string | undefined;
     /** Base da vaga ofertada pela fila (C17/W19), sem barra no fim: `{base}/{oferta}`. */
     readonly offer?: string | undefined;
+    /** Tela que sai das ofertas de um estabelecimento sem login (W20): o link assinado entra no fim. */
+    readonly offerUnsubscribe?: string | undefined;
     /** Onde a equipe lê e responde as avaliações: painel (P24) e perfil do colaborador (KD5). */
     readonly staffReviews?: { readonly manager: string; readonly professional: string } | undefined;
     /** Base do link único de consentimento de anotações (W31, spec 020): `{base}/{token}`. */
@@ -28,6 +30,8 @@ export interface DeliverDeps {
     readonly unsubscribe?: string | undefined;
   };
   readonly unsubscribeSecret?: string | undefined;
+  /** Assina o descadastro das ofertas (spec 014); sem ele, SMS e e-mail com oferta não saem. */
+  readonly offerUnsubscribeSecret?: string | undefined;
   readonly now?: (() => Date) | undefined;
 }
 

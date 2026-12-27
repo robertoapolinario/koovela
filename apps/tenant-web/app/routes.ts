@@ -3,7 +3,7 @@ import { index, layout, prefix, route, type RouteConfig } from '@react-router/de
 /** painel.koovela.com: menu lateral P01…P26 com seletor de filial; /pro (KD1…KD7); onboarding O01–O05 fora do menu. */
 const tenant: [string, string][] = [
   ['clients', 'P11'], ['loyalty', 'P20'],
-  ['idle-slots', 'P08'], ['invoices', 'P23'],
+  ['invoices', 'P23'],
 ];
 
 export default [
@@ -24,6 +24,8 @@ export default [
     route('series/new', 'routes/series-new.tsx', { id: 'P06-new' }),
     // P07 · Fila de espera e encaixe (spec 014, US3; Figma 220:14718).
     route('waitlist', 'routes/waitlist.tsx', { id: 'P07' }),
+    // P08 · Horário ocioso (spec 014, US4; Figma 220:14975).
+    route('idle-slots', 'routes/idle-slots.tsx', { id: 'P08' }),
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
     // Spec 006: P12 (serviços e grupos), P13 (combos), P14 (pacotes).
     route('catalog', 'routes/catalog.tsx', { id: 'P12' }),
