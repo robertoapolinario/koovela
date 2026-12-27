@@ -1,42 +1,32 @@
 import { useId, useState, type FormEvent } from 'react';
-import { formatReviewDay, t } from '@koovela/i18n';
+import { formatDeadline, formatReviewDay, t } from '@koovela/i18n';
 import { replyToReview, type TeamReview } from '@koovela/sdk/reviews';
-import { Alert, Avatar, Button, Icon } from '@koovela/ui-web';
+import { Alert, Avatar, Button, Icon, Stars } from '@koovela/ui-web';
 import { problemDetail } from '../../business.ts';
+import { ReportDialog } from './ReportDialog.tsx';
 
-const STARS = [1, 2, 3, 4, 5] as const;
 const REPLY_MAX = 1000;
 const ANONYMOUS = t('review.anonymous');
-
-export function Stars({ value, label }: { readonly value: number; readonly label: string }) {
-  return (
-    <span className="kv-stars" role="img" aria-label={label}>
-      {STARS.map((n) => (
-        <span key={n} data-on={n <= Math.round(value)}>
-          <Icon name="star" />
-        </span>
-      ))}
-    </span>
-  );
-}
 
 export interface TeamReviewCardProps {
   readonly review: TeamReview;
   /** Serviço e, no painel, quem atendeu; o que saiu do catálogo ou da equipe fica sem nome. */
   readonly caption: readonly (string | undefined)[];
   readonly timeZone?: string | undefined;
-  readonly onReplied: (review: TeamReview) => void;
+  /** A avaliação com a resposta ou a denúncia nova. */
+  readonly onChanged: (review: TeamReview) => void;
 }
 
-/** Uma avaliação para a equipe, com a resposta (P24 202:16956; KD5 204:9623). A avaliação em si não tem ação nenhuma (REQ-AVA-022). */
-export function TeamReviewCard({ review, caption, timeZone, onReplied }: TeamReviewCardProps) {
+/** Uma avaliação para a equipe, com a resposta (P24 202:16956; KD5 204:9623). Na avaliação em si, só dá para denunciar (REQ-AVA-022 e 032). */
+export function TeamReviewCard({ review, caption, timeZone, onChanged }: TeamReviewCardProps) {
   const id = useId();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(review.reply?.body ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const isPrivate = review.state === 'private';
-  const { reply } = review;
+  const { reply, report } = review;
+  const [reporting, setReporting] = useState(false);
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -46,7 +36,7 @@ export function TeamReviewCard({ review, caption, timeZone, onReplied }: TeamRev
     setBusy(false);
     if (r?.status !== 200) return setError(problemDetail(r?.data, t('review.team_reply_failed')));
     setEditing(false);
-    onReplied({ ...review, reply: r.data });
+    onChanged({ ...review, reply: r.data });
   }
 
   return (
@@ -123,6 +113,32 @@ export function TeamReviewCard({ review, caption, timeZone, onReplied }: TeamRev
         </form>
       ) : null}
       {error ? <Alert tone="error" title={error} /> : null}
+
+      {report?.state === 'open' ? (
+        <p className="kv-review-reported" role="status">
+          <Icon name="clock" />
+          {t('review.reported_open', { reason: t(`review.report_${report.reason}`), date: formatDeadline(report.due_at) })}
+        </p>
+      ) : null}
+      {report?.state === 'rejected' ? <p className="kv-muted">{t('review.reported_kept', { note: report.decision_note })}</p> : null}
+      {review.can_report ? (
+        <button type="button" className="kv-review-report" onClick={() => setReporting(true)}>
+          <Icon name="flag" />
+          {t('review.report')}
+        </button>
+      ) : null}
+      {reporting ? (
+        <ReportDialog
+          review={review}
+          timeZone={timeZone}
+          onClose={() => setReporting(false)}
+          onReported={(opened) => {
+            setReporting(false);
+            const { can_report: _, ...rest } = review;
+            onChanged({ ...rest, report: opened });
+          }}
+        />
+      ) : null}
     </li>
   );
 }

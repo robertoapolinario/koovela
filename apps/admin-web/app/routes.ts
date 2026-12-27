@@ -33,6 +33,9 @@ export default [
     route('payments/fee-config', 'routes/payments-fee-config.tsx', { id: 'G26' }),
     // G28 · Conciliação: fila de divergências (spec 012 US7, T052; REQ-PAG-072). Tela nova, sem quadro no protótipo.
     route('payments/reconciliation', 'routes/payments-reconciliation.tsx', { id: 'G28' }),
+    // G30 e G31 · Moderação de avaliações (spec 016, história 4; Figma 203:12891 e 203:13181).
+    route('moderation', 'routes/moderation/queue.tsx', { id: 'G30' }),
+    route('moderation/terms', 'routes/moderation/terms.tsx', { id: 'G31' }),
   ]),
   // Entrada e ativação da conta da Gestão (spec 003, T067): fora do menu.
   route('entrar', 'routes/entrar.tsx', { id: 'G00-login' }),
