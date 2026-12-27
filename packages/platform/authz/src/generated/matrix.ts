@@ -2153,6 +2153,61 @@ export const matrix: Matrix = {
       "scope": "internal",
       "description": "Nome e e-mail de quem recebe um aviso da equipe",
       "cells": {}
+    },
+    "consumer.waitlist.join": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Entrar na fila de espera de um negócio (C17/W19)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.waitlist.list": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Ver as próprias entradas na fila de espera (C17/W19)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "consumer.waitlist.leave": {
+      "spec": "014",
+      "scope": "self",
+      "description": "Sair da fila de espera a qualquer momento",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
+    "scheduling.waitlist.read": {
+      "spec": "014",
+      "scope": "branch",
+      "description": "Spec 014 — Ver a fila de espera da filial com quem encaixa em cada horário livre (P07)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "scheduling.waitlist.book": {
+      "spec": "014",
+      "scope": "branch",
+      "description": "Spec 014 — Encaixar pela fila de espera (agendamento manual)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "scheduling.waitlist.settings": {
+      "spec": "014",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "description": "Spec 014 — Ligar ou desligar a oferta automática à fila",
+      "cells": {
+        "owner": "allow"
+      }
     }
   }
 };
@@ -2398,4 +2453,10 @@ export type ActionId =
   | 'admin.review.moderate'
   | 'admin.review.terms.read'
   | 'admin.review.terms.update'
-  | 'internal.identity.staff_contacts';
+  | 'internal.identity.staff_contacts'
+  | 'consumer.waitlist.join'
+  | 'consumer.waitlist.list'
+  | 'consumer.waitlist.leave'
+  | 'scheduling.waitlist.read'
+  | 'scheduling.waitlist.book'
+  | 'scheduling.waitlist.settings';

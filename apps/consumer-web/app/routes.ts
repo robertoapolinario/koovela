@@ -29,6 +29,8 @@ export default [
     route('pagamento-pedido/:requestId', 'routes/pagamento-pedido.tsx', { id: 'W24-payment-request' }),
     // Spec 016: W18 — Avaliação pós-atendimento.
     route('avaliar/:appointmentId', 'routes/avaliar.$appointmentId.tsx', { id: 'W18' }),
+    // Spec 014: W19 — Fila de espera e aviso de vaga.
+    route('fila', 'routes/fila.tsx', { id: 'W19' }),
   ]),
   // T031 (spec 011): Link de gestão sem login.
   route('a/:token', 'routes/a.$token.tsx', { id: 'W30' }),
