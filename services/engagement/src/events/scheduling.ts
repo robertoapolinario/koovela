@@ -4,6 +4,7 @@ import { uuidToBin } from '@koovela/platform-tenancy';
 import type { DomainModule } from '@koovela/platform-runtime';
 import { z } from 'zod';
 import type { EngagementTenantDb } from '../db.ts';
+import { recordCompleted } from '../metrics.ts';
 import { scheduleRequest } from '../reviews/submit/requests.ts';
 import { COMPLETED } from '../reviews/rules.ts';
 import type { EngagementSpaces } from '../tenant-db.ts';
@@ -61,7 +62,9 @@ export async function applySchedulingEvent(spaces: EngagementSpaces, env: Envelo
   return applyOnce(spaces, event, async (trx) => {
     const occurredAt = new Date(env.occurred_at);
     if (!(await recordAppointment(trx, e, occurredAt))) return;
-    if (e.to_state === COMPLETED) await scheduleRequest(trx, { appointmentId: e.appointment_id, consumerId: e.consumer_id, completedAt: occurredAt });
+    if (e.to_state !== COMPLETED) return;
+    await scheduleRequest(trx, { appointmentId: e.appointment_id, consumerId: e.consumer_id, completedAt: occurredAt });
+    recordCompleted();
   });
 }
 
