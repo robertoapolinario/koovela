@@ -8,6 +8,7 @@ import type { AdminCaller, IdleLimitsVersion } from '../idle/limits.ts';
 import type { IdleRuleView } from '../idle/rule.ts';
 import { registerIdleRoutes } from './idle.ts';
 import { problemHandler } from './problem.ts';
+import { offerTenantsOf } from './waitlist.ts';
 
 (globalThis as { describe?: typeof describe }).describe ??= describe;
 
@@ -132,4 +133,14 @@ describe('limites da plataforma (G29)', () => {
     expect((await put(app, LIMITS, body, headers('finance_ops', 'platform_admin'))).statusCode).toBe(403);
     expect(saves).toHaveLength(1);
   });
+});
+
+it('a oferta aparece onde a pessoa está na fila e onde aceitou receber, cada um com a sua liberação', async () => {
+  const ops = { tenantsOf: async () => ['fila', 'ambos'], idleTenantsOf: async () => ['ambos', 'ocioso'] };
+  const on = () => true;
+  const off = () => false;
+  expect(await offerTenantsOf(ops, { releaseWaitlistOn: on, releaseIdleOn: on }, STAFF)).toEqual(['fila', 'ambos', 'ocioso']);
+  expect(await offerTenantsOf(ops, { releaseWaitlistOn: on, releaseIdleOn: off }, STAFF)).toEqual(['fila', 'ambos']);
+  expect(await offerTenantsOf(ops, { releaseWaitlistOn: off, releaseIdleOn: on }, STAFF)).toEqual(['ambos', 'ocioso']);
+  expect(await offerTenantsOf(ops, { releaseWaitlistOn: on }, STAFF)).toEqual(['fila', 'ambos']);
 });
