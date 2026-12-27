@@ -22,6 +22,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'avaliar',
   // spec 014: fila de espera (W19)
   'fila',
+  'oferta',
 ]);
 
 /**
