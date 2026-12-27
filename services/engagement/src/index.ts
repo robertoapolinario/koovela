@@ -1,5 +1,6 @@
 import type { DomainModule } from '@koovela/platform-runtime';
 import { DOMAIN } from './domain.ts';
+import { paymentsConsumer } from './events/payments.ts';
 import { schedulingConsumer } from './events/scheduling.ts';
 import { workforceConsumer } from './events/workforce.ts';
 import { engagementPlugin } from './plugin.ts';
@@ -22,7 +23,7 @@ export const domainModule: DomainModule = {
   // Global: só a trilha das mudanças nos termos; o resto sai do outbox de cada tenant.
   hasOutbox: true,
   extraRelay: tenantOutboxRelay(),
-  consumers: [schedulingConsumer(sharedSpaces), workforceConsumer(sharedSpaces)],
+  consumers: [schedulingConsumer(sharedSpaces), workforceConsumer(sharedSpaces), paymentsConsumer(sharedSpaces)],
   jobs: [
     reviewRequestsJob({ spaces: sharedSpaces, enabled: reviewsEnabled }),
     publishReviewsJob({ spaces: sharedSpaces }),
