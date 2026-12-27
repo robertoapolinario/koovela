@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
-    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
+    "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
+    "test:integration": "vitest run --config ../../../vitest.integration.config.ts packages/platform/runtime"
   },
   "dependencies": {
     "@koovela/platform-config": "workspace:*",
@@ -17,5 +18,8 @@
     "fastify": "5.12.8",
     "kysely": "0.29.9",
     "mysql2": "3.25.0"
+  },
+  "devDependencies": {
+    "@koovela/testing": "workspace:*"
   }
 }

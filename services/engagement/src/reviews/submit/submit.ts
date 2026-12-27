@@ -6,6 +6,7 @@ import type { ConsumerIdentity, EngagementPorts } from '../../clients/ports.ts';
 import type { EngagementTenantDb, HoldReason, ReviewState } from '../../db.ts';
 import type { Enabled } from '../../release-flag.ts';
 import type { EngagementSpaces } from '../../tenant-db.ts';
+import { countSubmission, recordSpike } from '../antifraud/antifraud.ts';
 import { decisionDue, openReport, syncQueue } from '../moderation/queue.ts';
 import { screen } from '../screening/screening.ts';
 import { currentTerms } from '../screening/terms.ts';
@@ -41,7 +42,7 @@ export interface MyReview {
   readonly edited: boolean;
 }
 
-export type BlockedReason = 'review.not_completed' | 'review.window_closed' | 'review.otp_required' | 'review.already_reviewed';
+export type BlockedReason = 'review.not_completed' | 'review.window_closed' | 'review.otp_required' | 'review.already_reviewed' | 'review.staff_member';
 
 /** O que a tela C16/W18 precisa para abrir: se dá para avaliar, até quando, e quem vai ver. */
 export interface ReviewContext {
@@ -63,6 +64,9 @@ export interface ReviewContext {
 type AppointmentRef = Selectable<EngagementTenantDb['engagement_appointment_ref']>;
 type ReviewRow = Selectable<EngagementTenantDb['engagement_review']>;
 type Trx = Transaction<EngagementTenantDb>;
+
+/** Bloqueio de quem avalia, e não do atendimento. */
+const FORBIDDEN: ReadonlySet<BlockedReason> = new Set(['review.otp_required', 'review.staff_member']);
 
 const notFound = () => PlatformErrors.notFound();
 
@@ -106,12 +110,13 @@ export class ReviewSubmission {
     if (ref.state !== COMPLETED || !ref.completed_at) return 'review.not_completed';
     if (this.now().getTime() >= ref.completed_at.getTime() + REVIEW_WINDOW_MS) return 'review.window_closed';
     if (!consumer || consumer.pre_registered) return 'review.otp_required';
+    if (consumer.tenant_staff) return 'review.staff_member';
     return null;
   }
 
   async get(consumerId: string, appointmentId: string): Promise<ReviewContext> {
     const { tenantId, ref, health } = await this.own(consumerId, appointmentId);
-    const [review, consumer] = await Promise.all([this.find(tenantId, appointmentId), this.deps.ports().consumer(consumerId)]);
+    const [review, consumer] = await Promise.all([this.find(tenantId, appointmentId), this.deps.ports().consumer(consumerId, tenantId)]);
     const visible = review && !gone(review) ? review : undefined;
     const reply = visible
       ? await this.deps.spaces.tenant(tenantId).selectFrom('engagement_review_reply').select('body').where('review_id', '=', visible.review_id).executeTakeFirst()
@@ -157,16 +162,19 @@ export class ReviewSubmission {
     const previous = await replay();
     if (previous) return previous;
 
-    const consumer = await this.deps.ports().consumer(consumerId);
+    const consumer = await this.deps.ports().consumer(consumerId, tenantId);
     const blocked = this.blockedBy(ref, consumer);
-    if (blocked) throw new AppError(blocked, blocked === 'review.otp_required' ? 403 : 409);
+    if (blocked) throw new AppError(blocked, FORBIDDEN.has(blocked) ? 403 : 409);
     assertTags(input.tags, health);
 
-    const holdReason = screen(input.comment, await currentTerms(this.deps.spaces.global), health);
+    const terms = await currentTerms(this.deps.spaces.global);
+    const screened = screen(input.comment, terms, health);
     const now = this.now();
     const reviewId = uuidToBin(newId());
     try {
-      const view = await this.deps.spaces.tenant(tenantId).transaction().execute(async (trx) => {
+      const { view, holdReason } = await this.deps.spaces.tenant(tenantId).transaction().execute(async (trx) => {
+        const spike = await countSubmission(trx, ref, now, terms.spike_min);
+        const holdReason = screened ?? (spike ? 'volume_spike' : null);
         await trx
           .insertInto('engagement_review')
           .values({
@@ -188,9 +196,10 @@ export class ReviewSubmission {
           })
           .execute();
         await cancelRequest(trx, appointmentId);
-        return toView(await announce(trx, tenantId, reviewId, holdReason ? 'held' : 'submitted'));
+        return { view: toView(await announce(trx, tenantId, reviewId, holdReason ? 'held' : 'submitted')), holdReason };
       });
       if (holdReason) await syncQueue(this.deps.spaces, tenantId, reviewId, { kind: 'held', dueAt: decisionDue(now) });
+      if (holdReason === 'volume_spike') recordSpike();
       return view;
     } catch (err) {
       // Dois envios ao mesmo tempo: o banco só aceita um por atendimento.

@@ -28,6 +28,12 @@ async function api(page: Page, { flag = true, conflict = false, forbidden = fals
     if (key === 'GET /v1/flags') return route.fulfill({ json: { version: 'v1', flags: { 'scheduling.waitlist': flag } } });
     if (key === 'GET /v1/tenant/businesses') return route.fulfill({ json: { items: [{ business_id: B, name: 'Studio Bela', slug: 'studio-bela', vertical_code: 'hair', price_display: 'public', state: 'published' }] } });
     if (key === 'GET /v1/tenant/branches') return route.fulfill({ json: { items: [{ branch_id: BR, business_id: B, name: 'Pinheiros', slug: 'pinheiros', state: 'active', timezone: TZ }] } });
+    if (key === 'GET /v1/tenant/agenda') {
+      return route.fulfill({ json: { branch_id: BR, view: 'day', date: today, timezone: TZ, professionals: [], appointments: [], free_starts: [], time_offs: [] } });
+    }
+    if (key === 'GET /v1/tenant/agenda/stream') {
+      return route.fulfill({ status: 200, contentType: 'text/event-stream', body: ': connected\n\n' });
+    }
     if (pathname === '/v1/tenant/waitlist/settings') {
       if (req.method() === 'PUT') {
         if (forbidden) return route.fulfill({ status: 403, json: { code: 'authz.forbidden', detail: 'Você não tem acesso a esta ação.' } });
