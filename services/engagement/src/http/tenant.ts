@@ -5,6 +5,7 @@ import type { EngagementPorts } from '../clients/ports.ts';
 import type { OwnProfessionalPort } from '../clients/workforce.ts';
 import type { Enabled } from '../release-flag.ts';
 import { replyToReview } from '../reviews/replies/replies.ts';
+import { REPORT_REASONS, reportReview } from '../reviews/reports/reports.ts';
 import { listReviewSettings, saveReviewSettings } from '../reviews/settings.ts';
 import { reachOf, type Reach } from '../reviews/team/reach.ts';
 import { listTeamReviews } from '../reviews/team/team-reviews.ts';
@@ -26,6 +27,7 @@ const ListQuerySchema = z.strictObject({
 });
 const ParamsSchema = z.object({ review_id: z.uuid() });
 const ReplySchema = z.strictObject({ body: z.string().trim().min(1).max(1000) });
+const ReportSchema = z.strictObject({ reason: z.enum(REPORT_REASONS), note: z.string().trim().max(500).optional() });
 const SettingsSchema = z.strictObject({ business_id: z.uuid(), show_reviews_on_page: z.boolean() });
 
 export interface TeamRouteDeps {
@@ -64,6 +66,15 @@ export function registerTeamReviewRoutes(app: FastifyInstance, deps: TeamRouteDe
     if (!params.success) throw PlatformErrors.notFound();
     const { body } = parseWith(ReplySchema, req.body, '/body');
     return replyToReview(deps.spaces, { tenantId: caller.tenantId, accountId: caller.accountId, reach: await reach(req, caller), reviewId: params.data.review_id, body }, now());
+  });
+
+  app.post(`${PATH}/:review_id/report`, async (req, reply) => {
+    const caller = await entry(req);
+    const params = ParamsSchema.safeParse(req.params);
+    if (!params.success) throw PlatformErrors.notFound();
+    const { reason, note } = parseWith(ReportSchema, req.body, '/body');
+    const input = { tenantId: caller.tenantId, accountId: caller.accountId, reach: await reach(req, caller), reviewId: params.data.review_id, reason, note: note || null };
+    return reply.status(201).send(await reportReview(deps.spaces, input, now()));
   });
 
   app.get(`${PATH}/settings`, async (req) => {

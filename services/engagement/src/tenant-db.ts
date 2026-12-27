@@ -26,7 +26,7 @@ export function sharedSpaces(): EngagementSpaces {
 }
 
 /** Todos os tenants provisionados, pelos schemas que a credencial do domínio enxerga. */
-export async function listTenantIds(db: Kysely<unknown>): Promise<string[]> {
+export async function listTenantIds<T>(db: Kysely<T>): Promise<string[]> {
   const { rows } = await sql<{ s: string }>`
     SELECT SCHEMA_NAME AS s FROM information_schema.SCHEMATA
      WHERE SCHEMA_NAME LIKE 't\\_%' AND CHAR_LENGTH(SCHEMA_NAME) = 34

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint --no-error-on-unmatched-pattern src migrations",
+    "lint": "eslint --no-error-on-unmatched-pattern src migrations seeds",
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'",
     "test:integration": "vitest run --config ../../vitest.integration.config.ts",
     "test:isolation": "vitest run --config ../../vitest.isolation.config.ts"
@@ -16,14 +16,18 @@
   "dependencies": {
     "@koovela/i18n": "workspace:*",
     "@koovela/migrations": "workspace:*",
+    "@koovela/platform-audit": "workspace:*",
+    "@koovela/platform-authz": "workspace:*",
     "@koovela/platform-config": "workspace:*",
     "@koovela/platform-errors": "workspace:*",
     "@koovela/platform-flags": "workspace:*",
     "@koovela/platform-logger": "workspace:*",
+    "@koovela/platform-otel": "workspace:*",
     "@koovela/platform-outbox": "workspace:*",
     "@koovela/platform-runtime": "workspace:*",
     "@koovela/platform-tenancy": "workspace:*",
     "@koovela/platform-tenant-context": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
     "fastify": "5.12.8",
     "fastify-plugin": "6.0.1",
     "ioredis": "6.1.0",

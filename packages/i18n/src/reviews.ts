@@ -18,3 +18,11 @@ export function formatReviewDay(iso: string, opts: { readonly timeZone?: string 
   const day = `${Number(p('day'))} ${MONTHS[Number(p('month')) - 1]}`;
   return opts.time ? `${day}, ${p('hour')}:${p('minute')}` : day;
 }
+
+/** Prazo da decisão da moderação, no horário de Brasília: "1º dez", "3 dez". */
+export const formatDeadline = (iso: string): string => formatReviewDay(iso).replace(/^1 /u, '1º ');
+
+const DAY_MS = 86_400_000;
+
+/** Dias de atraso, contados desde o primeiro minuto depois do prazo; 0 enquanto há prazo. */
+export const daysLate = (dueAt: string, now: Date = new Date()): number => Math.max(0, Math.ceil((now.getTime() - Date.parse(dueAt)) / DAY_MS));

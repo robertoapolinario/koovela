@@ -8,6 +8,8 @@ export interface ConsumerIdentity {
 export interface BusinessView {
   readonly business_id: string;
   readonly health_restrictions: boolean;
+  readonly name?: string;
+  readonly branches?: readonly { readonly branch_id: string; readonly name: string }[];
 }
 
 interface BusinessSummary extends BusinessView {
