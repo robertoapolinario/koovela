@@ -1,6 +1,7 @@
 import type { DomainModule } from '@koovela/platform-runtime';
 import { affectedTenancyConsumer, affectedWorkforceConsumer } from './agenda/affected.ts';
 import { sweepPendingRecordsForTenant } from './agenda/pending-records.ts';
+import { availabilitySummaryJob } from './availability/summary.ts';
 import { expireAppointmentDrafts } from './appointments/expire.ts';
 import { blockConflictConsumer } from './appointments/hooks.ts';
 import { consumerDeactivatedConsumer } from './appointments/on-consumer-deactivated.ts';
@@ -97,6 +98,7 @@ export const domainModule: DomainModule = {
     seriesLifecycleJob(sharedSpaces, getPorts, getCache),
     seriesPolicyEffectiveJob(sharedSpaces, getPorts, getCache),
     waitlistExpireJob(sharedSpaces),
+    availabilitySummaryJob(sharedSpaces, getPorts, getCache),
     offerRoundsJob(offers),
     idleScanJob({ ...offers, released: idleReleased, waitlistOn: offers.released }),
     {
