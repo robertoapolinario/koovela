@@ -24,6 +24,7 @@ export interface BusinessSummaryView {
   readonly cluster: string;
   readonly category: string;
   readonly health_restrictions: boolean;
+  readonly health_deposit_cents?: string | null | undefined;
   readonly price_display: 'public' | 'never';
   readonly branches: readonly BranchSummaryView[];
 }

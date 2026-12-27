@@ -23,11 +23,13 @@ export interface NotificationPorts {
   professionalName?(input: { readonly tenantId: string; readonly branchId: string; readonly itemKind: string; readonly itemId: string; readonly professionalId: string }): Promise<string | null>;
   /** Estado atual do agendamento na 009; `null` se ele não existe. */
   appointmentState(tenantId: string, appointmentId: string): Promise<string | null>;
+  /** Link de uso único emitido pelo `engagement` na hora do envio (spec 020). */
+  careConsentLink?(tenantId: string, requestId: string): Promise<{ readonly token: string; readonly expires_at: string } | null>;
 }
 
 export interface HttpPortsOptions {
   readonly baseUrl: string;
-  readonly tokens: { readonly identity?: string | undefined; readonly tenancy?: string | undefined; readonly catalog?: string | undefined; readonly scheduling?: string | undefined; readonly workforce?: string | undefined };
+  readonly tokens: { readonly identity?: string | undefined; readonly tenancy?: string | undefined; readonly catalog?: string | undefined; readonly scheduling?: string | undefined; readonly workforce?: string | undefined; readonly engagement?: string | undefined };
   readonly fetch?: typeof fetch | undefined;
 }
 
@@ -72,5 +74,10 @@ export function httpPorts(opts: HttpPortsOptions): NotificationPorts {
       });
       return r?.items[0]?.state ?? null;
     },
+    careConsentLink: (tenantId, requestId) =>
+      call<{ token: string; expires_at: string }>('engagement', '/v1/internal/engagement/care-consents/link', {
+        tenantId,
+        body: { request_id: requestId },
+      }),
   };
 }

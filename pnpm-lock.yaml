@@ -209,6 +209,9 @@ importers:
       '@koovela/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@koovela/platform-flags':
+        specifier: workspace:*
+        version: link:../../packages/platform/flags
       '@koovela/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk

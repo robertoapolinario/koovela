@@ -36,6 +36,9 @@ export default [
     route('settings/branches', 'routes/branches.tsx', { id: 'P25' }),
     route('settings/hours', 'routes/hours.tsx', { id: 'P18' }),
     route('settings/client-profile', 'routes/settings-client-profile.tsx', { id: 'P26-client-profile' }),
+    // Spec 020 US1: P26 Anotações e P10 Consentimento no balcão.
+    route('settings/care-notes', 'routes/settings-care-notes.tsx', { id: 'P26-care-notes' }),
+    route('clients/consent', 'routes/clients-consent.tsx', { id: 'P10' }),
     // P19 · Política de cancelamento e no-show (spec 010 US1/US6).
     route('settings/policy', 'routes/policy.tsx', { id: 'P19' }),
     // P15/P16/P17 (specs 003 + 007): equipe, escalas, folgas, trocas e comissões.

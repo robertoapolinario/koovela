@@ -105,9 +105,10 @@ export function workerPorts(
     loaded: flagsLoaded,
   },
 ): SchedulingPorts {
-  const local = localPolicyPort({ spaces, policyOn: flags.policyOn, paymentsOn: flags.paymentsOn });
+  const base = productionPorts();
+  const local = localPolicyPort({ spaces, tenancy: () => base.tenancy, policyOn: flags.policyOn, paymentsOn: flags.paymentsOn });
   return {
-    ...productionPorts(),
+    ...base,
     policy: {
       async getActivePolicyVersion(input) {
         await flags.loaded();
@@ -124,13 +125,14 @@ export const schedulingPlugin = fp(
     const cache = opts.cache ?? redisFreeTimeCache(getRedis);
     const gatewayToken = () => opts.gatewayToken ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined);
     const basePorts = productionPorts(opts.gatewayToken);
+    const tenancyPort = opts.ports?.tenancy ?? basePorts.tenancy;
     const ports: SchedulingPorts = {
-      tenancy: opts.ports?.tenancy ?? basePorts.tenancy,
+      tenancy: tenancyPort,
       catalog: opts.ports?.catalog ?? basePorts.catalog,
       workforce: opts.ports?.workforce ?? basePorts.workforce,
       subjectDuration: opts.ports?.subjectDuration ?? basePorts.subjectDuration,
       identity: opts.ports?.identity ?? basePorts.identity,
-      policy: opts.ports?.policy ?? localPolicyPort({ spaces: () => spaces, policyOn: releasePolicyFromSnapshot(), paymentsOn: releasePaymentsFromSnapshot() }),
+      policy: opts.ports?.policy ?? localPolicyPort({ spaces: () => spaces, tenancy: () => tenancyPort, policyOn: releasePolicyFromSnapshot(), paymentsOn: releasePaymentsFromSnapshot() }),
       loyalty: opts.ports?.loyalty,
       campaign: opts.ports?.campaign,
       giftCard: opts.ports?.giftCard,

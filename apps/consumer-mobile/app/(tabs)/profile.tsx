@@ -1,5 +1,6 @@
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import { Button } from '@koovela/ui-native';
 import { getConsumerProfile, type ConsumerProfile } from '@koovela/sdk/identity';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
@@ -31,6 +32,7 @@ function Row({ icon, label, onPress, danger = false, testID }: { readonly icon: 
 
 export default function Profile() {
   const router = useRouter();
+  const careOn = useFlag('engagement.care_notes');
   const [me, setMe] = useState<ConsumerProfile | null>();
   useFocusEffect(
     useCallback(() => {
@@ -64,6 +66,7 @@ export default function Profile() {
         <View style={s.card}>
           <Row icon={user} label={t('profile.personal')} onPress={() => router.push({ pathname: '/perfil/etapa-2', params: { returnTo: '/profile' } })} testID="row-personal" />
           <Row icon={user} label={t('payments.profile_link')} onPress={() => router.push('/perfil/pagamentos' as Href)} testID="row-payment-methods" />
+          {careOn ? <Row icon={user} label={t('care.consent.profile_link')} onPress={() => router.push('/perfil/anotacoes' as Href)} testID="row-care-consents" /> : null}
           <Row icon={user} label={t('profile.devices')} onPress={() => router.push('/perfil/aparelhos' as Href)} testID="row-devices" />
         </View>
         <Text style={s.section}>{t('profile.privacy')}</Text>

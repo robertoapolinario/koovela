@@ -117,7 +117,9 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     appointmentId ? findAppointmentRef(db, appointmentId) : undefined,
   ]);
   const { business, branch, timezone, health, discreet, itemName } = await visiblePlace(deps.ports, settings, tenantId, offer ? offerPlace(offer) : ref);
-  const businessName = business?.name ?? 'seu estabelecimento';
+  const businesses = context.business_id ? await deps.ports.businesses(tenantId) : [];
+  const careBusinessName = context.business_id ? businesses.find((b) => b.business_id === context.business_id)?.name : undefined;
+  const businessName = careBusinessName ?? business?.name ?? 'seu estabelecimento';
   const idle = offer?.idle;
   // Oferta com desconto não existe em saúde nem sai no silêncio (REQ-FIL-031 e 035); o prazo dela venceria antes do fim dele.
   if (idle && (health || inQuietHours(deps.now?.() ?? new Date(), settings.reminders, timezone))) return null;
@@ -197,6 +199,10 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     },
     async manageUrl() {
       if (isSeries) return deps.links.series;
+      if (message.typeCode === 'care_consent_notice' && context.request_id && deps.ports.careConsentLink && deps.links.careConsent) {
+        const issued = await deps.ports.careConsentLink(tenantId, context.request_id);
+        return issued ? `${deps.links.careConsent}/${issued.token}` : undefined;
+      }
       if (context.offer || REVIEW_TYPES.includes(message.typeCode)) return signedInUrl(deps, message);
       if (!ref || message.typeCode === 'appointment_cancelled') return undefined;
       const { token } = await new DbManageLinkStore(deps.spaces).issue({ tenantId, appointmentId: binToUuid(ref.appointment_id), consumerId, appointmentAt: ref.start_at });

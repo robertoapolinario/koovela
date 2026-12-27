@@ -52,7 +52,7 @@
   },
   {
     "domain": "engagement",
-    "version": 8,
+    "version": 10,
     "phase": "expand",
     "migrations": [
       {
@@ -84,11 +84,20 @@
         "name": "0008_antifraud",
         "phase": "expand",
         "checksum": "734b0b2c19fb96d5e60f6b25f8a52afca9a84f578a8f6311f2d1a2a03447ceac"
+      },
+      {
+        "version": 10,
+        "name": "0010_care_consent_tenant",
+        "phase": "expand",
+        "checksum": "4861857e4097b57100196544fb35707c488851e6eae96e3c967a7cc6f04254e5"
       }
     ],
     "appendOnly": [],
     "tables": [
       "engagement_appointment_ref",
+      "engagement_care_consent",
+      "engagement_care_consent_link",
+      "engagement_care_settings",
       "engagement_former_professional",
       "engagement_inbox",
       "engagement_on_site_payment",
@@ -105,6 +114,9 @@
     ],
     "statements": [
       "CREATE TABLE `engagement_appointment_ref` (\n  `appointment_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `branch_id` binary(16) NOT NULL,\n  `item_id` binary(16) NOT NULL,\n  `professional_id` binary(16) DEFAULT NULL,\n  `start_at` datetime(6) NOT NULL,\n  `timezone` varchar(64) NOT NULL,\n  `state` varchar(32) NOT NULL,\n  `completed_at` datetime(6) DEFAULT NULL,\n  `last_event_at` datetime(6) NOT NULL,\n  `origin` varchar(16) DEFAULT NULL,\n  PRIMARY KEY (`appointment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_care_consent` (\n  `consent_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `holder_consumer_id` binary(16) NOT NULL,\n  `state` varchar(16) NOT NULL,\n  `text_version` varchar(32) NOT NULL,\n  `channel` varchar(16) NOT NULL,\n  `challenge_id` binary(16) DEFAULT NULL,\n  `device_fingerprint` varchar(256) DEFAULT NULL,\n  `ip` varchar(45) DEFAULT NULL,\n  `requested_at` datetime(6) DEFAULT NULL,\n  `expires_at` datetime(6) DEFAULT NULL,\n  `decided_at` datetime(6) DEFAULT NULL,\n  `granted_at` datetime(6) DEFAULT NULL,\n  `revoked_at` datetime(6) DEFAULT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`consent_id`),\n  KEY `ix_ecc_biz_holder_created` (`business_id`,`holder_consumer_id`,`created_at`),\n  KEY `ix_ecc_state_expires` (`state`,`expires_at`),\n  CONSTRAINT `engagement_care_consent_channel_ck` CHECK ((`channel` in (_utf8mb4'app',_utf8mb4'web',_utf8mb4'notice_link',_utf8mb4'counter_otp'))),\n  CONSTRAINT `engagement_care_consent_state_ck` CHECK ((`state` in (_utf8mb4'requested',_utf8mb4'granted',_utf8mb4'refused',_utf8mb4'no_answer',_utf8mb4'revoked')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_care_consent_link` (\n  `link_id` binary(16) NOT NULL,\n  `consent_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `holder_consumer_id` binary(16) NOT NULL,\n  `token_hash` char(64) NOT NULL,\n  `expires_at` datetime(6) NOT NULL,\n  `used_at` datetime(6) DEFAULT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`link_id`),\n  UNIQUE KEY `token_hash` (`token_hash`),\n  KEY `ix_eccl_consent` (`consent_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_care_settings` (\n  `business_id` binary(16) NOT NULL,\n  `notes_enabled` tinyint(1) NOT NULL,\n  `template_set_id` binary(16) DEFAULT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`business_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_former_professional` (\n  `professional_id` binary(16) NOT NULL,\n  `ended_at` datetime(6) NOT NULL,\n  PRIMARY KEY (`professional_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_inbox` (\n  `consumer` varchar(120) NOT NULL,\n  `event_id` char(36) NOT NULL,\n  `processed_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`consumer`,`event_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_on_site_payment` (\n  `payment_id` varchar(64) NOT NULL,\n  `appointment_id` binary(16) NOT NULL,\n  `voided` tinyint(1) NOT NULL,\n  PRIMARY KEY (`payment_id`),\n  KEY `ix_eosp_appointment` (`appointment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
@@ -119,7 +131,7 @@
       "CREATE TABLE `engagement_review_volume` (\n  `business_id` binary(16) NOT NULL,\n  `day` char(10) NOT NULL,\n  `submitted` int NOT NULL,\n  `manual_on_site` int NOT NULL,\n  PRIMARY KEY (`business_id`,`day`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_series_occurrence` (\n  `appointment_id` binary(16) NOT NULL,\n  `series_id` binary(16) NOT NULL,\n  PRIMARY KEY (`appointment_id`),\n  KEY `ix_eso_series` (`series_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
     ],
-    "checksum": "970e9d5f588a79954e4363fd7d1f91e2f03629b10481e698b8e8d7a49d8a2edb"
+    "checksum": "0d6fca1dee8aebf06c7765da6d8262d1769f0ef2c487c51cf86fb71164d99299"
   },
   {
     "domain": "notification",
