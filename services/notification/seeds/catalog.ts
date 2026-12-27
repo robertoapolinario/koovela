@@ -54,5 +54,6 @@ export const NOTIFICATION_CATALOG: NotificationCatalogEntry[] = [
   { code: 'series_professional_transferred', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
   { code: 'series_occurrence_in_conflict', group: 'essential', recipients: ['consumer'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
   { code: 'series_occurrence_skipped', group: 'essential', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
+  { code: 'series_deposit_declined', group: 'essential', recipients: ['consumer'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
   { code: 'series_price_change_notice', group: 'essential', recipients: ['consumer'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'whatsapp', 'inbox'] },
 ];

@@ -17,6 +17,7 @@ import { schedulingPlugin as plugin, workerPorts } from './plugin.ts';
 import { consumerIndexAppointmentsConsumer, consumerIndexTenancyConsumer } from './projections/consumer-index.ts';
 import { sharedRedis } from './redis.ts';
 import { seriesConflictDeadlineJob } from './series/conflict-deadline.ts';
+import { seriesDepositChargeJob } from './series/deposit-charge.ts';
 import {
   seriesCatalogConsumer,
   seriesPaymentsConsumer,
@@ -59,6 +60,7 @@ export const domainModule: DomainModule = {
   jobs: [
     seriesMaterializeJob(sharedSpaces, getPorts, getCache),
     seriesConflictDeadlineJob(sharedSpaces),
+    seriesDepositChargeJob(sharedSpaces, getPorts),
     seriesLifecycleJob(sharedSpaces, getPorts, getCache),
     seriesPolicyEffectiveJob(sharedSpaces, getPorts, getCache),
     {

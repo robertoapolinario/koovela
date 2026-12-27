@@ -1758,6 +1758,14 @@ export const matrix: Matrix = {
         "consumer": "allow_scoped"
       }
     },
+    "consumer.card.consent": {
+      "spec": "012",
+      "scope": "self",
+      "description": "Autorizar cobrança recorrente num cartão salvo do consumidor",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
+    },
     "consumer.balance.list": {
       "spec": "012",
       "scope": "self",
@@ -1841,6 +1849,17 @@ export const matrix: Matrix = {
         "professional": "allow_scoped",
         "manager": "allow_scoped",
         "owner": "allow"
+      }
+    },
+    "payments.consumer_balance.list": {
+      "spec": "012",
+      "scope": "branch",
+      "description": "Listar pacotes de sessões de um cliente (P06, criação de série pela equipe)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
       }
     },
     "payments.finance.read": {
@@ -2255,6 +2274,7 @@ export type ActionId =
   | 'consumer.payment.create'
   | 'consumer.card.list'
   | 'consumer.card.remove'
+  | 'consumer.card.consent'
   | 'consumer.balance.list'
   | 'consumer.payment_request.read'
   | 'payments.payee.register'
@@ -2263,6 +2283,7 @@ export type ActionId =
   | 'payments.on_site.record'
   | 'payments.on_site.void'
   | 'payments.payment_request.create'
+  | 'payments.consumer_balance.list'
   | 'payments.finance.read'
   | 'payments.refund.manual'
   | 'payments.fee_config.update'

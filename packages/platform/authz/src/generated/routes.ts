@@ -973,6 +973,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/consumer/cards/{card_id}/grant-recurring-consent",
+    "action": "consumer.card.consent"
+  },
+  {
+    "method": "POST",
     "path": "/v1/consumer/cards/{card_id}/revoke-recurring-consent",
     "action": "consumer.card.remove"
   },
@@ -1040,6 +1045,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "GET",
     "path": "/v1/tenant/chargebacks",
     "action": "payments.tenant_chargebacks.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/consumers/{consumer_id}/balances",
+    "action": "payments.consumer_balance.list"
   },
   {
     "method": "GET",

@@ -18,6 +18,17 @@ export interface PaymentsPort {
   }): Promise<{ readonly account_id: string; readonly available: number; readonly package_version_id?: string | undefined }>;
   /** Cartão com consentimento recorrente vigente do consumidor (012, `getRecurringConsent`); 404 → null. */
   getRecurringConsent?(input: { readonly tenantId: string; readonly consumerId: string }): Promise<{ readonly saved_card_id: string; readonly consent_recurring_at: string } | null>;
+  /**
+   * Cobra o sinal de uma vez da série no cartão com consentimento recorrente (012, `createRecurringCharge`).
+   * Uma tentativa por agendamento, pela chave fixa. Recusa de regra volta como `AppError` com o código da 012;
+   * PSP fora do ar ou falha de rede lança outro erro, e a mesma chamada pode ser repetida.
+   */
+  createRecurringCharge?(input: {
+    readonly tenantId: string;
+    readonly appointmentId: string;
+    readonly savedCardId: string;
+    readonly seriesId: string;
+  }): Promise<{ readonly payment_id: string; readonly state: string }>;
 }
 
 export function httpPaymentsClient(opts: { readonly baseUrl: string; readonly token: () => string | undefined }): PaymentsPort {
@@ -54,6 +65,23 @@ export function httpPaymentsClient(opts: { readonly baseUrl: string; readonly to
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`payments getRecurringConsent falhou: ${res.status}`);
       return (await res.json()) as { saved_card_id: string; consent_recurring_at: string };
+    },
+    async createRecurringCharge({ tenantId, appointmentId, savedCardId, seriesId }) {
+      const res = await fetch(`${opts.baseUrl}/v1/internal/payments/appointments/${encodeURIComponent(appointmentId)}/recurring-charge`, {
+        method: 'POST',
+        headers: {
+          authorization: auth(),
+          'content-type': 'application/json',
+          'x-tenant-id': tenantId,
+          'idempotency-key': `${appointmentId}:recurring-charge`,
+        },
+        body: JSON.stringify({ saved_card_id: savedCardId, series_id: seriesId }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.ok) return (await res.json()) as { payment_id: string; state: string };
+      const problem = (await res.json().catch(() => ({}))) as { code?: string };
+      if (res.status < 500 && problem.code?.startsWith('payments.')) throw new AppError(problem.code, res.status);
+      throw new Error(`payments createRecurringCharge falhou: ${res.status}`);
     },
   };
 }

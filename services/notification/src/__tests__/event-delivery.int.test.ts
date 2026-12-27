@@ -500,6 +500,20 @@ describe('avisos de série (spec 013, T045)', () => {
     expect(text('Mudança na sua série')).toMatch(/13\/01 às 11:00.*sem custo.*de R\$ 80,00 para R\$ 95,50/);
   });
 
+  it('sinal recusado avisa qual vez pode perder o horário (T043)', async () => {
+    const w = world();
+    const tenantId = await env.provision();
+    const consumerId = person(w, { email: 'bia@example.test' });
+    await new DbPreferencesStore(spaces.global).setMany(consumerId, { essential: ['email'] });
+    const series_id = newId();
+    await handle(w, seriesEvent(tenantId, 'series.created', { series_id, consumer_id: consumerId, state: 'active' }));
+    await handle(w, seriesEvent(tenantId, 'series_occurrence.deposit_declined', { series_id, sequence: 3, appointment_id: newId(), planned_start: '2027-01-11T13:00:00.000Z', reason: 'card_declined' }));
+    const mail = w.email.find((m) => m.subject.startsWith('Sinal não cobrado'))!;
+    expect(mail.text).toContain('11/01 às 10:00');
+    expect(mail.text).toContain('Studio Bela');
+    expect(mail.text).toContain('https://app.koovela.com/series');
+  });
+
   it('pausar ou mudar a série inteira não gera um aviso por ocorrência, mas cancela os lembretes', async () => {
     const w = world();
     const tenantId = await env.provision();

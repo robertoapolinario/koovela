@@ -42,7 +42,11 @@ components:
               rule_version_id: { type: string, format: uuid }
     OccurrenceChanged:
       name: scheduling.series_occurrence.changed
-      summary: event_type ∈ scheduling.series_occurrence.{materialized,in_conflict,skipped,alternative_chosen}.v1
+      summary: >
+        event_type ∈ scheduling.series_occurrence.{materialized,in_conflict,skipped,alternative_chosen,deposit_declined}.v1.
+        deposit_declined (T043; REQ-SER-003): o sinal desta vez não foi cobrado no cartão, e ela segue em
+        PENDENTE_PAGAMENTO até o prazo do pagamento; reason ∈ card_declined, card_consent_required, card_blocked,
+        card_not_found, card_expired, online_not_allowed, disabled, idempotency_conflict.
       payload:
         type: object
         properties:
