@@ -7,7 +7,7 @@ import { moderationText } from '../templates/review-moderation.ts';
 import type { DeliverDeps, DeliverResult } from './deliver-types.ts';
 
 /** Avisos cujo destinatário é uma pessoa da equipe, e não um consumidor. */
-export const STAFF_TYPES: readonly string[] = ['review_low_rating', 'review_decision_staff'];
+export const STAFF_TYPES: readonly string[] = ['review_low_rating', 'review_decision_staff', 'care_consent_revoked_staff'];
 
 interface StaffEmail {
   readonly to: string;
@@ -49,13 +49,21 @@ export async function deliverToStaff(deps: DeliverDeps, db: Kysely<NotificationT
 }
 
 async function prepare(deps: DeliverDeps, tenantId: string, message: ClaimedMessage): Promise<StaffEmail | null> {
-  const { branch_id: branchId, professional_id: professionalId } = message.context;
-  if (!deps.staff || !deps.links.staffReviews || !branchId) throw new Error('aviso à equipe sem a filial ou sem a configuração');
-  const recipients = await deps.staff.recipients({ tenantId, branchId, professionalId: professionalId ?? null });
+  const { branch_id: branchId, professional_id: professionalId, business_id: businessId } = message.context;
+  if (!deps.staff || (!branchId && !businessId)) throw new Error('aviso à equipe sem a filial ou sem a configuração');
+  const businesses = await deps.ports.businesses(tenantId);
+  const business = businessId ? businesses.find((b) => b.business_id === businessId) : businesses.find((b) => b.branches.some((x) => x.branch_id === branchId));
+  const lookupBranch = branchId ?? business?.branches[0]?.branch_id ?? businessId!;
+  const recipients = await deps.staff.recipients({ tenantId, branchId: lookupBranch, professionalId: professionalId ?? null });
   // `consumerId` é a coluna do destinatário; aqui, a pessoa da equipe.
   const contact = recipients.find((r) => r.person_id === message.consumerId);
   if (!contact) return null;
-  const business = (await deps.ports.businesses(tenantId)).find((b) => b.branches.some((x) => x.branch_id === branchId));
+  const manageUrl =
+    message.typeCode === 'care_consent_revoked_staff'
+      ? deps.links.staffClients ?? deps.links.staffReviews?.manager
+      : deps.links.staffReviews
+        ? reviewsUrl(deps.links.staffReviews, contact)
+        : undefined;
   const mail = renderNotification({
     typeCode: message.typeCode,
     channel: 'email',
@@ -63,7 +71,7 @@ async function prepare(deps: DeliverDeps, tenantId: string, message: ClaimedMess
     variables: {
       ...(business?.name ? { businessName: business.name } : {}),
       ...(message.context.moderation ? { moderationText: moderationText(message.context.moderation, 'staff') } : {}),
-      manageUrl: reviewsUrl(deps.links.staffReviews, contact),
+      ...(manageUrl ? { manageUrl } : {}),
     },
   });
   return { to: contact.email, ...mail };

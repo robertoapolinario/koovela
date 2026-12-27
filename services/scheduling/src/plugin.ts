@@ -3,11 +3,15 @@ import fp from 'fastify-plugin';
 import type { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import { loadKeys } from '@koovela/platform-config';
+import { offerUnsubscribeSecret } from '@koovela/platform-crypto';
 import { redisFreeTimeCache, type FreeTimeCache } from './cache/free-time-cache.ts';
 import { defaultPorts, type SchedulingPorts } from './clients/index.ts';
 import { noteCryptoFromConfig, type NoteCrypto } from './crypto.ts';
 import type { SchedulingGlobalDb } from './db.ts';
 import { consumerAppointmentRoutes } from './http/consumer.ts';
+import { registerIdleRoutes } from './http/idle.ts';
+import { registerOfferRoutes } from './http/offers.ts';
+import { registerOfferOptinRoutes } from './http/optins.ts';
 import { problemHandler } from './http/problem.ts';
 import { proAppointmentRoutes } from './http/pro.ts';
 import { schedulingRoutes } from './http/routes.ts';
@@ -21,6 +25,7 @@ import {
   flagsLoaded,
   releaseAppointmentsFromSnapshot,
   releaseFromSnapshot,
+  releaseIdleFromSnapshot,
   releasePaymentsFromSnapshot,
   releasePolicyFromSnapshot,
   releaseSeriesFromSnapshot,
@@ -43,6 +48,9 @@ export interface SchedulingPluginOptions {
   readonly releaseSeriesOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
   /** Liberação da fila de espera (spec 014, flag `scheduling.waitlist`). */
   readonly releaseWaitlistOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
+  /** Liberação do horário ocioso e das ofertas (spec 014, flag `scheduling.idle`). */
+  readonly releaseIdleOn?: ((ctx: { readonly tenantId?: string | undefined }) => boolean) | undefined;
+  readonly offerUnsubscribeSecret?: string | undefined;
   readonly now?: (() => Date) | undefined;
   readonly failAfterStepIndex?: number | undefined;
 }
@@ -59,7 +67,14 @@ const config = (): Cfg =>
     'IDENTITY_SERVICE_TOKEN',
     'SCHEDULING_SERVICE_TOKEN',
     'PAYMENTS_SERVICE_TOKEN',
+    'HMAC_KEY_EMAIL',
   ]) as Cfg);
+
+/** Sem a chave, todo link de descadastro é recusado (falha fechada). */
+const unsubscribeSecretFromConfig = (): string | undefined => {
+  const key = config().HMAC_KEY_EMAIL;
+  return typeof key === 'string' && key ? offerUnsubscribeSecret(key) : undefined;
+};
 
 type FlagCheck = (ctx: { readonly tenantId?: string | undefined }) => boolean;
 
@@ -90,9 +105,10 @@ export function workerPorts(
     loaded: flagsLoaded,
   },
 ): SchedulingPorts {
-  const local = localPolicyPort({ spaces, policyOn: flags.policyOn, paymentsOn: flags.paymentsOn });
+  const base = productionPorts();
+  const local = localPolicyPort({ spaces, tenancy: () => base.tenancy, policyOn: flags.policyOn, paymentsOn: flags.paymentsOn });
   return {
-    ...productionPorts(),
+    ...base,
     policy: {
       async getActivePolicyVersion(input) {
         await flags.loaded();
@@ -109,13 +125,14 @@ export const schedulingPlugin = fp(
     const cache = opts.cache ?? redisFreeTimeCache(getRedis);
     const gatewayToken = () => opts.gatewayToken ?? (config().GATEWAY_SERVICE_TOKEN as string | undefined);
     const basePorts = productionPorts(opts.gatewayToken);
+    const tenancyPort = opts.ports?.tenancy ?? basePorts.tenancy;
     const ports: SchedulingPorts = {
-      tenancy: opts.ports?.tenancy ?? basePorts.tenancy,
+      tenancy: tenancyPort,
       catalog: opts.ports?.catalog ?? basePorts.catalog,
       workforce: opts.ports?.workforce ?? basePorts.workforce,
       subjectDuration: opts.ports?.subjectDuration ?? basePorts.subjectDuration,
       identity: opts.ports?.identity ?? basePorts.identity,
-      policy: opts.ports?.policy ?? localPolicyPort({ spaces: () => spaces, policyOn: releasePolicyFromSnapshot(), paymentsOn: releasePaymentsFromSnapshot() }),
+      policy: opts.ports?.policy ?? localPolicyPort({ spaces: () => spaces, tenancy: () => tenancyPort, policyOn: releasePolicyFromSnapshot(), paymentsOn: releasePaymentsFromSnapshot() }),
       loyalty: opts.ports?.loyalty,
       campaign: opts.ports?.campaign,
       giftCard: opts.ports?.giftCard,
@@ -178,8 +195,19 @@ export const schedulingPlugin = fp(
         now: opts.now,
       });
       const waitlist = { spaces, ports, getRedis, gatewayToken, releaseWaitlistOn: opts.releaseWaitlistOn ?? releaseWaitlistFromSnapshot(), now: opts.now };
-      registerWaitlistRoutes(sub, waitlist);
+      const releaseIdleOn = opts.releaseIdleOn ?? releaseIdleFromSnapshot();
+      registerWaitlistRoutes(sub, { ...waitlist, releaseIdleOn });
+      registerOfferRoutes(sub, { ...waitlist, releaseIdleOn, cache });
+      registerIdleRoutes(sub, { spaces, ports, gatewayToken, releaseIdleOn, now: opts.now });
       registerWaitlistStaffRoutes(sub, { ...waitlist, getNoteCrypto, cache });
+      registerOfferOptinRoutes(sub, {
+        spaces,
+        ports,
+        gatewayToken,
+        releaseIdleOn,
+        unsubscribeSecret: () => opts.offerUnsubscribeSecret ?? unsubscribeSecretFromConfig(),
+        now: opts.now,
+      });
     });
   },
   { name: 'koovela-scheduling', fastify: '5.x' },

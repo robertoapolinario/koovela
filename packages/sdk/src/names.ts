@@ -1,5 +1,5 @@
-import { listCombos, listServices } from './generated/catalog/client.ts';
-import { listProfessionals } from './generated/workforce/client.ts';
+import { listCombos, listServices, type ServiceView } from './generated/catalog/client.ts';
+import { listProfessionals, type ProfessionalSummary } from './generated/workforce/client.ts';
 
 export type Names = Readonly<Record<string, string>>;
 
@@ -32,6 +32,12 @@ export async function loadItemNames(): Promise<Names> {
   ]);
   return Object.fromEntries([...services.map((s) => [s.service_id, s.name]), ...combos.map((c) => [c.combo_id, c.name])]);
 }
+
+/** Serviços à venda do negócio, com o preço da versão em vigor. */
+export const loadServices = (businessId: string): Promise<ServiceView[]> => everyPage<ServiceView>((p) => listServices({ ...p, business_id: businessId, state: 'active' }));
+
+/** Quem está na equipe do negócio hoje. */
+export const loadTeam = (businessId: string): Promise<ProfessionalSummary[]> => everyPage<ProfessionalSummary>((p) => listProfessionals({ ...p, business_id: businessId }));
 
 /** Nome de cada pessoa da equipe, inclusive de quem já saiu, por id. */
 export async function loadProfessionalNames(): Promise<Names> {

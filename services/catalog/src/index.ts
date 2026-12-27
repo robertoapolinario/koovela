@@ -2,6 +2,7 @@ import type { DomainModule } from '@koovela/platform-runtime';
 import { branchClonedConsumer } from './branches/on-branch-cloned.ts';
 import { tenancySyncConsumer } from './business-ref.ts';
 import { stepChangedConsumer } from './combos/on-step-changed.ts';
+import { appointmentServiceUsedConsumer } from './services/on-appointment-scheduled.ts';
 import { DOMAIN as name } from './domain.ts';
 import { catalogTenantOutboxRelay } from './events.ts';
 import { catalogPlugin as plugin } from './plugin.ts';
@@ -21,7 +22,7 @@ export const domainModule: DomainModule = {
   database: 'koovela_platform',
   plugin,
   hasOutbox: true,
-  consumers: [tenancySyncConsumer(), branchClonedConsumer(), stepChangedConsumer()],
+  consumers: [tenancySyncConsumer(), branchClonedConsumer(), stepChangedConsumer(), appointmentServiceUsedConsumer()],
   jobs: catalogJobs,
   extraRelay: catalogTenantOutboxRelay(),
 };

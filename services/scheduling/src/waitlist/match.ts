@@ -9,7 +9,7 @@ export interface WaitlistWish {
   readonly dayWindow: DayWindow | null;
 }
 
-const localTimeOf = (at: Date, timeZone: string): string =>
+export const localTimeOf = (at: Date, timeZone: string): string =>
   new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
 
 /** Início e profissional servem para a entrada? A faixa vale para o começo do atendimento, com as duas pontas inclusas. */

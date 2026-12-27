@@ -4,20 +4,85 @@ info:
   version: 1.0.0
   description: >
     Outbox do scheduling → scheduling.events. Consome scheduling.appointment.confirmed.v1 (009) e
-    identity.consumer.deactivated.v1 (003, LGPD). Os eventos de oferta, regra e consentimento entram com as
-    histórias seguintes.
+    identity.consumer.deactivated.v1 (003, LGPD); para achar vaga, scheduling.occupation.released.v1,
+    scheduling.hold.released.v1 e scheduling.hold.expired.v1 (008), scheduling.policy.slot_freed_late.v1 (010) e
+    workforce.availability.changed.v1 (007). A 011 avisa a pessoa a partir de scheduling.slot_offer.sent.v1.
 defaultContentType: application/json
 channels:
   schedulingEvents:
     address: scheduling.events
     messages:
       waitlistEntryChanged: { $ref: '#/components/messages/WaitlistEntryChanged' }
+      offerChanged: { $ref: '#/components/messages/OfferChanged' }
+      idleRuleChanged: { $ref: '#/components/messages/IdleRuleChanged' }
+      offersOptInChanged: { $ref: '#/components/messages/OffersOptInChanged' }
 operations:
   publishWaitlistEvents:
     action: send
     channel: { $ref: '#/channels/schedulingEvents' }
 components:
   messages:
+    IdleRuleChanged:
+      name: scheduling.idle_rule.changed
+      summary: 'event_type = scheduling.idle_rule.changed.v1'
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [business_id, version, enabled, discount_bps]
+            properties:
+              business_id: { type: string, format: uuid }
+              version: { type: integer, minimum: 1 }
+              enabled: { type: boolean }
+              discount_bps: { type: integer, minimum: 0, maximum: 10000 }
+    OffersOptInChanged:
+      name: scheduling.offers_opt_in.changed
+      summary: 'event_type ∈ scheduling.offers_opt_in.{granted,revoked}.v1'
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [consumer_id, business_id, channel, text_version]
+            properties:
+              consumer_id: { type: string, format: uuid }
+              business_id: { type: string, format: uuid }
+              channel: { type: string, enum: [push, sms, email] }
+              text_version: { type: [string, 'null'], description: Nulo no revoked }
+    OfferChanged:
+      name: scheduling.slot_offer.changed
+      summary: 'event_type ∈ scheduling.slot_offer.{sent,accepted,declined,lost,expired}.v1'
+      payload:
+        type: object
+        properties:
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            additionalProperties: false
+            required: [offer_id, offer_group_id, kind, consumer_id, business_id, branch_id, professional_id, item_kind, item_id, start_at, end_at, expires_at, discount_bps, round]
+            properties:
+              offer_id: { type: string, format: uuid }
+              offer_group_id: { type: string, format: uuid, description: Até 3 horários no mesmo aviso }
+              kind: { type: string, enum: [waitlist, idle] }
+              consumer_id: { type: string, format: uuid }
+              business_id: { type: string, format: uuid }
+              branch_id: { type: string, format: uuid }
+              professional_id: { type: string, format: uuid }
+              item_kind: { type: string, enum: [service, combo] }
+              item_id: { type: string, format: uuid }
+              start_at: { type: string, format: date-time }
+              end_at: { type: string, format: date-time }
+              expires_at: { type: string, format: date-time, description: '15 min, ou 5 min se faltar menos de 2 h; nunca depois do início' }
+              discount_bps: { type: [integer, 'null'], description: Só nas ofertas de horário ocioso }
+              round: { type: integer, minimum: 1 }
+              price_cents: { type: [integer, 'null'], description: 'Só no sent de horário ocioso: preço já com o desconto; nulo se o negócio não publica preço' }
+              channels: { type: array, description: 'Só no sent de horário ocioso: canais que a pessoa aceitou', items: { type: string, enum: [push, sms, email] } }
+              group_starts: { type: array, description: 'Só no sent: os horários do aviso, por ordem', items: { type: string, format: date-time } }
     WaitlistEntryChanged:
       name: scheduling.waitlist_entry.changed
       summary: 'event_type ∈ scheduling.waitlist_entry.{joined,fulfilled,cancelled,expired,closed_auto}.v1'

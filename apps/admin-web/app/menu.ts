@@ -19,6 +19,7 @@ export const SCREEN_ACTION: Readonly<Record<string, string>> = {
   G20: 'ops.notification.templates.update',
   G26: 'payments.fee_config.update',
   G28: 'payments.reconciliation.read',
+  G29: 'scheduling.idle_limits.update',
   G30: 'admin.review.queue',
 };
 

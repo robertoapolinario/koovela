@@ -14,6 +14,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
+import { OfferOptinQuestion } from '../../src/waitlist/offer-optin';
 
 const c = tokens.color;
 const FREQUENCIES: readonly SeriesInput['frequency'][] = ['weekly', 'every_2_weeks', 'every_3_weeks', 'every_4_weeks', 'monthly_by_weekday_position'];
@@ -31,7 +32,8 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
  * fica na tela web W11 até o protótipo do C12 trazer os campos.
  */
 export default function ConsumerMobileAppointmentDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  /** `confirmed`: a pessoa acabou de confirmar; só aí vem a pergunta sobre ofertas (spec 014, REQ-FIL-041). */
+  const { id, confirmed } = useLocalSearchParams<{ id: string; confirmed?: string }>();
   const [appt, setAppt] = useState<Appointment | null>(null);
   const [repeat, setRepeat] = useState<SeriesInput['frequency'] | null>(null);
   const [repeatOpen, setRepeatOpen] = useState(false);
@@ -191,6 +193,7 @@ export default function ConsumerMobileAppointmentDetail() {
             </Pressable>
           </View>
         ) : null}
+        {confirmed === '1' && appt.business_id ? <OfferOptinQuestion businessId={appt.business_id} /> : null}
         {appt.allowed_actions.includes('cancel') ? (
           <View style={s.actions}>
             {seriesRef ? (

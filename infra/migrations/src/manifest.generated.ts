@@ -14,8 +14,11 @@ import * as m_engagement_0006_moderation from '../../../services/engagement/migr
 import * as m_engagement_0007_moderation_globals from '../../../services/engagement/migrations/0007_moderation_globals.ts';
 import * as m_engagement_0008_antifraud from '../../../services/engagement/migrations/0008_antifraud.ts';
 import * as m_engagement_0009_moderation_terms_seed from '../../../services/engagement/migrations/0009_moderation_terms_seed.ts';
+import * as m_engagement_0010_care_consent_tenant from '../../../services/engagement/migrations/0010_care_consent_tenant.ts';
+import * as m_engagement_0011_care_consent_globals from '../../../services/engagement/migrations/0011_care_consent_globals.ts';
 import * as m_identity_0001_identity_core from '../../../services/identity/migrations/0001_identity_core.ts';
 import * as m_identity_0002_staff_signup from '../../../services/identity/migrations/0002_staff_signup.ts';
+import * as m_identity_0003_care_consent_otp from '../../../services/identity/migrations/0003_care_consent_otp.ts';
 import * as m_notification_0001_platform from '../../../services/notification/migrations/0001_platform.ts';
 import * as m_notification_0002_identity from '../../../services/notification/migrations/0002_identity.ts';
 import * as m_notification_0003_tenant from '../../../services/notification/migrations/0003_tenant.ts';
@@ -59,6 +62,11 @@ import * as m_scheduling_0011_series_deposit_charge from '../../../services/sche
 import * as m_scheduling_0012_waitlist from '../../../services/scheduling/migrations/0012_waitlist.ts';
 import * as m_scheduling_0013_waitlist_consumer_index from '../../../services/scheduling/migrations/0013_waitlist_consumer_index.ts';
 import * as m_scheduling_0014_waitlist_settings from '../../../services/scheduling/migrations/0014_waitlist_settings.ts';
+import * as m_scheduling_0015_slot_offers from '../../../services/scheduling/migrations/0015_slot_offers.ts';
+import * as m_scheduling_0016_offer_optins from '../../../services/scheduling/migrations/0016_offer_optins.ts';
+import * as m_scheduling_0017_offer_optin_index from '../../../services/scheduling/migrations/0017_offer_optin_index.ts';
+import * as m_scheduling_0018_idle_rule from '../../../services/scheduling/migrations/0018_idle_rule.ts';
+import * as m_scheduling_0019_idle_platform_limits from '../../../services/scheduling/migrations/0019_idle_platform_limits.ts';
 import * as m_scheduling_0025_policy_fee_forms from '../../../services/scheduling/migrations/0025_policy_fee_forms.ts';
 import * as m_tenancy_0001_platform_registry from '../../../services/tenancy/migrations/0001_platform_registry.ts';
 import * as m_tenancy_0002_migration_result_from_version from '../../../services/tenancy/migrations/0002_migration_result_from_version.ts';
@@ -85,8 +93,11 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'engagement', fileName: '0007_moderation_globals.ts', path: 'services/engagement/migrations/0007_moderation_globals.ts', checksum: 'b1e8d6f3bb2ef2e8d092e4a544a46f3828d501cbf569e23e0da7042f264e590e', mod: m_engagement_0007_moderation_globals },
   { domain: 'engagement', fileName: '0008_antifraud.ts', path: 'services/engagement/migrations/0008_antifraud.ts', checksum: '734b0b2c19fb96d5e60f6b25f8a52afca9a84f578a8f6311f2d1a2a03447ceac', mod: m_engagement_0008_antifraud },
   { domain: 'engagement', fileName: '0009_moderation_terms_seed.ts', path: 'services/engagement/migrations/0009_moderation_terms_seed.ts', checksum: 'e88cb3a07d4540d3be3037870d9ba2410761bd2acc9ccedfb3752ad7c7959693', mod: m_engagement_0009_moderation_terms_seed },
+  { domain: 'engagement', fileName: '0010_care_consent_tenant.ts', path: 'services/engagement/migrations/0010_care_consent_tenant.ts', checksum: '4861857e4097b57100196544fb35707c488851e6eae96e3c967a7cc6f04254e5', mod: m_engagement_0010_care_consent_tenant },
+  { domain: 'engagement', fileName: '0011_care_consent_globals.ts', path: 'services/engagement/migrations/0011_care_consent_globals.ts', checksum: '51af1d2c595ae1d9a3a0ca5db0218301c97fb01251132fec38f4f815b7165369', mod: m_engagement_0011_care_consent_globals },
   { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: 'fd0d84fb7ffa1b19e1b3994a01f90494b15630087eb0bfc73312d9b13ac0a28c', mod: m_identity_0001_identity_core },
   { domain: 'identity', fileName: '0002_staff_signup.ts', path: 'services/identity/migrations/0002_staff_signup.ts', checksum: '8d20dba872d31af0153e5ce35cb8b38697c06bebb6c9b6ae2ab5866c43aabd14', mod: m_identity_0002_staff_signup },
+  { domain: 'identity', fileName: '0003_care_consent_otp.ts', path: 'services/identity/migrations/0003_care_consent_otp.ts', checksum: '1519dd8e95e8719f1ef6e7ccf221114cd32a15d60f4cc7ca401825b434e6d86f', mod: m_identity_0003_care_consent_otp },
   { domain: 'notification', fileName: '0001_platform.ts', path: 'services/notification/migrations/0001_platform.ts', checksum: '33201d62d4f5e7303a13026777bf68de3fb6aafcda68e84530a6b68534bd454d', mod: m_notification_0001_platform },
   { domain: 'notification', fileName: '0002_identity.ts', path: 'services/notification/migrations/0002_identity.ts', checksum: 'e2c61efa37665b7a45b8a0445709c4e3de4226c967d71c414275d8942af703dc', mod: m_notification_0002_identity },
   { domain: 'notification', fileName: '0003_tenant.ts', path: 'services/notification/migrations/0003_tenant.ts', checksum: '29c8bd9232bff18d5c0f048b80fa51748c877ce8f359d3643ffd185a97d177c0', mod: m_notification_0003_tenant },
@@ -130,6 +141,11 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'scheduling', fileName: '0012_waitlist.ts', path: 'services/scheduling/migrations/0012_waitlist.ts', checksum: '0d5ef40287ac941fe5c8e8b3220f046bfc734ba7f96f0c4cd8d4323fdb7356ca', mod: m_scheduling_0012_waitlist },
   { domain: 'scheduling', fileName: '0013_waitlist_consumer_index.ts', path: 'services/scheduling/migrations/0013_waitlist_consumer_index.ts', checksum: 'f6c406a302709935440732481e1218c421cef0f5b105ae39fe01b863d0c11292', mod: m_scheduling_0013_waitlist_consumer_index },
   { domain: 'scheduling', fileName: '0014_waitlist_settings.ts', path: 'services/scheduling/migrations/0014_waitlist_settings.ts', checksum: 'b9f1ba80d3e8abf805c87f456e626bcbee593a1efe999fd55cb8baa2b15453e8', mod: m_scheduling_0014_waitlist_settings },
+  { domain: 'scheduling', fileName: '0015_slot_offers.ts', path: 'services/scheduling/migrations/0015_slot_offers.ts', checksum: 'c71d40cf8bac1ce47028d41bc04932da8e74d9feb6b73496442913dfe9300dda', mod: m_scheduling_0015_slot_offers },
+  { domain: 'scheduling', fileName: '0016_offer_optins.ts', path: 'services/scheduling/migrations/0016_offer_optins.ts', checksum: 'ebccaf7319f4a6a69ce029ef38a5791af657e498c6aca21f1332d3942b5f82ba', mod: m_scheduling_0016_offer_optins },
+  { domain: 'scheduling', fileName: '0017_offer_optin_index.ts', path: 'services/scheduling/migrations/0017_offer_optin_index.ts', checksum: '3d3afbc6c08452719272fd6922dd668cd1821e01c31db20b5f82ffdfba972d50', mod: m_scheduling_0017_offer_optin_index },
+  { domain: 'scheduling', fileName: '0018_idle_rule.ts', path: 'services/scheduling/migrations/0018_idle_rule.ts', checksum: '6ef028d521b16ef413118d132ecbde23bd86caef511932a38ac6cf0cb69bf8d0', mod: m_scheduling_0018_idle_rule },
+  { domain: 'scheduling', fileName: '0019_idle_platform_limits.ts', path: 'services/scheduling/migrations/0019_idle_platform_limits.ts', checksum: 'f9fdca39638c11895adfdb86ba9edd5e9749a6d4aba6180bcd279eddb770ca44', mod: m_scheduling_0019_idle_platform_limits },
   { domain: 'scheduling', fileName: '0025_policy_fee_forms.ts', path: 'services/scheduling/migrations/0025_policy_fee_forms.ts', checksum: 'd1916075b29df0a24de73ff2cd5be907fc9295a87d0ac5ea0b46342328097c93', mod: m_scheduling_0025_policy_fee_forms },
   { domain: 'tenancy', fileName: '0001_platform_registry.ts', path: 'services/tenancy/migrations/0001_platform_registry.ts', checksum: 'a8cc5b8dfc73061c6a4dea4f6aba9926a4b1a37e29c89dbc30f9272e6dd93104', mod: m_tenancy_0001_platform_registry },
   { domain: 'tenancy', fileName: '0002_migration_result_from_version.ts', path: 'services/tenancy/migrations/0002_migration_result_from_version.ts', checksum: '2506f5521145853cd8de0ca65d808eff3455feea89d0ed3705d69fd41e16190e', mod: m_tenancy_0002_migration_result_from_version },
