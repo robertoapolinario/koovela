@@ -418,3 +418,28 @@ a.kv-button { text-decoration: none; }
 .kv-review-average { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-4); }
 .kv-review-average > strong { font: var(--font-number); }
 .kv-review-text { white-space: pre-line; overflow-wrap: anywhere; }
+
+.kv-review-reply { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-warm); font: var(--font-small); }
+.kv-review-reply small { font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-review > .kv-review-reply, .kv-review form > .kv-review-reply { width: 100%; }
+
+/* P24 · Avaliações e respostas (spec 016, Figma 202:16956); a lista também é a da KD5 (204:9623). */
+.kv-team-reviews { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-content: start; }
+.kv-team-reviews .kv-avatar { flex: none; }
+.kv-team-reviews .kv-review-card-head { flex-wrap: wrap; }
+.kv-team-reviews .kv-review-number { font: var(--font-title-1); }
+.kv-team-reviews h1, .kv-team-reviews h2, .kv-team-reviews h1 + p { margin: 0; }
+.kv-team-reviews h2 { font: var(--font-title-3); }
+.kv-team-reviews-columns { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.kv-team-reviews-columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+@media (max-width: 900px) { .kv-team-reviews-columns { grid-template-columns: minmax(0, 1fr); } }
+.kv-team-reviews .kv-chip[aria-pressed='false'] { background: var(--color-surface-card); }
+.kv-team-reviews .kv-chip[aria-pressed='true'] { background: var(--color-surface-nav); border-color: var(--color-surface-nav); color: var(--color-text-on-brand); }
+.kv-team-review-author { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.kv-team-review-reply { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.kv-team-review-reply > .kv-textarea { flex: 1 1 240px; min-height: var(--size-touch-target); }
+.kv-team-review-reply > small { flex-basis: 100%; font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-rating-row { display: grid; grid-template-columns: var(--space-4) minmax(0, 1fr); align-items: center; gap: var(--space-2); font: var(--font-caption); }
+.kv-rating-person { display: flex; align-items: center; gap: var(--space-3); font: var(--font-small); }
+.kv-rating-person > :last-child { margin-inline-start: auto; font: var(--font-caption); color: var(--color-text-secondary); }
+.kv-tag { padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--color-surface-muted); font: var(--font-caption); color: var(--color-text-primary); }

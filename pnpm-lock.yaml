@@ -276,6 +276,9 @@ importers:
       '@koovela/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@koovela/platform-flags':
+        specifier: workspace:*
+        version: link:../../packages/platform/flags
       '@koovela/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -352,6 +355,9 @@ importers:
       '@koovela/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@koovela/platform-flags':
+        specifier: workspace:*
+        version: link:../../packages/platform/flags
       '@koovela/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -1369,6 +1375,12 @@ importers:
       '@koovela/testing-tenants':
         specifier: workspace:*
         version: link:../../packages/testing/tenants
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: 3.0.1
+        version: 3.0.1(ajv@8.20.0)
       yaml:
         specifier: 2.9.1
         version: 2.9.1

@@ -19,9 +19,11 @@ export interface EngagementGlobalDb {
 export type RatingScope = 'business' | 'branch' | 'professional';
 
 export type ReviewState = 'scheduled' | 'published' | 'private' | 'removed';
+/** Quem respondeu pelo estabelecimento. */
+export type ReplyRole = 'owner' | 'branch_manager' | 'professional';
 export type RequestStage = 'request' | 'reminder' | 'done';
 
-/** Tabelas do domínio no schema do tenant (migrações 0001 e 0003). */
+/** Tabelas do domínio no schema do tenant (migrações 0001, 0003 e 0005). */
 export interface EngagementTenantDb {
   engagement_inbox: {
     consumer: string;
@@ -68,6 +70,15 @@ export interface EngagementTenantDb {
   engagement_former_professional: {
     professional_id: Buffer;
     ended_at: Date;
+  };
+  engagement_review_reply: {
+    review_id: Buffer;
+    author_id: Buffer;
+    author_role: ReplyRole;
+    body: string;
+    editable_until: Date;
+    created_at: Date;
+    updated_at: Date;
   };
   engagement_review: {
     review_id: Buffer;

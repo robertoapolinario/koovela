@@ -49,6 +49,35 @@ test('"Ver mais avaliações" acrescenta a página seguinte; se falhar, avisa e 
   await expect(more).toHaveCount(0);
 });
 
+test('a resposta do estabelecimento aparece abaixo da avaliação, e "editada" só na que mudou depois dela (US3)', async ({ page }) => {
+  const item = { rating: 5, tags: [], author_display: 'Bia L.', service_month: '2026-10', item_id: 'x', professional_id: null };
+  const replied = { ...item, reply: { body: 'Obrigada pela visita!' } };
+  await page.route('**/v1/public/studio-bela/reviews*', (r) =>
+    r.fulfill({
+      headers: cors,
+      json: {
+        summary: { average: 4.9, count_12m: 127 },
+        items: [
+          { ...replied, review_id: 'r3', comment: 'Mudei de ideia', edited: true },
+          { ...replied, review_id: 'r4', comment: 'Gostei', edited: false },
+        ],
+        next_cursor: null,
+      },
+    }),
+  );
+  await page.goto(`${HOST}/studio-bela?aba=avaliacoes`);
+  await page.getByRole('button', { name: 'Ver mais avaliações' }).click();
+  const edited = reviews(page).filter({ hasText: 'Mudei de ideia' });
+  await expect(edited).toContainText('Resposta do estabelecimento');
+  await expect(edited).toContainText('Obrigada pela visita!');
+  await expect(edited).toContainText('out 2026 · editada');
+  const untouched = reviews(page).filter({ hasText: 'Gostei' });
+  await expect(untouched).toContainText('Obrigada pela visita!');
+  await expect(untouched).not.toContainText('editada');
+  await expect(reviews(page).first()).not.toContainText('Resposta do estabelecimento');
+  await expectNoA11yViolations(page);
+});
+
 test('com menos de 5 avaliações não há nota', async ({ page }) => {
   await page.goto(`${HOST}/studio-novo?aba=avaliacoes`);
   await expect(page.getByTestId('few-reviews')).toContainText('A nota aparece quando houver pelo menos 5 avaliações.');

@@ -9,6 +9,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ReviewReply } from '../../components/Reviews.tsx';
 
 const c = tokens.color;
 const px = (v: string) => Number.parseFloat(v);
@@ -195,6 +196,7 @@ export default function ReviewAppointment() {
           {error}
         </Text>
       ) : null}
+      {context?.reply ? <ReviewReply body={context.reply.body} /> : null}
       {existing && context?.can_edit ? <Text style={s.caption}>{t('review.editable_until', { date: shortDate(existing.editable_until, appointment?.timezone ?? 'America/Sao_Paulo') })}</Text> : null}
 
       {removing ? (
