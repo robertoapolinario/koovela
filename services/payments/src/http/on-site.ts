@@ -101,17 +101,23 @@ function requireStaffActor(
   };
 }
 
-function requireConsumerActor(req: FastifyRequest, gatewayToken: string | undefined) {
+function requireConsumerActor(
+  req: FastifyRequest,
+  gatewayToken: string | undefined,
+): { readonly tenantId: string | undefined; readonly consumerId: string } {
   const actor = trustedActor(req.headers, gatewayToken);
-  const tenantId = trustedTenant(req.headers, gatewayToken);
-  if (!actor || !tenantId || !actor.tenant_id || actor.tenant_id !== tenantId) {
+  if (!actor) {
+    throw new AppError('platform.unauthorized', 401);
+  }
+  const headerTenantId = trustedTenant(req.headers, gatewayToken);
+  if (headerTenantId && actor.tenant_id && actor.tenant_id !== headerTenantId) {
     throw new AppError('platform.unauthorized', 401);
   }
   const roles = trustedRoles(req.headers, gatewayToken);
   if (!roles.includes('consumer')) {
     throw new AppError('platform.forbidden', 403);
   }
-  return { tenantId, consumerId: actor.subject_id };
+  return { tenantId: headerTenantId ?? actor.tenant_id, consumerId: actor.subject_id };
 }
 
 export interface OnSiteRouteOptions {
@@ -126,6 +132,8 @@ export interface OnSiteRouteOptions {
   readonly isPaymentsEnabled?: ((tenantId?: string) => boolean) | undefined;
   readonly isCheckoutKillActive?: ((tenantId?: string) => boolean) | undefined;
   readonly gatewayToken: () => string | undefined;
+  /** Resolução server-side de tenant para pedidos de pagamento do consumidor sem `{slug}` (T091). */
+  readonly resolveTenantByPaymentRequestId?: ((consumerId: string, requestId: string) => Promise<string | undefined>) | undefined;
 }
 
 export function registerOnSiteRoutes(app: FastifyInstance, opts: OnSiteRouteOptions): void {
@@ -196,25 +204,27 @@ export function registerOnSiteRoutes(app: FastifyInstance, opts: OnSiteRouteOpti
   });
 
   app.get('/v1/consumer/payment-requests/:request_id', async (req) => {
-    const { tenantId, consumerId } = requireConsumerActor(req, opts.gatewayToken());
+    const actor = requireConsumerActor(req, opts.gatewayToken());
     const pParsed = requestParamsSchema.safeParse(req.params);
     if (!pParsed.success) throw new AppError('platform.validation', 422);
 
+    const tenantId =
+      actor.tenantId ??
+      (opts.resolveTenantByPaymentRequestId
+        ? await opts.resolveTenantByPaymentRequestId(actor.consumerId, pParsed.data.request_id)
+        : undefined);
+    if (!tenantId) {
+      throw new AppError(opts.resolveTenantByPaymentRequestId ? 'payments.not_found' : 'platform.unauthorized', opts.resolveTenantByPaymentRequestId ? 404 : 401);
+    }
+
     return getPaymentRequest(opts.tenantDb(tenantId), {
       requestId: pParsed.data.request_id,
-      consumerId,
+      consumerId: actor.consumerId,
     });
   });
 
   app.post('/v1/consumer/payment-requests/:request_id/payments', async (req, reply) => {
-    const { tenantId, consumerId } = requireConsumerActor(req, opts.gatewayToken());
-
-    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled(tenantId)) {
-      throw new AppError('payments.disabled', 403);
-    }
-    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive(tenantId)) {
-      throw new AppError('payments.psp_unavailable', 503);
-    }
+    const actor = requireConsumerActor(req, opts.gatewayToken());
 
     const idemKeyRaw = req.headers['idempotency-key'];
     const idempotencyKey = typeof idemKeyRaw === 'string' ? idemKeyRaw.trim() : '';
@@ -227,6 +237,22 @@ export function registerOnSiteRoutes(app: FastifyInstance, opts: OnSiteRouteOpti
 
     const bParsed = payPaymentRequestBodySchema.safeParse(req.body);
     if (!bParsed.success) throw new AppError('platform.validation', 422);
+
+    const tenantId =
+      actor.tenantId ??
+      (opts.resolveTenantByPaymentRequestId
+        ? await opts.resolveTenantByPaymentRequestId(actor.consumerId, pParsed.data.request_id)
+        : undefined);
+    if (!tenantId) {
+      throw new AppError(opts.resolveTenantByPaymentRequestId ? 'payments.not_found' : 'platform.unauthorized', opts.resolveTenantByPaymentRequestId ? 404 : 401);
+    }
+
+    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled(tenantId)) {
+      throw new AppError('payments.disabled', 403);
+    }
+    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive(tenantId)) {
+      throw new AppError('payments.psp_unavailable', 503);
+    }
 
     if (!opts.provider) {
       throw new AppError('platform.dependency_unavailable', 503);
@@ -251,7 +277,7 @@ export function registerOnSiteRoutes(app: FastifyInstance, opts: OnSiteRouteOpti
         },
         {
           tenantId,
-          consumerId,
+          consumerId: actor.consumerId,
           requestId: pParsed.data.request_id,
           idempotencyKey,
           method: body.method,
