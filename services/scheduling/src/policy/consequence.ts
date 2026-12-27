@@ -7,6 +7,11 @@ import type { SchedulingTenantDb } from '../db.ts';
 import { getNoShowCounter } from './counter.ts';
 import { getActivePolicyVersionAt, getPolicyVersionById } from './versions.ts';
 
+function parseCents(raw: unknown): bigint {
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return 0n;
+  return BigInt(raw);
+}
+
 /**
  * Consequência da política congelada no agendamento (REQ-POL-022; sem versão congelada, a vigente agora). A
  * mesma conta mostra o total antes e aplica a multa depois. Com sessão de pacote (DF D58), a falta só consome
@@ -33,7 +38,7 @@ export async function policyConsequence(
       consumer_id: consumerId,
       start_at: new Date(appt.start_at),
       price_cents: BigInt(appt.price_snapshot_cents),
-      deposit_paid_cents: 0n,
+      deposit_paid_cents: parseCents(frozen.deposit_paid_cents),
       reschedule_count: 0,
       is_package: packageSessionOf(frozen) !== null,
       is_health: false,
