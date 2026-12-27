@@ -1,5 +1,6 @@
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import {
   confirmMyAppointment,
   createDraftAppointment,
@@ -10,6 +11,7 @@ import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Icon } from '@koovela/ui-native/icon';
 import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
@@ -36,6 +38,7 @@ export default function ConsumerMobileBookScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [balances, setBalances] = useState<readonly { account_id: string; available: number }[]>([]);
   const [balanceAccountId, setBalanceAccountId] = useState('');
+  const waitlistOn = useFlag('scheduling.waitlist');
 
   useEffect(() => {
     if (!slug) return;
@@ -161,6 +164,22 @@ export default function ConsumerMobileBookScreen() {
               ))
             )}
           </View>
+          {waitlistOn ? (
+            <Pressable
+              style={[s.card, s.waitlist]}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('waitlist.card_title')} ${t('waitlist.card_body')}`}
+              onPress={() => router.push({ pathname: '/waitlist', params: { slug: String(slug), branch_id: String(branch_id), item_kind: item_kind === 'combo' ? 'combo' : 'service', item_id: String(item_id) } })}
+              testID="c07-waitlist"
+            >
+              <Icon name="bell" size={20} color={c.text.brand} />
+              <View style={s.waitlistText}>
+                <Text style={s.rowText}>{t('waitlist.card_title')}</Text>
+                <Text style={s.muted}>{t('waitlist.card_body')}</Text>
+              </View>
+              <Icon name="chevron-right" size={20} color={c.text.secondary} />
+            </Pressable>
+          ) : null}
           </>
         )}
       </ScrollView>
@@ -173,6 +192,8 @@ const s = StyleSheet.create({
   content: { padding: 20, gap: 12 },
   title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
   card: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, gap: 10 },
+  waitlist: { flexDirection: 'row', alignItems: 'center' },
+  waitlistText: { flex: 1 },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotBtn: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card },
   selected: { borderColor: c.surface.brand, borderWidth: 2 },
