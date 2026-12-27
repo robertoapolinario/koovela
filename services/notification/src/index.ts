@@ -3,7 +3,9 @@ import { dispatchDueJob } from './dispatch/due-job.ts';
 import { ownerDailyDigestJob } from './dispatch/owner-digest-job.ts';
 import { DOMAIN } from './domain.ts';
 import { schedulingConsumers } from './events/consumers.ts';
+import { expiringSoonConsumer } from './events/expiring-soon.ts';
 import { notificationPlugin } from './plugin.ts';
+import { sharedSpaces } from './tenant-db.ts';
 import { deliveryFromConfig } from './wiring.ts';
 
 export { notificationPlugin } from './plugin.ts';
@@ -14,6 +16,6 @@ export const domainModule: DomainModule = {
   database: 'koovela_platform',
   plugin: notificationPlugin,
   hasOutbox: false,
-  consumers: schedulingConsumers(deliveryFromConfig),
+  consumers: [...schedulingConsumers(deliveryFromConfig), expiringSoonConsumer(sharedSpaces)],
   jobs: [dispatchDueJob(deliveryFromConfig), ownerDailyDigestJob()],
 };

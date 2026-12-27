@@ -84,6 +84,70 @@ paths:
                   consumer_id: { type: string, format: uuid }
         '404': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/care-consent/otp:
+    post:
+      operationId: issueCareConsentOtp
+      tags: [internal]
+      x-koovela-action: internal.identity.care_otp_issue
+      summary: Envia desafio OTP ao celular do consumidor para consentimento no balcão (spec 020); respeita os limites de envio e nunca retorna o celular ou o código
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [consumer_id, ip]
+              properties:
+                consumer_id: { type: string, format: uuid }
+                ip: { type: string, maxLength: 64 }
+      responses:
+        '201':
+          description: Desafio OTP emitido (celular oculto; só phone_masked para conferência visual)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge_id, phone_masked, expires_at]
+                additionalProperties: false
+                properties:
+                  challenge_id: { type: string, format: uuid }
+                  phone_masked: { type: string }
+                  expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/care-consent/otp/verify:
+    post:
+      operationId: verifyCareConsentOtp
+      tags: [internal]
+      x-koovela-action: internal.identity.care_otp_verify
+      summary: Verifica o código OTP digitado no balcão contra o desafio e o celular do consumidor (spec 020)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [challenge_id, consumer_id, code]
+              properties:
+                challenge_id: { type: string, format: uuid }
+                consumer_id: { type: string, format: uuid }
+                code: { type: string, pattern: '^\d{6}$' }
+      responses:
+        '200':
+          description: Código conferido para o mesmo consumidor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [verified]
+                additionalProperties: false
+                properties:
+                  verified: { type: boolean }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
   /v1/internal/identity/jwks:
     get:
       operationId: getIdentityJwks

@@ -4,7 +4,8 @@ import type { PushProvider } from '@koovela/platform-push';
 import type { WhatsAppProvider } from '@koovela/platform-whatsapp';
 import { selectChannels, type ChannelDestinations } from '../policy/select.ts';
 import { renderNotification, type RenderVariables } from '../templates/render.ts';
-import type { NotificationChannel } from '../../seeds/catalog.ts';
+import { NOTIFICATION_CATALOG, type NotificationChannel } from '../../seeds/catalog.ts';
+import { DEFAULT_SETTINGS, inQuietHours, type ReminderSettings } from '../reminders/schedule.ts';
 
 export interface DispatchDeps {
   email: EmailSender;
@@ -12,6 +13,7 @@ export interface DispatchDeps {
   push: PushProvider;
   whatsapp: WhatsAppProvider;
   getAppointmentState?: (appointmentId: string) => Promise<string | null>;
+  now?: () => Date;
 }
 
 export interface DispatchEventInput {
@@ -28,6 +30,9 @@ export interface DispatchEventInput {
   shortNote?: string;
   isDiscreetService?: boolean;
   isHealthCategory?: boolean;
+  /** Silêncio do estabelecimento, para os avisos promocionais (REQ-NOT-013). */
+  quietHours?: Pick<ReminderSettings, 'quietStartHour' | 'quietEndHour'>;
+  timezone?: string;
 }
 
 export interface DispatchResult {
@@ -53,8 +58,14 @@ export class NotificationDispatcher {
       }
     }
 
+    // Tipo fora do catálogo continua essencial, como antes.
+    const group = NOTIFICATION_CATALOG.find((e) => e.code === input.typeCode)?.group ?? 'essential';
+    if (group === 'promotional' && inQuietHours(this.deps.now?.() ?? new Date(), input.quietHours ?? DEFAULT_SETTINGS, input.timezone ?? 'America/Sao_Paulo')) {
+      return { dispatched: false, reason: 'quiet_hours' };
+    }
+
     const selection = selectChannels({
-      group: 'essential',
+      group,
       hasApp: input.hasApp ?? false,
       isScheduling: Boolean(input.appointmentId),
       destinations: input.destinations,

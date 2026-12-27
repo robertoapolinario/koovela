@@ -3,6 +3,7 @@ import { record } from '@koovela/platform-audit';
 import { AppError } from '@koovela/platform-errors';
 import type { Money } from '@koovela/platform-money';
 import type { Kysely } from 'kysely';
+import { enqueuePaymentsEvent } from '../outbox.ts';
 import { buildJournalEntry } from '../ledger/journal.ts';
 import { persistJournalEntry } from '../ledger/persist.ts';
 import { appointmentOf, paymentAppointment } from '../checkout/payment-appointment.ts';
@@ -17,7 +18,6 @@ export const ON_SITE_METHODS: readonly OnSiteMethod[] = [
 ];
 
 const VOID_WINDOW_MS = 24 * 60 * 60 * 1000;
-const PAYMENTS_EXCHANGE = 'payments.events';
 
 function isMissingColumnError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
@@ -154,26 +154,23 @@ export async function recordOnSitePayment(
       correlationId: input.actor.correlationId,
     });
 
-    await trx
-      .insertInto('payments_outbox')
-      .values({
-        event_id: randomUUID(),
-        event_type: 'payments.payment.approved.v1',
-        exchange: PAYMENTS_EXCHANGE,
-        routing_key: 'payments.payment.approved.v1',
-        payload: JSON.stringify({
-          event_type: 'payments.payment.approved.v1',
-          tenant_id: input.tenantId,
-          payment_id: paymentId,
-          appointment_id: input.appointmentId,
-          method: input.method,
-          origin: 'off_platform',
-          amount_cents: Number(input.amountCents),
-          occurred_at: now.toISOString(),
-        }),
-        headers: JSON.stringify({ 'x-tenant-id': input.tenantId }),
-      })
-      .execute();
+    // Evento próprio do pagamento no local: `approved` confirma agendamento pago pela plataforma (009).
+    await enqueuePaymentsEvent(trx, {
+      eventType: 'payments.payment.on_site_recorded.v1',
+      tenantId: input.tenantId,
+      occurredAt: now,
+      actor: { id: input.actor.id, type: 'user' },
+      correlationId: input.actor.correlationId,
+      data: {
+        payment_id: paymentId,
+        appointment_id: input.appointmentId,
+        kind: baseValues.kind,
+        method: input.method,
+        origin: 'off_platform',
+        amount_cents: Number(input.amountCents),
+        currency: baseValues.currency,
+      },
+    });
 
     return {
       payment_id: paymentId,
@@ -272,26 +269,21 @@ export async function voidOnSitePayment(
       correlationId: input.actor.correlationId,
     });
 
-    await trx
-      .insertInto('payments_outbox')
-      .values({
-        event_id: randomUUID(),
-        event_type: 'payments.payment.voided.v1',
-        exchange: PAYMENTS_EXCHANGE,
-        routing_key: 'payments.payment.voided.v1',
-        payload: JSON.stringify({
-          event_type: 'payments.payment.voided.v1',
-          tenant_id: input.tenantId,
-          payment_id: input.paymentId,
-          appointment_id: appointmentOf(row),
-          method: effectiveMethod,
-          amount_cents: Number(amountCents),
-          voided_at: now.toISOString(),
-          voided_by_role: input.actor.profile,
-        }),
-        headers: JSON.stringify({ 'x-tenant-id': input.tenantId }),
-      })
-      .execute();
+    await enqueuePaymentsEvent(trx, {
+      eventType: 'payments.payment.voided.v1',
+      tenantId: input.tenantId,
+      occurredAt: now,
+      actor: { id: input.actor.id, type: 'user' },
+      correlationId: input.actor.correlationId,
+      data: {
+        payment_id: input.paymentId,
+        appointment_id: appointmentOf(row),
+        method: effectiveMethod,
+        amount_cents: Number(amountCents),
+        voided_at: now.toISOString(),
+        voided_by_role: input.actor.profile,
+      },
+    });
 
     return {
       payment_id: input.paymentId,

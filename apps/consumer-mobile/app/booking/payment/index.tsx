@@ -169,7 +169,7 @@ export default function ConsumerMobilePaymentCheckout() {
         .then((r) => {
           if (!active) return;
           if (r.status === 200 && r.data.state === 'CONFIRMADO') {
-            router.replace(`/appointments/${appointmentId}` as Href);
+            router.replace(`/appointments/${appointmentId}?confirmed=1` as Href);
           }
         })
         .catch(() => {});
@@ -193,7 +193,7 @@ export default function ConsumerMobilePaymentCheckout() {
       if (r.status === 201) {
         setPayment(r.data);
         if (r.data.state === 'approved') {
-          router.replace(`/appointments/${appointmentId}` as Href);
+          router.replace(`/appointments/${appointmentId}?confirmed=1` as Href);
         } else if (r.data.state === 'unknown') {
           setUnknownPending(true);
         }
@@ -258,7 +258,7 @@ export default function ConsumerMobilePaymentCheckout() {
       if (r.status === 201) {
         setPayment(r.data);
         if (r.data.state === 'approved') {
-          router.replace(`/appointments/${appointmentId}` as Href);
+          router.replace(`/appointments/${appointmentId}?confirmed=1` as Href);
         } else if (r.data.state === 'failed') {
           setErrorMsg(t('payments.error_card_declined'));
         } else if (r.data.state === 'unknown') {
@@ -294,7 +294,7 @@ export default function ConsumerMobilePaymentCheckout() {
         { headers: { 'Idempotency-Key': makeIdempotencyKey() } },
       );
       if (r.status === 200) {
-        router.replace(`/appointments/${appointmentId}` as Href);
+        router.replace(`/appointments/${appointmentId}?confirmed=1` as Href);
       } else {
         setErrorMsg(t('payments.error_psp_unavailable_detail'));
       }

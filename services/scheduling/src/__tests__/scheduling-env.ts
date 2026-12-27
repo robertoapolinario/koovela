@@ -104,8 +104,11 @@ export async function startSchedulingEnv(opts: { readonly withRedis?: boolean | 
   const all = await loadDomainMigrations(SERVICES, 'scheduling');
   const tenantMs = tenantMigrationsOf(all);
   const globalMs = globalMigrationsOf(all).filter((m) => m.space === 'koovela_projections');
+  const platformMs = globalMigrationsOf(all).filter((m) => m.space === 'koovela_platform');
 
   await ensureSchema(root, 'koovela_platform');
+  await applyPending(admin, 'koovela_platform', platformMs);
+  await applyTableGrants(root, 'koovela_platform', { domains: ['scheduling'] });
   await ensureSchema(root, 'koovela_projections');
   await applyPending(admin, 'koovela_projections', globalMs);
   await applyTableGrants(root, 'koovela_projections', { domains: ['scheduling'] });

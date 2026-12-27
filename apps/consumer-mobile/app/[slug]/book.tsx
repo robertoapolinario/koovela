@@ -4,6 +4,7 @@ import { useFlag } from '@koovela/platform-flags/react';
 import {
   confirmMyAppointment,
   createDraftAppointment,
+  getMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
 import { listMyBalances } from '@koovela/sdk/payments';
@@ -25,7 +26,9 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hou
  * Com saldo no estabelecimento, oferece usar uma sessão do pacote no lugar do pagamento (spec 012 US8, T057).
  */
 export default function ConsumerMobileBookScreen() {
-  const { slug, branch_id, item_kind, item_id } = useLocalSearchParams<{
+  const { slug, branch_id, item_kind, item_id, appointment_id } = useLocalSearchParams<{
+    /** Vaga aceita na fila de espera (spec 014): o horário já está seguro, falta revisar e confirmar. */
+    appointment_id?: string;
     slug: string;
     branch_id: string;
     item_kind?: string;
@@ -39,6 +42,18 @@ export default function ConsumerMobileBookScreen() {
   const [balances, setBalances] = useState<readonly { account_id: string; available: number }[]>([]);
   const [balanceAccountId, setBalanceAccountId] = useState('');
   const waitlistOn = useFlag('scheduling.waitlist');
+
+  useEffect(() => {
+    if (!appointment_id) return;
+    void getMyAppointment(appointment_id)
+      .then((r) => {
+        if (r.status === 200 && r.data.state === 'RASCUNHO') setDraft(r.data);
+        else if (r.status === 200 && r.data.state === 'PENDENTE_PAGAMENTO') router.replace(`/booking/payment?appointment_id=${encodeURIComponent(appointment_id)}&slug=${encodeURIComponent(String(slug ?? ''))}`);
+        else if (r.status === 200 && r.data.state === 'CONFIRMADO') router.replace(`/appointments/${appointment_id}`);
+        else setErr(t('waitlist.offer_hold_gone'));
+      })
+      .catch(() => setErr(t('waitlist.offer_hold_gone')));
+  }, [appointment_id, slug]);
 
   useEffect(() => {
     if (!slug) return;
@@ -92,7 +107,10 @@ export default function ConsumerMobileBookScreen() {
     setErr(null);
     const r = await confirmMyAppointment(
       draft.appointment_id,
-      { note: note.trim() || null },
+      {
+        note: note.trim() || null,
+        policy_version_ack: draft.frozen?.policy_version_id ?? null,
+      },
       { headers: { 'Idempotency-Key': String(Date.now()) } },
     );
     if (r.status === 200) {
@@ -100,7 +118,7 @@ export default function ConsumerMobileBookScreen() {
         router.replace(`/booking/payment?appointment_id=${encodeURIComponent(r.data.appointment_id)}&slug=${encodeURIComponent(String(slug ?? ''))}`);
         return;
       }
-      router.replace(`/appointments/${r.data.appointment_id}`);
+      router.replace(`/appointments/${r.data.appointment_id}?confirmed=1`);
     } else {
       setErr('Não foi possível confirmar.');
     }
@@ -121,6 +139,9 @@ export default function ConsumerMobileBookScreen() {
             <Text style={s.muted}>{fmtDate(draft.start_at)}</Text>
             {draft.payment_source?.kind === 'balance' ? (
               <Text style={s.muted} testID="c08-package-session">{t('payments.balance_paid_with_session')}</Text>
+            ) : null}
+            {draft.policy_consequences?.text ? (
+              <Text style={s.muted} testID="c08-policy-text">{draft.policy_consequences.text}</Text>
             ) : null}
             <TextInput
               style={s.input}
