@@ -39,6 +39,16 @@ function Stars({ value, label }: { readonly value: number; readonly label: strin
   );
 }
 
+/** Resposta do estabelecimento, logo abaixo da avaliação (Figma 204:8623). */
+export function ReviewReply({ body }: { readonly body: string }) {
+  return (
+    <div className="kv-review-reply" data-testid="review-reply">
+      <strong>{t('review.public_reply')}</strong>
+      <p className="kv-review-text">{body}</p>
+    </div>
+  );
+}
+
 export interface PublicReviewsProps {
   readonly slug: string;
   readonly branchId: string | undefined;
@@ -89,7 +99,7 @@ export function PublicReviews({ slug, branchId, first, itemNames, professionalNa
       <ul className="kv-plain kv-stack">
         {items.map((r) => {
           const professional = r.professional_id ? professionalNames[r.professional_id] : undefined;
-          const caption = [itemNames[r.item_id], professional && t('review.public_with', { name: professional }), formatServiceMonth(r.service_month)];
+          const caption = [itemNames[r.item_id], professional && t('review.public_with', { name: professional }), formatServiceMonth(r.service_month), r.edited && t('review.public_edited')];
           return (
             <li key={r.review_id} className="kv-review-card" data-testid="public-review">
               <div className="kv-review-card-head">
@@ -100,6 +110,7 @@ export function PublicReviews({ slug, branchId, first, itemNames, professionalNa
                 <Stars value={r.rating} label={t('review.public_item_rating', { count: r.rating })} />
               </div>
               <p className="kv-review-text">{r.comment}</p>
+              {r.reply ? <ReviewReply body={r.reply.body} /> : null}
             </li>
           );
         })}

@@ -11,7 +11,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BusinessTabs, Rating } from '../../components/Reviews.tsx';
+import { BusinessTabs, Rating, ReviewReply } from '../../components/Reviews.tsx';
 
 const c = tokens.color;
 const px = (v: string) => Number.parseFloat(v);
@@ -120,7 +120,7 @@ export default function BusinessReviewsScreen() {
 
         {items.map((r) => {
           const professional = r.professional_id ? names.professionals[r.professional_id] : undefined;
-          const caption = [names.items[r.item_id], professional && t('review.public_with', { name: professional }), formatServiceMonth(r.service_month)];
+          const caption = [names.items[r.item_id], professional && t('review.public_with', { name: professional }), formatServiceMonth(r.service_month), r.edited && t('review.public_edited')];
           return (
             <View key={r.review_id} style={s.card} testID="public-review">
               <View style={s.reviewHead}>
@@ -133,6 +133,7 @@ export default function BusinessReviewsScreen() {
               </View>
               <Text style={s.body}>{r.comment}</Text>
               <Text style={s.caption}>{caption.filter(Boolean).join(' · ')}</Text>
+              {r.reply ? <ReviewReply body={r.reply.body} /> : null}
             </View>
           );
         })}
