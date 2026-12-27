@@ -5,6 +5,8 @@ export interface IdentityPort {
     readonly tenantId: string;
   }): Promise<{ readonly consumer_id: string }>;
   lookupConsumerByPhone(input: { readonly phone: string }): Promise<{ readonly consumer_id: string } | null>;
+  /** Nome e celular de quem está na fila do próprio negócio (spec 014, US3); nulo se a conta não existe mais. */
+  getConsumerContact?(input: { readonly consumerId: string }): Promise<{ readonly name: string; readonly phone: string } | null>;
 }
 
 export function httpIdentityClient(opts: {
@@ -36,6 +38,20 @@ export function httpIdentityClient(opts: {
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`identity lookupConsumerByPhone falhou: ${res.status}`);
       return (await res.json()) as { consumer_id: string };
+    },
+    async getConsumerContact({ consumerId }) {
+      const tok = opts.token();
+      if (!tok) return null;
+      const res = await fetch(`${opts.baseUrl}/v1/internal/identity/consumers/contact`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ consumer_id: consumerId }),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`identity getConsumerContact falhou: ${res.status}`);
+      const { name, phone } = (await res.json()) as { name: string; phone: string };
+      return { name, phone };
     },
   };
 }

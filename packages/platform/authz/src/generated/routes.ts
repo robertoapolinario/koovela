@@ -1327,6 +1327,41 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "ops.tenancy.migration_runs"
   },
   {
+    "method": "POST",
+    "path": "/v1/consumer/businesses/{slug}/waitlist",
+    "action": "consumer.waitlist.join"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/consumer/waitlist",
+    "action": "consumer.waitlist.list"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/consumer/waitlist/{entry_id}",
+    "action": "consumer.waitlist.leave"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/waitlist",
+    "action": "scheduling.waitlist.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/waitlist/{entry_id}/book",
+    "action": "scheduling.waitlist.book"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/waitlist/settings",
+    "action": "scheduling.waitlist.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/waitlist/settings",
+    "action": "scheduling.waitlist.settings"
+  },
+  {
     "method": "GET",
     "path": "/v1/tenant/professionals",
     "action": "workforce.read"
