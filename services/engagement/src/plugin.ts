@@ -2,8 +2,9 @@ import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 import type { EngagementPorts, StorefrontPort } from './clients/ports.ts';
-import type { OwnProfessionalPort } from './clients/workforce.ts';
-import { consumerCaller, publicTenant, requireService, teamCaller } from './http/caller.ts';
+import type { OwnProfessionalPort, ProfessionalNamePort } from './clients/workforce.ts';
+import { registerModerationRoutes } from './http/admin.ts';
+import { adminCaller, consumerCaller, publicTenant, requireService, teamCaller } from './http/caller.ts';
 import { registerConsumerReviewRoutes } from './http/consumer.ts';
 import { registerInternalRatingRoutes } from './http/internal.ts';
 import { problemHandler } from './http/problem.ts';
@@ -13,7 +14,7 @@ import { reviewsEnabled, type Enabled } from './release-flag.ts';
 import { PublicReviews } from './reviews/public/public-reviews.ts';
 import { ReviewSubmission } from './reviews/submit/submit.ts';
 import { sharedSpaces, type EngagementSpaces } from './tenant-db.ts';
-import { gatewayTokenFromConfig, portsFromConfig, serviceTokenFromConfig, teamFromConfig } from './wiring.ts';
+import { gatewayTokenFromConfig, namesFromConfig, portsFromConfig, serviceTokenFromConfig, teamFromConfig } from './wiring.ts';
 
 export interface EngagementPluginOptions {
   /** Conexão do runtime; o domínio usa a própria porta (`spaces`), que também alcança os schemas de tenant. */
@@ -22,6 +23,7 @@ export interface EngagementPluginOptions {
   readonly ports?: EngagementPorts | undefined;
   readonly storefront?: StorefrontPort | undefined;
   readonly team?: OwnProfessionalPort | undefined;
+  readonly names?: ProfessionalNamePort | undefined;
   readonly serviceToken?: string | undefined;
   readonly gatewayToken?: string | undefined;
   readonly enabled?: Enabled | undefined;
@@ -41,6 +43,7 @@ export const engagementPlugin = fp(
       registerConsumerReviewRoutes(sub, reviews, (req) => consumerCaller(req, gatewayToken()));
       registerPublicReviewRoutes(sub, publicReviews, (req) => publicTenant(req, gatewayToken()));
       registerTeamReviewRoutes(sub, { ...base, ports, team: () => opts.team ?? teamFromConfig(), now: opts.now }, (req) => teamCaller(req, gatewayToken()));
+      registerModerationRoutes(sub, { ...base, ports, names: () => opts.names ?? namesFromConfig(), now: opts.now }, (req) => adminCaller(req, gatewayToken()));
       registerInternalRatingRoutes(sub, base.spaces, (req) => requireService(req, opts.serviceToken ?? serviceTokenFromConfig()));
     });
   },

@@ -3,11 +3,15 @@ export interface ConsumerIdentity {
   readonly name: string;
   /** Cadastro feito pela recepção, sem o celular confirmado por OTP. */
   readonly pre_registered: boolean;
+  /** A mesma pessoa tem vínculo ativo na equipe do tenant consultado (REQ-AVA-040). */
+  readonly tenant_staff?: boolean;
 }
 
 export interface BusinessView {
   readonly business_id: string;
   readonly health_restrictions: boolean;
+  readonly name?: string;
+  readonly branches?: readonly { readonly branch_id: string; readonly name: string }[];
 }
 
 interface BusinessSummary extends BusinessView {
@@ -17,7 +21,7 @@ interface BusinessSummary extends BusinessView {
 
 export interface EngagementPorts {
   /** `null`: a conta não existe mais ou foi desativada. */
-  consumer(consumerId: string): Promise<ConsumerIdentity | null>;
+  consumer(consumerId: string, tenantId?: string): Promise<ConsumerIdentity | null>;
   businesses(tenantId: string): Promise<readonly BusinessView[]>;
 }
 
@@ -50,11 +54,11 @@ export function httpPorts(opts: HttpPortsOptions): EngagementPorts & StorefrontP
   const summary = async (tenantId: string) =>
     (await call<{ items?: BusinessSummary[] }>('tenancy', '/v1/internal/tenancy/businesses/summary', { headers: { 'x-tenant-id': tenantId } }))?.items ?? [];
   return {
-    consumer: (consumerId) =>
+    consumer: (consumerId, tenantId) =>
       call<ConsumerIdentity>('identity', '/v1/internal/identity/consumers/contact', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ consumer_id: consumerId }),
+        body: JSON.stringify({ consumer_id: consumerId, tenant_id: tenantId }),
       }),
     businesses: summary,
     async visibleBusinesses(tenantId) {

@@ -1,10 +1,12 @@
 import type { DomainModule } from '@koovela/platform-runtime';
 import { DOMAIN } from './domain.ts';
+import { paymentsConsumer } from './events/payments.ts';
 import { schedulingConsumer } from './events/scheduling.ts';
 import { workforceConsumer } from './events/workforce.ts';
 import { engagementPlugin } from './plugin.ts';
 import { reviewsEnabled } from './release-flag.ts';
 import { tenantOutboxRelay } from './reviews/events.ts';
+import { moderationQueueJob } from './reviews/moderation/queue.ts';
 import { syncRatingSummaryJob } from './reviews/projections/summary.ts';
 import { publishReviewsJob, rebuildRatingsJob } from './reviews/publish/publish.ts';
 import { reviewRequestsJob } from './reviews/submit/requests.ts';
@@ -18,13 +20,15 @@ export const domainModule: DomainModule = {
   name: DOMAIN,
   database: 'koovela_platform',
   plugin: engagementPlugin,
-  hasOutbox: false,
+  // Global: só a trilha das mudanças nos termos; o resto sai do outbox de cada tenant.
+  hasOutbox: true,
   extraRelay: tenantOutboxRelay(),
-  consumers: [schedulingConsumer(sharedSpaces), workforceConsumer(sharedSpaces)],
+  consumers: [schedulingConsumer(sharedSpaces), workforceConsumer(sharedSpaces), paymentsConsumer(sharedSpaces)],
   jobs: [
     reviewRequestsJob({ spaces: sharedSpaces, enabled: reviewsEnabled }),
     publishReviewsJob({ spaces: sharedSpaces }),
     rebuildRatingsJob({ spaces: sharedSpaces }),
+    moderationQueueJob({ spaces: sharedSpaces }),
     syncRatingSummaryJob({ spaces: sharedSpaces, enabled: reviewsEnabled, storefront: portsFromConfig }),
   ],
 };

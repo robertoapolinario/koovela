@@ -27,3 +27,24 @@ export function httpOwnProfessional(opts: { readonly baseUrl: string; readonly f
     },
   };
 }
+
+/** Nome de quem atendeu, para a fila de moderação. */
+export interface ProfessionalNamePort {
+  professionalName(tenantId: string, professionalId: string): Promise<string | null>;
+}
+
+export function httpProfessionalName(opts: { readonly baseUrl: string; readonly token: string | undefined; readonly fetch?: typeof fetch | undefined }): ProfessionalNamePort {
+  const f = opts.fetch ?? fetch;
+  return {
+    async professionalName(tenantId, professionalId) {
+      if (!opts.token) throw new Error('credencial de serviço ausente: workforce');
+      const res = await f(`${opts.baseUrl}/v1/internal/workforce/professionals/${professionalId}`, {
+        headers: { authorization: `Bearer ${opts.token}`, [TENANT_HEADER]: tenantId },
+        signal: AbortSignal.timeout(3000),
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`workforce respondeu ${res.status}`);
+      return ((await res.json()) as { display_name?: string }).display_name ?? null;
+    },
+  };
+}
