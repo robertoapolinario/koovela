@@ -27,7 +27,7 @@ export interface CoreProxyOptions {
 }
 
 export const CLIENT_IP_HEADER = 'x-koovela-client-ip';
-const FORWARD_REQ = ['content-type', 'accept', 'idempotency-key', 'if-match', 'if-none-match', 'last-event-id', 'x-koovela-webhook-secret', 'cf-ipcountry'] as const;
+const FORWARD_REQ = ['content-type', 'accept', 'idempotency-key', 'if-match', 'if-none-match', 'last-event-id', 'x-koovela-webhook-secret', 'x-psp-signature', 'cf-ipcountry'] as const;
 const FORWARD_RES = ['content-type', 'cache-control', 'etag', 'retry-after', 'location', 'content-disposition', 'x-robots-tag'] as const;
 /** Upload de imagem do painel (spec 005, REQ-NEG-056): o corpo multipart segue cru, até 6 MB. */
 export const MULTIPART_LIMIT = 6 * 1024 * 1024;

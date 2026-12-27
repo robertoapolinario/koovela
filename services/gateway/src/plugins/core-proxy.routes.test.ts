@@ -21,6 +21,7 @@ const ID = '01900000-0000-7000-8000-000000000001';
 
 async function gateway() {
   const calls: string[] = [];
+  const sent: Record<string, string>[] = [];
   const app = await buildGateway({
     version: 't',
     corsAllowedOrigins: [],
@@ -32,11 +33,12 @@ async function gateway() {
       coreUrl: 'http://core:3000',
       fetch: (async (url: URL | string, init: RequestInit = {}) => {
         calls.push(`${init.method} ${new URL(String(url)).pathname}`);
+        sent.push(init.headers as Record<string, string>);
         return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
       }) as typeof fetch,
     },
   });
-  return { app, calls };
+  return { app, calls, sent };
 }
 
 describe('rotas do contrato repassadas ao core', () => {
@@ -47,6 +49,14 @@ describe('rotas do contrato repassadas ao core', () => {
       expect(r.statusCode).toBe(200);
       expect(calls.pop()).toBe(`POST ${url}`);
     }
+  });
+
+  it('webhook do provedor de pagamento leva a assinatura e o corpo intactos (REQ-PAG-023)', async () => {
+    const { app, calls, sent } = await gateway();
+    const r = await app.inject({ method: 'POST', url: '/v1/webhooks/psp/fake', payload: { id: 'evt_1', type: 'payment.approved' }, headers: { 'x-psp-signature': 'abc123' } });
+    expect(r.statusCode).toBe(200);
+    expect(calls).toEqual(['POST /v1/webhooks/psp/fake']);
+    expect(sent[0]?.['x-psp-signature']).toBe('abc123');
   });
 
   it('nenhuma rota não interna do contrato fica sem repasse', async () => {
