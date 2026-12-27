@@ -1,6 +1,6 @@
 import { loadKeys } from '@koovela/platform-config';
 import { httpPorts, type EngagementPorts, type StorefrontPort } from './clients/ports.ts';
-import { httpOwnProfessional, type OwnProfessionalPort } from './clients/workforce.ts';
+import { httpOwnProfessional, httpProfessionalName, type OwnProfessionalPort, type ProfessionalNamePort } from './clients/workforce.ts';
 
 let gatewayToken: string | undefined;
 /** Sem a credencial do gateway, nenhum ator é aceito (falha fechada). */
@@ -21,3 +21,11 @@ export function portsFromConfig(): Ports {
 
 let team: OwnProfessionalPort | undefined;
 export const teamFromConfig = (): OwnProfessionalPort => (team ??= httpOwnProfessional({ baseUrl: loadKeys(['CORE_URL']).CORE_URL }));
+
+let names: ProfessionalNamePort | undefined;
+export function namesFromConfig(): ProfessionalNamePort {
+  if (names) return names;
+  const cfg = loadKeys(['CORE_URL', 'WORKFORCE_SERVICE_TOKEN']);
+  names = httpProfessionalName({ baseUrl: cfg.CORE_URL, token: cfg.WORKFORCE_SERVICE_TOKEN });
+  return names;
+}

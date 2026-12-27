@@ -1,0 +1,12 @@
+# Alertas das avaliações (spec 016, T031; SC-004).
+groups:
+  - name: engagement
+    rules:
+      - alert: ReviewModerationOverdue
+        expr: |
+          max(engagement_moderation_overdue) > 0
+        for: 15m
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'avaliação retida ou denunciada com o prazo de 3 dias úteis vencido (SC-004)'
+          runbook: docs/ops/runbooks/alertas/review-moderation-overdue.md

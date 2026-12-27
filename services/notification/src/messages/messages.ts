@@ -5,6 +5,9 @@ import { fromJson, type NotificationTenantDb } from '../db.ts';
 
 type Db = Kysely<NotificationTenantDb>;
 
+/** Retenção pela triagem ou decisão da moderação sobre uma avaliação (spec 016). O motivo chega já conferido, sem dado pessoal. */
+export type ReviewModeration = { readonly hold_reason: string } | { readonly decision: string; readonly reason: string };
+
 /** Dados do evento para montar o texto na hora do envio. Só identificadores, datas e valores; nunca nome ou contato. */
 export interface MessageContext {
   /** Estados do agendamento em que o aviso ainda faz sentido (REQ-NOT-031). */
@@ -13,6 +16,7 @@ export interface MessageContext {
   /** Aviso à equipe: a filial e o colaborador que definem quem recebe. */
   readonly branch_id?: string | undefined;
   readonly professional_id?: string | null | undefined;
+  readonly moderation?: ReviewModeration | undefined;
   /** Centavos em texto: o contexto é gravado em JSON, que não tem inteiro grande. */
   readonly previous_price_cents?: string | undefined;
   readonly new_price_cents?: string | undefined;
