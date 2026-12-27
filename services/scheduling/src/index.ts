@@ -28,6 +28,8 @@ import {
   seriesWorkforceConsumer,
 } from './series/on-events.ts';
 import { seriesLifecycleJob, seriesMaterializeJob, seriesRenewalConsumer } from './series/runtime.ts';
+import { offerRoundsJob, slotFreedConsumers, type OffersRuntimeDeps } from './offers/detector.ts';
+import { flagsLoaded, releaseWaitlistFromSnapshot } from './release-flag.ts';
 import { sharedSpaces } from './tenant-db.ts';
 import { waitlistAutoCloseConsumer, waitlistConsumerDeactivatedConsumer, waitlistExpireJob } from './waitlist/runtime.ts';
 
@@ -38,6 +40,18 @@ export type { SchedulingGlobalDb, SchedulingProjectionsDb, SchedulingTenantDb } 
 const getCache = () => redisFreeTimeCache(() => sharedRedis().catch(() => null));
 let ports: ReturnType<typeof workerPorts> | undefined;
 const getPorts = () => (ports ??= workerPorts());
+
+let waitlistOn: ReturnType<typeof releaseWaitlistFromSnapshot> | undefined;
+const offers: OffersRuntimeDeps = {
+  spaces: sharedSpaces,
+  ports: getPorts,
+  cache: getCache,
+  released: async (tenantId) => {
+    waitlistOn ??= releaseWaitlistFromSnapshot();
+    await flagsLoaded();
+    return waitlistOn({ tenantId });
+  },
+};
 
 export const domainModule: DomainModule = {
   name: DOMAIN,
@@ -63,6 +77,7 @@ export const domainModule: DomainModule = {
     seriesPolicyConsumer(sharedSpaces, getPorts, getCache),
     waitlistAutoCloseConsumer(sharedSpaces),
     waitlistConsumerDeactivatedConsumer(sharedSpaces),
+    ...slotFreedConsumers(offers),
   ],
   jobs: [
     seriesMaterializeJob(sharedSpaces, getPorts, getCache),
@@ -71,6 +86,7 @@ export const domainModule: DomainModule = {
     seriesLifecycleJob(sharedSpaces, getPorts, getCache),
     seriesPolicyEffectiveJob(sharedSpaces, getPorts, getCache),
     waitlistExpireJob(sharedSpaces),
+    offerRoundsJob(offers),
     {
       name: 'expire-holds',
       everyMs: 30_000,

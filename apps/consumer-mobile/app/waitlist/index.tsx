@@ -3,7 +3,8 @@ import { t } from '@koovela/i18n';
 import { getPublicBusiness } from '@koovela/sdk/business';
 import { getPublicCatalogItem } from '@koovela/sdk/catalog';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
-import { joinWaitlist, leaveWaitlist, listMyWaitlist, type WaitlistEntry } from '@koovela/sdk/waitlist';
+import { getOffer, joinWaitlist, leaveWaitlist, listMyWaitlist, type Offer, type WaitlistEntry } from '@koovela/sdk/waitlist';
+import { offerClosedReason, type OfferClosed } from '@koovela/sdk/waitlist-offer';
 import { brDate, DAY_CHOICES, dayWindowOf, describeWaitlistWish, isTime, localIsoDate, parseBrDate, type DayChoice } from '@koovela/sdk/waitlist-period';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 import { Icon } from '@koovela/ui-native/icon';
@@ -12,30 +13,34 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { OfferCard } from '../../src/waitlist/offer-card';
 
 const c = tokens.color;
 const px = (v: string) => Number.parseFloat(v);
 const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'));
 const newKey = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-type Params = { slug?: string; branch_id?: string; item_kind?: string; item_id?: string; joined?: string };
+type Params = { slug?: string; branch_id?: string; item_kind?: string; item_id?: string; joined?: string; offer?: string };
 
 /**
  * C17 · Fila de espera (spec 014, REQ-FIL-001 a 004; Figma 219:2186 e 8:578). Com o serviço escolhido (vindo da C07),
- * mostra o formulário para entrar na fila; sem ele, as filas em que a pessoa está, com a posição e a saída.
+ * mostra o formulário para entrar na fila; sem ele, as filas em que a pessoa está, com a posição e a saída, e a vaga
+ * que abriu para ela (REQ-FIL-013; Figma 219:2275).
  */
 export default function Waitlist() {
   const p = useLocalSearchParams<Params>();
   return p.slug && p.branch_id && p.item_id ? (
     <JoinForm slug={p.slug} branchId={p.branch_id} itemKind={p.item_kind === 'combo' ? 'combo' : 'service'} itemId={p.item_id} />
   ) : (
-    <MyWaitlist joined={p.joined === '1'} />
+    <MyWaitlist joined={p.joined === '1'} asked={p.offer} />
   );
 }
 
-function MyWaitlist({ joined }: { readonly joined: boolean }) {
+function MyWaitlist({ joined, asked }: { readonly joined: boolean; readonly asked?: string | undefined }) {
   const [screen, setScreen] = useState<'loading' | 'ready' | 'login' | 'error'>('loading');
   const [entries, setEntries] = useState<readonly WaitlistEntry[]>([]);
+  const [offers, setOffers] = useState<readonly Offer[]>([]);
+  const [closed, setClosed] = useState<OfferClosed | null>(null);
   const [notice, setNotice] = useState<string | null>(joined ? t('waitlist.joined') : null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,11 +50,32 @@ function MyWaitlist({ joined }: { readonly joined: boolean }) {
     if ((r?.status as number | undefined) === 401) return setScreen('login');
     if (r?.status !== 200) return setScreen('error');
     setEntries(r.data.items);
+    setOffers(r.data.offers ?? []);
     setScreen('ready');
   }, []);
+
+  /** A vaga saiu da tela: a pessoa continua na fila e vê o porquê. */
+  const closeOffer = useCallback(
+    async (reason: OfferClosed | 'dismissed') => {
+      setError(null);
+      setNotice(reason === 'dismissed' ? t('waitlist.offer_dismissed') : null);
+      setClosed(reason === 'dismissed' ? null : reason);
+      await load();
+    },
+    [load],
+  );
+
   useEffect(() => {
     void load();
-  }, [load]);
+    if (!asked) return;
+    // Quem veio pelo aviso e chegou tarde precisa saber o que houve com a vaga.
+    void getOffer(asked)
+      .then((r) => {
+        const reason = r.status === 200 ? null : offerClosedReason(r.status, (r.data as { code?: string } | undefined)?.code);
+        if (reason) void closeOffer(reason);
+      })
+      .catch(() => undefined);
+  }, [load, asked, closeOffer]);
 
   async function leave(entry: WaitlistEntry) {
     setBusy(true);
@@ -71,6 +97,12 @@ function MyWaitlist({ joined }: { readonly joined: boolean }) {
           {notice}
         </Text>
       ) : null}
+      {closed ? (
+        <View accessible accessibilityLiveRegion="polite" style={s.info}>
+          <Text style={s.infoTitle}>{t(`waitlist.offer_${closed}`)}</Text>
+          <Text style={s.infoText}>{t('waitlist.offer_still_waiting')}</Text>
+        </View>
+      ) : null}
       {error ? (
         <Text accessibilityRole="alert" style={s.error}>
           {error}
@@ -83,6 +115,16 @@ function MyWaitlist({ joined }: { readonly joined: boolean }) {
         </>
       ) : (
         <>
+          {offers.map((o) => (
+            <OfferCard
+              key={o.offer_id}
+              offer={o}
+              onAccepted={(id) => router.replace({ pathname: '/[slug]/book', params: { slug: o.business_slug, appointment_id: id } })}
+              onClosed={(reason) => void closeOffer(reason)}
+              onError={setError}
+              onLogin={() => router.push('/(auth)/entrar')}
+            />
+          ))}
           <Text accessibilityRole="header" style={s.section}>
             {t('waitlist.waiting')}
           </Text>
@@ -286,6 +328,9 @@ const s = StyleSheet.create({
   body: { ...font(f.body.DEFAULT), color: c.text.secondary },
   caption: { ...font(f.caption), color: c.text.secondary },
   notice: { ...font(f.body.DEFAULT), color: c.text.primary, backgroundColor: c.feedback.success.bg, borderRadius: px(tokens.radius.md), padding: px(tokens.space['3']) },
+  info: { gap: px(tokens.space['1']), backgroundColor: c.feedback.info.bg, borderRadius: px(tokens.radius.md), padding: px(tokens.space['4']) },
+  infoTitle: { ...font(f.body.strong), color: c.feedback.info.fg },
+  infoText: { ...font(f.caption), color: c.feedback.info.fg },
   error: { ...font(f.body.DEFAULT), color: c.feedback.error.fg },
   card: { padding: px(tokens.space['4']), borderRadius: px(tokens.radius.lg), borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card },
   leave: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },

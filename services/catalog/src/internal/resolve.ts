@@ -36,7 +36,7 @@ export async function getServiceVersionAt(deps: InternalDeps, serviceId: string,
     }
   }
 
-  const svc = await deps.tenant.selectFrom('catalog_service').select(['service_id', 'state']).where('service_id', '=', uuidToBin(serviceId)).executeTakeFirst();
+  const svc = await deps.tenant.selectFrom('catalog_service').select(['service_id', 'name', 'state']).where('service_id', '=', uuidToBin(serviceId)).executeTakeFirst();
   if (!svc) throw notFound();
 
   const avail = await deps.tenant.selectFrom('catalog_service_branch').select('available').where('service_id', '=', svc.service_id).where('branch_id', '=', uuidToBin(branchId)).executeTakeFirst();
@@ -64,6 +64,7 @@ export async function getServiceVersionAt(deps: InternalDeps, serviceId: string,
   const price = hasOverride ? moneyFromCents(centsOf(brVer.amount_cents!)) : moneyFromCents(centsOf(svcVer.amount_cents));
   const out = {
     service_id: serviceId,
+    name: svc.name,
     service_version_id: binToUuid(svcVer.service_version_id),
     branch_price_version_id: hasOverride ? binToUuid(brVer.version_id) : null,
     duration_min: Number(svcVer.duration_min),
@@ -155,6 +156,7 @@ export async function getComboPlan(deps: InternalDeps, comboId: string, _branchI
 
   return {
     combo_version_id: binToUuid(cver.combo_version_id),
+    name: combo.name,
     professional_rule: combo.professional_rule,
     gap_min: Number(cver.gap_min),
     price: moneyToJson(moneyFromCents(centsOf(cver.amount_cents))),

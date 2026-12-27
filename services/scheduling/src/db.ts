@@ -59,6 +59,7 @@ export type SeriesChangeKind =
   | 'await_payment';
 
 /** Fila de espera (spec 014, data-model.md). */
+export type SlotOfferState = 'sent' | 'accepted' | 'lost' | 'expired' | 'declined';
 export type WaitlistEntryState = 'active' | 'offered' | 'fulfilled' | 'cancelled' | 'expired' | 'closed_auto';
 
 export interface SchedulingGlobalDb {
@@ -446,6 +447,36 @@ export interface SchedulingTenantDb {
     updated_at: Date;
   };
   /** Oferta automática à fila, por negócio (spec 014, migração 0014). */
+  /** Horário liberado com rodada de ofertas a fazer; some quando a fila acaba (spec 014, US2). */
+  scheduling_slot_opening: {
+    opening_id: Buffer;
+    branch_id: Buffer;
+    professional_id: Buffer;
+    free_from: Date;
+    free_to: Date;
+    next_run_at: Date;
+    created_at: Generated<Date>;
+  };
+  scheduling_slot_offer: {
+    offer_id: Buffer;
+    /** Junta as opções (até 3) que a pessoa recebeu num aviso só. */
+    offer_group_id: Buffer;
+    kind: 'waitlist' | 'idle';
+    business_id: Buffer;
+    branch_id: Buffer;
+    professional_id: Buffer;
+    start_at: Date;
+    end_at: Date;
+    item_kind: OccupancyItemKind;
+    item_id: Buffer;
+    consumer_id: Buffer;
+    entry_id: Buffer | null;
+    round: number;
+    sent_at: Date;
+    expires_at: Date;
+    state: SlotOfferState;
+    updated_at: Date;
+  };
   scheduling_waitlist_settings: {
     business_id: Buffer;
     auto_offer_enabled: boolean | number;
