@@ -113,3 +113,11 @@ flags:
     client: true
     remove_by: '2027-12-31'
     spec: '016'
+  scheduling.waitlist:
+    description: Fila de espera (spec 014); desligada até a liberação gradual
+    owner: sre
+    type: release
+    safe_value: false
+    client: true
+    remove_by: '2027-12-31'
+    spec: '014'

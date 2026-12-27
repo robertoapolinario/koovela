@@ -339,7 +339,7 @@
   },
   {
     "domain": "scheduling",
-    "version": 11,
+    "version": 14,
     "phase": "expand",
     "migrations": [
       {
@@ -389,6 +389,18 @@
         "name": "0011_series_deposit_charge",
         "phase": "expand",
         "checksum": "3b546e58b89169c5137587c37339f228b88f96eea1da2124be806b08bd9575a8"
+      },
+      {
+        "version": 12,
+        "name": "0012_waitlist",
+        "phase": "expand",
+        "checksum": "0d5ef40287ac941fe5c8e8b3220f046bfc734ba7f96f0c4cd8d4323fdb7356ca"
+      },
+      {
+        "version": 14,
+        "name": "0014_waitlist_settings",
+        "phase": "expand",
+        "checksum": "b9f1ba80d3e8abf805c87f456e626bcbee593a1efe999fd55cb8baa2b15453e8"
       }
     ],
     "appendOnly": [
@@ -427,7 +439,9 @@
       "scheduling_series_occurrence",
       "scheduling_series_rule_version",
       "scheduling_series_settings",
-      "scheduling_settings"
+      "scheduling_settings",
+      "scheduling_waitlist_entry",
+      "scheduling_waitlist_settings"
     ],
     "statements": [
       "CREATE TABLE `scheduling_affected_appointment` (\n  `appointment_id` binary(16) NOT NULL,\n  `cause` varchar(24) NOT NULL,\n  `detected_at` datetime(6) NOT NULL,\n  `resolution` varchar(32) DEFAULT NULL,\n  `resolved_at` datetime(6) DEFAULT NULL,\n  PRIMARY KEY (`appointment_id`),\n  KEY `sched_aff_res_idx` (`resolution`,`detected_at`),\n  CONSTRAINT `sched_aff_cause_ck` CHECK ((`cause` in (_utf8mb4'schedule',_utf8mb4'time_off',_utf8mb4'block',_utf8mb4'swap',_utf8mb4'branch_hours'))),\n  CONSTRAINT `sched_aff_res_ck` CHECK (((`resolution` is null) or (`resolution` in (_utf8mb4'rescheduled',_utf8mb4'professional_changed',_utf8mb4'cancelled',_utf8mb4'kept'))))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
@@ -457,9 +471,11 @@
       "CREATE TABLE `scheduling_series_occurrence` (\n  `series_id` binary(16) NOT NULL,\n  `sequence` int NOT NULL,\n  `rule_version_id` binary(16) NOT NULL,\n  `planned_start` datetime(6) NOT NULL,\n  `state` varchar(16) NOT NULL DEFAULT 'planned',\n  `appointment_id` binary(16) DEFAULT NULL,\n  `has_own_time` tinyint(1) NOT NULL DEFAULT '0',\n  `conflict_alternatives` json DEFAULT NULL,\n  `conflict_deadline` datetime(6) DEFAULT NULL,\n  `skip_reason` varchar(24) DEFAULT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  `deposit_charge` enum('pending','sent','declined') DEFAULT NULL,\n  PRIMARY KEY (`series_id`,`sequence`),\n  UNIQUE KEY `sched_series_occ_appt_uq` (`appointment_id`),\n  KEY `sched_series_occ_rv_fk` (`rule_version_id`),\n  KEY `sched_series_occ_start_idx` (`state`,`planned_start`),\n  CONSTRAINT `sched_series_occ_rv_fk` FOREIGN KEY (`rule_version_id`) REFERENCES `scheduling_series_rule_version` (`rule_version_id`),\n  CONSTRAINT `sched_series_occ_series_fk` FOREIGN KEY (`series_id`) REFERENCES `scheduling_series` (`series_id`),\n  CONSTRAINT `chk_series_occ_appt` CHECK (((`state` <> _utf8mb4'materialized') or (`appointment_id` is not null))),\n  CONSTRAINT `chk_series_occ_seq` CHECK ((`sequence` >= 1)),\n  CONSTRAINT `chk_series_occ_skip` CHECK (((`skip_reason` is null) or (`skip_reason` in (_utf8mb4'pause',_utf8mb4'conflict_unresolved',_utf8mb4'no_show_pause')))),\n  CONSTRAINT `chk_series_occ_skip_state` CHECK (((`state` = _utf8mb4'skipped') = (`skip_reason` is not null))),\n  CONSTRAINT `chk_series_occ_state` CHECK ((`state` in (_utf8mb4'planned',_utf8mb4'materialized',_utf8mb4'in_conflict',_utf8mb4'skipped')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `scheduling_series_rule_version` (\n  `rule_version_id` binary(16) NOT NULL,\n  `series_id` binary(16) NOT NULL,\n  `valid_from_sequence` int NOT NULL,\n  `item_kind` varchar(16) NOT NULL,\n  `item_id` binary(16) NOT NULL,\n  `professional_id` binary(16) DEFAULT NULL,\n  `anchor_date` date NOT NULL,\n  `local_time` char(5) NOT NULL,\n  `weekday` int NOT NULL,\n  `frequency` varchar(32) NOT NULL,\n  `month_position` varchar(4) DEFAULT NULL,\n  `ends` varchar(16) NOT NULL,\n  `end_value` varchar(10) DEFAULT NULL,\n  `timezone` varchar(64) NOT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`rule_version_id`),\n  KEY `sched_series_rv_from_idx` (`series_id`,`valid_from_sequence`,`created_at`),\n  CONSTRAINT `sched_series_rv_series_fk` FOREIGN KEY (`series_id`) REFERENCES `scheduling_series` (`series_id`),\n  CONSTRAINT `chk_series_rv_end_value` CHECK (((`ends` = _utf8mb4'never') = (`end_value` is null))),\n  CONSTRAINT `chk_series_rv_ends` CHECK ((`ends` in (_utf8mb4'after_n',_utf8mb4'on_date',_utf8mb4'never'))),\n  CONSTRAINT `chk_series_rv_freq` CHECK ((`frequency` in (_utf8mb4'weekly',_utf8mb4'every_2_weeks',_utf8mb4'every_3_weeks',_utf8mb4'every_4_weeks',_utf8mb4'monthly_by_weekday_position'))),\n  CONSTRAINT `chk_series_rv_from` CHECK ((`valid_from_sequence` >= 1)),\n  CONSTRAINT `chk_series_rv_item` CHECK ((`item_kind` in (_utf8mb4'service',_utf8mb4'combo'))),\n  CONSTRAINT `chk_series_rv_pos` CHECK ((((`frequency` = _utf8mb4'monthly_by_weekday_position') = (`month_position` is not null)) and ((`month_position` is null) or (`month_position` in (_utf8mb4'1',_utf8mb4'2',_utf8mb4'3',_utf8mb4'4',_utf8mb4'last'))))),\n  CONSTRAINT `chk_series_rv_weekday` CHECK ((`weekday` between 1 and 7))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `scheduling_series_settings` (\n  `business_id` binary(16) NOT NULL,\n  `consumer_create_allowed` tinyint(1) NOT NULL DEFAULT '1',\n  `no_show_pause_threshold` int NOT NULL DEFAULT '2',\n  `updated_by` binary(16) DEFAULT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`business_id`),\n  CONSTRAINT `chk_series_set_ns` CHECK ((`no_show_pause_threshold` between 1 and 5))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
-      "CREATE TABLE `scheduling_settings` (\n  `settings_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `version` int NOT NULL,\n  `slot_grid_min` int NOT NULL DEFAULT '15',\n  `min_lead_min` int NOT NULL DEFAULT '120',\n  `horizon_days` int NOT NULL DEFAULT '60',\n  `consumer_picks_professional` tinyint(1) NOT NULL DEFAULT '1',\n  `any_professional_rule` varchar(24) NOT NULL DEFAULT 'least_busy_day',\n  `valid_from` datetime(6) NOT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`settings_id`),\n  UNIQUE KEY `sched_settings_biz_ver_uq` (`business_id`,`version`),\n  KEY `sched_settings_biz_vf_idx` (`business_id`,`valid_from`),\n  CONSTRAINT `sched_settings_any_ck` CHECK ((`any_professional_rule` = _utf8mb4'least_busy_day')),\n  CONSTRAINT `sched_settings_grid_ck` CHECK ((`slot_grid_min` in (5,10,15,20,30,60))),\n  CONSTRAINT `sched_settings_horizon_ck` CHECK ((`horizon_days` between 7 and 365)),\n  CONSTRAINT `sched_settings_lead_ck` CHECK ((`min_lead_min` between 0 and 4320))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+      "CREATE TABLE `scheduling_settings` (\n  `settings_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `version` int NOT NULL,\n  `slot_grid_min` int NOT NULL DEFAULT '15',\n  `min_lead_min` int NOT NULL DEFAULT '120',\n  `horizon_days` int NOT NULL DEFAULT '60',\n  `consumer_picks_professional` tinyint(1) NOT NULL DEFAULT '1',\n  `any_professional_rule` varchar(24) NOT NULL DEFAULT 'least_busy_day',\n  `valid_from` datetime(6) NOT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`settings_id`),\n  UNIQUE KEY `sched_settings_biz_ver_uq` (`business_id`,`version`),\n  KEY `sched_settings_biz_vf_idx` (`business_id`,`valid_from`),\n  CONSTRAINT `sched_settings_any_ck` CHECK ((`any_professional_rule` = _utf8mb4'least_busy_day')),\n  CONSTRAINT `sched_settings_grid_ck` CHECK ((`slot_grid_min` in (5,10,15,20,30,60))),\n  CONSTRAINT `sched_settings_horizon_ck` CHECK ((`horizon_days` between 7 and 365)),\n  CONSTRAINT `sched_settings_lead_ck` CHECK ((`min_lead_min` between 0 and 4320))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `scheduling_waitlist_entry` (\n  `entry_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `branch_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `item_kind` varchar(16) NOT NULL,\n  `item_id` binary(16) NOT NULL,\n  `professional_id` binary(16) DEFAULT NULL,\n  `period_from` date NOT NULL,\n  `period_to` date NOT NULL,\n  `day_window` json DEFAULT NULL,\n  `queued_at` datetime(6) NOT NULL,\n  `expires_at` datetime(6) NOT NULL,\n  `state` varchar(16) NOT NULL DEFAULT 'active',\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`entry_id`),\n  KEY `sched_waitlist_branch_idx` (`branch_id`,`state`,`period_from`,`period_to`),\n  KEY `sched_waitlist_cons_idx` (`consumer_id`,`business_id`,`state`),\n  KEY `sched_waitlist_exp_idx` (`state`,`expires_at`),\n  CONSTRAINT `chk_waitlist_item` CHECK ((`item_kind` in (_utf8mb4'service',_utf8mb4'combo'))),\n  CONSTRAINT `chk_waitlist_period` CHECK (((`period_from` <= `period_to`) and ((to_days(`period_to`) - to_days(`period_from`)) <= 30))),\n  CONSTRAINT `chk_waitlist_state` CHECK ((`state` in (_utf8mb4'active',_utf8mb4'offered',_utf8mb4'fulfilled',_utf8mb4'cancelled',_utf8mb4'expired',_utf8mb4'closed_auto')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `scheduling_waitlist_settings` (\n  `business_id` binary(16) NOT NULL,\n  `auto_offer_enabled` tinyint(1) NOT NULL DEFAULT '1',\n  `updated_by` binary(16) DEFAULT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`business_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
     ],
-    "checksum": "d53a211ca896e56a4cb33fd50d04fe33ad780c73ea2d591484a58d5f1dcfd6db"
+    "checksum": "3b1d53a238704ff349635d787e24749552d8e13a767249d784871b3927e66240"
   },
   {
     "domain": "tenancy",
