@@ -5,6 +5,7 @@ import type { Kysely, Transaction } from 'kysely';
 import type { NoteCrypto } from '../crypto.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
+import { policyVersionOf } from '../policy/consequence.ts';
 import { allowedActionsFor, type ConsumerAllowedAction } from '../projections/consumer-index.ts';
 import { paymentSourceOf } from './package-sessions.ts';
 import { parseFrozen, type AppointmentRow } from './transition.ts';
@@ -69,6 +70,7 @@ const CONFIRMED_STATES: ReadonlySet<AppointmentState> = new Set([
   'CONCLUIDO',
 ]);
 
+/** Sem política da 010 no negócio, não há multa. */
 const DEFAULT_POLICY_TEXT = 'Cancelamento gratuito até o horário agendado.';
 
 function toMoney(cents: bigint | string | null | undefined): MoneyJson | null {
@@ -88,7 +90,6 @@ export interface DisplayMeta {
   readonly professionalDisplayName: string;
   readonly priceDisplay: 'public' | 'never';
   readonly unavailable: boolean;
-  readonly policyText?: string | undefined;
 }
 
 export async function resolveDisplayMeta(
@@ -207,7 +208,6 @@ export async function resolveDisplayMeta(
     professionalDisplayName,
     priceDisplay,
     unavailable,
-    policyText: DEFAULT_POLICY_TEXT,
   };
 }
 
@@ -238,6 +238,8 @@ export async function buildAppointmentView(
 
   const frozen = parseFrozen(row.frozen);
   const paymentSource = paymentSourceOf(frozen);
+  // O texto é o da política que vai valer: a mesma versão que calcula a multa (REQ-POL-011, SC-003).
+  const policy = await policyVersionOf(db, row, new Date());
   return {
     appointment_id: binToUuid(row.appointment_id),
     business_id: binToUuid(row.business_id),
@@ -276,7 +278,7 @@ export async function buildAppointmentView(
     policy_consequences: {
       can_reschedule: actions.includes('reschedule'),
       can_cancel: actions.includes('cancel'),
-      text: meta.policyText ?? DEFAULT_POLICY_TEXT,
+      text: policy?.display_text ?? DEFAULT_POLICY_TEXT,
     },
   };
 }
