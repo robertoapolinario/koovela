@@ -160,3 +160,11 @@ for (const [name, status, visible] of [['ligada', 200, 1], ['desligada', 404, 0]
     await expect(page.getByRole('link', { name: 'Avaliar atendimento' })).toHaveCount(visible);
   });
 }
+
+test('quem é da equipe do estabelecimento lê o motivo, sem formulário (US5)', async ({ page }) => {
+  await api(page, { can_review: false, blocked_reason: 'review.staff_member' as never });
+  await page.goto(`/avaliar/${APPT}`);
+  await expect(dialog(page)).toContainText('Quem trabalha no estabelecimento não pode avaliar os atendimentos dele.');
+  await expect(dialog(page).getByRole('radio')).toHaveCount(0);
+  await expectNoA11yViolations(page);
+});
