@@ -2,6 +2,7 @@ import { binToUuid } from '@koovela/platform-tenancy';
 import type { Selectable, Transaction } from 'kysely';
 import type { SchedulingTenantDb, SlotOfferState } from '../db.ts';
 import { enqueueSchedulingEvent, type SchedulingEventContext } from '../events.ts';
+import { recordSlotOffer } from '../metrics.ts';
 
 export type OfferRow = Selectable<SchedulingTenantDb['scheduling_slot_offer']>;
 type Trx = Transaction<SchedulingTenantDb>;
@@ -34,6 +35,7 @@ export async function settleOffers(trx: Trx, offers: readonly OfferRow[], state:
     const r = await trx.updateTable('scheduling_slot_offer').set({ state, updated_at: now }).where('offer_id', '=', o.offer_id).where('state', '=', 'sent').executeTakeFirst();
     if (r.numUpdatedRows === 0n) continue;
     settled += 1;
+    recordSlotOffer(o.kind, o.round, state);
     await enqueueSchedulingEvent(trx, `scheduling.slot_offer.${state}.v1`, offerEventData(o), ctx);
   }
   return settled;
