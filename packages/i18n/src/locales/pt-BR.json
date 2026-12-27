@@ -885,6 +885,10 @@
         "title": "Confirme o seu celular",
         "detail": "Para avaliar, entre com o seu celular e confirme o código que enviamos."
       },
+      "staff_member": {
+        "title": "Você faz parte da equipe",
+        "detail": "Quem trabalha no estabelecimento não pode avaliar os atendimentos dele."
+      },
       "reply_locked": {
         "title": "Prazo da resposta encerrado",
         "detail": "A resposta pode ser editada só nas primeiras 24 horas."

@@ -46,7 +46,7 @@ export type ReportReason = 'offensive' | 'personal_data' | 'health_data' | 'unre
 export type ReportState = 'open' | 'upheld' | 'rejected' | 'closed';
 export type RequestStage = 'request' | 'reminder' | 'done';
 
-/** Tabelas do domínio no schema do tenant (migrações 0001, 0003, 0005 e 0006). */
+/** Tabelas do domínio no schema do tenant (migrações 0001, 0003, 0005, 0006 e 0008). */
 export interface EngagementTenantDb {
   engagement_inbox: {
     consumer: string;
@@ -65,6 +65,7 @@ export interface EngagementTenantDb {
     state: string;
     completed_at: Date | null;
     last_event_at: Date;
+    origin: string | null;
   };
   engagement_series_occurrence: {
     appointment_id: Buffer;
@@ -89,6 +90,17 @@ export interface EngagementTenantDb {
     business_id: Buffer;
     show_reviews_on_page: Generated<number | boolean>;
     updated_at: Generated<Date>;
+  };
+  engagement_on_site_payment: {
+    payment_id: string;
+    appointment_id: Buffer;
+    voided: boolean;
+  };
+  engagement_review_volume: {
+    business_id: Buffer;
+    day: string;
+    submitted: number;
+    manual_on_site: number;
   };
   engagement_former_professional: {
     professional_id: Buffer;

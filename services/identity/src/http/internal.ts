@@ -16,7 +16,7 @@ export interface InternalService {
   preRegister(input: { name: string; phone: string; tenantId: string }): Promise<{ consumer_id: string }>;
   lookupByPhone?(input: { phone: string }): Promise<{ consumer_id: string }>;
   /** Spec 011: contato para o envio de avisos (nome, celular e e-mail confirmado). */
-  consumerContact?(consumerId: string): Promise<ConsumerContact>;
+  consumerContact?(consumerId: string, tenantId?: string): Promise<ConsumerContact>;
   /** Primeiro Proprietário de um tenant (CLI `staff create-owner`, perfil SRE; T055). */
   inviteOwner(input: { tenantId: string; email: string }, audit?: IdentityAudit): Promise<{ invitation_id: string; expires_at: string }>;
   /** Primeiro SRE (CLI `staff create-sre`; T066). */
@@ -45,7 +45,7 @@ const staffRevokeBody = z.strictObject({ tenant_id: z.uuid(), person_id: z.uuid(
 const body = z.strictObject({ name: z.string().trim().min(1).max(80), phone: z.string().min(8).max(20), tenant_id: z.uuid() });
 const lookupPhoneBody = z.strictObject({ phone: z.string().min(8).max(20) });
 
-const contactBody = z.strictObject({ consumer_id: z.uuid() });
+const contactBody = z.strictObject({ consumer_id: z.uuid(), tenant_id: z.uuid().optional() });
 
 export async function internalRoutes(app: FastifyInstance, opts: { readonly service: InternalService; readonly token: () => string | undefined }): Promise<void> {
   problemHandler(app);
@@ -67,7 +67,8 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly serv
   });
   app.post('/v1/internal/identity/consumers/contact', async (req) => {
     if (!opts.service.consumerContact) throw new AppError('platform.not_found', 404);
-    return opts.service.consumerContact(parseWith(contactBody, req.body, '/body').consumer_id);
+    const b = parseWith(contactBody, req.body, '/body');
+    return opts.service.consumerContact(b.consumer_id, b.tenant_id);
   });
   app.post('/v1/internal/identity/platform-admins', async (req, reply) => {
     const b = parseWith(sreBody, req.body, '/body');

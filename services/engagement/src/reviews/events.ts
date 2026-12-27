@@ -5,6 +5,7 @@ import { binToUuid } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
 import type { EngagementTenantDb, HoldReason, ModerationDecision, ReportReason } from '../db.ts';
 import { DOMAIN, ENGAGEMENT_EXCHANGE } from '../domain.ts';
+import { recordReviewEvent } from '../metrics.ts';
 import { listTenantIds, sharedSpaces, type EngagementSpaces } from '../tenant-db.ts';
 
 const log = createLogger({ service: 'engagement', level: 'info' });
@@ -31,6 +32,7 @@ const ACTOR = { type: 'system', id: 'svc-engagement' } as const;
 async function publish(trx: Trx, tenantId: string, eventType: string, data: Record<string, unknown>): Promise<void> {
   const env = createEnvelope({ event_type: eventType, tenant_id: tenantId, actor: ACTOR, correlation_id: currentContext()?.correlation_id ?? newId(), data });
   await enqueue(trx, DOMAIN, ENGAGEMENT_EXCHANGE, env);
+  recordReviewEvent(eventType, data.hold_reason);
 }
 
 export async function enqueueReviewChange(trx: Trx, tenantId: string, change: ReviewChange, d: ReviewEventData): Promise<void> {
