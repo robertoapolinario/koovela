@@ -215,6 +215,9 @@ export function registerWebhookRoutes(
   },
 ): void {
   app.post('/v1/webhooks/psp/:provider', async (req) => {
+    // Sem segredo configurado, qualquer um assinaria com a chave vazia e aprovaria um pagamento.
+    const secret = opts.webhookSecret();
+    if (!secret) throw new AppError('payments.webhook_signature_invalid', 401);
     const p = z.object({ provider: z.string().min(1) }).parse(req.params);
     const sig = typeof req.headers['x-psp-signature'] === 'string' ? req.headers['x-psp-signature'] : '';
     const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
@@ -226,7 +229,7 @@ export function registerWebhookRoutes(
         ...(opts.storeForEvent ? { storeForEvent: opts.storeForEvent } : {}),
         rawBody,
         signature: sig,
-        secret: opts.webhookSecret(),
+        secret,
         onEvent: opts.onEvent ?? (async () => {}),
       });
       return { ok: true, provider: p.provider, ...result };

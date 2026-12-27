@@ -24,13 +24,13 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('paymentsPlugin recusa o provedor falso fora de local e teste', () => {
-  it.each(['dev', 'production', undefined])('com KOOVELA_ENV=%s recusa o provedor falso injetado', async (env) => {
+describe('paymentsPlugin só aceita o provedor simulado em local, teste e dev (D63)', () => {
+  it.each(['production', undefined])('com KOOVELA_ENV=%s recusa o provedor falso injetado', async (env) => {
     vi.stubEnv('KOOVELA_ENV', env);
     await expect(boot(new FakePaymentProvider())).rejects.toThrow('payments.fake_provider_not_allowed');
   });
 
-  it.each(['dev', 'production', undefined])('com KOOVELA_ENV=%s e sem PSP sobe, mas não cobra nem aceita webhook', async (env) => {
+  it.each(['production', undefined])('com KOOVELA_ENV=%s e sem PSP sobe, mas não cobra nem aceita webhook', async (env) => {
     vi.stubEnv('KOOVELA_ENV', env);
     await expect(boot()).resolves.toBeUndefined();
     const provider = resolveHttpProvider();
@@ -42,7 +42,7 @@ describe('paymentsPlugin recusa o provedor falso fora de local e teste', () => {
   });
 
   it('sem PSP, o cadastro de recebedor responde 503 em vez de erro interno', async () => {
-    vi.stubEnv('KOOVELA_ENV', 'dev');
+    vi.stubEnv('KOOVELA_ENV', 'production');
     const app = Fastify();
     registerPayeeRoutes(app, {
       tenantDb: () => ({}) as never,
@@ -72,13 +72,13 @@ describe('paymentsPlugin recusa o provedor falso fora de local e teste', () => {
     expect([res.statusCode, res.json().code]).toEqual([503, 'payments.psp_unavailable']);
   });
 
-  it.each(['local', 'test'])('em %s sobe com o provedor falso', async (env) => {
+  it.each(['local', 'test', 'dev'])('em %s sobe com o provedor falso', async (env) => {
     vi.stubEnv('KOOVELA_ENV', env);
     await expect(boot()).resolves.toBeUndefined();
     expect(resolveHttpProvider()).toBeInstanceOf(FakePaymentProvider);
   });
 
-  it('fora de local e teste aceita um PSP que não é o falso', () => {
+  it('em produção aceita um PSP que não é o simulado', () => {
     vi.stubEnv('KOOVELA_ENV', 'production');
     expect(resolveHttpProvider(realProvider)).toBe(realProvider);
   });
