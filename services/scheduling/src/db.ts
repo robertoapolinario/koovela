@@ -78,6 +78,12 @@ export interface SchedulingGlobalDb {
     entry_id: Buffer;
     tenant_id: Buffer;
   };
+  /** Formas de multa permitidas pelo back-office (spec 010, T009, migração 0025). */
+  scheduling_policy_fee_forms: {
+    setting_key: string;
+    allowed_forms: string;
+    updated_at: Date;
+  };
   /** Limites do horário ocioso definidos pela Gestão (spec 014, migração 0019); vale a versão mais nova. */
   scheduling_idle_platform_limits: {
     version: number;

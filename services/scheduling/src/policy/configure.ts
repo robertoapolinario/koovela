@@ -6,7 +6,7 @@ import type {
 } from '@koovela/domain-policy';
 import { AppError } from '@koovela/platform-errors';
 import type { Kysely } from 'kysely';
-import type { SchedulingTenantDb } from '../db.ts';
+import type { SchedulingGlobalDb, SchedulingTenantDb } from '../db.ts';
 import { getAllowedFeeForms } from './settings.ts';
 import { createPolicyVersion, type PolicyVersionRecord } from './versions.ts';
 
@@ -41,6 +41,7 @@ export interface ConfigurePolicyInput {
 export async function configurePolicy(
   db: Kysely<SchedulingTenantDb>,
   input: ConfigurePolicyInput,
+  platformDb: Kysely<SchedulingGlobalDb>,
 ): Promise<PolicyVersionRecord> {
   if (input.isHealth) {
     if (input.lateCancelFeePct > 0 || input.noShowFeePct > 0) {
@@ -50,7 +51,7 @@ export async function configurePolicy(
       throw new AppError('scheduling.policy_health_no_card_charge', 422);
     }
   } else {
-    const allowed = getAllowedFeeForms().allowed_forms;
+    const allowed = (await getAllowedFeeForms(platformDb)).allowed_forms;
     if (!allowed.includes(input.feeForm)) {
       throw new AppError('scheduling.policy_fee_form_not_allowed', 422);
     }
