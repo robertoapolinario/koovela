@@ -121,6 +121,11 @@ export interface CheckoutRouteOptions {
   readonly scheduling?: SchedulingPort | undefined;
   /** Vertical do negócio na 005 (REQ-PAG-046). O plugin sempre a liga fora de testes. */
   readonly tenancy?: TenancyVerticalPort | undefined;
+  /**
+   * Resolução server-side de tenant para rotas do consumidor sem `{slug}` no caminho (T091).
+   * A credencial do consumidor não traz `tid` atrás do gateway; nunca confia em `tenant_id` do cliente.
+   */
+  readonly resolveTenantByAppointmentId?: ((consumerId: string, appointmentId: string) => Promise<string | undefined>) | undefined;
 }
 
 /**
@@ -212,7 +217,11 @@ function requireConsumerActor(
   if (actor.kind !== 'consumer' || !roles.includes('consumer')) {
     throw new AppError('platform.forbidden', 403);
   }
-  const tenantId = trustedTenant(req.headers, gatewayToken) ?? actor.tenant_id;
+  const headerTenantId = trustedTenant(req.headers, gatewayToken);
+  if (headerTenantId && actor.tenant_id && actor.tenant_id !== headerTenantId) {
+    throw new AppError('platform.unauthorized', 401);
+  }
+  const tenantId = headerTenantId ?? actor.tenant_id;
   if (requireTenant && !tenantId) {
     throw new AppError('platform.unauthorized', 401);
   }
@@ -289,14 +298,7 @@ async function defaultPayAppointment(
 
 export function registerCheckoutRoutes(app: FastifyInstance, opts: CheckoutRouteOptions): void {
   app.post('/v1/consumer/appointments/:appointment_id/payments', async (req, reply) => {
-    const actor = requireConsumerActor(req, opts.gatewayToken(), true);
-
-    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled(actor.tenantId)) {
-      throw new AppError('payments.disabled', 403);
-    }
-    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive(actor.tenantId)) {
-      throw new AppError('payments.psp_unavailable', 503);
-    }
+    const actor = requireConsumerActor(req, opts.gatewayToken(), false);
 
     const idemKeyRaw = req.headers['idempotency-key'];
     const idempotencyKey = typeof idemKeyRaw === 'string' ? idemKeyRaw.trim() : '';
@@ -314,9 +316,25 @@ export function registerCheckoutRoutes(app: FastifyInstance, opts: CheckoutRoute
       throw new AppError('platform.validation', 422);
     }
 
+    const tenantId =
+      actor.tenantId ??
+      (opts.resolveTenantByAppointmentId
+        ? await opts.resolveTenantByAppointmentId(actor.consumerId, paramsParsed.data.appointment_id)
+        : undefined);
+    if (!tenantId) {
+      throw new AppError(opts.resolveTenantByAppointmentId ? 'payments.not_found' : 'platform.unauthorized', opts.resolveTenantByAppointmentId ? 404 : 401);
+    }
+
+    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled(tenantId)) {
+      throw new AppError('payments.disabled', 403);
+    }
+    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive(tenantId)) {
+      throw new AppError('payments.psp_unavailable', 503);
+    }
+
     const body = bodyParsed.data;
     const callInput: PayAppointmentHttpInput = {
-      tenantId: actor.tenantId as string,
+      tenantId,
       consumerId: actor.consumerId,
       appointmentId: paramsParsed.data.appointment_id,
       idempotencyKey,
