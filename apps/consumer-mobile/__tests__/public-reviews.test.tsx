@@ -79,6 +79,19 @@ it('"Ver mais avaliações" acrescenta a página seguinte', async () => {
   expect(screen.queryByRole('button', { name: 'Ver mais avaliações' })).toBeNull();
 });
 
+it('mostra a resposta do estabelecimento, e "editada" só na que mudou depois dela (US3)', async () => {
+  const reply = { body: 'Obrigada pela visita!' };
+  api({ ratings: { status: 200, body: rated }, reviews: { '': { summary: rated.business, items: [review(1, { reply, edited: true }), review(2, { reply, edited: false }), review(3)], next_cursor: null } } });
+  await open('/studio-bela/reviews');
+  const [edited, untouched, silent] = screen.getAllByTestId('public-review');
+  expect(within(edited!).getByText('Resposta do estabelecimento')).toBeTruthy();
+  expect(within(edited!).getByText('Obrigada pela visita!')).toBeTruthy();
+  expect(within(edited!).getByText(/editada$/)).toBeTruthy();
+  expect(within(untouched!).getByText('Obrigada pela visita!')).toBeTruthy();
+  expect(within(untouched!).queryByText(/editada/)).toBeNull();
+  expect(within(silent!).queryByTestId('review-reply')).toBeNull();
+});
+
 it('C06 mostra a nota só de quem já tem 5 avaliações', async () => {
   api({ ratings: { status: 200, body: rated } });
   await open('/studio-bela/professionals');

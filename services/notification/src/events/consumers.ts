@@ -4,6 +4,7 @@ import type { DomainModule } from '@koovela/platform-runtime';
 import { deliverMessage, type DeliverDeps } from '../dispatch/deliver.ts';
 import { appointmentsTopology, applyAppointmentEvent } from './appointments.ts';
 import { applyReviewRequestEvent, reviewRequestsTopology } from './review-requests.ts';
+import { applyLowRatingEvent, applyReviewReplyEvent, lowRatingsTopology, reviewRepliesTopology } from './reviews.ts';
 import { applySlotOfferEvent, slotOffersTopology } from './slot-offers.ts';
 import { applySeriesEvent, seriesTopology } from './series.ts';
 
@@ -17,22 +18,34 @@ type Consumer = NonNullable<DomainModule['consumers']>[number];
  */
 export function schedulingConsumers(deps: () => DeliverDeps): Consumer[] {
   const handle =
-    (apply: (d: DeliverDeps, env: Envelope) => Promise<string | null>): Consumer['handle'] =>
+    (apply: (d: DeliverDeps, env: Envelope) => Promise<string | readonly string[] | null>): Consumer['handle'] =>
     async (_db, env) => {
       const d = deps();
-      const messageId = await apply(d, env);
-      if (!messageId || !env.tenant_id) return 'applied';
-      try {
-        return await deliverMessage(d, env.tenant_id, messageId);
-      } catch (err) {
-        log.warn({ err, tenant_id: env.tenant_id, message_id: messageId }, 'envio interrompido; a tarefa periódica continua');
-        return 'queued';
+      const queued = await apply(d, env);
+      let outcome = 'applied';
+      if (!env.tenant_id) return outcome;
+      for (const messageId of typeof queued === 'string' ? [queued] : (queued ?? [])) {
+        try {
+          outcome = await deliverMessage(d, env.tenant_id, messageId);
+        } catch (err) {
+          log.warn({ err, tenant_id: env.tenant_id, message_id: messageId }, 'envio interrompido; a tarefa periódica continua');
+          outcome = 'queued';
+        }
       }
+      return outcome;
     };
   return [
     { topology: appointmentsTopology, handle: handle((d, env) => applyAppointmentEvent(d.spaces, env, d.now?.())) },
     { topology: seriesTopology, handle: handle((d, env) => applySeriesEvent(d.spaces, env)) },
     { topology: slotOffersTopology, handle: handle((d, env) => applySlotOfferEvent(d.spaces, env)) },
     { topology: reviewRequestsTopology, handle: handle((d, env) => applyReviewRequestEvent(d.spaces, env)) },
+    { topology: reviewRepliesTopology, handle: handle((d, env) => applyReviewReplyEvent(d.spaces, env)) },
+    {
+      topology: lowRatingsTopology,
+      handle: handle((d, env) => {
+        if (!d.staff) throw new Error('contatos da equipe não configurados');
+        return applyLowRatingEvent(d.spaces, d.staff, env);
+      }),
+    },
   ];
 }

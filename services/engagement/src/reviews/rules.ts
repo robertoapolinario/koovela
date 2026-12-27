@@ -8,6 +8,8 @@ export const COMPLETED = 'CONCLUIDO';
 export const REVIEW_WINDOW_MS = 14 * DAY;
 /** Publicação 48 h depois do envio, com ou sem resposta (REQ-AVA-010). */
 export const PUBLISH_DELAY_MS = 48 * 3_600_000;
+/** A resposta do estabelecimento pode ser editada por 24 h (REQ-AVA-020). */
+export const REPLY_EDIT_MS = DAY;
 /** A média só aparece a partir de 5 avaliações, das publicadas nos últimos 12 meses (REQ-AVA-012/013). */
 export const MIN_REVIEWS_FOR_AVERAGE = 5;
 export function twelveMonthsBefore(now: Date): Date {
@@ -25,6 +27,9 @@ export const SERIES_REQUEST_EVERY = 5;
 
 export const REVIEW_TAGS = ['result', 'punctuality', 'service', 'ambience', 'hygiene', 'fair_price'] as const;
 export type ReviewTag = (typeof REVIEW_TAGS)[number];
+
+/** "Editada" só quando o autor mudou a avaliação depois da resposta: quem lê precisa saber que ela respondia a outro texto. */
+export const editedAfterReply = (editedAt: Date | null, repliedAt: Date | null): boolean => editedAt !== null && repliedAt !== null && editedAt > repliedAt;
 
 /** "Preço justo" não aparece em saúde (REQ-AVA-003; D66). */
 export const tagsFor = (health: boolean): readonly ReviewTag[] => (health ? REVIEW_TAGS.filter((tag) => tag !== 'fair_price') : REVIEW_TAGS);

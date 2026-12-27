@@ -20,6 +20,9 @@ export interface MessageContext {
   /** Estados do agendamento em que o aviso ainda faz sentido (REQ-NOT-031). */
   readonly valid_states?: readonly string[] | undefined;
   readonly at?: string | undefined;
+  /** Aviso à equipe: a filial e o colaborador que definem quem recebe. */
+  readonly branch_id?: string | undefined;
+  readonly professional_id?: string | null | undefined;
   /** Centavos em texto: o contexto é gravado em JSON, que não tem inteiro grande. */
   readonly previous_price_cents?: string | undefined;
   readonly new_price_cents?: string | undefined;

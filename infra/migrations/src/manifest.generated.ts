@@ -9,6 +9,7 @@ import * as m_engagement_0001_reviews from '../../../services/engagement/migrati
 import * as m_engagement_0002_globals from '../../../services/engagement/migrations/0002_globals.ts';
 import * as m_engagement_0003_publication from '../../../services/engagement/migrations/0003_publication.ts';
 import * as m_engagement_0004_rating_summary from '../../../services/engagement/migrations/0004_rating_summary.ts';
+import * as m_engagement_0005_replies from '../../../services/engagement/migrations/0005_replies.ts';
 import * as m_identity_0001_identity_core from '../../../services/identity/migrations/0001_identity_core.ts';
 import * as m_identity_0002_staff_signup from '../../../services/identity/migrations/0002_staff_signup.ts';
 import * as m_notification_0001_platform from '../../../services/notification/migrations/0001_platform.ts';
@@ -74,6 +75,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'engagement', fileName: '0002_globals.ts', path: 'services/engagement/migrations/0002_globals.ts', checksum: '6315a5ac2cdef77a4fdcfd9898e769cdf2f73a3d7e141bd9672479a026a0b820', mod: m_engagement_0002_globals },
   { domain: 'engagement', fileName: '0003_publication.ts', path: 'services/engagement/migrations/0003_publication.ts', checksum: '2d2fc382a3744f497ef1438a8ecaa4496cd44a7f6f28a7f0fdbcb84953cd685d', mod: m_engagement_0003_publication },
   { domain: 'engagement', fileName: '0004_rating_summary.ts', path: 'services/engagement/migrations/0004_rating_summary.ts', checksum: 'b2da2c1e8623d8a614cffd7cddfff3667426c489d8882e133a569a800f42f35b', mod: m_engagement_0004_rating_summary },
+  { domain: 'engagement', fileName: '0005_replies.ts', path: 'services/engagement/migrations/0005_replies.ts', checksum: '6bc45bf66e14b33fbcca5389d82b64a0e7f0f802c1452906e87ed1bfb1a75109', mod: m_engagement_0005_replies },
   { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: 'fd0d84fb7ffa1b19e1b3994a01f90494b15630087eb0bfc73312d9b13ac0a28c', mod: m_identity_0001_identity_core },
   { domain: 'identity', fileName: '0002_staff_signup.ts', path: 'services/identity/migrations/0002_staff_signup.ts', checksum: '8d20dba872d31af0153e5ce35cb8b38697c06bebb6c9b6ae2ab5866c43aabd14', mod: m_identity_0002_staff_signup },
   { domain: 'notification', fileName: '0001_platform.ts', path: 'services/notification/migrations/0001_platform.ts', checksum: '33201d62d4f5e7303a13026777bf68de3fb6aafcda68e84530a6b68534bd454d', mod: m_notification_0001_platform },

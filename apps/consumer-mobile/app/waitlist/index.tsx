@@ -40,6 +40,7 @@ function MyWaitlist({ joined, asked }: { readonly joined: boolean; readonly aske
   const [screen, setScreen] = useState<'loading' | 'ready' | 'login' | 'error'>('loading');
   const [entries, setEntries] = useState<readonly WaitlistEntry[]>([]);
   const [offers, setOffers] = useState<readonly Offer[]>([]);
+  const [closed, setClosed] = useState<OfferClosed | null>(null);
   const [notice, setNotice] = useState<string | null>(joined ? t('waitlist.joined') : null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,7 +58,8 @@ function MyWaitlist({ joined, asked }: { readonly joined: boolean; readonly aske
   const closeOffer = useCallback(
     async (reason: OfferClosed | 'dismissed') => {
       setError(null);
-      setNotice(reason === 'dismissed' ? t('waitlist.offer_dismissed') : `${t(`waitlist.offer_${reason}`)}. ${t('waitlist.offer_still_waiting')}`);
+      setNotice(reason === 'dismissed' ? t('waitlist.offer_dismissed') : null);
+      setClosed(reason === 'dismissed' ? null : reason);
       await load();
     },
     [load],
@@ -94,6 +96,12 @@ function MyWaitlist({ joined, asked }: { readonly joined: boolean; readonly aske
         <Text accessibilityLiveRegion="polite" style={s.notice}>
           {notice}
         </Text>
+      ) : null}
+      {closed ? (
+        <View accessible accessibilityLiveRegion="polite" style={s.info}>
+          <Text style={s.infoTitle}>{t(`waitlist.offer_${closed}`)}</Text>
+          <Text style={s.infoText}>{t('waitlist.offer_still_waiting')}</Text>
+        </View>
       ) : null}
       {error ? (
         <Text accessibilityRole="alert" style={s.error}>
@@ -320,6 +328,9 @@ const s = StyleSheet.create({
   body: { ...font(f.body.DEFAULT), color: c.text.secondary },
   caption: { ...font(f.caption), color: c.text.secondary },
   notice: { ...font(f.body.DEFAULT), color: c.text.primary, backgroundColor: c.feedback.success.bg, borderRadius: px(tokens.radius.md), padding: px(tokens.space['3']) },
+  info: { gap: px(tokens.space['1']), backgroundColor: c.feedback.info.bg, borderRadius: px(tokens.radius.md), padding: px(tokens.space['4']) },
+  infoTitle: { ...font(f.body.strong), color: c.feedback.info.fg },
+  infoText: { ...font(f.caption), color: c.feedback.info.fg },
   error: { ...font(f.body.DEFAULT), color: c.feedback.error.fg },
   card: { padding: px(tokens.space['4']), borderRadius: px(tokens.radius.lg), borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card },
   leave: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },

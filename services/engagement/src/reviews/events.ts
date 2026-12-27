@@ -65,6 +65,11 @@ export async function enqueueReviewRequest(trx: Trx, tenantId: string, d: { read
   await publish(trx, tenantId, 'engagement.review_request.due.v1', { appointment_id: d.appointmentId, consumer_id: d.consumerId, reminder: d.reminder });
 }
 
+/** Primeira resposta do estabelecimento: a 011 avisa o consumidor. O texto e quem respondeu não vão no evento. */
+export async function enqueueReplyPosted(trx: Trx, tenantId: string, d: { readonly reviewId: string; readonly appointmentId: string; readonly consumerId: string }): Promise<void> {
+  await publish(trx, tenantId, 'engagement.review_reply.posted.v1', { review_id: d.reviewId, appointment_id: d.appointmentId, consumer_id: d.consumerId });
+}
+
 /** Publica o outbox de cada schema de tenant; o do banco padrão não existe neste domínio. */
 export function tenantOutboxRelay(spaces: () => EngagementSpaces = sharedSpaces) {
   return async (db: Kysely<unknown>, publisher: Publisher): Promise<number> => {

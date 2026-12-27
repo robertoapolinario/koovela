@@ -61,7 +61,8 @@ it('vaga preenchida por outra pessoa: avisa e continua na fila', async () => {
   await go('/waitlist');
   await screen.findByTestId('c17-offer');
   await press('Reservar agora');
-  expect(await screen.findByText('A vaga já foi preenchida. Você continua na fila. Avisamos quando abrir outra.')).toBeTruthy();
+  expect(await screen.findByText('A vaga já foi preenchida')).toBeTruthy();
+  expect(screen.getByText('Você continua na fila. Avisamos quando abrir outra.')).toBeTruthy();
   expect(screen.queryByTestId('c17-offer')).toBeNull();
 });
 
@@ -77,5 +78,5 @@ it('dispensa a vaga', async () => {
 it('aviso aberto depois do prazo explica o que houve', async () => {
   api({ open: false, get: { status: 410, body: { code: 'offer.expired' } } });
   await go(`/waitlist?offer=${OFFER}`);
-  expect(await screen.findByText('O prazo da vaga acabou. Você continua na fila. Avisamos quando abrir outra.')).toBeTruthy();
+  expect(await screen.findByText('O prazo da vaga acabou')).toBeTruthy();
 });

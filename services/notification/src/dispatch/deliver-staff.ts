@@ -1,0 +1,68 @@
+import type { Kysely } from 'kysely';
+import type { NotificationTenantDb } from '../db.ts';
+import type { StaffContact } from '../clients/staff.ts';
+import { finishMessage, markSending, recordDelivery, retryMessage, type ClaimedMessage } from '../messages/messages.ts';
+import { renderNotification } from '../templates/render.ts';
+import type { DeliverDeps, DeliverResult } from './deliver-types.ts';
+
+/** Avisos cujo destinatário é uma pessoa da equipe, e não um consumidor. */
+export const STAFF_TYPES: readonly string[] = ['review_low_rating'];
+
+interface StaffEmail {
+  readonly to: string;
+  readonly subject: string;
+  readonly text: string;
+  readonly html: string;
+}
+
+/**
+ * Aviso à equipe por e-mail. O contato é lido na hora do envio: quem saiu do negócio ou perdeu a filial depois do
+ * evento não recebe. O push e a central da equipe dependem da 011 (issue 72).
+ */
+export async function deliverToStaff(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tenantId: string, message: ClaimedMessage, now: Date, warn: (err: unknown) => void): Promise<DeliverResult> {
+  const retry = async (): Promise<DeliverResult> => ((await retryMessage(db, message, now)) === 'queued' ? 'retry' : 'failed');
+  let mail: StaffEmail | null;
+  try {
+    mail = await prepare(deps, tenantId, message);
+  } catch (err) {
+    warn(err);
+    return retry();
+  }
+  const provider = deps.senders.email;
+  if (!mail || !provider) {
+    await finishMessage(db, message.id, 'skipped');
+    return 'skipped';
+  }
+  if (!(await markSending(db, message, now))) return 'not_claimed';
+  const sent = await provider.send({ ...mail, ref: message.id }).then(
+    ({ id }) => ({ state: 'sent' as const, providerRef: id }),
+    (err: unknown) => {
+      warn(err);
+      return { state: 'failed' as const, failureReason: (err as { code?: string }).code ?? 'provider_error' };
+    },
+  );
+  await recordDelivery(db, { messageId: message.id, channel: 'email', provider: provider.name, ...sent });
+  if (sent.state === 'failed') return retry();
+  await finishMessage(db, message.id, 'sent');
+  return 'sent';
+}
+
+async function prepare(deps: DeliverDeps, tenantId: string, message: ClaimedMessage): Promise<StaffEmail | null> {
+  const { branch_id: branchId, professional_id: professionalId } = message.context;
+  if (!deps.staff || !deps.links.staffReviews || !branchId) throw new Error('aviso à equipe sem a filial ou sem a configuração');
+  const recipients = await deps.staff.recipients({ tenantId, branchId, professionalId: professionalId ?? null });
+  // `consumerId` é a coluna do destinatário; aqui, a pessoa da equipe.
+  const contact = recipients.find((r) => r.person_id === message.consumerId);
+  if (!contact) return null;
+  const business = (await deps.ports.businesses(tenantId)).find((b) => b.branches.some((x) => x.branch_id === branchId));
+  const mail = renderNotification({
+    typeCode: message.typeCode,
+    channel: 'email',
+    locale: 'pt-BR',
+    variables: { ...(business?.name ? { businessName: business.name } : {}), manageUrl: reviewsUrl(deps.links.staffReviews, contact) },
+  });
+  return { to: contact.email, ...mail };
+}
+
+/** O colaborador responde pelo perfil dele; o Proprietário e o Gerente, pelo painel. */
+const reviewsUrl = (links: NonNullable<DeliverDeps['links']['staffReviews']>, contact: StaffContact): string => (contact.role === 'professional' ? links.professional : links.manager);

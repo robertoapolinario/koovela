@@ -1,5 +1,6 @@
 import { loadKeys } from '@koovela/platform-config';
 import { httpPorts, type NotificationPorts } from './clients/ports.ts';
+import { httpStaff } from './clients/staff.ts';
 import { sendersFrom } from './dispatch/config.ts';
 import type { DeliverDeps } from './dispatch/deliver.ts';
 import { unsubscribeSecretFrom } from './preferences/unsubscribe.ts';
@@ -25,6 +26,10 @@ export const unsubscribeSecretFromConfig = (): string | undefined => {
 const consumerWeb = (env: string): string =>
   env === 'production' ? 'https://app.koovela.com' : env === 'dev' ? 'https://app-dev.koovela.com' : 'http://app.koovela.localhost';
 
+/** Endereço do painel do estabelecimento (constituição, seção 3). */
+const tenantWeb = (env: string): string =>
+  env === 'production' ? 'https://painel.koovela.com' : env === 'dev' ? 'https://painel-dev.koovela.com' : 'http://painel.koovela.localhost';
+
 let ports: NotificationPorts | undefined;
 /** APIs internas dos outros domínios. Sem a credencial de um deles, só a leitura daquele falha. */
 export function portsFromConfig(): NotificationPorts {
@@ -43,15 +48,17 @@ export function deliveryFromConfig(): DeliverDeps {
   if (delivery) return delivery;
   const cfg = loadKeys([
     'KOOVELA_ENV', 'MANAGE_LINK_BASE_URL', 'EMAIL_PROVIDER', 'RESEND_API_KEY', 'SMS_PRIMARY', 'SMS_FALLBACK', 'SMS_HTTP_URL', 'SMS_HTTP_TOKEN',
-    'EXPO_ACCESS_TOKEN', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY',
+    'CORE_URL', 'IDENTITY_SERVICE_TOKEN', 'WORKFORCE_SERVICE_TOKEN', 'EXPO_ACCESS_TOKEN', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY',
   ]);
   const env = String(cfg.KOOVELA_ENV);
   const web = consumerWeb(env);
+  const panel = tenantWeb(env);
   delivery = {
     spaces: sharedSpaces(),
     ports: portsFromConfig(),
+    staff: httpStaff({ baseUrl: cfg.CORE_URL, tokens: { identity: cfg.IDENTITY_SERVICE_TOKEN, workforce: cfg.WORKFORCE_SERVICE_TOKEN } }),
     senders: sendersFrom({ ...cfg, KOOVELA_ENV: env }),
-    links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar`, offer: `${web}/oferta` },
+    links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar`, offer: `${web}/oferta`, staffReviews: { manager: `${panel}/reviews`, professional: `${panel}/pro/profile/reviews` } },
     unsubscribeSecret: unsubscribeSecretFromConfig(),
   };
   return delivery;
