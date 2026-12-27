@@ -109,4 +109,45 @@ describe('pro-mobile agenda 7 dias & fila offline (K01/K02)', () => {
     });
     await waitFor(() => expect(ciSpy).toHaveBeenCalled());
   });
+
+  it('K01 lê o cache offline com a mesma chave usada ao salvar', async () => {
+    const agendaPayload = {
+      status: 200,
+      headers: new Headers(),
+      data: {
+        professional_id: PRO,
+        synced_at: '2026-08-10T12:00:00.000Z',
+        items: [
+          {
+            appointment_id: APPT,
+            branch_id: '01950000-0000-7000-8000-000000000002',
+            item_kind: 'service',
+            item_id: '01950000-0000-7000-8000-000000000011',
+            state: 'CONFIRMADO',
+            service_name: 'Barba Completa',
+            professional: { professional_id: PRO, display_name: 'Carlos' },
+            start_at: '2026-08-10T14:00:00.000Z',
+            end_at: '2026-08-10T14:30:00.000Z',
+            timezone: 'America/Sao_Paulo',
+            allowed_actions: [],
+            consumer_id: '01950000-0000-7000-8000-000000000077',
+            consumer_display_name: 'João',
+            origin: 'manual',
+            channel: 'staff_panel',
+            consumer_chose_professional: true,
+            note: null,
+          },
+        ],
+      },
+    };
+    const spy = jest.spyOn(appointmentsSdk, 'getMyAgenda').mockResolvedValueOnce(agendaPayload as never);
+    const first = await render(<ProAgendaScreen />);
+    expect(await screen.findByTestId('k01-item')).toHaveTextContent(/Barba Completa/);
+    await first.unmount();
+
+    spy.mockRejectedValueOnce(new Error('offline'));
+    await render(<ProAgendaScreen />);
+    expect(await screen.findByTestId('k01-offline-banner')).toBeTruthy();
+    expect(await screen.findByTestId('k01-item')).toHaveTextContent(/Barba Completa/);
+  });
 });

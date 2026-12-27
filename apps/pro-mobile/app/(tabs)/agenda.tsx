@@ -18,6 +18,7 @@ import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
 const c = tokens.color;
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
+const OFFLINE_AGENDA_KEY = 'self';
 
 /** A marca da série vai junto com o item no cache, para aparecer também sem rede. */
 type AgendaItem = StaffAppointmentDetail & { readonly series_mark?: { readonly sequence: number; readonly occurrence_count: number | null } | undefined };
@@ -50,19 +51,19 @@ export default function ProAgendaScreen() {
         setItems(r.data.items);
         setSyncedAt(r.data.synced_at);
         setOfflineMode(false);
-        await storage.saveCachedAgenda(r.data.professional_id, r.data.synced_at, r.data.items);
+        await storage.saveCachedAgenda(OFFLINE_AGENDA_KEY, r.data.synced_at, r.data.items);
         // A agenda não depende das séries: sem a marca, o atendimento segue igual.
         const m = await listMySeriesMarks().catch(() => undefined);
         if (m?.status === 200 && Array.isArray(m.data?.items) && m.data.items.length > 0) {
           const marks = new Map(m.data.items.map((x) => [x.appointment_id, x]));
           const marked: AgendaItem[] = r.data.items.map((it) => ({ ...it, series_mark: marks.get(it.appointment_id) }));
           setItems(marked);
-          await storage.saveCachedAgenda(r.data.professional_id, r.data.synced_at, marked);
+          await storage.saveCachedAgenda(OFFLINE_AGENDA_KEY, r.data.synced_at, marked);
         }
       }
     } catch {
       setOfflineMode(true);
-      const cached = await storage.loadCachedAgenda('self');
+      const cached = await storage.loadCachedAgenda(OFFLINE_AGENDA_KEY);
       if (cached) {
         setItems(cached.items);
         setSyncedAt(cached.synced_at);
