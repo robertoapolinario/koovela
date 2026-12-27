@@ -37,6 +37,7 @@ import { lookupConsumerByPhone } from './consumer/lookup.ts';
 import { recordOtpRequest, registerSmsBudgetGauges, type SmsBudgetSource } from './metrics.ts';
 import { deliveryOf, recordDelivery } from './otp/delivery.ts';
 import type { LimitDeps } from './otp/rate-limit.ts';
+import { issueCareConsentOtp, verifyCareConsentOtp } from './otp/care-consent.ts';
 import { requestOtp } from './otp/request.ts';
 import { refreshSession } from './sessions/refresh.ts';
 import type { RevocationList } from './sessions/revoke.ts';
@@ -203,7 +204,7 @@ export const identityPlugin = fp(
       service: {
         preRegister: async (input) => preRegisterConsumer({ db: opts.db, crypto: await crypto() }, input),
         lookupByPhone: async (input) => lookupConsumerByPhone({ db: opts.db, crypto: await crypto() }, input.phone),
-        consumerContact: async (id) => getConsumerContact({ db: opts.db, crypto: await crypto() }, id),
+        consumerContact: async (id, tenantId) => getConsumerContact({ db: opts.db, crypto: await crypto() }, id, tenantId),
         bootstrapSre: async (i, audit) => createPlatformAdmin(await adminDeps(), { email: i.email, displayName: i.displayName, profile: 'sre', actorAccountId: null, audit }),
         exportProvisionalAudit: () => publishProvisionalAudit(opts.db),
         grantTenantOwner: async (i, audit) => grantTenantOwner({ db: opts.db, dropCache: (await teamDeps()).dropCache }, i, audit),
@@ -212,6 +213,11 @@ export const identityPlugin = fp(
         staffContacts: async (input) => listStaffContacts({ db: opts.db, crypto: await crypto() }, input),
         inviteStaff: async (i, audit) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: i.role, branchIds: i.branchIds, invitedBy: i.invitedBy, audit, auditAction: 'team.invite' }),
         revokeStaffRole: async (i, audit) => revokeRoleByPerson(await teamDeps(), { ...i, audit }),
+        issueCareConsentOtp: async (i) => {
+          limits ??= limitsFromConfig();
+          return issueCareConsentOtp({ db: opts.db, crypto: await crypto(), limits }, i);
+        },
+        verifyCareConsentOtp: async (i) => verifyCareConsentOtp({ db: opts.db, crypto: await crypto() }, i),
       },
     });
 

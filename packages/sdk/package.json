@@ -37,7 +37,9 @@
     "./waitlist-period": "./src/waitlist-period.ts",
     "./waitlist-offer": "./src/waitlist-offer.ts",
     "./offer-optin": "./src/offer-optin.ts",
-    "./zod/waitlist": "./src/generated/waitlist/zod.ts"
+    "./zod/waitlist": "./src/generated/waitlist/zod.ts",
+    "./care-notes": "./src/generated/care-notes/client.ts",
+    "./zod/care-notes": "./src/generated/care-notes/zod.ts"
   },
   "scripts": {
     "generate": "orval --config orval.config.ts",

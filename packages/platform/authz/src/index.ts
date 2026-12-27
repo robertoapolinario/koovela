@@ -5,3 +5,4 @@ export * from './matrix.ts';
 export * from './can.ts';
 export { matrix, MATRIX_VERSION, type ActionId } from './generated/matrix.ts';
 export { actionFor } from './routes.ts';
+export { ROUTES } from './generated/routes.ts';

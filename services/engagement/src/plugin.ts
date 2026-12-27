@@ -10,6 +10,9 @@ import { registerInternalRatingRoutes } from './http/internal.ts';
 import { problemHandler } from './http/problem.ts';
 import { registerPublicReviewRoutes } from './http/public.ts';
 import { registerTeamReviewRoutes } from './http/tenant.ts';
+import { CareConsentService } from './care-notes/consent/consent.ts';
+import { registerCareConsentRoutes } from './care-notes/http/consent.ts';
+import { careNotesEnabled } from './care-notes/release-flag.ts';
 import { reviewsEnabled, type Enabled } from './release-flag.ts';
 import { PublicReviews } from './reviews/public/public-reviews.ts';
 import { ReviewSubmission } from './reviews/submit/submit.ts';
@@ -27,6 +30,7 @@ export interface EngagementPluginOptions {
   readonly serviceToken?: string | undefined;
   readonly gatewayToken?: string | undefined;
   readonly enabled?: Enabled | undefined;
+  readonly careNotesEnabled?: Enabled | undefined;
   readonly now?: (() => Date) | undefined;
 }
 
@@ -37,6 +41,12 @@ export const engagementPlugin = fp(
     const ports = () => opts.ports ?? portsFromConfig();
     const reviews = new ReviewSubmission({ ...base, ports, now: opts.now });
     const publicReviews = new PublicReviews({ ...base, storefront: () => opts.storefront ?? portsFromConfig() });
+    const careConsent = new CareConsentService({
+      spaces: base.spaces,
+      enabled: opts.careNotesEnabled ? async () => opts.careNotesEnabled! : careNotesEnabled,
+      ports,
+      now: opts.now,
+    });
     const gatewayToken = () => opts.gatewayToken ?? gatewayTokenFromConfig();
     await app.register(async (sub) => {
       problemHandler(sub);
@@ -45,6 +55,12 @@ export const engagementPlugin = fp(
       registerTeamReviewRoutes(sub, { ...base, ports, team: () => opts.team ?? teamFromConfig(), now: opts.now }, (req) => teamCaller(req, gatewayToken()));
       registerModerationRoutes(sub, { ...base, ports, names: () => opts.names ?? namesFromConfig(), now: opts.now }, (req) => adminCaller(req, gatewayToken()));
       registerInternalRatingRoutes(sub, base.spaces, (req) => requireService(req, opts.serviceToken ?? serviceTokenFromConfig()));
+      registerCareConsentRoutes(sub, {
+        service: careConsent,
+        consumerCaller: (req) => consumerCaller(req, gatewayToken()),
+        teamCaller: (req) => teamCaller(req, gatewayToken()),
+        requireService: (req) => requireService(req, opts.serviceToken ?? serviceTokenFromConfig()),
+      });
     });
   },
   { name: 'koovela-engagement', fastify: '5.x' },

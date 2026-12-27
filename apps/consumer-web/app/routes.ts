@@ -31,10 +31,15 @@ export default [
     route('avaliar/:appointmentId', 'routes/avaliar.$appointmentId.tsx', { id: 'W18' }),
     // Spec 014: W19 — Fila de espera e aviso de vaga.
     route('fila', 'routes/fila.tsx', { id: 'W19' }),
+    // Spec 020: W31 / W32 — Consentimento para anotações de atendimento.
+    route('consentimento/:businessId', 'routes/consentimento.$businessId.tsx', { id: 'W31' }),
+    route('perfil/anotacoes', 'routes/perfil.anotacoes.tsx', { id: 'W32' }),
     route('oferta/:offerId', 'routes/oferta.$offerId.tsx', { id: 'W19-offer' }),
   ]),
   // T031 (spec 011): Link de gestão sem login.
   route('a/:token', 'routes/a.$token.tsx', { id: 'W30' }),
+  // Spec 020: W31 — Pedido de consentimento pelo link de uso único sem login.
+  route('a/consentimento/:token', 'routes/a.consentimento.$token.tsx', { id: 'W31-link' }),
   route(':slug/agendar/pagamento', 'routes/book-payment.tsx', { id: 'W13' }),
   route(':slug/agendar', 'routes/book.tsx', { id: 'W10' }),
   route(':slug/servico/:id', 'routes/public-service.tsx', { id: 'W08' }),

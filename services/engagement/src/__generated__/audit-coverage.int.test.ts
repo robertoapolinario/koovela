@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditCoverage } from '../audit-coverage.scenarios.ts';
 
-const ACTIONS = ["admin.review.moderate","admin.review.terms.update"] as const;
+const ACTIONS = ["admin.review.moderate","admin.review.terms.update","care.settings.manage"] as const;
 type Harness = Awaited<ReturnType<typeof auditCoverage.setup>>;
 let h: Harness;
 beforeAll(async () => {

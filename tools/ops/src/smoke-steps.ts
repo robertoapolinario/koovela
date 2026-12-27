@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { runBookingExtras, SmokeSkip } from './smoke-steps-010-013.ts';
 import { generateTotp } from './smoke-totp.ts';
 
 export type SmokeEnv = 'local' | 'dev';
@@ -59,6 +60,12 @@ export interface SmokeDeps {
   readonly targets: SmokeTargets;
   readonly staff: SmokeStaffCredentials;
   readonly consumerPhone: string;
+  /** Token do Turnstile nos pedidos de código; o padrão é o de teste da Cloudflare, aceito só pelo segredo de teste. */
+  readonly turnstileToken?: string | undefined;
+  /** Registra uma falta de verdade, com espera de cerca de 10 minutos (spec 010). */
+  readonly withNoShow?: boolean | undefined;
+  /** Segredo do provedor de pagamento simulado, para aprovar o recebedor sintético (spec 012). */
+  readonly pspWebhookSecret?: string | undefined;
   readonly slugPrefix?: string | undefined;
   readonly runBrowser?: boolean | undefined;
   readonly fetchFn?: typeof fetch | undefined;
@@ -117,6 +124,9 @@ function localDateIso(d: Date, addDays = 0, timeZone = 'America/Sao_Paulo'): str
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(shifted);
 }
 
+/** Token público de teste da Cloudflare: https://developers.cloudflare.com/turnstile/troubleshooting/testing/ */
+const TURNSTILE_TEST_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
+
 const REQUIRED_FLAGS = ['tenancy.business_onboarding', 'catalog.enabled', 'workforce.enabled', 'scheduling.engine', 'scheduling.appointments'] as const;
 
 export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
@@ -131,17 +141,18 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
 
   async function req(
     pathOrUrl: string,
-    init: { method?: string; token?: string; body?: unknown; idemKey?: string } = {},
+    init: { method?: string; token?: string; body?: unknown; idemKey?: string; headers?: Record<string, string>; rawBody?: string } = {},
   ): Promise<{ status: number; data: unknown; text: string; headers: Headers }> {
     const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${deps.targets.apiUrl}${pathOrUrl}`;
-    const headers: Record<string, string> = { accept: 'application/json', 'x-correlation-id': correlationId };
-    if (init.body !== undefined) headers['content-type'] = 'application/json';
+    const headers: Record<string, string> = { accept: 'application/json', 'x-correlation-id': correlationId, ...init.headers };
+    const payload = init.rawBody ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined);
+    if (payload !== undefined) headers['content-type'] = 'application/json';
     if (init.token) headers.authorization = `Bearer ${init.token}`;
     if (init.idemKey) headers['idempotency-key'] = init.idemKey;
     const res = await fetchFn(url, {
-      method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
+      method: init.method ?? (payload !== undefined ? 'POST' : 'GET'),
       headers,
-      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+      ...(payload !== undefined ? { body: payload } : {}),
       redirect: 'manual',
     });
     const text = await res.text();
@@ -162,7 +173,7 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
       return true;
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
-      steps.push({ spec, name, status: 'fail', durationMs: Date.now() - t0, detail });
+      steps.push({ spec, name, status: e instanceof SmokeSkip ? 'skip' : 'fail', durationMs: Date.now() - t0, detail });
       return false;
     }
   }
@@ -233,7 +244,7 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
     }
 
     if (!deps.readConfirmToken) throw new SmokeStepError('Informe --staff-totp-secret (ou perfil salvo) ou habilite leitura de token de confirmação.');
-    const su = await req('/v1/auth/staff/signup', { body: { email: deps.staff.email, display_name: deps.staff.displayName ?? 'Owner Smoke', password: deps.staff.password } });
+    const su = await req('/v1/auth/staff/signup', { body: { email: deps.staff.email, display_name: deps.staff.displayName ?? 'Owner Smoke', password: deps.staff.password, turnstile_token: deps.turnstileToken ?? TURNSTILE_TEST_TOKEN } });
     if (su.status !== 202 && su.status !== 200) throw new SmokeStepError(`staff/signup falhou (${formatProblem(su.status, su.data)})`);
     const confirmToken = await deps.readConfirmToken(deps.staff.email);
     const sc = await req('/v1/auth/staff/signup/confirm', { body: { token: confirmToken, surface: 'pro_app' } });
@@ -286,6 +297,7 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
 
   let tenantId = '';
   let businessId = '';
+  let tenantFlags: Record<string, unknown> = {};
   const okOnb = await step('005', 'onboarding-and-terms', async () => {
     const hasExistingTenant = Boolean(staffActiveTenantId) || staffTenants.length > 0;
     if (!hasExistingTenant) {
@@ -325,6 +337,7 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
     const tf = await req('/v1/flags', { token: staffToken });
     if (tf.status === 200) {
       const tFlags = asObj(asObj(tf.data).flags);
+      tenantFlags = tFlags;
       const off = REQUIRED_FLAGS.filter((k) => tFlags[k] !== true);
       if (off.length > 0) throw new SmokeStepError(`Flags desligadas para o tenant ${tenantId}: ${off.join(', ')}`);
     }
@@ -561,9 +574,10 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
 
   if (!okAvail) return finishReport(deps.targets.env, started, now(), correlationId, steps, artifacts);
 
-  await step('009', 'consumer-otp-and-booking-lifecycle', async () => {
+  let consumerToken = '';
+  const okBooking = await step('009', 'consumer-otp-and-booking-lifecycle', async () => {
     if (!deps.readOtpCode) throw new SmokeStepError('Leitor de OTP ausente para autenticar consumidor.');
-    const otpReq = await req('/v1/auth/otp/request', { body: { phone: deps.consumerPhone, name: 'Consumidor Smoke' } });
+    const otpReq = await req('/v1/auth/otp/request', { body: { phone: deps.consumerPhone, name: 'Consumidor Smoke', turnstile_token: deps.turnstileToken ?? TURNSTILE_TEST_TOKEN } });
     if (otpReq.status !== 202) throw new SmokeStepError(`otp/request falhou (${formatProblem(otpReq.status, otpReq.data)})`);
     const challengeId = String(asObj(otpReq.data).challenge_id ?? '');
     if (!challengeId) throw new SmokeStepError('challenge_id ausente em otp/request.');
@@ -573,7 +587,7 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
     if (otpVer.status !== 200 || typeof asObj(otpVer.data).access_token !== 'string') {
       throw new SmokeStepError(`otp/verify falhou (${formatProblem(otpVer.status, otpVer.data)})`);
     }
-    const consumerToken = String(asObj(otpVer.data).access_token);
+    consumerToken = String(asObj(otpVer.data).access_token);
 
     const draft = await req(`/v1/consumer/businesses/${slug}/appointments`, {
       token: consumerToken,
@@ -626,6 +640,27 @@ export async function runSmokeSuite(deps: SmokeDeps): Promise<SmokeReport> {
     return `appt=${appointmentId} (RASCUNHO -> 409 dupla -> CONFIRMADO -> agenda -> CANCELADO_USUARIO)`;
   });
 
+  if (okBooking) {
+    await runBookingExtras({
+      req,
+      step,
+      sleep,
+      now,
+      flags: tenantFlags,
+      staffToken,
+      consumerToken,
+      tenantId,
+      businessId,
+      branchId,
+      serviceId,
+      professionalId,
+      slug,
+      fromDate: localDateIso(now(), 1),
+      withNoShow: deps.withNoShow ?? false,
+      pspWebhookSecret: deps.pspWebhookSecret,
+    });
+  }
+
   if (deps.runBrowser && deps.checkBrowser) {
     const t0 = Date.now();
     try {
@@ -674,7 +709,7 @@ function finishReport(
 export function formatSmokeMarkdown(r: SmokeReport): string {
   const rows = r.steps.map((s) => `| ${s.spec} | ${s.name} | ${s.status.toUpperCase()} | ${s.durationMs} ms | ${s.detail.replace(/\|/g, '\\|')} |`).join('\n');
   return [
-    `# Smoke Happy Path (001–009) — ${r.env}`,
+    `# Smoke Happy Path (001–013) — ${r.env}`,
     '',
     `- **Resultado**: ${r.ok ? 'PASS' : 'FAIL'}`,
     `- **Correlation ID**: \`${r.correlationId}\``,

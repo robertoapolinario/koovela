@@ -1,4 +1,4 @@
-# Alertas das avaliações (spec 016, T031; SC-004).
+# Alertas das avaliações (spec 016, T031 e T034; SC-004 e REQ-AVA-041).
 groups:
   - name: engagement
     rules:
@@ -10,3 +10,10 @@ groups:
         annotations:
           summary: 'avaliação retida ou denunciada com o prazo de 3 dias úteis vencido (SC-004)'
           runbook: docs/ops/runbooks/alertas/review-moderation-overdue.md
+      - alert: ReviewVolumeSpike
+        expr: |
+          sum(increase(engagement_review_spike_held_total[1h])) > 0
+        labels: { severity: warning, environment: '{{ $externalLabels.environment }}' }
+        annotations:
+          summary: 'avaliações retidas por pico de volume num estabelecimento (REQ-AVA-041)'
+          runbook: docs/ops/runbooks/alertas/review-volume-spike.md

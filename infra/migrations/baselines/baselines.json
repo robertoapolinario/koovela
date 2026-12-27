@@ -52,7 +52,7 @@
   },
   {
     "domain": "engagement",
-    "version": 6,
+    "version": 10,
     "phase": "expand",
     "migrations": [
       {
@@ -78,13 +78,29 @@
         "name": "0006_moderation",
         "phase": "expand",
         "checksum": "2224a9ea4a74cac60e9db0d47fcedf654d76ec1d39a1675f16d9bc014b4078dd"
+      },
+      {
+        "version": 8,
+        "name": "0008_antifraud",
+        "phase": "expand",
+        "checksum": "734b0b2c19fb96d5e60f6b25f8a52afca9a84f578a8f6311f2d1a2a03447ceac"
+      },
+      {
+        "version": 10,
+        "name": "0010_care_consent_tenant",
+        "phase": "expand",
+        "checksum": "4861857e4097b57100196544fb35707c488851e6eae96e3c967a7cc6f04254e5"
       }
     ],
     "appendOnly": [],
     "tables": [
       "engagement_appointment_ref",
+      "engagement_care_consent",
+      "engagement_care_consent_link",
+      "engagement_care_settings",
       "engagement_former_professional",
       "engagement_inbox",
+      "engagement_on_site_payment",
       "engagement_outbox",
       "engagement_rating_projection",
       "engagement_review",
@@ -93,12 +109,17 @@
       "engagement_review_report",
       "engagement_review_request",
       "engagement_review_settings",
+      "engagement_review_volume",
       "engagement_series_occurrence"
     ],
     "statements": [
-      "CREATE TABLE `engagement_appointment_ref` (\n  `appointment_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `branch_id` binary(16) NOT NULL,\n  `item_id` binary(16) NOT NULL,\n  `professional_id` binary(16) DEFAULT NULL,\n  `start_at` datetime(6) NOT NULL,\n  `timezone` varchar(64) NOT NULL,\n  `state` varchar(32) NOT NULL,\n  `completed_at` datetime(6) DEFAULT NULL,\n  `last_event_at` datetime(6) NOT NULL,\n  PRIMARY KEY (`appointment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_appointment_ref` (\n  `appointment_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `branch_id` binary(16) NOT NULL,\n  `item_id` binary(16) NOT NULL,\n  `professional_id` binary(16) DEFAULT NULL,\n  `start_at` datetime(6) NOT NULL,\n  `timezone` varchar(64) NOT NULL,\n  `state` varchar(32) NOT NULL,\n  `completed_at` datetime(6) DEFAULT NULL,\n  `last_event_at` datetime(6) NOT NULL,\n  `origin` varchar(16) DEFAULT NULL,\n  PRIMARY KEY (`appointment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_care_consent` (\n  `consent_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `holder_consumer_id` binary(16) NOT NULL,\n  `state` varchar(16) NOT NULL,\n  `text_version` varchar(32) NOT NULL,\n  `channel` varchar(16) NOT NULL,\n  `challenge_id` binary(16) DEFAULT NULL,\n  `device_fingerprint` varchar(256) DEFAULT NULL,\n  `ip` varchar(45) DEFAULT NULL,\n  `requested_at` datetime(6) DEFAULT NULL,\n  `expires_at` datetime(6) DEFAULT NULL,\n  `decided_at` datetime(6) DEFAULT NULL,\n  `granted_at` datetime(6) DEFAULT NULL,\n  `revoked_at` datetime(6) DEFAULT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`consent_id`),\n  KEY `ix_ecc_biz_holder_created` (`business_id`,`holder_consumer_id`,`created_at`),\n  KEY `ix_ecc_state_expires` (`state`,`expires_at`),\n  CONSTRAINT `engagement_care_consent_channel_ck` CHECK ((`channel` in (_utf8mb4'app',_utf8mb4'web',_utf8mb4'notice_link',_utf8mb4'counter_otp'))),\n  CONSTRAINT `engagement_care_consent_state_ck` CHECK ((`state` in (_utf8mb4'requested',_utf8mb4'granted',_utf8mb4'refused',_utf8mb4'no_answer',_utf8mb4'revoked')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_care_consent_link` (\n  `link_id` binary(16) NOT NULL,\n  `consent_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `holder_consumer_id` binary(16) NOT NULL,\n  `token_hash` char(64) NOT NULL,\n  `expires_at` datetime(6) NOT NULL,\n  `used_at` datetime(6) DEFAULT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`link_id`),\n  UNIQUE KEY `token_hash` (`token_hash`),\n  KEY `ix_eccl_consent` (`consent_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_care_settings` (\n  `business_id` binary(16) NOT NULL,\n  `notes_enabled` tinyint(1) NOT NULL,\n  `template_set_id` binary(16) DEFAULT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`business_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_former_professional` (\n  `professional_id` binary(16) NOT NULL,\n  `ended_at` datetime(6) NOT NULL,\n  PRIMARY KEY (`professional_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_inbox` (\n  `consumer` varchar(120) NOT NULL,\n  `event_id` char(36) NOT NULL,\n  `processed_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`consumer`,`event_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_on_site_payment` (\n  `payment_id` varchar(64) NOT NULL,\n  `appointment_id` binary(16) NOT NULL,\n  `voided` tinyint(1) NOT NULL,\n  PRIMARY KEY (`payment_id`),\n  KEY `ix_eosp_appointment` (`appointment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_outbox` (\n  `event_id` char(36) NOT NULL,\n  `event_type` varchar(120) NOT NULL,\n  `exchange` varchar(120) NOT NULL,\n  `payload` json NOT NULL,\n  `headers` json NOT NULL,\n  `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `published_at` datetime(3) DEFAULT NULL,\n  `attempts` int NOT NULL DEFAULT '0',\n  PRIMARY KEY (`event_id`),\n  KEY `engagement_outbox_pending` (`published_at`,`created_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_rating_projection` (\n  `scope` varchar(16) NOT NULL,\n  `scope_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `sum_12m` int NOT NULL,\n  `count_12m` int NOT NULL,\n  `updated_at` datetime(6) NOT NULL,\n  PRIMARY KEY (`scope`,`scope_id`),\n  KEY `ix_erp_business` (`business_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_review` (\n  `review_id` binary(16) NOT NULL,\n  `appointment_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `branch_id` binary(16) NOT NULL,\n  `item_id` binary(16) NOT NULL,\n  `professional_id` binary(16) DEFAULT NULL,\n  `rating` smallint NOT NULL,\n  `tags` json NOT NULL,\n  `comment` varchar(1000) DEFAULT NULL,\n  `show_first_name` tinyint(1) NOT NULL,\n  `author_display` varchar(120) NOT NULL,\n  `service_month` char(7) NOT NULL,\n  `state` varchar(16) NOT NULL,\n  `publish_at` datetime(6) DEFAULT NULL,\n  `editable_until` datetime(6) NOT NULL,\n  `idempotency_key` varchar(255) NOT NULL,\n  `edited_at` datetime(6) DEFAULT NULL,\n  `removed_at` datetime(6) DEFAULT NULL,\n  `removed_by` varchar(16) DEFAULT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  `hold_reason` varchar(16) DEFAULT NULL,\n  `announced` tinyint(1) NOT NULL DEFAULT '1',\n  PRIMARY KEY (`review_id`),\n  UNIQUE KEY `appointment_id` (`appointment_id`),\n  KEY `ix_er_state_publish` (`state`,`publish_at`),\n  KEY `ix_er_business_publish` (`business_id`,`state`,`publish_at`,`review_id`),\n  KEY `ix_er_branch_publish` (`branch_id`,`state`,`publish_at`,`review_id`),\n  KEY `ix_er_professional_publish` (`professional_id`,`state`,`publish_at`,`review_id`),\n  CONSTRAINT `ck_er_rating` CHECK ((`rating` between 1 and 5))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
@@ -107,9 +128,10 @@
       "CREATE TABLE `engagement_review_report` (\n  `report_id` binary(16) NOT NULL,\n  `review_id` binary(16) NOT NULL,\n  `reporter_id` binary(16) NOT NULL,\n  `reason` varchar(24) NOT NULL,\n  `note` varchar(500) DEFAULT NULL,\n  `due_at` datetime(6) NOT NULL,\n  `state` varchar(16) NOT NULL,\n  `moderator_id` binary(16) DEFAULT NULL,\n  `decision_note` varchar(1000) DEFAULT NULL,\n  `decided_at` datetime(6) DEFAULT NULL,\n  `created_at` datetime(6) NOT NULL,\n  PRIMARY KEY (`report_id`),\n  KEY `ix_err_review_state` (`review_id`,`state`),\n  KEY `ix_err_state_due` (`state`,`due_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_review_request` (\n  `appointment_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `stage` varchar(16) NOT NULL DEFAULT 'request',\n  `next_at` datetime(6) NOT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`appointment_id`),\n  KEY `ix_err_stage_next` (`stage`,`next_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_review_settings` (\n  `business_id` binary(16) NOT NULL,\n  `show_reviews_on_page` tinyint(1) NOT NULL DEFAULT '1',\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`business_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_review_volume` (\n  `business_id` binary(16) NOT NULL,\n  `day` char(10) NOT NULL,\n  `submitted` int NOT NULL,\n  `manual_on_site` int NOT NULL,\n  PRIMARY KEY (`business_id`,`day`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_series_occurrence` (\n  `appointment_id` binary(16) NOT NULL,\n  `series_id` binary(16) NOT NULL,\n  PRIMARY KEY (`appointment_id`),\n  KEY `ix_eso_series` (`series_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
     ],
-    "checksum": "14aafb9bdeac02ba4f767d61570cf271775676d3dc8f23d075c72d172107dea8"
+    "checksum": "0d6fca1dee8aebf06c7765da6d8262d1769f0ef2c487c51cf86fb71164d99299"
   },
   {
     "domain": "notification",
@@ -160,8 +182,8 @@
   },
   {
     "domain": "payments",
-    "version": 22,
-    "phase": "migrate",
+    "version": 24,
+    "phase": "expand",
     "migrations": [
       {
         "version": 1,
@@ -270,6 +292,12 @@
         "name": "0022_migrate_payee_owner_id",
         "phase": "migrate",
         "checksum": "9995e30ecba67b37c509693545b41721de1766b168b2d9dedee23cacfbda7e34"
+      },
+      {
+        "version": 24,
+        "name": "0024_outbox_id_default",
+        "phase": "expand",
+        "checksum": "7675cb830db177fe79d2115ad35311960ff16512d9386ca8e21fea5e9d236fbf"
       }
     ],
     "appendOnly": [
@@ -304,7 +332,7 @@
       "CREATE TABLE `payments_chargeback` (\n  `id` char(26) NOT NULL,\n  `payment_id` char(26) NOT NULL,\n  `state` varchar(20) NOT NULL,\n  `amount_cents` bigint NOT NULL,\n  `evidence_package_ref` varchar(255) DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),\n  `psp_chargeback_ref` varchar(128) DEFAULT NULL,\n  `reason_code` varchar(64) DEFAULT NULL,\n  `due_at` timestamp(3) NULL DEFAULT NULL,\n  `evidence` json DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `ux_chargeback_psp_ref` (`psp_chargeback_ref`),\n  KEY `idx_chargeback_payment` (`payment_id`),\n  CONSTRAINT `payments_chargeback_chk_1` CHECK ((`state` in (_utf8mb4'opened',_utf8mb4'evidence_submitted',_utf8mb4'won',_utf8mb4'lost'))),\n  CONSTRAINT `payments_chargeback_chk_2` CHECK ((`amount_cents` > 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_idempotency` (\n  `idempotency_key` varchar(128) NOT NULL,\n  `request_hash` char(64) NOT NULL,\n  `response_status` int NOT NULL,\n  `response_body` json NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`idempotency_key`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_journal` (\n  `id` char(26) NOT NULL,\n  `kind` varchar(32) NOT NULL,\n  `reference_id` char(26) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
-      "CREATE TABLE `payments_outbox` (\n  `id` char(26) NOT NULL,\n  `event_type` varchar(64) NOT NULL,\n  `payload` json NOT NULL,\n  `published_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `event_id` char(36) DEFAULT NULL,\n  `exchange` varchar(128) NOT NULL DEFAULT '',\n  `routing_key` varchar(128) NOT NULL DEFAULT '',\n  `headers` json DEFAULT NULL,\n  `attempts` int NOT NULL DEFAULT '0',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `payments_outbox_event_id_uq` (`event_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `payments_outbox` (\n  `id` char(26) NOT NULL DEFAULT (left(uuid(),26)),\n  `event_type` varchar(64) NOT NULL,\n  `payload` json NOT NULL,\n  `published_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `event_id` char(36) DEFAULT NULL,\n  `exchange` varchar(128) NOT NULL DEFAULT '',\n  `routing_key` varchar(128) NOT NULL DEFAULT '',\n  `headers` json DEFAULT NULL,\n  `attempts` int NOT NULL DEFAULT '0',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `payments_outbox_event_id_uq` (`event_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_package_purchase` (\n  `payment_id` char(26) NOT NULL,\n  `consumer_id` char(36) NOT NULL,\n  `business_id` char(36) NOT NULL,\n  `package_id` char(36) NOT NULL,\n  `package_version_id` char(36) NOT NULL,\n  `package_name` varchar(160) NOT NULL,\n  `sessions` int NOT NULL,\n  `scope_branch_id` char(36) DEFAULT NULL,\n  `validity_days` int DEFAULT NULL,\n  `credited_account_id` char(36) DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`payment_id`),\n  KEY `idx_package_purchase_consumer` (`consumer_id`,`created_at`),\n  CONSTRAINT `fk_package_purchase_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments_payment` (`id`) ON DELETE CASCADE,\n  CONSTRAINT `payments_package_purchase_chk_1` CHECK ((`sessions` >= 1))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_payee` (\n  `id` char(26) NOT NULL,\n  `level` varchar(20) NOT NULL,\n  `owner_ref` char(26) DEFAULT NULL,\n  `state` varchar(20) NOT NULL,\n  `reject_reason` varchar(255) DEFAULT NULL,\n  `psp_recipient_ref` varchar(128) DEFAULT NULL,\n  `holder_document` varbinary(255) NOT NULL,\n  `bank_account` varbinary(512) NOT NULL,\n  `verified_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),\n  `owner_id` char(36) DEFAULT NULL,\n  `pending_bank_account` varbinary(512) DEFAULT NULL,\n  `pending_psp_recipient_ref` varchar(128) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `idx_payee_owner_id` (`owner_id`,`level`),\n  CONSTRAINT `payments_payee_chk_1` CHECK ((`level` in (_utf8mb4'business',_utf8mb4'branch',_utf8mb4'professional')))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_payment` (\n  `id` char(26) NOT NULL,\n  `appointment_id` char(26) DEFAULT NULL,\n  `kind` varchar(20) NOT NULL,\n  `method` varchar(20) NOT NULL,\n  `state` varchar(20) NOT NULL,\n  `amount_cents` bigint NOT NULL,\n  `idempotency_key` varchar(128) NOT NULL,\n  `psp_payment_ref` varchar(128) DEFAULT NULL,\n  `last_psp_event_at` timestamp(3) NULL DEFAULT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `updated_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),\n  `consumer_id` char(36) DEFAULT NULL,\n  `currency` char(3) NOT NULL DEFAULT 'BRL',\n  `psp_fee_cents` bigint NOT NULL DEFAULT '0',\n  `pix_expires_at` timestamp(3) NULL DEFAULT NULL,\n  `pix_qr_code` text,\n  `pix_copy_paste` text,\n  `saved_card_id` char(26) DEFAULT NULL,\n  `unknown_since` timestamp(3) NULL DEFAULT NULL,\n  `on_site_method` varchar(32) DEFAULT NULL,\n  `voided_at` timestamp(3) NULL DEFAULT NULL,\n  `voided_by` char(36) DEFAULT NULL,\n  `appointment_ref` char(36) DEFAULT NULL,\n  `branch_id` char(36) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `idempotency_key` (`idempotency_key`),\n  KEY `idx_payment_appointment_state` (`appointment_id`,`state`),\n  KEY `idx_payment_psp_ref` (`psp_payment_ref`),\n  KEY `idx_payment_appointment_ref_state` (`appointment_ref`,`state`),\n  KEY `idx_payment_branch_created` (`branch_id`,`created_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
@@ -319,7 +347,7 @@
       "CREATE TABLE `payments_split` (\n  `id` char(26) NOT NULL,\n  `payment_id` char(26) NOT NULL,\n  `fee_config_version_id` char(26) NOT NULL,\n  `commission_version_id` char(26) DEFAULT NULL,\n  `net_cents` bigint NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `payment_id` (`payment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `payments_split_part` (\n  `id` char(26) NOT NULL,\n  `split_id` char(26) NOT NULL,\n  `party` varchar(20) NOT NULL,\n  `payee_id` char(26) DEFAULT NULL,\n  `amount_cents` bigint NOT NULL,\n  `status` varchar(20) NOT NULL,\n  `created_at` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `professional_id` char(36) DEFAULT NULL,\n  `step_index` int DEFAULT NULL,\n  `commission_rule_version_id` char(36) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `idx_split_part_pending_pro` (`professional_id`,`status`),\n  CONSTRAINT `payments_split_part_chk_2` CHECK ((`amount_cents` >= 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
     ],
-    "checksum": "9f716c1c342289738b33e916384a0e2de539361e4ea8f066c9666070fb4243e3"
+    "checksum": "4812f1e0cd8d5484a26255f4c0f4d008d9ee11c110eeb2c12f5548e6d94990f3"
   },
   {
     "domain": "scheduling",

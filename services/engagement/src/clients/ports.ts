@@ -3,6 +3,8 @@ export interface ConsumerIdentity {
   readonly name: string;
   /** Cadastro feito pela recepção, sem o celular confirmado por OTP. */
   readonly pre_registered: boolean;
+  /** A mesma pessoa tem vínculo ativo na equipe do tenant consultado (REQ-AVA-040). */
+  readonly tenant_staff?: boolean;
 }
 
 export interface BusinessView {
@@ -17,10 +19,27 @@ interface BusinessSummary extends BusinessView {
   readonly state: string;
 }
 
+export interface BusinessDocumentView {
+  readonly business_id: string;
+  readonly name: string;
+  readonly person_type: 'individual' | 'company' | null;
+  readonly document_formatted: string | null;
+  readonly has_document: boolean;
+}
+
+export interface CareOtpIssueView {
+  readonly challenge_id: string;
+  readonly phone_masked: string;
+  readonly expires_at: string;
+}
+
 export interface EngagementPorts {
   /** `null`: a conta não existe mais ou foi desativada. */
-  consumer(consumerId: string): Promise<ConsumerIdentity | null>;
+  consumer(consumerId: string, tenantId?: string): Promise<ConsumerIdentity | null>;
   businesses(tenantId: string): Promise<readonly BusinessView[]>;
+  businessDocument?(tenantId: string, businessId: string): Promise<BusinessDocumentView | null>;
+  careOtpIssue?(tenantId: string, input: { readonly consumerId: string; readonly ip: string }): Promise<CareOtpIssueView>;
+  careOtpVerify?(tenantId: string, input: { readonly challengeId: string; readonly consumerId: string; readonly code: string }): Promise<{ readonly verified: boolean }>;
 }
 
 /** Negócio que o público pode ver agora: assinatura ativa, página publicada e fora da área da saúde. */
@@ -46,19 +65,51 @@ export function httpPorts(opts: HttpPortsOptions): EngagementPorts & StorefrontP
     if (!token) throw new Error(`credencial de serviço ausente: ${service}`);
     const res = await f(`${opts.baseUrl}${path}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(3000) });
     if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`${service} respondeu ${res.status}`);
+    if (!res.ok) {
+      let detail: string | undefined;
+      try {
+        const body = (await res.json()) as { code?: string };
+        detail = body.code;
+      } catch {
+        detail = undefined;
+      }
+      const err = new Error(detail ?? `${service} respondeu ${res.status}`) as Error & { code?: string; status?: number };
+      if (detail) err.code = detail;
+      err.status = res.status;
+      throw err;
+    }
     return (await res.json()) as T;
   }
   const summary = async (tenantId: string) =>
     (await call<{ items?: BusinessSummary[] }>('tenancy', '/v1/internal/tenancy/businesses/summary', { headers: { 'x-tenant-id': tenantId } }))?.items ?? [];
   return {
-    consumer: (consumerId) =>
+    consumer: (consumerId, tenantId) =>
       call<ConsumerIdentity>('identity', '/v1/internal/identity/consumers/contact', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ consumer_id: consumerId }),
+        body: JSON.stringify({ consumer_id: consumerId, tenant_id: tenantId }),
       }),
     businesses: summary,
+    businessDocument: (tenantId, businessId) =>
+      call<BusinessDocumentView>('tenancy', `/v1/internal/tenancy/businesses/${businessId}/document`, { headers: { 'x-tenant-id': tenantId } }),
+    async careOtpIssue(_tenantId, input) {
+      const r = await call<CareOtpIssueView>('identity', '/v1/internal/identity/care-consent/otp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ consumer_id: input.consumerId, ip: input.ip }),
+      });
+      if (!r) throw new Error('platform.not_found');
+      return r;
+    },
+    async careOtpVerify(_tenantId, input) {
+      const r = await call<{ verified: boolean }>('identity', '/v1/internal/identity/care-consent/otp/verify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ challenge_id: input.challengeId, consumer_id: input.consumerId, code: input.code }),
+      });
+      if (!r) throw new Error('identity.otp_invalid');
+      return r;
+    },
     async visibleBusinesses(tenantId) {
       const [tenant, businesses] = await Promise.all([call<{ state?: string }>('tenancy', `/v1/internal/tenancy/tenants/${tenantId}`, {}), summary(tenantId)]);
       if (tenant?.state !== 'active') return [];

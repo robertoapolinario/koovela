@@ -16,7 +16,7 @@ export interface InternalService {
   preRegister(input: { name: string; phone: string; tenantId: string }): Promise<{ consumer_id: string }>;
   lookupByPhone?(input: { phone: string }): Promise<{ consumer_id: string }>;
   /** Spec 011: contato para o envio de avisos (nome, celular e e-mail confirmado). */
-  consumerContact?(consumerId: string): Promise<ConsumerContact>;
+  consumerContact?(consumerId: string, tenantId?: string): Promise<ConsumerContact>;
   /** Primeiro Proprietário de um tenant (CLI `staff create-owner`, perfil SRE; T055). */
   inviteOwner(input: { tenantId: string; email: string }, audit?: IdentityAudit): Promise<{ invitation_id: string; expires_at: string }>;
   /** Primeiro SRE (CLI `staff create-sre`; T066). */
@@ -33,6 +33,9 @@ export interface InternalService {
   inviteStaff?(input: { tenantId: string; email: string; role: 'professional'; branchIds?: readonly string[] | undefined; invitedBy: string }, audit?: IdentityAudit): Promise<{ invitation_id: string; expires_at: string }>;
   /** Spec 007: remove papel professional ao encerrar vínculo. */
   revokeStaffRole?(input: { tenantId: string; personId: string; role: 'professional'; actorAccountId?: string | undefined }, audit?: IdentityAudit): Promise<{ revoked: boolean }>;
+  /** Spec 020: OTP de consentimento no balcão (limites existentes, sem expor celular ou código). */
+  issueCareConsentOtp?(input: { consumerId: string; ip: string }): Promise<{ challenge_id: string; phone_masked: string; expires_at: string }>;
+  verifyCareConsentOtp?(input: { challengeId: string; consumerId: string; code: string }): Promise<{ verified: boolean }>;
 }
 
 const sreBody = z.strictObject({ email: z.string().max(254), display_name: z.string().max(120).optional() });
@@ -42,10 +45,12 @@ const peopleResolveBody = z.strictObject({ person_ids: z.array(z.uuid()).min(1).
 const staffContactsBody = z.strictObject({ tenant_id: z.uuid(), branch_id: z.uuid(), person_id: z.uuid().nullish() });
 const staffInviteBody = z.strictObject({ tenant_id: z.uuid(), email: z.string().max(254), role: z.literal('professional'), branch_ids: z.array(z.uuid()).optional(), invited_by: z.uuid() });
 const staffRevokeBody = z.strictObject({ tenant_id: z.uuid(), person_id: z.uuid(), role: z.literal('professional'), actor_account_id: z.uuid().optional() });
+const careOtpIssueBody = z.strictObject({ consumer_id: z.uuid(), ip: z.string().min(1).max(64) });
+const careOtpVerifyBody = z.strictObject({ challenge_id: z.uuid(), consumer_id: z.uuid(), code: z.string().regex(/^\d{6}$/) });
 const body = z.strictObject({ name: z.string().trim().min(1).max(80), phone: z.string().min(8).max(20), tenant_id: z.uuid() });
 const lookupPhoneBody = z.strictObject({ phone: z.string().min(8).max(20) });
 
-const contactBody = z.strictObject({ consumer_id: z.uuid() });
+const contactBody = z.strictObject({ consumer_id: z.uuid(), tenant_id: z.uuid().optional() });
 
 export async function internalRoutes(app: FastifyInstance, opts: { readonly service: InternalService; readonly token: () => string | undefined }): Promise<void> {
   problemHandler(app);
@@ -67,7 +72,8 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly serv
   });
   app.post('/v1/internal/identity/consumers/contact', async (req) => {
     if (!opts.service.consumerContact) throw new AppError('platform.not_found', 404);
-    return opts.service.consumerContact(parseWith(contactBody, req.body, '/body').consumer_id);
+    const b = parseWith(contactBody, req.body, '/body');
+    return opts.service.consumerContact(b.consumer_id, b.tenant_id);
   });
   app.post('/v1/internal/identity/platform-admins', async (req, reply) => {
     const b = parseWith(sreBody, req.body, '/body');
@@ -113,5 +119,15 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly serv
       { tenantId: b.tenant_id, personId: b.person_id, role: b.role, actorAccountId: b.actor_account_id },
       { ...auditOf(req, null, 'system'), tenantId: b.tenant_id },
     );
+  });
+  app.post('/v1/internal/identity/care-consent/otp', async (req, reply) => {
+    if (!opts.service.issueCareConsentOtp) throw new AppError('platform.not_found', 404);
+    const b = parseWith(careOtpIssueBody, req.body, '/body');
+    return reply.status(201).send(await opts.service.issueCareConsentOtp({ consumerId: b.consumer_id, ip: b.ip }));
+  });
+  app.post('/v1/internal/identity/care-consent/otp/verify', async (req) => {
+    if (!opts.service.verifyCareConsentOtp) throw new AppError('platform.not_found', 404);
+    const b = parseWith(careOtpVerifyBody, req.body, '/body');
+    return opts.service.verifyCareConsentOtp({ challengeId: b.challenge_id, consumerId: b.consumer_id, code: b.code });
   });
 }

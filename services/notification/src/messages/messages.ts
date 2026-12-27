@@ -43,6 +43,9 @@ export interface MessageContext {
   readonly new_price_cents?: string | undefined;
   /** Vaga ofertada (spec 014): sem agendamento ainda, o lugar e o serviço vêm do próprio evento. */
   readonly offer?: OfferContext | undefined;
+  /** Spec 020: pedido ou revogação de consentimento (sem token). */
+  readonly request_id?: string | undefined;
+  readonly business_id?: string | undefined;
 }
 
 export interface NewMessage {

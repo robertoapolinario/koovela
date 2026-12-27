@@ -79,6 +79,7 @@ describe('migrações migrate 0021 (appointment_ref) e 0022 (owner_id)', () => {
     expect(addedAfter20.map((m) => [m.version, m.phase, m.space])).toEqual([
       [21, 'migrate', 'tenant'],
       [22, 'migrate', 'tenant'],
+      [24, 'expand', 'tenant'],
     ]);
   });
 

@@ -209,6 +209,9 @@ importers:
       '@koovela/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@koovela/platform-flags':
+        specifier: workspace:*
+        version: link:../../packages/platform/flags
       '@koovela/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -812,6 +815,10 @@ importers:
       mysql2:
         specifier: 3.25.0
         version: 3.25.0(@types/node@24.19.4)
+    devDependencies:
+      '@koovela/testing':
+        specifier: workspace:*
+        version: link:../../testing
 
   packages/platform/sms: {}
 

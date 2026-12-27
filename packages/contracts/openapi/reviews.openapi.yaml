@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Koovela Engagement — avaliações
-  version: 3.0.0
+  version: 4.0.0
   description: Spec 016. x-koovela-action em toda operação.
 servers:
   - url: https://api.koovela.com
@@ -96,7 +96,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MyReview' }
-        '403': { description: review.otp_required }
+        '403': { description: review.staff_member ou review.otp_required }
         '404': { description: Atendimento desconhecido ou de outra pessoa }
         '409': { description: 'review.not_completed, review.already_reviewed ou review.window_closed' }
     patch:
@@ -517,7 +517,7 @@ components:
       properties:
         can_review: { type: boolean }
         can_edit: { type: boolean }
-        blocked_reason: { type: [string, 'null'], enum: [review.not_completed, review.window_closed, review.otp_required, review.already_reviewed, null] }
+        blocked_reason: { type: [string, 'null'], enum: [review.not_completed, review.window_closed, review.otp_required, review.already_reviewed, review.staff_member, null] }
         closes_at: { type: [string, 'null'], format: date-time }
         visibility: { type: string, enum: [public, private] }
         available_tags: { type: array, items: { $ref: '#/components/schemas/ReviewTag' } }

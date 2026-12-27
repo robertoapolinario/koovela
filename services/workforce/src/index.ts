@@ -1,5 +1,6 @@
 import type { DomainModule } from '@koovela/platform-runtime';
 import { tenancySyncConsumer } from './branch-hours-view.ts';
+import { commissionPaymentsConsumer, commissionSchedulingConsumer } from './commission/entries.ts';
 import { DOMAIN } from './domain.ts';
 import { listTenantIdsFromSchemata, workforceTenantOutboxRelay } from './events.ts';
 import { defaultPorts } from './ports.ts';
@@ -16,7 +17,11 @@ export const domainModule: DomainModule = {
   database: null,
   plugin,
   hasOutbox: false,
-  consumers: [tenancySyncConsumer(sharedSpaces, () => defaultPorts({}))],
+  consumers: [
+    tenancySyncConsumer(sharedSpaces, () => defaultPorts({})),
+    commissionSchedulingConsumer(sharedSpaces),
+    commissionPaymentsConsumer(sharedSpaces),
+  ],
   jobs: [
     {
       name: 'expire-time-off',

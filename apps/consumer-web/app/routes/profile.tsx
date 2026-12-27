@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import { Button, OtpField } from '@koovela/ui-web';
 import { getConsumerProfile, listMySessions, requestAccountDeletion, requestDeletionOtp, revokeMySession, type ConsumerProfile, type ListMySessions200 } from '@koovela/sdk/identity';
 import lock from '../assets/lock.svg';
@@ -17,6 +18,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 
 export default function Profile() {
   const navigate = useNavigate();
+  const careOn = useFlag('engagement.care_notes');
   const [me, setMe] = useState<ConsumerProfile | null>();
   const [devices, setDevices] = useState<ListMySessions200['items']>([]);
   const [notice, setNotice] = useState<string>();
@@ -99,6 +101,17 @@ export default function Profile() {
           <p>
             <Link to="/perfil/pagamentos" className="kv-auth-link" data-testid="profile-payments-link">
               {t('payments.profile_link')}
+            </Link>
+          </p>
+        </div>
+      ) : null}
+      {me && careOn ? (
+        <div className="kv-panel kv-stack">
+          <h2>{t('care.consent.manage_title')}</h2>
+          <p className="kv-muted">{t('care.consent.manage_subtitle')}</p>
+          <p>
+            <Link to="/perfil/anotacoes" className="kv-auth-link" data-testid="profile-care-consents-link">
+              {t('care.consent.profile_link')}
             </Link>
           </p>
         </div>
