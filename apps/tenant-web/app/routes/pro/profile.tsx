@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import { Button, Field } from '@koovela/ui-web';
 import { getMyProProfile, updateMyProProfile, uploadMyProPhoto, type SelfProProfile } from '@koovela/sdk/workforce';
 import { problemDetail } from '../../business.ts';
@@ -9,6 +10,7 @@ import { problemDetail } from '../../business.ts';
 export const meta = () => [{ title: `${t('workforce.pro_profile_title')} · Koovela` }];
 
 export default function ProProfilePage() {
+  const reviewsOn = useFlag('engagement.reviews');
   const [profile, setProfile] = useState<SelfProProfile>();
   const [bio, setBio] = useState('');
   const [specialties, setSpecialties] = useState('');
@@ -61,6 +63,7 @@ export default function ProProfilePage() {
       {error ? <p role="alert">{error}</p> : null}
       {profile ? <p className="kv-muted">{profile.display_name}</p> : null}
       <Link to="/pro/profile/payee">{t('payments.payee.profile_link')}</Link>
+      {reviewsOn ? <Link to="/pro/profile/reviews">{t('review.own_title')}</Link> : null}
 
       <form className="kv-panel kv-stack" onSubmit={saveProfile}>
         <label className="kv-field">

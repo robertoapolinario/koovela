@@ -4,6 +4,7 @@ import { t } from '@koovela/i18n';
 import { getMyAppointment, type Appointment } from '@koovela/sdk/appointments';
 import { createReview, editReview, getMyReview, removeReview, type ReviewContext, type ReviewInput, type ReviewTag } from '@koovela/sdk/reviews';
 import { Alert, Avatar, Button, Chip, Icon, Skeleton, Switch } from '@koovela/ui-web';
+import { ReviewReply } from '../components/PublicReviews.tsx';
 
 export function meta() {
   return [{ title: `${t('review.page_title')} · Koovela` }];
@@ -185,6 +186,7 @@ export default function ReviewAppointment() {
           </div>
 
           {error ? <Alert tone="error" title={error} /> : null}
+          {context?.reply ? <ReviewReply body={context.reply.body} /> : null}
           {existing && context?.can_edit ? <p className="kv-review-context">{t('review.editable_until', { date: shortDate(existing.editable_until, appointment?.timezone ?? 'America/Sao_Paulo') })}</p> : null}
 
           {removing ? (

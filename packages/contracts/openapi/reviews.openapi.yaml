@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Koovela Engagement — avaliações
-  version: 2.0.0
+  version: 2.1.0
   description: >
-    Spec 016. x-koovela-action em toda operação. Este arquivo traz as rotas já no ar: a resposta e a
-    moderação entram com as histórias 3 e 4.
+    Spec 016. x-koovela-action em toda operação. Este arquivo traz as rotas já no ar: a moderação
+    entra com a história 4.
 servers:
   - url: https://api.koovela.com
   - url: http://core.internal:8080
@@ -123,8 +123,162 @@ paths:
       responses:
         '204': { description: Removida pelo autor; o atendimento não pode ser avaliado de novo }
         '404': { description: Atendimento de outra pessoa ou sem avaliação }
+  /v1/tenant/reviews:
+    get:
+      operationId: listTenantReviews
+      x-koovela-action: engagement.review.read
+      parameters:
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: professional_id, in: query, schema: { type: string, format: uuid } }
+        - { name: rating_lte, in: query, schema: { type: integer, minimum: 1, maximum: 5 } }
+        - { name: unanswered, in: query, schema: { type: boolean } }
+        - { name: from, in: query, schema: { type: string, format: date-time }, description: 'Enviadas a partir de, inclusive' }
+        - { name: to, in: query, schema: { type: string, format: date-time }, description: Enviadas antes de }
+        - { name: cursor, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: >
+            Avaliações da mais nova para a mais antiga (P24, K05), com as ainda não publicadas e as privadas. O colaborador
+            recebe só as dos próprios atendimentos; Gerente e Recepção, as das próprias filiais
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamReviewPage' }
+        '400': { description: Filtro inválido }
+        '403': { description: Sem permissão }
+  /v1/tenant/reviews/{review_id}/reply:
+    put:
+      operationId: replyToReview
+      x-koovela-action: review.reply
+      parameters:
+        - { name: review_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties: { body: { type: string, minLength: 1, maxLength: 1000 } }
+      responses:
+        '200':
+          description: Resposta criada, com aviso ao consumidor, ou corrigida em até 24 h (REQ-AVA-020 e 021)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewReply' }
+        '403': { description: Quem só vê as avaliações não responde }
+        '404': { description: 'Avaliação desconhecida, removida pelo autor ou fora do alcance de quem pediu' }
+        '409': { description: review.reply_locked }
+  /v1/tenant/reviews/settings:
+    get:
+      operationId: getReviewSettings
+      x-koovela-action: engagement.review.settings
+      responses:
+        '200':
+          description: '"Mostrar avaliações na página" de cada negócio (REQ-AVA-010)'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/ReviewSettings' } } }
+        '403': { description: Só o Proprietário }
+    put:
+      operationId: setReviewSettings
+      x-koovela-action: engagement.review.settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [business_id, show_reviews_on_page]
+              properties:
+                business_id: { type: string, format: uuid }
+                show_reviews_on_page: { type: boolean }
+      responses:
+        '200':
+          description: Salvo; em saúde a escolha não se aplica
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewSettings' }
+        '403': { description: Só o Proprietário }
+        '404': { description: Negócio desconhecido }
 components:
   schemas:
+    ReviewReply:
+      type: object
+      required: [body, author_role, created_at, editable_until]
+      properties:
+        body: { type: string }
+        author_role: { type: string, enum: [owner, branch_manager, professional] }
+        created_at: { type: string, format: date-time }
+        editable_until: { type: string, format: date-time }
+    PublicReply:
+      type: object
+      description: 'Resposta do estabelecimento, sem quem a escreveu; ausente enquanto não houver'
+      required: [body]
+      properties: { body: { type: string } }
+    ReviewSettings:
+      type: object
+      required: [business_id, show_reviews_on_page, always_private]
+      properties:
+        business_id: { type: string, format: uuid }
+        show_reviews_on_page: { type: boolean, description: O que vale agora; sempre falso em saúde }
+        always_private: { type: boolean, description: 'Negócio de saúde, em que as avaliações nunca são públicas' }
+    TeamReview:
+      type: object
+      required: [review_id, rating, tags, comment, author_display, created_at, state, publish_at, edited, branch_id, item_id, professional_id, reply, can_reply]
+      properties:
+        review_id: { type: string, format: uuid }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        tags: { type: array, items: { $ref: '#/components/schemas/ReviewTag' } }
+        comment: { type: [string, 'null'] }
+        author_display: { type: string, examples: ['Ana S.', cliente Koovela] }
+        created_at: { type: string, format: date-time }
+        state: { type: string, enum: [scheduled, published, private] }
+        publish_at: { type: [string, 'null'], format: date-time, description: 'Nulo em saúde, que nunca é pública' }
+        edited: { type: boolean, description: O autor mudou a avaliação depois da resposta }
+        branch_id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid }
+        professional_id: { type: [string, 'null'], format: uuid }
+        reply:
+          oneOf:
+            - $ref: '#/components/schemas/ReviewReply'
+            - type: 'null'
+        can_reply: { type: boolean, description: Quem pediu pode responder agora ou ainda corrigir a resposta }
+    TeamReviewPage:
+      type: object
+      required: [summary, professionals, unanswered_count, items, next_cursor]
+      properties:
+        summary:
+          description: Últimos 12 meses, na filial e no profissional do filtro
+          allOf:
+            - $ref: '#/components/schemas/RatingSummary'
+            - type: object
+              required: [distribution]
+              properties:
+                distribution:
+                  type: array
+                  description: De 5 a 1 estrela
+                  items:
+                    type: object
+                    required: [rating, count]
+                    properties:
+                      rating: { type: integer, minimum: 1, maximum: 5 }
+                      count: { type: integer, minimum: 0 }
+        professionals:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/RatingSummary'
+              - type: object
+                required: [professional_id]
+                properties: { professional_id: { type: string, format: uuid } }
+        unanswered_count: { type: integer, minimum: 0, description: 'Sem resposta, na filial, no profissional e no período do filtro' }
+        items: { type: array, items: { $ref: '#/components/schemas/TeamReview' } }
+        next_cursor: { type: [string, 'null'], format: uuid }
     ReviewTag: { type: string, enum: [result, punctuality, service, ambience, hygiene, fair_price] }
     RatingSummary:
       type: object
@@ -144,6 +298,8 @@ components:
         service_month: { type: string, examples: ['2026-11'] }
         item_id: { type: string, format: uuid }
         professional_id: { type: [string, 'null'], format: uuid, description: Nulo quando a pessoa não atende mais no estabelecimento }
+        reply: { $ref: '#/components/schemas/PublicReply' }
+        edited: { type: boolean, description: 'Vem com a resposta: o autor mudou a avaliação depois dela' }
     PublicReviewPage:
       type: object
       required: [summary, items, next_cursor]
@@ -210,3 +366,4 @@ components:
           oneOf:
             - $ref: '#/components/schemas/MyReview'
             - type: 'null'
+        reply: { $ref: '#/components/schemas/PublicReply' }
