@@ -812,6 +812,10 @@ importers:
       mysql2:
         specifier: 3.25.0
         version: 3.25.0(@types/node@24.19.4)
+    devDependencies:
+      '@koovela/testing':
+        specifier: workspace:*
+        version: link:../../testing
 
   packages/platform/sms: {}
 

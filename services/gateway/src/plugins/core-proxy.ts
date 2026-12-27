@@ -27,11 +27,13 @@ export interface CoreProxyOptions {
 }
 
 export const CLIENT_IP_HEADER = 'x-koovela-client-ip';
-const FORWARD_REQ = ['content-type', 'accept', 'idempotency-key', 'if-match', 'if-none-match', 'last-event-id', 'x-koovela-webhook-secret', 'cf-ipcountry'] as const;
+/** Limite do User-Agent repassado ao core (spec 020): truncado e nunca registrado em log. */
+export const USER_AGENT_MAX_LEN = 256;
+const FORWARD_REQ = ['content-type', 'accept', 'idempotency-key', 'if-match', 'if-none-match', 'last-event-id', 'x-koovela-webhook-secret', 'x-psp-signature', 'cf-ipcountry'] as const;
 const FORWARD_RES = ['content-type', 'cache-control', 'etag', 'retry-after', 'location', 'content-disposition', 'x-robots-tag'] as const;
 /** Upload de imagem do painel (spec 005, REQ-NEG-056): o corpo multipart segue cru, até 6 MB. */
 export const MULTIPART_LIMIT = 6 * 1024 * 1024;
-const DEFAULT_PREFIXES = ['/v1/auth/', '/v1/webhooks/', '/v1/consumer/', '/v1/me/', '/v1/pro/', '/v1/tenant/', '/v1/public/', '/v1/invitations/', '/v1/admin/me', '/v1/admin/support-sessions', '/v1/admin/platform-admins', '/v1/admin/audit', '/v1/admin/flags', '/v1/onboarding/', '/v1/slugs/', '/v1/verticals', '/v1/cep/', '/v1/admin/slugs', '/v1/admin/settings/', '/v1/admin/catalog', '/v1/admin/payments/', '/v1/a/', '/v1/unsubscribe/'];
+const DEFAULT_PREFIXES = ['/v1/auth/', '/v1/webhooks/', '/v1/consumer/', '/v1/me/', '/v1/pro/', '/v1/tenant/', '/v1/series/', '/v1/public/', '/v1/invitations/', '/v1/admin/me', '/v1/admin/support-sessions', '/v1/admin/platform-admins', '/v1/admin/audit', '/v1/admin/flags', '/v1/onboarding/', '/v1/slugs/', '/v1/verticals', '/v1/cep/', '/v1/admin/slugs', '/v1/admin/settings/', '/v1/admin/catalog', '/v1/admin/payments/', '/v1/admin/reviews/', '/v1/a/', '/v1/unsubscribe/'];
 
 export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
   const doFetch = opts.fetch ?? fetch;
@@ -46,6 +48,8 @@ export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
       const v = req.headers[h];
       if (typeof v === 'string') headers[h] = v;
     }
+    const ua = req.headers['user-agent'];
+    if (typeof ua === 'string' && ua.length > 0) headers['user-agent'] = ua.slice(0, USER_AGENT_MAX_LEN);
     if (opts.gatewayToken) headers[GATEWAY_TOKEN_HEADER] = opts.gatewayToken;
     if (req.actor) headers[ACTOR_HEADER] = encodeActor(req.actor);
     if (req.authzRoles?.length) headers[ROLES_HEADER] = req.authzRoles.join(',');

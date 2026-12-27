@@ -203,7 +203,7 @@ export const identityPlugin = fp(
       service: {
         preRegister: async (input) => preRegisterConsumer({ db: opts.db, crypto: await crypto() }, input),
         lookupByPhone: async (input) => lookupConsumerByPhone({ db: opts.db, crypto: await crypto() }, input.phone),
-        consumerContact: async (id) => getConsumerContact({ db: opts.db, crypto: await crypto() }, id),
+        consumerContact: async (id, tenantId) => getConsumerContact({ db: opts.db, crypto: await crypto() }, id, tenantId),
         bootstrapSre: async (i, audit) => createPlatformAdmin(await adminDeps(), { email: i.email, displayName: i.displayName, profile: 'sre', actorAccountId: null, audit }),
         exportProvisionalAudit: () => publishProvisionalAudit(opts.db),
         grantTenantOwner: async (i, audit) => grantTenantOwner({ db: opts.db, dropCache: (await teamDeps()).dropCache }, i, audit),
