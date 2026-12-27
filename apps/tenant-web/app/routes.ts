@@ -20,6 +20,8 @@ export default [
     route('series', 'routes/series.tsx', { id: 'P06' }),
     route('series/settings', 'routes/series-settings.tsx', { id: 'P06-settings' }),
     route('series/new', 'routes/series-new.tsx', { id: 'P06-new' }),
+    // P07 · Fila de espera e encaixe (spec 014, US3; Figma 220:14718).
+    route('waitlist', 'routes/waitlist.tsx', { id: 'P07' }),
     ...tenant.map(([path, id]) => route(path, 'routes/screen.tsx', { id })),
     // Spec 006: P12 (serviços e grupos), P13 (combos), P14 (pacotes).
     route('catalog', 'routes/catalog.tsx', { id: 'P12' }),
