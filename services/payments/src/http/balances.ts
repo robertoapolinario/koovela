@@ -69,6 +69,8 @@ export interface BalanceRouteOptions {
   /** Injeção para o teste de contrato; padrão: o livro de saldos no banco do tenant. */
   readonly ops?: BalanceOps | undefined;
   readonly buyPackage?: ((input: BuyPackageHttpInput) => Promise<BuyPackageHttpResponse>) | undefined;
+  /** Resolução server-side de tenant para compra de pacote sem `{slug}` no caminho (T091). */
+  readonly resolveTenantByPackageId?: ((packageId: string) => Promise<string | undefined>) | undefined;
 }
 
 export interface BalanceOps {
@@ -164,16 +166,12 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
   app.post('/v1/consumer/packages/:package_id/payments', async (req, reply) => {
     const gw = opts.gatewayToken();
     const actor = trustedActor(req.headers, gw);
-    const tenantId = trustedTenant(req.headers, gw) ?? actor?.tenant_id;
-    if (!actor || !tenantId) throw new AppError('platform.unauthorized', 401);
+    if (!actor) throw new AppError('platform.unauthorized', 401);
+    const headerTenantId = trustedTenant(req.headers, gw);
+    if (headerTenantId && actor.tenant_id && actor.tenant_id !== headerTenantId) {
+      throw new AppError('platform.unauthorized', 401);
+    }
     if (actor.kind !== 'consumer' || !trustedRoles(req.headers, gw).includes('consumer')) throw new AppError('platform.forbidden', 403);
-
-    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled(tenantId)) {
-      throw new AppError('payments.disabled', 403);
-    }
-    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive(tenantId)) {
-      throw new AppError('payments.psp_unavailable', 503);
-    }
 
     const idemKeyRaw = req.headers['idempotency-key'];
     const idempotencyKey = typeof idemKeyRaw === 'string' ? idemKeyRaw.trim() : '';
@@ -185,6 +183,23 @@ export function registerBalanceRoutes(app: FastifyInstance, opts: BalanceRouteOp
     if (!paramsParsed.success) throw new AppError('platform.validation_failed', 422);
     const bodyParsed = buyPackageBody.safeParse(req.body);
     if (!bodyParsed.success) throw new AppError('platform.validation_failed', 422);
+
+    const tenantId =
+      headerTenantId ??
+      actor.tenant_id ??
+      (opts.resolveTenantByPackageId
+        ? await opts.resolveTenantByPackageId(paramsParsed.data.package_id)
+        : undefined);
+    if (!tenantId) {
+      throw new AppError(opts.resolveTenantByPackageId ? 'payments.not_found' : 'platform.unauthorized', opts.resolveTenantByPackageId ? 404 : 401);
+    }
+
+    if (opts.isPaymentsEnabled && !opts.isPaymentsEnabled(tenantId)) {
+      throw new AppError('payments.disabled', 403);
+    }
+    if (opts.isCheckoutKillActive && opts.isCheckoutKillActive(tenantId)) {
+      throw new AppError('payments.psp_unavailable', 503);
+    }
 
     const body = bodyParsed.data;
     const reqId = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'] : req.id;

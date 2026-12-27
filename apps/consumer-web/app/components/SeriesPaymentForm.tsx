@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
 import { t } from '@koovela/i18n';
 import type { Series } from '@koovela/sdk/series';
-import { loadSeriesCard, type SeriesCard, type SeriesPackage, type SeriesPaymentChoice } from '@koovela/sdk/series-payment';
-import { Button, Icon } from '@koovela/ui-web';
+import {
+  authorizeCardForRecurring,
+  loadSeriesCards,
+  type SeriesCard,
+  type SeriesPackage,
+  type SeriesPaymentChoice,
+} from '@koovela/sdk/series-payment';
+import { Alert, Button, Icon } from '@koovela/ui-web';
 
 const brl = (cents: unknown) => (Number(cents) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const ON_SITE = 'on_site';
@@ -13,7 +19,8 @@ const packageDetail = (p: SeriesPackage) =>
 
 /**
  * W16 › Trocar a forma de pagamento (Spec 013, T048; REQ-SER-044; Figma 198:3698): outro pacote com sessões,
- * sinal em cada vez no cartão já autorizado para cobrança recorrente, ou no local.
+ * sinal em cada vez no cartão salvo (com autorização de cobrança recorrente via 012 T089 quando ainda não
+ * houver cartão autorizado), ou no local.
  */
 export function SeriesPaymentForm({
   series,
@@ -28,16 +35,54 @@ export function SeriesPaymentForm({
   readonly onCancel: () => void;
   readonly onSave: (choice: SeriesPaymentChoice) => void;
 }) {
-  const [card, setCard] = useState<SeriesCard | null>(null);
+  const [cards, setCards] = useState<readonly SeriesCard[]>([]);
+  const [selectedCardId, setSelectedCardId] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [choice, setChoice] = useState('');
   const [authorized, setAuthorized] = useState(false);
   const others = packages.filter((p) => p.available > 0 && p.account_id !== series.rule?.package_account_id);
   const deposit = series.display?.deposit;
   const name = `series_payment_${series.series_id}`;
+  const card = cards.find((c) => Boolean(c.consent_recurring_at)) ?? null;
+  const unconsentedCards = card ? [] : cards.filter((c) => !c.consent_recurring_at && Boolean(c.card_id));
 
   useEffect(() => {
-    void loadSeriesCard().then(setCard);
+    let active = true;
+    void loadSeriesCards().then((list) => {
+      if (!active) return;
+      setCards(list);
+      const firstUnconsented = list.find((c) => !c.consent_recurring_at && c.card_id);
+      if (firstUnconsented?.card_id) setSelectedCardId(firstUnconsented.card_id);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  async function authorizeCard() {
+    const targetId = selectedCardId || unconsentedCards[0]?.card_id;
+    if (!targetId) return;
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      const r = await authorizeCardForRecurring(targetId);
+      if (r.ok) {
+        setCards((prev) =>
+          prev.map((c) => (c.card_id === targetId ? { ...c, consent_recurring_at: r.consent_recurring_at } : c)),
+        );
+        setChoice(DEPOSIT);
+        setAuthorized(true);
+        setAuthNotice(t('series.payment_authorize_saved_card_ok'));
+      } else {
+        setAuthError(r.detail ?? t('series.payment_authorize_saved_card_error'));
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  }
 
   function save() {
     if (choice === ON_SITE) onSave({ payment_mode: 'on_site' });
@@ -47,6 +92,8 @@ export function SeriesPaymentForm({
 
   return (
     <div className="kv-stack" data-testid="series-payment-form">
+      {authNotice ? <Alert tone="success" title={authNotice} /> : null}
+      {authError ? <Alert tone="error" title={authError} /> : null}
       <fieldset className="kv-options" aria-label={t('series.payment_choice')}>
         {others.map((p) => (
           <label key={p.account_id} className="kv-option">
@@ -81,6 +128,43 @@ export function SeriesPaymentForm({
           <input type="radio" name={name} checked={choice === ON_SITE} onChange={() => setChoice(ON_SITE)} />
         </label>
       </fieldset>
+      {unconsentedCards.length > 0 ? (
+        <div className="kv-stack" data-testid="series-authorize-saved-card">
+          <p className="kv-muted">{t('series.payment_authorize_saved_card_hint')}</p>
+          {unconsentedCards.length > 1 ? (
+            <label className="kv-field">
+              <span>{t('series.payment_authorize_saved_card_select')}</span>
+              <select className="kv-select" value={selectedCardId} onChange={(e) => setSelectedCardId(e.target.value)}>
+                {unconsentedCards.map((c) => (
+                  <option key={c.card_id} value={c.card_id}>
+                    {t('series.payment_authorize_saved_card_option', { brand: c.brand, last4: c.last4 })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p>
+              <strong>
+                {t('series.payment_authorize_saved_card_option', {
+                  brand: unconsentedCards[0]!.brand,
+                  last4: unconsentedCards[0]!.last4,
+                })}
+              </strong>
+            </p>
+          )}
+          <div className="kv-row">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy || authBusy}
+              onClick={() => void authorizeCard()}
+              data-testid="series-authorize-card-btn"
+            >
+              {authBusy ? t('series.payment_authorize_saved_card_busy') : t('series.payment_authorize_saved_card_btn')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {choice === DEPOSIT ? (
         <label className="kv-check">
           <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} />
@@ -88,10 +172,10 @@ export function SeriesPaymentForm({
         </label>
       ) : null}
       <div className="kv-row">
-        <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
+        <Button type="button" variant="secondary" disabled={busy || authBusy} onClick={onCancel}>
           {t('series.payment_not_now')}
         </Button>
-        <Button type="button" variant="primary" disabled={busy || !choice || (choice === DEPOSIT && !authorized)} onClick={save} data-testid="series-payment-save">
+        <Button type="button" variant="primary" disabled={busy || authBusy || !choice || (choice === DEPOSIT && !authorized)} onClick={save} data-testid="series-payment-save">
           {t('series.payment_save')}
         </Button>
       </div>
