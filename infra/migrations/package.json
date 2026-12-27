@@ -19,7 +19,8 @@
     "baseline": "node src/baseline-cli.ts",
     "baseline:check": "node src/baseline-cli.ts --check",
     "manifest": "node src/manifest-cli.ts",
-    "manifest:check": "node src/manifest-cli.ts --check"
+    "manifest:check": "node src/manifest-cli.ts --check",
+    "partitions": "node src/partitions-cli.ts"
   },
   "dependencies": {
     "@koovela/platform-config": "workspace:*",
