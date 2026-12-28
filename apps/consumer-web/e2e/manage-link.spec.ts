@@ -37,17 +37,21 @@ async function mockManageLinkApi(page: Page) {
       return route.fulfill({ json: { confirmed: true } });
     }
 
+    if (url.pathname === '/v1/a/tok123/otp/request' && method === 'POST') {
+      return route.fulfill({ status: 201, json: { challenge_id: '0190f0a1-0000-7000-8000-000000000099', phone_masked: '(11) *****-4321', expires_at: '2026-12-20T14:10:00.000Z' } });
+    }
+
     if (url.pathname === '/v1/a/tok123/reschedule' && method === 'POST') {
-      const body = route.request().postDataJSON() as { otp_code?: string; starts_at?: string };
-      if (body.otp_code !== '123456') return route.fulfill({ status: 403 });
+      const body = route.request().postDataJSON() as { otp_challenge_id?: string; code?: string; start?: string };
+      if (body.otp_challenge_id !== '0190f0a1-0000-7000-8000-000000000099' || body.code !== '123456') return route.fulfill({ status: 403 });
       state = 'REAGENDADO';
-      if (body.starts_at) startsAt = body.starts_at;
+      if (body.start) startsAt = body.start;
       return route.fulfill({ json: { state } });
     }
 
     if (url.pathname === '/v1/a/tok123/cancel' && method === 'POST') {
-      const body = route.request().postDataJSON() as { otp_code?: string };
-      if (body.otp_code !== '123456') return route.fulfill({ status: 403 });
+      const body = route.request().postDataJSON() as { otp_challenge_id?: string; code?: string };
+      if (body.otp_challenge_id !== '0190f0a1-0000-7000-8000-000000000099' || body.code !== '123456') return route.fulfill({ status: 403 });
       state = 'CANCELADO_USUARIO';
       return route.fulfill({ json: { state } });
     }
@@ -71,14 +75,23 @@ test('T027: confirmar presença sem OTP, remarcar e cancelar com OTP e axe AA', 
   // 2. Remarcar com OTP
   await page.getByRole('button', { name: 'Remarcar' }).click();
   await page.getByLabel('Novo horário').fill('2026-12-21T15:00');
+  await page.getByRole('button', { name: 'Enviar código de verificação' }).click();
   await page.getByLabel('Código de verificação (OTP)').fill('123456');
   await page.getByRole('button', { name: 'Confirmar remarcação' }).click();
   await expect(page.getByText('Agendamento remarcado!')).toBeVisible();
+  await expect(page.getByText('Enviamos um novo link com o horário atualizado.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remarcar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancelar agendamento' })).toHaveCount(0);
 
-  // 3. Cancelar com OTP
-  await page.getByRole('button', { name: 'Cancelar agendamento' }).click();
-  await page.getByLabel('Código de verificação (OTP)').fill('123456');
-  await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
-  await expect(page.getByText('Agendamento cancelado.')).toBeVisible();
-  await expectNoA11yViolations(page);
+  // 3. Cancelar com OTP em uma página nova, com agendamento CONFIRMADO
+  const cancelPage = await page.context().newPage();
+  await mockManageLinkApi(cancelPage);
+  await cancelPage.goto('/a/tok123');
+  await cancelPage.getByRole('button', { name: 'Cancelar agendamento' }).click();
+  await cancelPage.getByRole('button', { name: 'Enviar código de verificação' }).click();
+  await cancelPage.getByLabel('Código de verificação (OTP)').fill('123456');
+  await cancelPage.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+  await expect(cancelPage.getByText('Agendamento cancelado.')).toBeVisible();
+  await expectNoA11yViolations(cancelPage);
+  await cancelPage.close();
 });

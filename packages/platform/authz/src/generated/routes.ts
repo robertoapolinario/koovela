@@ -998,6 +998,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/a/{token}/otp/request",
+    "action": "public.appointment.manage.change"
+  },
+  {
+    "method": "POST",
     "path": "/v1/a/{token}/{action}",
     "action": "public.appointment.manage.change"
   },

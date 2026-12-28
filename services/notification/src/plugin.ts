@@ -48,7 +48,8 @@ export const notificationPlugin = fp(
         caller,
         unsubscribeSecret: () => opts.unsubscribeSecret ?? unsubscribeSecretFromConfig(),
       });
-      registerAppointmentLinkRoutes(sub, new DbManageLinkStore(spaces), describeAppointment(spaces, () => opts.ports ?? portsFromConfig()));
+      const resolvePorts = () => opts.ports ?? portsFromConfig();
+      registerAppointmentLinkRoutes(sub, new DbManageLinkStore(spaces), describeAppointment(spaces, resolvePorts), resolvePorts);
       registerInternalRoutes(sub, { spaces, serviceToken: opts.serviceToken, staffTransport: opts.staffTransport });
       const gatewayToken = opts.gatewayToken ?? gatewayTokenFromConfig();
       registerTenantRoutes(sub, undefined, { spaces, gatewayToken });

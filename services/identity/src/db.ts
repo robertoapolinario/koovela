@@ -2,7 +2,7 @@ import type { Generated } from 'kysely';
 
 /** Tabelas do `identity` em `koovela_identity` (migrations/0001_identity_core.ts; data-model.md). */
 export type ConsumerState = 'pre_registered' | 'active' | 'deactivated' | 'erasure_pending';
-export type OtpPurpose = 'login' | 'phone_change_old' | 'phone_change_new' | 'account_deletion' | 'care_consent';
+export type OtpPurpose = 'login' | 'phone_change_old' | 'phone_change_new' | 'account_deletion' | 'care_consent' | 'appointment_manage';
 export type OtpState = 'issued' | 'verified' | 'expired' | 'exhausted';
 export type StaffState = 'invited' | 'active' | 'temporarily_locked' | 'deactivated';
 export type StaffKind = 'tenant_staff' | 'platform_admin';

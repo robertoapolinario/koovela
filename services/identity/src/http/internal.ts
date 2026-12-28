@@ -36,6 +36,8 @@ export interface InternalService {
   /** Spec 020: OTP de consentimento no balcão (limites existentes, sem expor celular ou código). */
   issueCareConsentOtp?(input: { consumerId: string; ip: string }): Promise<{ challenge_id: string; phone_masked: string; expires_at: string }>;
   verifyCareConsentOtp?(input: { challengeId: string; consumerId: string; code: string }): Promise<{ verified: boolean }>;
+  issueAppointmentManageOtp?(input: { consumerId: string; ip: string }): Promise<{ challenge_id: string; phone_masked: string; expires_at: string }>;
+  verifyAppointmentManageOtp?(input: { challengeId: string; consumerId: string; code: string }): Promise<{ verified: boolean }>;
 }
 
 const sreBody = z.strictObject({ email: z.string().max(254), display_name: z.string().max(120).optional() });
@@ -129,5 +131,15 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly serv
     if (!opts.service.verifyCareConsentOtp) throw new AppError('platform.not_found', 404);
     const b = parseWith(careOtpVerifyBody, req.body, '/body');
     return opts.service.verifyCareConsentOtp({ challengeId: b.challenge_id, consumerId: b.consumer_id, code: b.code });
+  });
+  app.post('/v1/internal/identity/appointment-manage/otp', async (req, reply) => {
+    if (!opts.service.issueAppointmentManageOtp) throw new AppError('platform.not_found', 404);
+    const b = parseWith(careOtpIssueBody, req.body, '/body');
+    return reply.status(201).send(await opts.service.issueAppointmentManageOtp({ consumerId: b.consumer_id, ip: b.ip }));
+  });
+  app.post('/v1/internal/identity/appointment-manage/otp/verify', async (req) => {
+    if (!opts.service.verifyAppointmentManageOtp) throw new AppError('platform.not_found', 404);
+    const b = parseWith(careOtpVerifyBody, req.body, '/body');
+    return opts.service.verifyAppointmentManageOtp({ challengeId: b.challenge_id, consumerId: b.consumer_id, code: b.code });
   });
 }

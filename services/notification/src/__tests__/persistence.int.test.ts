@@ -1,9 +1,10 @@
 import Fastify, { type FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { authorizer, buildGateway } from '@koovela/gateway';
 import { newId } from '@koovela/platform-outbox';
 import { uuidToBin } from '@koovela/platform-tenancy';
 import { credentialIssuer } from '@koovela/testing-isolation';
+import type { NotificationPorts } from '../clients/ports.ts';
 import { DbPreferencesStore } from '../preferences/db-preferences.ts';
 import { signUnsubscribeLink } from '../preferences/unsubscribe.ts';
 import { DeviceStore } from '../devices/devices.ts';
@@ -25,9 +26,9 @@ const subscription = { endpoint: 'https://push.example.test/abc', keys: { p256dh
 let env: NotificationEnv;
 const apps: FastifyInstance[] = [];
 
-async function boot(): Promise<FastifyInstance> {
+async function boot(ports?: NotificationPorts): Promise<FastifyInstance> {
   const app = Fastify();
-  await app.register(notificationPlugin, { spaces: env.openSpaces(), gatewayToken: GW_TOKEN, unsubscribeSecret: SECRET, webhookSecret: 'w'.repeat(20) });
+  await app.register(notificationPlugin, { spaces: env.openSpaces(), gatewayToken: GW_TOKEN, unsubscribeSecret: SECRET, webhookSecret: 'w'.repeat(20), ...(ports ? { ports } : {}) });
   apps.push(app);
   return app;
 }
@@ -217,10 +218,24 @@ describe('link de gestão', () => {
 
   it('não aceita "OTP conferido" dito pelo cliente', async () => {
     const l = await issue();
-    const app = await boot();
-    for (const path of ['manage', 'cancel', 'reschedule']) {
-      expect((await app.inject({ method: 'POST', url: `/v1/a/${l.token}/${path}`, payload: { action: 'cancel', otpVerified: true } })).statusCode).toBe(404);
+    const cancelSpy = vi.fn(async () => ({ appointment_id: l.appointmentId, state: 'CANCELADO_USUARIO' }));
+    const rescheduleSpy = vi.fn(async () => ({ appointment_id: newId(), state: 'CONFIRMADO', starts_at: new Date().toISOString() }));
+    const app = await boot({
+      contact: async () => null,
+      businesses: async () => [],
+      itemName: async () => null,
+      appointmentState: async () => 'CONFIRMADO',
+      cancelAppointment: cancelSpy,
+      rescheduleAppointment: rescheduleSpy,
+    });
+    expect((await app.inject({ method: 'POST', url: `/v1/a/${l.token}/manage`, payload: { action: 'cancel', otpVerified: true } })).statusCode).toBe(404);
+    for (const path of ['cancel', 'reschedule']) {
+      const res = await app.inject({ method: 'POST', url: `/v1/a/${l.token}/${path}`, payload: { action: 'cancel', otpVerified: true } });
+      expect(res.statusCode).toBe(400);
+      expect(res.json<{ code: string }>().code).toBe('platform.validation_failed');
     }
+    expect(cancelSpy).not.toHaveBeenCalled();
+    expect(rescheduleSpy).not.toHaveBeenCalled();
   });
 });
 
