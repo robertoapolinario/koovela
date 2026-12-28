@@ -1,7 +1,7 @@
 /* eslint-disable i18next/no-literal-string */
 import { useEffect, useState } from 'react';
 import { t } from '@koovela/i18n';
-import { apiBaseFromHost } from '@koovela/sdk';
+import { listConsumerInbox, registerConsumerDevice, succeeded } from '@koovela/sdk/notifications';
 import { Button } from '@koovela/ui-web';
 
 export function meta() {
@@ -29,19 +29,13 @@ export default function ConsumerInboxWeb() {
   const [error, setError] = useState<string | null>(null);
   const [pushStatus, setPushStatus] = useState<'idle' | 'enabled' | 'unsupported'>('idle');
 
-  const apiBase = () =>
-    typeof window !== 'undefined'
-      ? apiBaseFromHost(window.location.hostname, window.location.protocol)
-      : '';
-
   const loadInbox = async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBase()}/v1/consumer/inbox`, { credentials: 'include' });
-      if (!res.ok) throw new Error('Falha ao carregar avisos');
-      const data = (await res.json()) as { items?: InboxItem[] };
-      setItems(Array.isArray(data.items) ? data.items : []);
+      const res = await listConsumerInbox<InboxItem>();
+      if (!succeeded(res)) throw new Error('Falha ao carregar avisos');
+      setItems(res.data.items ?? []);
     } catch {
       setError('Não foi possível carregar seus avisos.');
     } finally {
@@ -67,13 +61,8 @@ export default function ConsumerInboxWeb() {
       const reg = await navigator.serviceWorker.register('/sw-push.js');
       const sub = await reg.pushManager.getSubscription();
       if (!sub) return;
-      const res = await fetch(`${apiBase()}/v1/consumer/devices`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ channel: 'browser', token: JSON.stringify(sub.toJSON()) }),
-      });
-      if (res.ok) setPushStatus('enabled');
+      const res = await registerConsumerDevice({ channel: 'browser', token: JSON.stringify(sub.toJSON()) });
+      if (succeeded(res)) setPushStatus('enabled');
     } catch {
       // Silencioso: a central continua funcionando sem Web Push.
     }

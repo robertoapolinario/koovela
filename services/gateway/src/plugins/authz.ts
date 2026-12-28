@@ -79,6 +79,8 @@ declare module 'fastify' {
     authzRoles?: readonly string[];
     /** Filiais do escopo no tenant ativo; `null` = rede inteira (spec 005). */
     authzBranchScope?: readonly string[] | null;
+    /** Pessoa da conta de equipe (003). */
+    authzPersonId?: string;
   }
 }
 
@@ -96,6 +98,8 @@ export function authorizer(deps: AuthzDeps): Authorize {
     const decision = can(matrix, ctx, action, res);
     // Papéis decididos aqui seguem para o core (recorte por perfil da trilha, spec 004).
     req.authzRoles = ctx.roles.map((r) => r.role);
+    // No contexto da equipe, `subject_id` é a pessoa; no ator, é a conta.
+    if (actor.kind === 'staff') req.authzPersonId = ctx.subject_id;
     const tenantRoles = ctx.roles.filter((r) => !r.tenant_id || r.tenant_id === ctx.tenant_id);
     const granting = tenantRoles.filter((r) => can(matrix, { ...ctx, roles: [r] }, action, res) === 'allow');
     // `professional` carrega `branch_scope: null` por ser escopo próprio (self), não rede inteira;

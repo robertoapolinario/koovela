@@ -3,10 +3,11 @@ import { tenancySyncConsumer } from './branch-hours-view.ts';
 import { commissionPaymentsConsumer, commissionSchedulingConsumer } from './commission/entries.ts';
 import { DOMAIN } from './domain.ts';
 import { listTenantIdsFromSchemata, workforceTenantOutboxRelay } from './events.ts';
-import { defaultPorts } from './ports.ts';
 import { workforcePlugin as plugin } from './plugin.ts';
+import { linkAcceptedInvitesEverywhere, staffJoinedConsumer } from './professionals/invitations.ts';
 import { sharedSpaces } from './tenant-db.ts';
 import { expirePendingTimeOff } from './time-off/time-off.ts';
+import { acceptedInvitationsFromConfig, portsFromConfig } from './wiring.ts';
 
 export { workforcePlugin } from './plugin.ts';
 export { DOMAIN, WORKFORCE_EXCHANGE } from './domain.ts';
@@ -18,11 +19,13 @@ export const domainModule: DomainModule = {
   plugin,
   hasOutbox: false,
   consumers: [
-    tenancySyncConsumer(sharedSpaces, () => defaultPorts({})),
+    tenancySyncConsumer(sharedSpaces, portsFromConfig),
+    staffJoinedConsumer(sharedSpaces, acceptedInvitationsFromConfig),
     commissionSchedulingConsumer(sharedSpaces),
     commissionPaymentsConsumer(sharedSpaces),
   ],
   jobs: [
+    { name: 'link-accepted-invites', everyMs: 300_000, run: async (db) => linkAcceptedInvitesEverywhere(sharedSpaces(), acceptedInvitationsFromConfig(), db) },
     {
       name: 'expire-time-off',
       everyMs: 300_000,

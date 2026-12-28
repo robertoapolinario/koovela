@@ -1,6 +1,6 @@
 /* eslint-disable i18next/no-literal-string */
 import { useState } from 'react';
-import { apiBaseFromHost } from '@koovela/sdk';
+import { saveStaffPreferences, succeeded } from '@koovela/sdk/notifications';
 import { Button } from '@koovela/ui-web';
 
 export function meta() {
@@ -19,28 +19,18 @@ export default function ProNotificationPreferencesWeb() {
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const apiBase = () =>
-    typeof window !== 'undefined'
-      ? apiBaseFromHost(window.location.hostname, window.location.protocol)
-      : '';
-
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setStatusMsg(null);
     try {
-      const res = await fetch(`${apiBase()}/v1/pro/notification-preferences`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          new_booking_push: newBookingPush,
-          changes_push: changesPush,
-          attendance_push: attendancePush,
-          security_alerts: true,
-        }),
+      const res = await saveStaffPreferences({
+        new_booking_push: newBookingPush,
+        changes_push: changesPush,
+        attendance_push: attendancePush,
+        security_alerts: true,
       });
-      if (res.ok) setStatusMsg('Preferências salvas com sucesso.');
+      if (succeeded(res)) setStatusMsg('Preferências salvas com sucesso.');
       else setStatusMsg('Não foi possível salvar as preferências.');
     } finally {
       setSaving(false);

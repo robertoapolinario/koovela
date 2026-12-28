@@ -80,6 +80,7 @@ import * as m_tenancy_0005_business_globals from '../../../services/tenancy/migr
 import * as m_tenancy_0006_business_tenant from '../../../services/tenancy/migrations/0006_business_tenant.ts';
 import * as m_workforce_0001_workforce from '../../../services/workforce/migrations/0001_workforce.ts';
 import * as m_workforce_0002_portfolio from '../../../services/workforce/migrations/0002_portfolio.ts';
+import * as m_workforce_0003_professional_invitation from '../../../services/workforce/migrations/0003_professional_invitation.ts';
 import { migrationsFromManifest, type ManifestEntry } from './manifest.ts';
 
 export const MANIFEST: readonly ManifestEntry[] = [
@@ -164,6 +165,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'tenancy', fileName: '0006_business_tenant.ts', path: 'services/tenancy/migrations/0006_business_tenant.ts', checksum: '71c401057efdadc8894698dd711cb6bb82bf05c462296b68945314b579627df4', mod: m_tenancy_0006_business_tenant },
   { domain: 'workforce', fileName: '0001_workforce.ts', path: 'services/workforce/migrations/0001_workforce.ts', checksum: 'c1cf13b1824102098fbf12ee7c08364e53d2c5ee98c2ab4fd7a5440938960a75', mod: m_workforce_0001_workforce },
   { domain: 'workforce', fileName: '0002_portfolio.ts', path: 'services/workforce/migrations/0002_portfolio.ts', checksum: 'dbea68a6734b9709d3104f151816b59b6f3a2cd821b9dec4ec0f5d08964e4871', mod: m_workforce_0002_portfolio },
+  { domain: 'workforce', fileName: '0003_professional_invitation.ts', path: 'services/workforce/migrations/0003_professional_invitation.ts', checksum: 'cfaf26de5dcb075eae27648036738926e01de0877940f33ecc0369fcd6bc299c', mod: m_workforce_0003_professional_invitation },
 ];
 
 /** Todas as migrações do repositório, embutidas no bundle. */

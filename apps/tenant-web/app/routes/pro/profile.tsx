@@ -3,25 +3,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { t } from '@koovela/i18n';
 import { useFlag } from '@koovela/platform-flags/react';
-import { apiBaseFromHost } from '@koovela/sdk';
 import { Button, Field } from '@koovela/ui-web';
-import { getMyProProfile, updateMyProProfile, uploadMyProPhoto, type SelfProProfile } from '@koovela/sdk/workforce';
+import { deleteMyPortfolioPhoto, getMyProProfile, listMyPortfolio, updateMyProProfile, uploadMyProPhoto, uploadPortfolioPhoto, type MyPortfolioPhoto, type SelfProProfile } from '@koovela/sdk/workforce';
 import { problemDetail } from '../../business.ts';
 
-interface PortfolioItem {
-  photo_id: string;
-  url: string;
-  caption: string | null;
-  state: 'pending' | 'approved' | 'rejected';
-}
-
-const STATE_LABEL: Record<PortfolioItem['state'], string> = {
+const STATE_LABEL: Record<MyPortfolioPhoto['state'], string> = {
   pending: 'Pendente',
   approved: 'Aprovada',
   rejected: 'Recusada',
 };
-
-const apiBase = () => (typeof window !== 'undefined' ? apiBaseFromHost(window.location.hostname, window.location.protocol) : '');
 
 /** KD5 · Meu perfil profissional (spec 007 US7, D44, Figma 51:516): bio, especialidades, foto própria e portfólio (até 30 fotos). */
 export const meta = () => [{ title: `${t('workforce.pro_profile_title')} · Koovela` }];
@@ -35,7 +25,7 @@ export default function ProProfilePage() {
   const [file, setFile] = useState<File | null>(null);
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
-  const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
+  const [portfolio, setPortfolio] = useState<MyPortfolioPhoto[]>([]);
   const [portfolioCount, setPortfolioCount] = useState(0);
   const [portfolioFile, setPortfolioFile] = useState<File | null>(null);
   const [portfolioCaption, setPortfolioCaption] = useState('');
@@ -49,12 +39,10 @@ export default function ProProfilePage() {
       setSpecialties(r.data.specialties.join(', '));
       setConsent(Boolean(r.data.image_consent_at));
     }
-    const pr = await fetch(`${apiBase()}/v1/pro/portfolio`, { credentials: 'include' })
-      .then((res) => (res.ok ? (res.json() as Promise<{ items: PortfolioItem[]; count: number }>) : undefined))
-      .catch(() => undefined);
-    if (pr) {
-      setPortfolio(pr.items);
-      setPortfolioCount(pr.count);
+    const pr = await listMyPortfolio().catch(() => undefined);
+    if (pr?.status === 200) {
+      setPortfolio(pr.data.items);
+      setPortfolioCount(pr.data.count);
     }
   }, []);
 
@@ -90,13 +78,9 @@ export default function ProProfilePage() {
     if (!portfolioFile) return;
     setError(undefined);
     setNotice(undefined);
-    const fd = new FormData();
-    fd.append('file', portfolioFile);
-    fd.append('consent', String(portfolioConsent));
-    fd.append('consent_text_version', 'v1');
-    if (portfolioCaption.trim()) fd.append('caption', portfolioCaption.trim());
-    const res = await fetch(`${apiBase()}/v1/pro/portfolio`, { method: 'POST', credentials: 'include', body: fd }).catch(() => undefined);
-    if (!res || !res.ok) return setError('Não foi possível enviar a foto do portfólio. Confirme a autorização de imagem.');
+    const caption = portfolioCaption.trim();
+    const res = await uploadPortfolioPhoto({ file: portfolioFile, consent: portfolioConsent, consent_text_version: 'v1', ...(caption ? { caption } : {}) }).catch(() => undefined);
+    if (!res || Number(res.status) >= 300) return setError('Não foi possível enviar a foto do portfólio. Confirme a autorização de imagem.');
     setPortfolioFile(null);
     setPortfolioCaption('');
     setPortfolioConsent(false);
@@ -105,7 +89,10 @@ export default function ProProfilePage() {
   }
 
   async function removePortfolioPhoto(photoId: string) {
-    await fetch(`${apiBase()}/v1/pro/portfolio/${encodeURIComponent(photoId)}`, { method: 'DELETE', credentials: 'include' }).catch(() => undefined);
+    setError(undefined);
+    setNotice(undefined);
+    const res = await deleteMyPortfolioPhoto(photoId).catch(() => undefined);
+    if (!res || Number(res.status) >= 300) return setError('Não foi possível remover a foto do portfólio.');
     await load();
   }
 

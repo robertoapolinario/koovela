@@ -5,6 +5,7 @@ import { AppError } from '@koovela/platform-errors';
 import { parseWith, problemHandler } from './problem.ts';
 import type { ConsumerContact } from '../consumer/contact.ts';
 import type { StaffContact } from '../team/contacts.ts';
+import type { AcceptedInvitations } from '../team/invitations.ts';
 import { auditOf } from './audit-context.ts';
 import type { IdentityAudit } from '../audit.ts';
 
@@ -29,6 +30,8 @@ export interface InternalService {
   resolvePeople?(personIds: readonly string[]): Promise<{ items: { person_id: string; display_name: string }[] }>;
   /** Spec 016: quem da equipe recebe um aviso da filial. */
   staffContacts?(input: { tenantId: string; branchId: string; personId: string | null }): Promise<{ items: StaffContact[] }>;
+  /** Spec 007: quem aceitou o convite de colaborador, para o workforce ligar a pessoa ao cadastro. */
+  acceptedInvitations?(tenantId: string): Promise<{ items: AcceptedInvitations[] }>;
   /** Spec 007: dispara convite de colaborador pelo workforce. */
   inviteStaff?(input: { tenantId: string; email: string; role: 'professional'; branchIds?: readonly string[] | undefined; invitedBy: string }, audit?: IdentityAudit): Promise<{ invitation_id: string; expires_at: string }>;
   /** Spec 007: remove papel professional ao encerrar vínculo. */
@@ -45,6 +48,7 @@ const ownerBody = z.strictObject({ tenant_id: z.uuid(), email: z.string().max(25
 const tenantOwnerBody = z.strictObject({ tenant_id: z.uuid(), account_id: z.uuid(), roles: z.array(z.enum(['owner', 'professional'])).min(1).max(2) });
 const peopleResolveBody = z.strictObject({ person_ids: z.array(z.uuid()).min(1).max(200) });
 const staffContactsBody = z.strictObject({ tenant_id: z.uuid(), branch_id: z.uuid(), person_id: z.uuid().nullish() });
+const acceptedInvitationsBody = z.strictObject({ tenant_id: z.uuid() });
 const staffInviteBody = z.strictObject({ tenant_id: z.uuid(), email: z.string().max(254), role: z.literal('professional'), branch_ids: z.array(z.uuid()).optional(), invited_by: z.uuid() });
 const staffRevokeBody = z.strictObject({ tenant_id: z.uuid(), person_id: z.uuid(), role: z.literal('professional'), actor_account_id: z.uuid().optional() });
 const careOtpIssueBody = z.strictObject({ consumer_id: z.uuid(), ip: z.string().min(1).max(64) });
@@ -103,6 +107,10 @@ export async function internalRoutes(app: FastifyInstance, opts: { readonly serv
     if (!opts.service.staffContacts) throw new AppError('platform.not_found', 404);
     const b = parseWith(staffContactsBody, req.body, '/body');
     return opts.service.staffContacts({ tenantId: b.tenant_id, branchId: b.branch_id, personId: b.person_id ?? null });
+  });
+  app.post('/v1/internal/identity/staff/accepted-invitations', async (req) => {
+    if (!opts.service.acceptedInvitations) throw new AppError('platform.not_found', 404);
+    return opts.service.acceptedInvitations(parseWith(acceptedInvitationsBody, req.body, '/body').tenant_id);
   });
   app.post('/v1/internal/identity/staff/invite', async (req, reply) => {
     if (!opts.service.inviteStaff) throw new AppError('platform.not_found', 404);

@@ -43,6 +43,9 @@ export async function startEngagementEnv(): Promise<EngagementEnv> {
   await ensureSchema(root, 'koovela_platform');
   await applyPending(admin, 'koovela_platform', globalMigrationsOf(all));
   await applyTableGrants(root, 'koovela_platform', { domains: ['engagement'] });
+  // Para os consumidores de `domainModule`, que abrem a própria conexão.
+  process.env.MYSQL_HOST = admin.host;
+  process.env.MYSQL_PORT = String(admin.port);
   process.env.MYSQL_USER_ENGAGEMENT = 'svc_engagement';
   process.env.MYSQL_PASSWORD_ENGAGEMENT = 'pw';
 

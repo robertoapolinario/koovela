@@ -806,6 +806,9 @@ importers:
       '@koovela/platform-outbox':
         specifier: workspace:*
         version: link:../outbox
+      '@koovela/platform-tenant-context':
+        specifier: workspace:*
+        version: link:../tenant-context
       fastify:
         specifier: 5.12.8
         version: 5.12.8

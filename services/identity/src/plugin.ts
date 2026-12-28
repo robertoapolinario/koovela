@@ -23,7 +23,7 @@ import { confirmTotpEnrollment, login, mfa, passkeyOptions, passkeyVerify, start
 import type { BreachCheck } from './staff/password.ts';
 import { resetSecondFactor } from './staff/mfa-reset.ts';
 import type { RelyingParty } from './staff/webauthn.ts';
-import { acceptInvitation, createInvitation, revokeInvitation, SYSTEM_INVITER } from './team/invitations.ts';
+import { acceptInvitation, createInvitation, listAcceptedInvitations, revokeInvitation, SYSTEM_INVITER } from './team/invitations.ts';
 import { grantTenantOwner } from './team/tenant-owner.ts';
 import { confirmStaffSignup, requestStaffSignup } from './staff/signup.ts';
 import { listTeam, removeMember, resolvePeople, revokeMemberSessions, revokeRoleByPerson, updateMember, type TeamDeps } from './team/memberships.ts';
@@ -211,6 +211,7 @@ export const identityPlugin = fp(
         grantTenantOwner: async (i, audit) => grantTenantOwner({ db: opts.db, dropCache: (await teamDeps()).dropCache }, i, audit),
         inviteOwner: async (i, audit) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: 'owner', invitedBy: SYSTEM_INVITER, audit, auditAction: 'internal.identity.owner_invite' }),
         resolvePeople: async (ids) => resolvePeople({ db: opts.db, crypto: await crypto() }, ids),
+        acceptedInvitations: async (tenantId) => listAcceptedInvitations(opts.db, tenantId),
         staffContacts: async (input) => listStaffContacts({ db: opts.db, crypto: await crypto() }, input),
         inviteStaff: async (i, audit) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: i.role, branchIds: i.branchIds, invitedBy: i.invitedBy, audit, auditAction: 'team.invite' }),
         revokeStaffRole: async (i, audit) => revokeRoleByPerson(await teamDeps(), { ...i, audit }),

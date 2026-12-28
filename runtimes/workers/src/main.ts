@@ -39,7 +39,7 @@ for (const d of domains) {
     const tick = async () => {
       if (stopping) return;
       try {
-        const r = await runWithContext({ request_id: `job:${job.name}`, correlation_id: `job:${job.name}` }, () => runJobOnce(db, lockDb, d.name, job));
+        const r = await runJobOnce(db, lockDb, d.name, job);
         log.info({ domain: d.name, job: job.name, result: r }, 'tarefa periódica');
       } catch (err) {
         log.error({ err, domain: d.name, job: job.name }, 'falha na tarefa periódica');

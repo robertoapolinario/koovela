@@ -2,7 +2,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import { Kysely, MysqlDialect, sql, type KyselyPlugin } from 'kysely';
 import { createPool } from 'mysql2';
 import { domainDbCredentials, mysqlSslOptions } from '@koovela/platform-config';
-import type { Envelope, Publisher, Topology } from '@koovela/platform-outbox';
+import { newId, type Envelope, type Publisher, type Topology } from '@koovela/platform-outbox';
+import { runWithContext } from '@koovela/platform-tenant-context';
 
 /**
  * Contrato entre um domínio (services/*) e os processos implantáveis (D44).
@@ -57,6 +58,9 @@ export const JOB_CONCURRENCY = 2;
  * A trava fica em `lockDb` (`domainLockDb`), nunca em `db`: a conexão da trava só é devolvida quando a
  * tarefa acaba, e a tarefa precisa de conexões de `db` para acabar. Com as duas no mesmo pool, tarefas
  * disparadas juntas tomavam todas as conexões e o domínio parava para sempre, com relay e consumidores.
+ *
+ * Cada rodada tem o próprio `correlation_id`, em UUID: os eventos que a tarefa publica o levam no envelope,
+ * que recusa outro formato. O nome da tarefa vai no `request_id`, para o log.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function runJobOnce(db: Kysely<any>, lockDb: Kysely<any>, domain: string, job: DomainJob): Promise<'ran' | 'skipped'> {
@@ -65,7 +69,7 @@ export async function runJobOnce(db: Kysely<any>, lockDb: Kysely<any>, domain: s
     const got = await sql<{ got: number | null }>`SELECT GET_LOCK(${name}, 0) AS got`.execute(c);
     if (Number(got.rows[0]?.got) !== 1) return 'skipped';
     try {
-      await job.run(db);
+      await runWithContext({ request_id: `job:${job.name}`, correlation_id: newId() }, () => job.run(db));
       return 'ran';
     } finally {
       await sql`SELECT RELEASE_LOCK(${name})`.execute(c);
