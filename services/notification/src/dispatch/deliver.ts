@@ -15,6 +15,7 @@ import { DbPreferencesStore } from '../preferences/db-preferences.ts';
 import { signUnsubscribeLink } from '../preferences/unsubscribe.ts';
 import { inQuietHours } from '../reminders/schedule.ts';
 import { loadSettings } from '../settings.ts';
+import { applyChannelPolicy, applyTemplateOverride, loadActiveChannelPolicy, loadActiveTemplates } from '../templates/overrides.ts';
 import { renderNotification } from '../templates/render.ts';
 import { moderationText } from '../templates/review-moderation.ts';
 import { deliverToStaff, STAFF_TYPES } from './deliver-staff.ts';
@@ -158,8 +159,14 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     },
     whatsappEnabled: false,
   });
-  const channels: Channel[] = allowedChannels.filter((c): c is 'push' | 'sms' | 'email' => c !== 'inbox' && c !== 'whatsapp' && entry.allowedChannels.includes(c));
-  if (wants('browser') && devices.some((d) => d.channel === 'browser')) channels.splice(channels[0] === 'push' ? 1 : 0, 0, 'browser');
+  const baseChannels: Channel[] = allowedChannels.filter((c): c is 'push' | 'sms' | 'email' => c !== 'inbox' && c !== 'whatsapp' && entry.allowedChannels.includes(c));
+  if (wants('browser') && devices.some((d) => d.channel === 'browser')) baseChannels.splice(baseChannels[0] === 'push' ? 1 : 0, 0, 'browser');
+
+  const [policyOrder, templateOverrides] = await Promise.all([
+    loadActiveChannelPolicy(deps.spaces.global),
+    loadActiveTemplates(deps.spaces.global, typeCode, 'pt-BR', deps.now?.() ?? new Date()),
+  ]);
+  const channels = applyChannelPolicy(baseChannels, policyOrder);
 
   return {
     contact,
@@ -167,15 +174,17 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     channels,
     compose(channel, manageUrl) {
       const short = channel === 'sms';
+      const firstName = contact.name.split(' ')[0] ?? contact.name;
+      const dateTime = when ? localDateTime(when, timezone) : undefined;
       const rendered = renderNotification({
         typeCode,
         channel: channel === 'browser' ? 'push' : channel,
         locale: 'pt-BR',
         variables: {
-          consumerName: contact.name.split(' ')[0] ?? contact.name,
+          consumerName: firstName,
           businessName,
           serviceName: typeCode === 'pre_registered_first_notice' ? (itemName ?? 'um horário') : `${itemName ?? 'seu atendimento'} (${businessName})`,
-          ...(when ? { dateTime: localDateTime(when, timezone) } : {}),
+          ...(dateTime ? { dateTime } : {}),
           ...(idle ? { offerTitle: idleTitle(offer, timezone, deps.now?.() ?? new Date(), professionalName), offerPrice: idlePrice(idle) } : {}),
           ...(priceText ? { extraText: priceText } : idle ? { extraText: idleDeadline(offer, timezone, channel, deps.now?.() ?? new Date()) } : offer ? { extraText: offerNote(offer, timezone) } : {}),
           ...(context.moderation ? { moderationText: moderationText(context.moderation, 'consumer') } : {}),
@@ -191,11 +200,27 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
         ...(discreet ? { isDiscreetService: true } : {}),
         ...(health ? { isHealthCategory: true } : {}),
       });
-      if (!short || !manageUrl) return rendered;
+      const lookupChannel = channel === 'browser' ? 'push' : channel;
+      const override = templateOverrides.get(lookupChannel);
+      const composed = override
+        ? applyTemplateOverride(override, rendered, {
+            name: firstName,
+            consumerName: firstName,
+            business: businessName,
+            businessName,
+            service: discreet ? `seu atendimento em ${businessName}` : (itemName ?? 'seu atendimento'),
+            date: dateTime,
+            dateTime,
+            manage_url: manageUrl,
+            address: branch?.address_full ?? undefined,
+            note: settings.shortNote ?? undefined,
+          })
+        : rendered;
+      if (!short || !manageUrl) return composed;
       // Os dois links da oferta entram inteiros, fora dos 160 caracteres do texto.
-      if (idle) return { ...rendered, text: `${rendered.text} ${manageUrl} Sair: ${optOutUrl('sms')}` };
+      if (idle) return { ...composed, text: `${composed.text} ${manageUrl} Sair: ${optOutUrl('sms')}` };
       const tail = ` ${manageUrl}`;
-      return { ...rendered, text: `${rendered.text.slice(0, SMS_MAX - tail.length).trimEnd()}${tail}` };
+      return { ...composed, text: `${composed.text.slice(0, SMS_MAX - tail.length).trimEnd()}${tail}` };
     },
     async manageUrl() {
       if (isSeries) return deps.links.series;
