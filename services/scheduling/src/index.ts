@@ -78,7 +78,7 @@ export const domainModule: DomainModule = {
     consumerDeactivatedConsumer(sharedSpaces, getCache),
     blockConflictConsumer(sharedSpaces),
     paymentApprovedConsumer(sharedSpaces, getCache),
-    policyNoShowConsumer(sharedSpaces),
+    policyNoShowConsumer(sharedSpaces, () => getPorts().tenancy),
     policyBusinessCreatedConsumer(sharedSpaces),
     seriesRenewalConsumer(sharedSpaces, getPorts, getCache),
     packageSessionsConsumer(getPorts),

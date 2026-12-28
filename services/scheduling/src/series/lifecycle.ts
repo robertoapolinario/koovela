@@ -160,7 +160,7 @@ export async function pauseSeries(deps: MaterializerDeps, input: LifecycleInput 
       .where('planned_start', '>', now)
       .where('planned_start', '<', resumeAt)
       .execute();
-    const total = await cancelFeesCents(deps, due.flatMap((o) => (o.appointment_id ? [o.appointment_id] : [])), now);
+    const total = await cancelFeesCents(deps, due.flatMap((o) => (o.appointment_id ? [o.appointment_id] : [])), now, input.tenantId);
     if (total > 0n) throw feesAckRequired(total);
   }
 

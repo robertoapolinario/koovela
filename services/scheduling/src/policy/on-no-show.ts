@@ -1,8 +1,9 @@
 import type { Envelope, Topology } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
+import type { TenancyPort } from '../clients/tenancy.ts';
 import { SCHEDULING_EXCHANGE } from '../domain.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
-import { policyConsequence } from './consequence.ts';
+import { policyConsequence, resolveBusinessHealth } from './consequence.ts';
 import { decrementNoShowCounter, incrementNoShowCounter } from './counter.ts';
 import { applyPolicyFee, revertPolicyFee } from './fees.ts';
 
@@ -13,7 +14,10 @@ export const policyNoShowTopology: Topology = {
   dlq: 'scheduling.policy.no_show.dlq',
 };
 
-export function policyNoShowConsumer(spaces: () => SchedulingSpaces) {
+export function policyNoShowConsumer(
+  spaces: () => SchedulingSpaces,
+  tenancy?: () => TenancyPort | undefined,
+) {
   return {
     topology: policyNoShowTopology,
     async handle(_db: unknown, env: Envelope): Promise<string> {
@@ -21,7 +25,8 @@ export function policyNoShowConsumer(spaces: () => SchedulingSpaces) {
       const appointmentId = typeof d.appointment_id === 'string' ? d.appointment_id : undefined;
       const fromState = typeof d.from_state === 'string' ? d.from_state : undefined;
       const toState = typeof d.to_state === 'string' ? d.to_state : undefined;
-      if (!(env.tenant_id as string) || !appointmentId) return 'ignored';
+      const tenantId = env.tenant_id as string;
+      if (!tenantId || !appointmentId) return 'ignored';
 
       const isCorrection =
         env.event_type === 'scheduling.appointment.no_show_reverted.v1' ||
@@ -30,14 +35,7 @@ export function policyNoShowConsumer(spaces: () => SchedulingSpaces) {
         !isCorrection && (env.event_type === 'scheduling.appointment.no_show.v1' || toState === 'NO_SHOW');
       if (!isNoShow && !isCorrection) return 'ignored';
 
-      const tenant = spaces().tenant((env.tenant_id as string));
-      const inserted = await tenant
-        .insertInto('scheduling_inbox')
-        .values({ consumer: 'scheduling.policy.no_show', event_id: env.event_id })
-        .ignore()
-        .executeTakeFirst();
-      if (Number(inserted.numInsertedOrUpdatedRows ?? 0n) === 0) return 'duplicate';
-
+      const tenant = spaces().tenant(tenantId);
       const appt = await tenant
         .selectFrom('scheduling_appointment')
         .selectAll()
@@ -50,10 +48,22 @@ export function policyNoShowConsumer(spaces: () => SchedulingSpaces) {
       const branchId = binToUuid(appt.branch_id);
       const consumerId = binToUuid(appt.consumer_id);
 
+      // Resolve saúde antes de gravar no inbox: se o cadastro falhar, o evento é reprocessado sem multa nem duplicata falsa.
+      const health = isCorrection
+        ? undefined
+        : await resolveBusinessHealth(tenancy?.(), tenantId, businessId);
+
+      const inserted = await tenant
+        .insertInto('scheduling_inbox')
+        .values({ consumer: 'scheduling.policy.no_show', event_id: env.event_id })
+        .ignore()
+        .executeTakeFirst();
+      if (Number(inserted.numInsertedOrUpdatedRows ?? 0n) === 0) return 'duplicate';
+
       if (isCorrection) {
         await tenant.transaction().execute(async (trx) => {
           await revertPolicyFee(trx, {
-            tenantId: (env.tenant_id as string),
+            tenantId,
             appointmentId,
             reason: 'Correção de não comparecimento',
             actorId: env.actor?.id ?? businessId,
@@ -66,17 +76,21 @@ export function policyNoShowConsumer(spaces: () => SchedulingSpaces) {
 
       await tenant.transaction().execute(async (trx) => {
         await incrementNoShowCounter(trx, businessId, consumerId, now);
-        const ev = await policyConsequence(trx, appt, now, 'no_show');
+        const ev = await policyConsequence(trx, appt, now, 'no_show', health);
         if (!ev) return;
-        if (ev.consequence.fee_cents > 0n) {
+        const amountCents =
+          ev.consequence.kind === 'health_deposit_retained'
+            ? ev.consequence.retained_cents
+            : ev.consequence.fee_cents;
+        if (amountCents > 0n) {
           await applyPolicyFee(trx, {
-            tenantId: (env.tenant_id as string),
+            tenantId,
             appointmentId,
             businessId,
             branchId,
             consumerId,
             kind: 'no_show',
-            amountCents: ev.consequence.fee_cents,
+            amountCents,
             form: ev.consequence.form,
             actorId: env.actor?.id ?? businessId,
             correlationId: env.correlation_id ?? env.event_id,
