@@ -1022,6 +1022,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "notification.channel_policy.update"
   },
   {
+    "method": "GET",
+    "path": "/v1/admin/notification/limits",
+    "action": "ops.notification.limits.update"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/notification/limits",
+    "action": "ops.notification.limits.update"
+  },
+  {
     "method": "POST",
     "path": "/v1/webhooks/notification/{provider}",
     "action": "public.notification.provider_webhook"

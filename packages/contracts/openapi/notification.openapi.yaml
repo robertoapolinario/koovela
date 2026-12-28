@@ -153,6 +153,26 @@ paths:
       x-koovela-action: notification.channel_policy.update
       responses:
         '200': { description: Nova versão da política de canais (auditada) }
+  /v1/admin/notification/limits:
+    get:
+      operationId: getNotificationLimits
+      x-koovela-action: ops.notification.limits.update
+      responses:
+        '200': { description: Limites globais de envio de notificações (G22) }
+    put:
+      operationId: saveNotificationLimits
+      x-koovela-action: ops.notification.limits.update
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [daily_sms_max, failover_threshold_pct]
+              properties:
+                daily_sms_max: { type: integer, minimum: 1 }
+                failover_threshold_pct: { type: number, minimum: 0, maximum: 100 }
+      responses:
+        '200': { description: Limites globais atualizados (G22) }
   /v1/webhooks/notification/{provider}:
     post:
       operationId: providerWebhook
