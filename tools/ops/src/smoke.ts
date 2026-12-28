@@ -103,10 +103,15 @@ async function readLocalRedisOtp(e164: string): Promise<string> {
   throw new Error('Timeout aguardando OTP fake no Redis local.');
 }
 
-async function readSshRedisOtp(host: string, e164: string): Promise<string> {
+export function buildSshRedisOtpCommand(e164: string): string {
   if (!/^\+\d{8,15}$/.test(e164)) throw new Error('Formato E.164 inválido para leitura de OTP.');
+  const redisScript = `'redis-cli --no-auth-warning -a "$(cat /run/secrets/redis_password)" --raw LINDEX sms:fake:${e164} 0'`;
+  return `if sudo docker inspect koovela-redis-1 >/dev/null 2>&1; then sudo docker exec koovela-redis-1 sh -c ${redisScript}; else sudo docker compose -f /opt/koovela/infra/compose/db-host.yml --env-file /etc/koovela/data.env exec -T redis sh -c ${redisScript}; fi`;
+}
+
+async function readSshRedisOtp(host: string, e164: string): Promise<string> {
+  const remoteCmd = buildSshRedisOtpCommand(e164);
   const deadline = Date.now() + 20_000;
-  const remoteCmd = `sudo docker compose -f /opt/koovela/infra/compose/db-host.yml --env-file /etc/koovela/data.env exec -T redis sh -c 'redis-cli --no-auth-warning -a "$(cat /run/secrets/redis_password)" --raw LINDEX sms:fake:${e164} 0'`;
   while (Date.now() < deadline) {
     const { stdout } = await execFileAsync('ssh', [host, remoteCmd]).catch(() => ({ stdout: '' }));
     const raw = stdout.trim();

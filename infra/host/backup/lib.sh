@@ -28,3 +28,26 @@ write_metrics() { # kind status(1|0) size_bytes
 log_event() { # event_type json-data
   printf '{"event_type":"%s","at":"%s","environment":"%s","data":%s}\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$KOOVELA_ENV" "$2" | systemd-cat -t koovela-backup
 }
+
+# Endereço do MySQL para backup/binlog:
+# 1) MYSQL_HOST explícito vence;
+# 2) no dev single-host, usa o IP do container (ex.: koovela-mysql-1 na rede koovela_data),
+#    sem publicar a porta 3306 no host;
+# 3) em host separado/produção, usa PRIVATE_IP ou 127.0.0.1.
+resolve_mysql_host() {
+  if [ -n "${MYSQL_HOST:-}" ]; then
+    printf '%s\n' "$MYSQL_HOST"
+    return 0
+  fi
+  container=${MYSQL_CONTAINER:-koovela-mysql-1}
+  if command -v "${DOCKER:-docker}" >/dev/null 2>&1; then
+    ips=$("${DOCKER:-docker}" inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$container" 2>/dev/null || true)
+    for ip in $ips; do
+      if [ -n "$ip" ]; then
+        printf '%s\n' "$ip"
+        return 0
+      fi
+    done
+  fi
+  printf '%s\n' "${PRIVATE_IP:-127.0.0.1}"
+}
