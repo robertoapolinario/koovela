@@ -1242,6 +1242,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "consumer.policy.dispute.open"
   },
   {
+    "method": "PUT",
+    "path": "/v1/ops/scheduling/fee-forms",
+    "action": "ops.scheduling.fee_forms.update"
+  },
+  {
     "method": "GET",
     "path": "/v1/public/{slug}/reviews",
     "action": "public.review.read"

@@ -1,11 +1,16 @@
 import { evaluatePolicy } from '@koovela/domain-policy';
+import { record } from '@koovela/platform-audit';
 import { AppError } from '@koovela/platform-errors';
-import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
+import { binToUuid, trustedActor, trustedRoles, uuidToBin } from '@koovela/platform-tenancy';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { packageSessionOf } from '../appointments/package-sessions.ts';
 import { parseFrozen } from '../appointments/transition.ts';
+import type { TenancyPort } from '../clients/tenancy.ts';
+import { DOMAIN } from '../domain.ts';
+import { requestUuid } from '../events.ts';
 import { configurePolicy } from '../policy/configure.ts';
+import { policyVersionOf, resolveBusinessHealth } from '../policy/consequence.ts';
 import { getNoShowCounter } from '../policy/counter.ts';
 import { renderPolicyDisplayText } from '../policy/display-text.ts';
 import { decideDispute, listDisputes, openDispute } from '../policy/disputes.ts';
@@ -58,6 +63,7 @@ export function registerPolicyRoutes(
   app: FastifyInstance,
   opts: {
     readonly spaces: SchedulingSpaces;
+    readonly tenancy?: TenancyPort | undefined;
     readonly gatewayToken: () => string | undefined;
     readonly assertFlag: (req: FastifyRequest, tenantId?: string) => void;
     readonly now?: (() => Date) | undefined;
@@ -255,10 +261,17 @@ export function registerPolicyRoutes(
       .executeTakeFirst();
     if (!appt) throw new AppError('platform.not_found', 404);
 
-    const ver = await getActivePolicyVersionAt(db, binToUuid(appt.business_id), new Date(body.at));
+    const at = new Date(body.at);
+    const frozen = parseFrozen(appt.frozen);
+    const rawDepositPaid = frozen.deposit_paid_cents;
+    const depositPaidCents =
+      typeof rawDepositPaid === 'string' && /^\d+$/.test(rawDepositPaid) ? BigInt(rawDepositPaid) : 0n;
+
+    const ver = await policyVersionOf(db, appt, at);
     if (!ver) throw new AppError('platform.not_found', 404);
 
-    const counter = await getNoShowCounter(db, binToUuid(appt.business_id), binToUuid(appt.consumer_id), new Date(body.at));
+    const health = await resolveBusinessHealth(opts.tenancy, tenantId, binToUuid(appt.business_id));
+    const counter = await getNoShowCounter(db, binToUuid(appt.business_id), binToUuid(appt.consumer_id), at);
     const ev = evaluatePolicy(
       ver,
       {
@@ -267,13 +280,13 @@ export function registerPolicyRoutes(
         consumer_id: binToUuid(appt.consumer_id),
         start_at: new Date(appt.start_at),
         price_cents: BigInt(appt.price_snapshot_cents),
-        deposit_paid_cents: 0n,
+        deposit_paid_cents: depositPaidCents,
         reschedule_count: 0,
-        is_package: packageSessionOf(parseFrozen(appt.frozen)) !== null,
-        is_health: false,
-        health_deposit_cents: null,
+        is_package: packageSessionOf(frozen) !== null,
+        is_health: health.isHealth,
+        health_deposit_cents: health.healthDepositCents,
       },
-      new Date(body.at),
+      at,
       {
         no_show_count_12m: counter.count_12m,
         has_recent_no_show_90d: counter.has_recent_90d,
@@ -306,9 +319,34 @@ export function registerPolicyRoutes(
   });
 
   app.put('/v1/ops/scheduling/fee-forms', async (req) => {
-    const actor = tenantCaller(req, opts.gatewayToken());
-    assertRoles(actor, ['sre']);
-    const body = z.object({ allowed_forms: z.array(feeFormEnum).min(1) }).parse(req.body);
-    return setAllowedFeeForms(opts.spaces.platform, body.allowed_forms, nowFn());
+    const actor = trustedActor(req.headers, opts.gatewayToken());
+    if (!actor) throw new AppError('platform.unauthorized', 401);
+    const roles = trustedRoles(req.headers, opts.gatewayToken());
+    if (actor.kind !== 'platform_admin' || !roles.includes('sre')) throw new AppError('authz.forbidden', 403);
+    const body = z
+      .object({
+        allowed_forms: z.array(feeFormEnum).min(1),
+        justification: z.string().trim().min(5).max(500),
+      })
+      .parse(req.body);
+    const requestId = requestUuid(req.id);
+    const correlationId = requestUuid(String(req.headers['x-correlation-id'] ?? requestId));
+    return opts.spaces.platform.transaction().execute(async (trx) => {
+      const saved = await setAllowedFeeForms(trx as never, body.allowed_forms, nowFn());
+      await record(trx as never, DOMAIN, {
+        category: 'management',
+        action: 'ops.scheduling.fee_forms.update',
+        result: 'allowed',
+        actor: { id: actor.subject_id, profile: 'sre' },
+        tenantId: null,
+        target: { type: 'scheduling_policy_fee_forms', id: 'allowed_fee_forms' },
+        justification: body.justification,
+        ip: String(req.headers['x-koovela-client-ip'] ?? req.ip),
+        requestId,
+        correlationId,
+        details: { allowed_forms: saved.allowed_forms },
+      });
+      return saved;
+    });
   });
 }

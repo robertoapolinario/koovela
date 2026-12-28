@@ -206,7 +206,7 @@ test('W16: sem cartão autorizado, permite autorizar cartão salvo para cobranç
   await expect(page.getByTestId('series-payment-form')).toContainText(/R\$\s36,00 no Visa •••• 8842 por vez/);
   await page.getByTestId('series-payment-save').click();
   expect(grantCalls).toBe(1);
-  expect(savedChoice).toEqual({ payment_mode: 'deposit_per_occurrence', authorize_auto_charge: true });
+  await expect.poll(() => savedChoice).toEqual({ payment_mode: 'deposit_per_occurrence', authorize_auto_charge: true });
 });
 
 test('W11: em Repetir com sinal, autoriza cartão salvo para cobrança recorrente com axe AA', async ({ page }) => {

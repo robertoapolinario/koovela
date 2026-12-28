@@ -15,6 +15,7 @@ import { checkDoubleBookingInvariants } from './invariants/double-booking-check.
 import { checkAndRepairOrphanCells } from './maintenance/partitions.ts';
 import { expireOverdueHolds } from './occupancy/expire-holds.ts';
 import { schedulingPlugin as plugin, workerPorts } from './plugin.ts';
+import { autoAcceptExpiredDisputesJob } from './policy/disputes.ts';
 import { policyBusinessCreatedConsumer } from './policy/on-business-created.ts';
 import { policyNoShowConsumer } from './policy/on-no-show.ts';
 import { consumerIndexAppointmentsConsumer, consumerIndexTenancyConsumer } from './projections/consumer-index.ts';
@@ -78,7 +79,7 @@ export const domainModule: DomainModule = {
     consumerDeactivatedConsumer(sharedSpaces, getCache),
     blockConflictConsumer(sharedSpaces),
     paymentApprovedConsumer(sharedSpaces, getCache),
-    policyNoShowConsumer(sharedSpaces),
+    policyNoShowConsumer(sharedSpaces, () => getPorts().tenancy),
     policyBusinessCreatedConsumer(sharedSpaces),
     seriesRenewalConsumer(sharedSpaces, getPorts, getCache),
     packageSessionsConsumer(getPorts),
@@ -98,6 +99,7 @@ export const domainModule: DomainModule = {
     seriesLifecycleJob(sharedSpaces, getPorts, getCache),
     seriesPolicyEffectiveJob(sharedSpaces, getPorts, getCache),
     waitlistExpireJob(sharedSpaces),
+    autoAcceptExpiredDisputesJob(sharedSpaces),
     availabilitySummaryJob(sharedSpaces, getPorts, getCache),
     offerRoundsJob(offers),
     idleScanJob({ ...offers, released: idleReleased, waitlistOn: offers.released }),
