@@ -44,6 +44,16 @@ NTFY_TOKEN=${NTFY_TOKEN:-$(read_secret ntfy_token)}
 MIGRATE=${MIGRATE:-1}
 # O dev garante este mínimo de tenants sintéticos antes de migrar (REQ-TEN-039/060).
 DEV_SYNTHETIC_TENANTS=${DEV_SYNTHETIC_TENANTS:-50}
+# Autoatualização do repositório e scripts do host (apenas no dev).
+REPO_DIR_EXPLICIT=0
+[ -n "${REPO_DIR:-}" ] && REPO_DIR_EXPLICIT=1
+REPO_DIR=${REPO_DIR:-/opt/koovela}
+REPO_URL=${REPO_URL:-https://github.com/robertoapolinario/koovela.git}
+BIN_DIR=${BIN_DIR:-/usr/local/bin}
+SYSTEMD_DIR=${SYSTEMD_DIR:-/etc/systemd/system}
+GIT=${GIT:-git}
+SYSTEMCTL=${SYSTEMCTL:-systemctl}
+SELF_UPDATE=${SELF_UPDATE:-1}
 
 import_env() { # arquivo chaves… — exporta as chaves ainda vazias para a interpolação do Compose
   file=$1; shift
@@ -105,6 +115,7 @@ fi
 [ -n "$MANIFEST" ] && [ -f "$MANIFEST" ] || die "--manifest obrigatório"
 
 VERSION=$($JQ -er '.version' "$MANIFEST") || die "manifesto sem version"
+COMMIT=$($JQ -er '.commit // empty' "$MANIFEST")
 ISSUER=$($JQ -er '.signature.issuer' "$MANIFEST") || die "manifesto sem signature.issuer"
 IDENTITY=$($JQ -er '.signature.identity' "$MANIFEST") || die "manifesto sem signature.identity"
 case "$IDENTITY" in
@@ -238,6 +249,84 @@ data_up() {
     || { record failed; metric 0; alert "serviços de dados não subiram para $VERSION"; die "serviços de dados não subiram"; }
 }
 
+install_if_changed() { # src dest mode
+  src=$1; dest=$2; mode=$3
+  [ -f "$src" ] || return 0
+  if [ -f "$dest" ] && cmp -s "$src" "$dest"; then
+    return 1
+  fi
+  dest_dir=$(dirname "$dest")
+  mkdir -p "$dest_dir"
+  tmp="$dest_dir/.koovela-tmp.$$.$(basename "$dest")"
+  cp "$src" "$tmp"
+  chmod "$mode" "$tmp"
+  mv -f "$tmp" "$dest"
+  return 0
+}
+
+sync_host_files() {
+  changed_systemd=0
+  if install_if_changed "$REPO_DIR/infra/host/koovela-deploy/koovela-deploy" "$BIN_DIR/koovela-deploy" 0755; then :; fi
+  if install_if_changed "$REPO_DIR/infra/host/koovela-deploy/secrets.sh" "$BIN_DIR/koovela-sync-secrets" 0755; then :; fi
+  if install_if_changed "$REPO_DIR/infra/host/koovela-deploy/disk-cleanup.sh" "$BIN_DIR/koovela-disk-cleanup" 0755; then :; fi
+  if install_if_changed "$REPO_DIR/infra/host/koovela-deploy/partitions-monthly.sh" "$BIN_DIR/koovela-partitions-monthly" 0755; then :; fi
+  for f in "$REPO_DIR"/infra/host/backup/*.sh; do
+    [ -f "$f" ] || continue
+    if install_if_changed "$f" "$BIN_DIR/$(basename "$f")" 0755; then :; fi
+  done
+  for f in "$REPO_DIR"/infra/host/systemd/*.service "$REPO_DIR"/infra/host/systemd/*.timer; do
+    [ -f "$f" ] || continue
+    if install_if_changed "$f" "$SYSTEMD_DIR/$(basename "$f")" 0644; then
+      changed_systemd=1
+    fi
+  done
+  if [ "$changed_systemd" -eq 1 ]; then
+    $SYSTEMCTL daemon-reload || return 1
+  fi
+  return 0
+}
+
+update_repo_to_commit() { # commit
+  target_commit=$1
+  [ "$ENVIRONMENT" = dev ] && [ "$SELF_UPDATE" = 1 ] || return 0
+  if [ ! -d "$REPO_DIR/.git" ]; then
+    if [ "$REPO_DIR_EXPLICIT" = 0 ] && [ "$COMPOSE_FILE" = "/dev/null" ]; then
+      return 0
+    fi
+    echo "repositório ausente em $REPO_DIR" >&2
+    return 1
+  fi
+  case "$target_commit" in
+    [a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9]) ;;
+    *) echo "commit inválido no manifesto: $target_commit" >&2; return 1 ;;
+  esac
+  origin_url=$($GIT -C "$REPO_DIR" remote get-url origin 2>/dev/null || echo "")
+  norm_origin=${origin_url%.git}; norm_origin=${norm_origin%/}
+  norm_expected=${REPO_URL%.git}; norm_expected=${norm_expected%/}
+  if [ "$norm_origin" != "$norm_expected" ]; then
+    echo "origin inesperado em $REPO_DIR: $origin_url" >&2
+    return 1
+  fi
+  $GIT -C "$REPO_DIR" fetch --quiet origin main || return 1
+  if ! $GIT -C "$REPO_DIR" merge-base --is-ancestor "$target_commit" origin/main 2>/dev/null; then
+    echo "commit $target_commit não pertence a origin/main" >&2
+    return 1
+  fi
+  $GIT -C "$REPO_DIR" checkout --quiet --detach "$target_commit" || return 1
+  sync_host_files || return 1
+  return 0
+}
+
+# 1b. Autoatualização do repositório e scripts do host (somente no dev, antes do Compose/migrações).
+if [ "$ENVIRONMENT" = dev ] && [ "$SELF_UPDATE" = 1 ]; then
+  if ! update_repo_to_commit "$COMMIT"; then
+    record failed
+    metric 0
+    alert "atualização de $REPO_DIR para $COMMIT (origin/main) falhou; deploy de $VERSION recusado"
+    die "atualização do repositório falhou para $VERSION"
+  fi
+fi
+
 # 2. Migrações (globais → canário → demais) com a imagem nova, antes da troca de versão; a contract
 #    que o portão bloquearia fica para depois da troca (migrate_deferred).
 data_up
@@ -266,6 +355,12 @@ else
   record failed
   metric 0
   if [ -n "$CURRENT" ] && [ -f "$STATE_DIR/images.$CURRENT.env" ]; then
+    if [ "$ENVIRONMENT" = dev ] && [ "$SELF_UPDATE" = 1 ] && [ -f "$STATE_DIR/releases/$CURRENT.json" ]; then
+      prev_commit=$($JQ -er '.commit // empty' "$STATE_DIR/releases/$CURRENT.json" 2>/dev/null || echo "")
+      if [ -n "$prev_commit" ]; then
+        update_repo_to_commit "$prev_commit" || alert "falha ao voltar $REPO_DIR para o commit $prev_commit ($CURRENT)"
+      fi
+    fi
     apply "$STATE_DIR/images.$CURRENT.env"
     alert "saúde falhou em $VERSION; revertido automaticamente para $CURRENT"
   else
