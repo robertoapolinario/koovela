@@ -77,3 +77,4 @@ components:
               final_amount: { type: [object, 'null'] }
               recorded_offline: { type: boolean }
               reason_code: { type: [string, 'null'] }
+              free_cancel: { type: boolean, description: Verdadeiro quando o cancelamento pelo consumidor está dentro do prazo gratuito da política congelada }
