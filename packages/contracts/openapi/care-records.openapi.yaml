@@ -636,6 +636,7 @@ components:
         addendum_id: { type: string, format: uuid }
         note_id: { type: string, format: uuid }
         author_id: { type: string, format: uuid }
+        author_name: { type: [string, 'null'], description: Nome de quem escreveu, quando é o autor da anotação }
         body: { type: string }
         created_at: { type: string, format: date-time }
     CareNoteView:
@@ -648,6 +649,9 @@ components:
         appointment_id: { type: string, format: uuid }
         holder_consumer_id: { type: string, format: uuid }
         author_professional_id: { type: string, format: uuid }
+        author_name: { type: [string, 'null'], description: Só nas listas; nulo quando a consulta à equipe falha }
+        is_author: { type: boolean, description: Só na lista da equipe; a anotação é de quem consulta }
+        item_id: { type: [string, 'null'], format: uuid, description: Só na lista da equipe; serviço ou combo do atendimento }
         template_id: { type: [string, 'null'] }
         state: { type: string, enum: [draft, saved, closed] }
         body: { type: string }
@@ -678,6 +682,7 @@ components:
         consumer_id: { type: string, format: uuid }
         business_id: { type: string, format: uuid }
         author_id: { type: string, format: uuid }
+        author_name: { type: [string, 'null'], description: Só na lista; nulo quando a consulta à identidade falha }
         body: { type: string, maxLength: 140 }
         state: { $ref: '#/components/schemas/CareAlertState' }
         deactivated_by: { type: [string, 'null'], format: uuid }

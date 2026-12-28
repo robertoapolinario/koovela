@@ -16,6 +16,8 @@ import { careAlertsKekFromConfig, createAlertKey, openAlertKey, openAlertText, s
 import { enqueueCareAlertChanged } from './events.ts';
 
 export const ALERT_MAX_BODY_LEN = 140;
+/** Limite da consulta de nomes à identidade. */
+const MAX_AUTHORS = 100;
 export const ALERT_BODY_AAD = 'engagement_care_alert.body';
 
 export interface CareAlertView {
@@ -23,6 +25,8 @@ export interface CareAlertView {
   readonly consumer_id: string;
   readonly business_id: string;
   readonly author_id: string;
+  /** Só na lista. O alerta aparece mesmo sem o nome. */
+  readonly author_name?: string | null;
   readonly body: string;
   readonly state: CareAlertState;
   readonly deactivated_by: string | null;
@@ -139,6 +143,8 @@ export class CareAlertsService {
       return { has_active_alert: hasActive, items: [] as CareAlertView[] };
     }
 
+    const authors = [...new Set(activeRows.map((r) => binToUuid(r.author_id)))].slice(0, MAX_AUTHORS);
+    const names = (await this.deps.ports().staffNames?.(caller.tenantId, authors).catch(() => undefined)) ?? {};
     const items: CareAlertView[] = [];
     for (const row of activeRows) {
       const keyRow = await tdb
@@ -153,6 +159,7 @@ export class CareAlertsService {
         consumer_id: binToUuid(row.consumer_id),
         business_id: binToUuid(row.business_id),
         author_id: binToUuid(row.author_id),
+        author_name: names[binToUuid(row.author_id)] ?? null,
         body: openAlertText(dek, row.body, ALERT_BODY_AAD),
         state: row.state,
         deactivated_by: row.deactivated_by ? binToUuid(row.deactivated_by) : null,

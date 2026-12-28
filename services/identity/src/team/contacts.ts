@@ -10,6 +10,24 @@ export interface StaffContact {
   readonly email: string;
 }
 
+/**
+ * Nome de quem da equipe escreveu algo, pelo id da conta que o gateway repassa (spec 020, US3). Inclui quem já saiu:
+ * o autor continua o mesmo. Conta sem vínculo com o tenant, atual ou passado, fica de fora.
+ */
+export async function listStaffNames(
+  deps: { readonly db: Kysely<IdentityDb>; readonly crypto: IdentityCrypto },
+  input: { readonly tenantId: string; readonly accountIds: readonly string[] },
+): Promise<{ items: { account_id: string; display_name: string }[] }> {
+  const rows = await deps.db
+    .selectFrom('identity_staff_account as a')
+    .innerJoin('identity_person as p', 'p.person_id', 'a.person_id')
+    .select(['a.account_id', 'p.display_name'])
+    .where('a.account_id', 'in', input.accountIds.map(uuidToBin))
+    .where((eb) => eb.exists(eb.selectFrom('identity_tenant_membership as m').select('m.membership_id').whereRef('m.person_id', '=', 'a.person_id').where('m.tenant_id', '=', uuidToBin(input.tenantId))))
+    .execute();
+  return { items: rows.map((r) => ({ account_id: binToUuid(r.account_id), display_name: deps.crypto.open('identity_person.display_name', r.display_name) })) };
+}
+
 const ROLES = ['owner', 'manager', 'professional'] as const;
 
 /**

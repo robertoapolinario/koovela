@@ -421,6 +421,42 @@ paths:
                         email: { type: string, format: email }
         '401': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/staff/names:
+    post:
+      operationId: listStaffNamesInternal
+      tags: [internal]
+      x-koovela-action: internal.identity.staff_names
+      summary: 'Nome de quem da equipe escreveu um alerta (spec 020), pelo id da conta, inclusive de quem já saiu; credencial de serviço'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant_id, account_ids]
+              properties:
+                tenant_id: { type: string, format: uuid }
+                account_ids: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Uma entrada por conta com vínculo, atual ou passado, com o tenant
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, display_name]
+                      properties:
+                        account_id: { type: string, format: uuid }
+                        display_name: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/internal/identity/staff/accepted-invitations:
     post:
       operationId: listAcceptedInvitationsInternal
