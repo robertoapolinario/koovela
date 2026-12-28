@@ -439,6 +439,7 @@ actions:
   internal.workforce.read: { spec: '007', scope: internal, description: 'Intervalos de trabalho e perfil interno para specs 008 e 009', cells: {} }
   internal.workforce.commission.quote: { spec: '007', scope: internal, description: 'Cotação pura de comissão para specs 009, 012 e 018', cells: {} }
   internal.identity.people_resolve: { spec: '007', scope: internal, description: 'Resolução de nome público por person_id sem PII de contato', cells: {} }
+  internal.identity.staff_accepted_invitations: { spec: '007', scope: internal, description: 'Quem aceitou o convite de colaborador, para o workforce ligar a pessoa ao cadastro', cells: {} }
   internal.identity.staff_invite: { spec: '007', scope: internal, description: 'Convite de acesso do colaborador via cadastro no workforce', cells: {} }
   internal.identity.staff_revoke_role: { spec: '007', scope: internal, description: 'Revogação do papel professional ao encerrar vínculo no workforce', cells: {} }
   internal.tenancy.branch_hours_read: { spec: '007', scope: internal, description: 'Leitura interna de horário de funcionamento da filial para escala', cells: {} }

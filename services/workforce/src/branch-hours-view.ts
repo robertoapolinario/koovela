@@ -129,7 +129,7 @@ export function tenancySyncConsumer(spaces: () => WorkforceSpaces, ports?: () =>
           const path = d.path as string | undefined;
           const businessId = d.business_id as string | undefined;
           const branchId = d.branch_id as string | undefined;
-          const personId = d.person_id as string | undefined;
+          const personId = (d.owner_person_id ?? d.person_id) as string | undefined;
           const displayName = (d.display_name as string | undefined) ?? 'Titular';
           if (businessId && branchId) {
             await upsertBusinessRef(tx, {

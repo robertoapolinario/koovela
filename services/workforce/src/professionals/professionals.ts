@@ -317,13 +317,14 @@ export async function createProfessional(
   });
 
   if (input.email) {
-    await deps.ports.identity.inviteStaff({
+    const invited = await deps.ports.identity.inviteStaff({
       tenantId: c.tenantId,
       email: input.email,
       role: 'professional',
       branchIds,
       invitedBy: c.accountId,
     });
+    await deps.tenant.updateTable('workforce_professional').set({ invitation_id: uuidToBin(invited.invitation_id) }).where('professional_id', '=', proBin).execute();
   }
 
   return loadProfessional(deps.tenant, c, proId);
