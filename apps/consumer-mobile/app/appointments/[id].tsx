@@ -3,9 +3,11 @@ import { t } from '@koovela/i18n';
 import {
   cancelMyAppointment,
   getMyAppointment,
+  rescheduleMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
 import { getMyReview } from '@koovela/sdk/reviews';
+import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
 import { loadSeriesPackages, type SeriesPackage } from '@koovela/sdk/series-payment';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -44,6 +46,12 @@ export default function ConsumerMobileAppointmentDetail() {
   const [seriesRef, setSeriesRef] = useState<{ seriesId: string; sequence: number } | null>(null);
   const [scope, setScope] = useState<Scope>('this');
   const [feesWarning, setFeesWarning] = useState<string | null>(null);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [rescheduleSlots, setRescheduleSlots] = useState<string[]>([]);
+  const [rescheduleLoading, setRescheduleLoading] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+  const [rescheduleBusy, setRescheduleBusy] = useState(false);
 
   /** Spec 016: atendimento concluído pode ser avaliado por iniciativa própria (REQ-AVA-005); a API responde 404 com a função desligada. */
   const [reviewLink, setReviewLink] = useState<'open' | 'open_existing' | null>(null);
@@ -72,6 +80,92 @@ export default function ConsumerMobileAppointmentDetail() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function loadRescheduleSlots(target: Appointment) {
+    const slug = target.business?.slug;
+    if (!slug || !target.branch_id || !target.item_id) {
+      setRescheduleSlots([]);
+      return;
+    }
+    setRescheduleLoading(true);
+    try {
+      const from = new Date().toISOString().slice(0, 10);
+      const r = await getConsumerAvailability(slug, {
+        branch_id: target.branch_id,
+        item_kind: target.item_kind === 'combo' ? 'combo' : 'service',
+        item_id: target.item_id,
+        from,
+        days: 7,
+      });
+      if (r.status === 200) {
+        const d = r.data as unknown as { days?: { starts: { start: string }[] }[] };
+        const flat = (d.days ?? []).flatMap((day) => (day.starts ?? []).map((x) => x.start));
+        setRescheduleSlots(flat);
+      } else {
+        setRescheduleSlots([]);
+      }
+    } catch {
+      setRescheduleSlots([]);
+    } finally {
+      setRescheduleLoading(false);
+    }
+  }
+
+  function openReschedule() {
+    if (!appt) return;
+    setRescheduleError(null);
+    setSelectedSlot(null);
+    setRescheduleOpen(true);
+    void loadRescheduleSlots(appt);
+  }
+
+  async function doReschedule() {
+    if (!appt || !selectedSlot) return;
+    setRescheduleBusy(true);
+    setRescheduleError(null);
+    try {
+      if (seriesRef) {
+        const r = await changeOccurrence(
+          seriesRef.seriesId,
+          seriesRef.sequence,
+          'reschedule',
+          { scope, start: selectedSlot },
+          { headers: { 'Idempotency-Key': `${appt.appointment_id}-reschedule-${scope}-${selectedSlot}` } },
+        );
+        if (r.status === 200) {
+          setRescheduleOpen(false);
+          router.push(SERIES_TAB);
+          return;
+        }
+        const problem = r.data as unknown as { detail?: string } | undefined;
+        setRescheduleError(problem?.detail ?? t('series.scope'));
+        return;
+      }
+      const r = await rescheduleMyAppointment(
+        appt.appointment_id,
+        { start: selectedSlot },
+        { headers: { 'Idempotency-Key': `${appt.appointment_id}-reschedule-${selectedSlot}-${Date.now()}` } },
+      );
+      if (r.status === 200) {
+        setRescheduleOpen(false);
+        setSelectedSlot(null);
+        setAppt(r.data);
+        if (r.data.appointment_id !== appt.appointment_id) {
+          router.replace(`/appointments/${r.data.appointment_id}`);
+        }
+      } else {
+        const problem = r.data as unknown as { detail?: string } | undefined;
+        setRescheduleError(
+          problem?.detail ??
+            (r.status === 409 ? 'Este horário acabou de ser ocupado. Escolha outro.' : 'Falha ao remarcar.'),
+        );
+        setSelectedSlot(null);
+        void loadRescheduleSlots(appt);
+      }
+    } finally {
+      setRescheduleBusy(false);
+    }
+  }
 
   async function doCancel() {
     if (!appt) return;
@@ -131,6 +225,11 @@ export default function ConsumerMobileAppointmentDetail() {
         {appt.branch?.address_full ? (
           <Text style={s.rowText} testID="c12-address">
             {t('appointments.address_value', { address: appt.branch.address_full })}
+          </Text>
+        ) : null}
+        {appt.policy_consequences?.text ? (
+          <Text style={s.muted} testID="c13-policy-text">
+            {appt.policy_consequences.text}
           </Text>
         ) : null}
         {reviewLink ? (
@@ -194,6 +293,82 @@ export default function ConsumerMobileAppointmentDetail() {
           </View>
         ) : null}
         {confirmed === '1' && appt.business_id ? <OfferOptinQuestion businessId={appt.business_id} /> : null}
+        {appt.allowed_actions.includes('reschedule') && !rescheduleOpen ? (
+          <Pressable
+            accessibilityRole="button"
+            style={s.repeatBtn}
+            onPress={openReschedule}
+            testID="c13-reschedule-open"
+          >
+            <Text style={s.repeatText}>{t('appointments.reschedule')}</Text>
+          </Pressable>
+        ) : null}
+        {appt.allowed_actions.includes('reschedule') && rescheduleOpen ? (
+          <View style={s.actions} testID="c13-reschedule-panel">
+            <Text accessibilityRole="header" style={s.rowText}>
+              {t('appointments.reschedule_title')}
+            </Text>
+            {seriesRef ? (
+              <View accessibilityRole="radiogroup" accessibilityLabel={t('series.scope')} style={s.actions} testID="c13-reschedule-scope">
+                {SCOPES.map((v) => (
+                  <Pressable
+                    key={v}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: scope === v }}
+                    style={[s.option, scope === v ? s.optionOn : null]}
+                    onPress={() => setScope(v)}
+                  >
+                    <Text style={s.rowText}>{t(`series.scope_${v}`)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            <Text style={s.muted}>{t('appointments.available_slots')}</Text>
+            {rescheduleLoading ? (
+              <Text style={s.muted}>{t('appointments.loading')}</Text>
+            ) : rescheduleSlots.length === 0 ? (
+              <Text style={s.muted} testID="c13-reschedule-empty">
+                {t('appointments.no_slots_date')}
+              </Text>
+            ) : (
+              rescheduleSlots.map((slotIso) => (
+                <Pressable
+                  key={slotIso}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: selectedSlot === slotIso }}
+                  style={[s.option, selectedSlot === slotIso ? s.optionOn : null]}
+                  onPress={() => setSelectedSlot(slotIso)}
+                  testID="c13-reschedule-slot"
+                >
+                  <Text style={s.rowText}>{fmtDate(slotIso)}</Text>
+                </Pressable>
+              ))
+            )}
+            {rescheduleError ? (
+              <Text accessibilityRole="alert" style={s.cancelText} testID="c13-reschedule-error">
+                {rescheduleError}
+              </Text>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              style={s.primaryBtn}
+              disabled={!selectedSlot || rescheduleBusy}
+              onPress={() => void doReschedule()}
+              testID="c13-reschedule-confirm"
+            >
+              <Text style={s.primaryText}>{t('appointments.confirm_reschedule')}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={s.repeatBtn}
+              disabled={rescheduleBusy}
+              onPress={() => setRescheduleOpen(false)}
+              testID="c13-reschedule-close"
+            >
+              <Text style={s.repeatText}>{t('appointments.back')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
         {appt.allowed_actions.includes('cancel') ? (
           <View style={s.actions}>
             {seriesRef ? (
