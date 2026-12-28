@@ -22,6 +22,19 @@ export type SchedulingEventType =
   | 'scheduling.double_booking.detected.v1'
   | 'scheduling.availability_summary.changed.v1'
   | 'scheduling.settings.updated.v1'
+  | 'scheduling.slot_offer.sent.v1'
+  | 'scheduling.slot_offer.accepted.v1'
+  | 'scheduling.slot_offer.declined.v1'
+  | 'scheduling.slot_offer.lost.v1'
+  | 'scheduling.slot_offer.expired.v1'
+  | 'scheduling.waitlist_entry.joined.v1'
+  | 'scheduling.waitlist_entry.fulfilled.v1'
+  | 'scheduling.waitlist_entry.cancelled.v1'
+  | 'scheduling.waitlist_entry.expired.v1'
+  | 'scheduling.waitlist_entry.closed_auto.v1'
+  | 'scheduling.idle_rule.changed.v1'
+  | 'scheduling.offers_opt_in.granted.v1'
+  | 'scheduling.offers_opt_in.revoked.v1'
   | AppointmentEventType;
 
 export interface SchedulingEventContext {

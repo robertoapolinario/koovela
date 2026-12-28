@@ -1,0 +1,563 @@
+openapi: 3.1.0
+info:
+  title: Koovela Scheduling — fila de espera e horário ocioso
+  version: 1.0.0
+  description: >
+    Spec 014. x-koovela-action em toda operação. Erros em Problem Details (RFC 9457). Este arquivo traz as rotas já
+    no ar: os resultados do horário ocioso entram com a história seguinte.
+servers:
+  - url: https://api.koovela.com
+paths:
+  /v1/consumer/businesses/{slug}/waitlist:
+    post:
+      operationId: joinWaitlist
+      x-koovela-action: consumer.waitlist.join
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WaitlistInput' }
+      responses:
+        '201':
+          description: Na fila, com a posição
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistEntry' }
+        '400': { description: 'platform.validation_failed (período vazio, no passado ou além de 30 dias; faixa invertida)' }
+        '403': { description: scheduling.tenant_inactive }
+        '404': { description: 'Negócio, filial, serviço ou profissional fora do alcance do público' }
+        '409': { description: waitlist.limit_reached }
+        '422': { description: scheduling.branch_not_bookable }
+  /v1/consumer/waitlist:
+    get:
+      operationId: listMyWaitlist
+      x-koovela-action: consumer.waitlist.list
+      responses:
+        '200':
+          description: Entradas e ofertas ativas do consumidor em todos os negócios
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WaitlistEntry' } }
+                  offers: { type: array, description: Vagas ofertadas ainda no prazo; ausente quando não há nenhuma, items: { $ref: '#/components/schemas/Offer' } }
+  /v1/consumer/waitlist/{entry_id}:
+    delete:
+      operationId: leaveWaitlist
+      x-koovela-action: consumer.waitlist.leave
+      parameters:
+        - { name: entry_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Saiu da fila }
+        '404': { description: 'Entrada desconhecida, encerrada ou de outra pessoa' }
+  /v1/consumer/offers/{offer_id}:
+    get:
+      operationId: getOffer
+      x-koovela-action: consumer.offer.read
+      parameters:
+        - { name: offer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Vaga ofertada, com até 3 horários do mesmo aviso e o prazo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Offer' }
+        '404': { description: offer.not_found }
+        '409': { description: 'offer.slot_already_filled (continua na fila)' }
+        '410': { description: offer.expired }
+  /v1/consumer/offers/{offer_id}/accept:
+    post:
+      operationId: acceptOffer
+      x-koovela-action: consumer.offer.accept
+      description: >
+        Confere o limite de 5 agendamentos futuros, segura o horário (008) e abre o agendamento em RASCUNHO (009) com
+        origem waitlist, ou idle_offer com o preço da oferta congelado. Só o primeiro aceite de um horário vence.
+      parameters:
+        - { name: offer_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcceptOfferInput' }
+      responses:
+        '201':
+          description: Horário segurado e agendamento em RASCUNHO
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [appointment_id, state, start_at, hold_expires_at]
+                properties:
+                  appointment_id: { type: string, format: uuid }
+                  state: { type: string }
+                  start_at: { type: string, format: date-time }
+                  hold_expires_at: { type: [string, 'null'], format: date-time }
+        '404': { description: offer.not_found }
+        '409': { description: 'offer.slot_already_filled, scheduling.future_limit_reached ou scheduling.hold_limit_reached' }
+        '410': { description: offer.expired }
+  /v1/consumer/offers/{offer_id}/dismiss:
+    post:
+      operationId: dismissOffer
+      x-koovela-action: consumer.offer.dismiss
+      description: Recusa todos os horários do aviso e libera a vaga para a próxima rodada; a pessoa continua na fila
+      parameters:
+        - { name: offer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Dispensada }
+        '404': { description: offer.not_found }
+        '409': { description: offer.slot_already_filled }
+        '410': { description: offer.expired }
+  /v1/consumer/offer-optins:
+    get:
+      operationId: listOfferOptins
+      x-koovela-action: consumer.offer.optin
+      description: >
+        Seção "Ofertas" do perfil (C18/W20), por estabelecimento e canal. Com business_id, diz se aquele negócio pode
+        perguntar na confirmação (C12/W14): lista vazia em saúde, com a função desligada ou sem agendamento ali.
+      parameters:
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Escolhas da pessoa; sem canal, ela não recebe ofertas daquele negócio
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OfferOptin' } }
+    put:
+      operationId: setOfferOptins
+      x-koovela-action: consumer.offer.optin
+      description: Liga exatamente os canais pedidos e desliga os outros
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OfferOptinsInput' }
+      responses:
+        '200':
+          description: Escolha registrada; publica scheduling.offers_opt_in.{granted,revoked}.v1
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfferOptin' }
+        '404': { description: 'Negócio em que a pessoa nunca agendou, ou função desligada' }
+        '409': { description: idle.not_allowed_in_health }
+  /v1/public/offer-optins/unsubscribe/{signed}:
+    post:
+      operationId: unsubscribeOfferOptin
+      x-koovela-action: public.offer.unsubscribe
+      security: []
+      description: Descadastro em um clique, assinado por consumidor, estabelecimento e canal, sem login; pode ser repetido
+      parameters:
+        - { name: signed, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: A pessoa não recebe mais ofertas daquele negócio por aquele canal }
+        '400': { description: optin.invalid_signature }
+  /v1/tenant/waitlist:
+    get:
+      operationId: listBranchWaitlist
+      x-koovela-action: scheduling.waitlist.read
+      parameters:
+        - { name: branch_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: date, in: query, schema: { type: string, format: date }, description: Primeiro dia dos sete; padrão hoje }
+      responses:
+        '200':
+          description: Fila da filial e horários livres com as entradas compatíveis, por ordem (P07)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BranchWaitlist' }
+        '403': { description: authz.forbidden }
+        '404': { description: 'Filial fora do alcance, ou função desligada' }
+  /v1/tenant/waitlist/{entry_id}/book:
+    post:
+      operationId: bookFromWaitlist
+      x-koovela-action: scheduling.waitlist.book
+      parameters:
+        - { name: entry_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [start]
+              properties:
+                start: { type: string, format: date-time }
+                professional_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Agendamento manual com origem waitlist; a entrada foi encerrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [appointment_id, state, start_at]
+                properties:
+                  appointment_id: { type: string, format: uuid }
+                  state: { type: string }
+                  start_at: { type: string, format: date-time }
+        '403': { description: authz.forbidden }
+        '404': { description: Entrada encerrada ou fora do alcance }
+        '409': { description: 'Horário já ocupado, ou scheduling.future_limit_reached' }
+  /v1/tenant/waitlist/settings:
+    get:
+      operationId: getWaitlistSettings
+      x-koovela-action: scheduling.waitlist.read
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Oferta automática à fila; ligada por padrão
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistSettings' }
+        '404': { description: Negócio de outro tenant }
+    put:
+      operationId: setWaitlistSettings
+      x-koovela-action: scheduling.waitlist.settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WaitlistSettings' }
+      responses:
+        '200':
+          description: Salvo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistSettings' }
+        '403': { description: 'authz.forbidden (só o Proprietário)' }
+        '404': { description: Negócio de outro tenant }
+  /v1/tenant/idle-rule:
+    get:
+      operationId: getIdleRule
+      x-koovela-action: scheduling.idle_rule.read
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Regra em vigor, limites da plataforma e taxa vigente (P08)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdleRuleView' }
+        '403': { description: 'authz.forbidden (só o Proprietário)' }
+        '404': { description: 'Negócio de outro tenant, ou função desligada' }
+    put:
+      operationId: saveIdleRule
+      x-koovela-action: scheduling.idle_rule.update
+      description: Grava uma versão nova; o que não vier continua como estava. Publica scheduling.idle_rule.changed.v1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdleRuleInput' }
+      responses:
+        '200':
+          description: Versão nova, em vigor desde já
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdleRuleView' }
+        '400': { description: platform.validation_failed }
+        '403': { description: 'authz.forbidden (só o Proprietário)' }
+        '404': { description: 'Negócio de outro tenant, ou função desligada' }
+        '409': { description: idle.not_allowed_in_health }
+        '422': { description: 'idle.exceeds_platform_limits, ou regra ligada sem desconto' }
+  /v1/tenant/idle-rule/results:
+    get:
+      operationId: idleResults
+      x-koovela-action: scheduling.idle_rule.read
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: O que as ofertas de horário ocioso renderam entre os dois dias, no fuso de cada filial (REQ-FIL-052)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdleResults' }
+        '400': { description: 'platform.validation_failed (datas trocadas ou mais de 366 dias)' }
+        '403': { description: 'authz.forbidden (só o Proprietário)' }
+        '404': { description: 'Negócio de outro tenant, ou função desligada' }
+  /v1/admin/idle-limits:
+    get:
+      operationId: getIdlePlatformLimits
+      x-koovela-action: scheduling.idle_limits.read
+      responses:
+        '200':
+          description: Limites em vigor e as últimas 50 versões, da mais nova para a mais antiga (G29)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [current, versions]
+                properties:
+                  current: { $ref: '#/components/schemas/IdleLimitsVersion' }
+                  versions: { type: array, items: { $ref: '#/components/schemas/IdleLimitsVersion' } }
+        '403': { description: Só Growth e SRE da Gestão }
+    put:
+      operationId: setIdlePlatformLimits
+      x-koovela-action: scheduling.idle_limits.update
+      description: Edição única, sem segunda aprovação, com segundo fator e justificativa (D61). A taxa fica na G26
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdleLimitsInput' }
+      responses:
+        '200':
+          description: Versão nova, em vigor na próxima busca de horários
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdleLimitsVersion' }
+        '400': { description: platform.validation_failed }
+        '403': { description: 'Só Growth e SRE da Gestão; identity.step_up_required sem segundo fator recente' }
+components:
+  schemas:
+    IdleTimeWindow:
+      type: object
+      description: 'Início do atendimento no fuso da filial: a partir de from e antes de to'
+      additionalProperties: false
+      required: [from, to]
+      properties:
+        from: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        to: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+    IdleRuleInput:
+      type: object
+      description: Lista vazia de serviços, profissionais, dias ou faixas vale "todos"
+      additionalProperties: false
+      required: [business_id, enabled]
+      properties:
+        business_id: { type: string, format: uuid }
+        enabled: { type: boolean }
+        service_ids: { type: array, maxItems: 500, description: Serviços e combos, items: { type: string, format: uuid } }
+        professional_ids: { type: array, maxItems: 500, items: { type: string, format: uuid } }
+        weekdays: { type: array, maxItems: 7, description: 1 é segunda e 7 é domingo, items: { type: integer, minimum: 1, maximum: 7 } }
+        time_windows: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/IdleTimeWindow' } }
+        lead_min_hours: { type: integer, minimum: 0, maximum: 720 }
+        lead_max_hours: { type: integer, minimum: 0, maximum: 720 }
+        discount_bps: { type: integer, minimum: 0, maximum: 10000 }
+        eligible_since_days: { type: integer, minimum: 1, maximum: 3650, description: Clientes atendidos nos últimos dias }
+        max_offers_per_consumer_week: { type: integer, minimum: 1, maximum: 50 }
+    IdleRule:
+      type: object
+      required: [version, valid_from, enabled, service_ids, professional_ids, weekdays, time_windows, lead_min_hours, lead_max_hours, discount_bps, eligible_since_days, max_offers_per_consumer_week]
+      properties:
+        version: { type: integer, minimum: 1 }
+        valid_from: { type: string, format: date-time }
+        enabled: { type: boolean }
+        service_ids: { type: array, items: { type: string, format: uuid } }
+        professional_ids: { type: array, items: { type: string, format: uuid } }
+        weekdays: { type: array, items: { type: integer, minimum: 1, maximum: 7 } }
+        time_windows: { type: array, items: { $ref: '#/components/schemas/IdleTimeWindow' } }
+        lead_min_hours: { type: integer }
+        lead_max_hours: { type: integer }
+        discount_bps: { type: integer }
+        eligible_since_days: { type: integer }
+        max_offers_per_consumer_week: { type: integer }
+    IdleRuleView:
+      type: object
+      required: [business_id, allowed, rule, limits, idle_fee_bps]
+      properties:
+        business_id: { type: string, format: uuid }
+        allowed: { type: boolean, description: 'Falso em saúde, onde não existe oferta com desconto (PEN-06)' }
+        rule:
+          description: Nula enquanto o negócio não gravar a primeira
+          oneOf:
+            - $ref: '#/components/schemas/IdleRule'
+            - type: 'null'
+        limits: { $ref: '#/components/schemas/IdleLimits' }
+        idle_fee_bps: { type: [integer, 'null'], description: Taxa de horário ocioso em vigor; nula sem configuração aprovada }
+    IdleResults:
+      type: object
+      required: [from, to, sent, accepted, completed, revenue_cents, discount_cents, fee_cents]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        sent: { type: integer, minimum: 0, description: Ofertas enviadas no período }
+        accepted: { type: integer, minimum: 0, description: Ofertas aceitas no período }
+        completed: { type: integer, minimum: 0, description: Atendimentos do período já concluídos }
+        revenue_cents: { type: integer, minimum: 0, description: Quanto os clientes pagaram por esses atendimentos, com o desconto }
+        discount_cents: { type: integer, minimum: 0, description: Descontos dados nesses atendimentos }
+        fee_cents: { type: [integer, 'null'], minimum: 0, description: Taxa retida nos pagamentos pela Koovela; nula quando a 012 não respondeu }
+    IdleLimits:
+      type: object
+      required: [eligible_since_days_max, discount_bps_max, lead_min_hours, lead_max_hours, max_offers_per_consumer_week]
+      properties:
+        eligible_since_days_max: { type: integer, minimum: 1, maximum: 3650, description: valor inicial 180 }
+        discount_bps_max: { type: integer, minimum: 0, maximum: 10000, description: valor inicial 5000 }
+        lead_min_hours: { type: integer, minimum: 0, maximum: 720, description: valor inicial 2 }
+        lead_max_hours: { type: integer, minimum: 0, maximum: 720, description: valor inicial 48 }
+        max_offers_per_consumer_week: { type: integer, minimum: 1, maximum: 50, description: 'por negócio, valor inicial 2' }
+    IdleLimitsInput:
+      type: object
+      additionalProperties: false
+      required: [justification, eligible_since_days_max, discount_bps_max, lead_min_hours, lead_max_hours, max_offers_per_consumer_week]
+      properties:
+        justification: { type: string, minLength: 10, maxLength: 500 }
+        eligible_since_days_max: { type: integer, minimum: 1, maximum: 3650 }
+        discount_bps_max: { type: integer, minimum: 0, maximum: 10000 }
+        lead_min_hours: { type: integer, minimum: 0, maximum: 720 }
+        lead_max_hours: { type: integer, minimum: 0, maximum: 720 }
+        max_offers_per_consumer_week: { type: integer, minimum: 1, maximum: 50 }
+    IdleLimitsVersion:
+      allOf:
+        - $ref: '#/components/schemas/IdleLimits'
+        - type: object
+          required: [version, author_id, created_at]
+          properties:
+            version: { type: integer, minimum: 1 }
+            author_id: { type: [string, 'null'], format: uuid, description: Nulo nos valores iniciais }
+            created_at: { type: string, format: date-time }
+    Money:
+      type: object
+      required: [amount_cents, currency]
+      properties:
+        amount_cents: { type: integer, minimum: 0 }
+        currency: { type: string, enum: [BRL] }
+    Offer:
+      type: object
+      required: [offer_id, state, business_name, business_slug, branch_name, item_name, timezone, expires_at, price, deposit, options]
+      properties:
+        offer_id: { type: string, format: uuid }
+        state: { type: string, enum: [sent, accepted, lost, expired, declined] }
+        business_name: { type: string }
+        business_slug: { type: string }
+        branch_name: { type: string }
+        item_name: { type: string }
+        timezone: { type: string }
+        expires_at: { type: string, format: date-time, description: '15 min depois do aviso, ou 5 min se o horário começa em menos de 2 h' }
+        price:
+          description: Já com o desconto, na oferta de horário ocioso; nulo quando o negócio não publica preço
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        discount_bps: { type: integer, minimum: 0, maximum: 10000, description: Só na oferta de horário ocioso }
+        deposit:
+          description: Sinal que a política exige desta pessoa
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        options: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/OfferOption' } }
+    OfferOption:
+      type: object
+      required: [offer_id, start_at, professional_name]
+      properties:
+        offer_id: { type: string, format: uuid }
+        start_at: { type: string, format: date-time }
+        professional_name: { type: string }
+    AcceptOfferInput:
+      type: object
+      properties:
+        start_at: { type: string, format: date-time, description: Horário escolhido; sem ele, o da oferta do endereço }
+        channel: { type: string, enum: [consumer_app, consumer_web], default: consumer_web }
+    OfferChannel: { type: string, enum: [push, sms, email], description: WhatsApp é proibido para promoções }
+    OfferOptin:
+      type: object
+      required: [business_id, business_name, channels]
+      properties:
+        business_id: { type: string, format: uuid }
+        business_name: { type: string }
+        channels: { type: array, description: Canais ligados, items: { $ref: '#/components/schemas/OfferChannel' } }
+    OfferOptinsInput:
+      type: object
+      required: [business_id, channels, text_version]
+      properties:
+        business_id: { type: string, format: uuid }
+        channels: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/OfferChannel' } }
+        text_version: { type: string, pattern: '^[a-z0-9.-]{1,40}$', description: Versão do texto que a pessoa leu }
+        device: { type: string, enum: [consumer_app, consumer_web], default: consumer_web }
+    WaitlistSettings:
+      type: object
+      required: [business_id, auto_offer_enabled]
+      properties:
+        business_id: { type: string, format: uuid }
+        auto_offer_enabled: { type: boolean }
+    BranchWaitlist:
+      type: object
+      required: [timezone, waiting_count, entries, openings]
+      properties:
+        timezone: { type: string }
+        waiting_count: { type: integer, minimum: 0 }
+        entries: { type: array, description: As 100 mais antigas, items: { $ref: '#/components/schemas/StaffWaitlistEntry' } }
+        openings: { type: array, items: { $ref: '#/components/schemas/WaitlistOpening' } }
+    WaitlistOpening:
+      type: object
+      description: Horários livres de um profissional num dia que servem às mesmas entradas
+      required: [date, professional_id, professional_name, starts, entry_ids]
+      properties:
+        date: { type: string, format: date }
+        professional_id: { type: string, format: uuid }
+        professional_name: { type: string }
+        starts: { type: array, minItems: 1, items: { type: string, format: date-time } }
+        entry_ids: { type: array, minItems: 1, description: Por ordem de chegada na fila, items: { type: string, format: uuid } }
+    StaffWaitlistEntry:
+      type: object
+      required: [entry_id, consumer_name, consumer_phone, item_kind, item_id, item_name, professional_id, professional_name, period_from, period_to, day_window, queued_at]
+      properties:
+        entry_id: { type: string, format: uuid }
+        consumer_name: { type: string }
+        consumer_phone: { type: [string, 'null'] }
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        item_name: { type: string }
+        professional_id: { type: [string, 'null'], format: uuid }
+        professional_name: { type: [string, 'null'] }
+        period_from: { type: string, format: date }
+        period_to: { type: string, format: date }
+        day_window:
+          oneOf:
+            - $ref: '#/components/schemas/DayWindow'
+            - type: 'null'
+        queued_at: { type: string, format: date-time }
+    DayWindow:
+      type: object
+      description: Faixa do dia no fuso da filial; início igual ao fim é um horário específico
+      required: [from, to]
+      properties:
+        from: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        to: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+    WaitlistInput:
+      type: object
+      required: [branch_id, item_kind, item_id, period_from, period_to]
+      properties:
+        branch_id: { type: string, format: uuid }
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        professional_id: { type: [string, 'null'], format: uuid, description: Nulo é qualquer profissional }
+        period_from: { type: string, format: date }
+        period_to: { type: string, format: date, description: Até 30 dias a partir de hoje }
+        day_window:
+          oneOf:
+            - $ref: '#/components/schemas/DayWindow'
+            - type: 'null'
+    WaitlistEntry:
+      type: object
+      required: [entry_id, state, business_name, business_slug, branch_id, branch_name, item_kind, item_id, item_name, professional_id, professional_name, period_from, period_to, day_window, position, queued_at]
+      properties:
+        entry_id: { type: string, format: uuid }
+        state: { type: string, enum: [active, offered] }
+        business_name: { type: string }
+        business_slug: { type: string }
+        branch_id: { type: string, format: uuid }
+        branch_name: { type: string }
+        item_kind: { type: string, enum: [service, combo] }
+        item_id: { type: string, format: uuid }
+        item_name: { type: string }
+        professional_id: { type: [string, 'null'], format: uuid }
+        professional_name: { type: [string, 'null'] }
+        period_from: { type: string, format: date }
+        period_to: { type: string, format: date }
+        day_window:
+          oneOf:
+            - $ref: '#/components/schemas/DayWindow'
+            - type: 'null'
+        position: { type: integer, minimum: 1, description: Lugar entre quem espera o mesmo serviço na filial em período que se cruza }
+        queued_at: { type: string, format: date-time }

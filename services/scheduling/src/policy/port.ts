@@ -1,7 +1,8 @@
 import { computeRequiredDeposit } from '@koovela/domain-policy';
 import { uuidToBin } from '@koovela/platform-tenancy';
-import type { PolicyPort } from '../clients/index.ts';
+import type { PolicyPort, TenancyPort } from '../clients/index.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
+import { resolveBusinessHealth } from './consequence.ts';
 import { getNoShowCounter } from './counter.ts';
 import { getActivePolicyVersionAt } from './versions.ts';
 
@@ -9,6 +10,8 @@ type FlagCheck = (ctx: { readonly tenantId?: string | undefined }) => boolean;
 
 export interface LocalPolicyPortOptions {
   readonly spaces: () => SchedulingSpaces;
+  /** Porta da `005` (`tenancy`): usada para ler `health_restrictions` e `health_deposit_cents` (D48). */
+  readonly tenancy?: (() => TenancyPort | undefined) | undefined;
   /** `scheduling.policy` (010): desligada, a porta não responde e nada muda no agendamento. */
   readonly policyOn: FlagCheck;
   /** `payments.enabled` (012): desligada, o sinal não é exigido (o agendamento confirma direto, como hoje). */
@@ -50,14 +53,15 @@ export function localPolicyPort(opts: LocalPolicyPortOptions): PolicyPort {
           .where('state', '=', 'CONCLUIDO')
           .limit(1)
           .executeTakeFirst();
+        const health = await resolveBusinessHealth(opts.tenancy?.(), input.tenantId, input.businessId);
         const deposit = computeRequiredDeposit(
           version,
           {
             service_id: input.itemId,
             consumer_id: input.consumerId,
             price_cents: input.priceCents,
-            is_health: false,
-            health_deposit_cents: null,
+            is_health: health.isHealth,
+            health_deposit_cents: health.healthDepositCents,
             is_package: false,
           },
           {

@@ -2,15 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, data, useLoaderData, useNavigate, useSearchParams } from 'react-router';
 import { formatAverage, t } from '@koovela/i18n';
 import { apiBaseFromHost } from '@koovela/sdk';
+import { evaluateFlagsForClient } from '@koovela/sdk/backoffice';
 import {
   confirmMyAppointment,
   createDraftAppointment,
+  getMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
 import { listMyBalances } from '@koovela/sdk/payments';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
-import { ApiStatus, Button } from '@koovela/ui-web';
+import { ApiStatus, Button, Icon } from '@koovela/ui-web';
 import { appOriginFromLocation, isAppHost } from '../host.ts';
+import { OfferOptinQuestion } from '../offer-optin.tsx';
 import { loadPublicCatalog, loadPublicPage, loadPublicRatings } from '../public-api.ts';
 import { normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/book';
@@ -83,6 +86,17 @@ export default function BookAppointment() {
   const [balances, setBalances] = useState<readonly { account_id: string; available: number }[]>([]);
   const [balanceAccountId, setBalanceAccountId] = useState('');
   const autoHeldRef = useRef(false);
+  // Fila de espera (spec 014): o cartão só aparece com `scheduling.waitlist` ligada para o estabelecimento.
+  const [waitlistOn, setWaitlistOn] = useState(false);
+  useEffect(() => {
+    void evaluateFlagsForClient({ slug })
+      .then((r) => setWaitlistOn(r.status === 200 && r.data.flags['scheduling.waitlist'] === true))
+      .catch(() => undefined);
+  }, [slug]);
+  const waitlistUrl = () => {
+    const q = new URLSearchParams({ negocio: slug, branch_id: branchId, kind: itemKind, item_id: itemId, ...(professionalId ? { professional_id: professionalId } : {}) });
+    return `${typeof window === 'undefined' ? '' : appOriginFromLocation(window.location)}/fila?${q.toString()}`;
+  };
 
   const authRedirectUrl = useCallback(
     (path: '/entrar' | '/perfil/etapa-2', slotIso?: string) => {
@@ -213,6 +227,24 @@ export default function BookAppointment() {
     void holdSlot(pendingSlot, true);
   }, [search, draft, confirmed, branchId, itemId, holdSlot]);
 
+  // Vaga aceita na fila de espera (spec 014): o horário já está seguro, falta só revisar e confirmar.
+  const held = search.get('reserva');
+  useEffect(() => {
+    if (!held) return;
+    void getMyAppointment(held)
+      .then((r) => {
+        if (r.status === 200 && r.data.state === 'PENDENTE_PAGAMENTO') void navigate(`/${slug}/agendar/pagamento?appointment_id=${encodeURIComponent(held)}`, { replace: true });
+        else if (r.status === 200 && r.data.state === 'CONFIRMADO') setConfirmed(r.data);
+        else if (r.status === 200 && r.data.state === 'RASCUNHO') {
+          setBranchId(r.data.branch_id);
+          setItemKind(r.data.item_kind);
+          setItemId(r.data.item_id);
+          setDraft(r.data);
+        } else setErrorMsg(t('waitlist.offer_hold_gone'));
+      })
+      .catch(() => setErrorMsg(t('waitlist.offer_hold_gone')));
+  }, [held, navigate, slug]);
+
   async function confirmBooking() {
     if (!draft) return;
     setBusy(true);
@@ -312,6 +344,7 @@ export default function BookAppointment() {
                   {t('appointments.add_to_calendar')}
                 </a>
               </div>
+              {confirmed.business_id ? <OfferOptinQuestion businessId={confirmed.business_id} /> : null}
             </section>
           ) : draft ? (
             <section className="kv-stack" data-testid="booking-summary">
@@ -464,6 +497,15 @@ export default function BookAppointment() {
                     ))}
                   </div>
                 )}
+                {waitlistOn && branchId && itemId ? (
+                  <a className="kv-waitlist-card" href={waitlistUrl()} data-testid="waitlist-card">
+                    <Icon name="bell" />
+                    <span>
+                      <strong>{t('waitlist.card_title')}</strong>
+                      <small>{t('waitlist.card_body')}</small>
+                    </span>
+                  </a>
+                ) : null}
               </div>
             </section>
           )}

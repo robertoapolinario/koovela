@@ -77,3 +77,21 @@ export function releasePaymentsFromSnapshot(): (ctx: { readonly tenantId?: strin
   getFlags();
   return (ctx) => getFlags()?.isEnabled('payments.enabled', ctx.tenantId ? { tenantId: ctx.tenantId } : {}) ?? false;
 }
+
+/**
+ * Flag de liberação da fila de espera (spec 014, `scheduling.waitlist`), avaliada no servidor a partir do mesmo
+ * snapshot no Redis que a borda usa (T043). Até o snapshot chegar, vale `false` (segura).
+ */
+export function releaseWaitlistFromSnapshot(): (ctx: { readonly tenantId?: string | undefined }) => boolean {
+  getFlags();
+  return (ctx) => getFlags()?.isEnabled('scheduling.waitlist', ctx.tenantId ? { tenantId: ctx.tenantId } : {}) ?? false;
+}
+
+/**
+ * Flag do horário ocioso e das ofertas com desconto (spec 014, `scheduling.idle`), avaliada no servidor a partir do
+ * mesmo snapshot no Redis que a borda usa (T043). Até o snapshot chegar, vale `false` (segura).
+ */
+export function releaseIdleFromSnapshot(): (ctx: { readonly tenantId?: string | undefined }) => boolean {
+  getFlags();
+  return (ctx) => getFlags()?.isEnabled('scheduling.idle', ctx.tenantId ? { tenantId: ctx.tenantId } : {}) ?? false;
+}

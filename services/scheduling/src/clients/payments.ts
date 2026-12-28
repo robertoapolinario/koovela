@@ -29,6 +29,10 @@ export interface PaymentsPort {
     readonly savedCardId: string;
     readonly seriesId: string;
   }): Promise<{ readonly payment_id: string; readonly state: string }>;
+  /** Taxa de horário ocioso vigente (012, G26), em pontos-base; nula sem configuração aprovada. */
+  getIdleFeeBps?(): Promise<number | null>;
+  /** Taxa de horário ocioso já retida nos pagamentos destes agendamentos (012); até 500 por chamada. */
+  getChargedIdleFee?(input: { readonly tenantId: string; readonly appointmentIds: readonly string[] }): Promise<bigint>;
 }
 
 export function httpPaymentsClient(opts: { readonly baseUrl: string; readonly token: () => string | undefined }): PaymentsPort {
@@ -65,6 +69,23 @@ export function httpPaymentsClient(opts: { readonly baseUrl: string; readonly to
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`payments getRecurringConsent falhou: ${res.status}`);
       return (await res.json()) as { saved_card_id: string; consent_recurring_at: string };
+    },
+    async getIdleFeeBps() {
+      const res = await fetch(`${opts.baseUrl}/v1/internal/payments/idle-fee`, { headers: { authorization: auth() }, signal: AbortSignal.timeout(3000) });
+      if (!res.ok) throw new Error(`payments getIdleFee falhou: ${res.status}`);
+      // eslint-disable-next-line koovela/no-number-money -- pontos-base inteiros
+      return ((await res.json()) as { idle_fee_bps: number | null }).idle_fee_bps;
+    },
+    async getChargedIdleFee({ tenantId, appointmentIds }) {
+      const res = await fetch(`${opts.baseUrl}/v1/internal/payments/idle-fee/charged`, {
+        method: 'POST',
+        headers: { authorization: auth(), 'content-type': 'application/json', 'x-tenant-id': tenantId },
+        body: JSON.stringify({ appointment_ids: appointmentIds }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) throw new Error(`payments getChargedIdleFee falhou: ${res.status}`);
+      // eslint-disable-next-line koovela/no-number-money -- JSON da 012; vira bigint aqui
+      return BigInt(((await res.json()) as { charged_cents: number }).charged_cents);
     },
     async createRecurringCharge({ tenantId, appointmentId, savedCardId, seriesId }) {
       const res = await fetch(`${opts.baseUrl}/v1/internal/payments/appointments/${encodeURIComponent(appointmentId)}/recurring-charge`, {

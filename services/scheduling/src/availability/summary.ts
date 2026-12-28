@@ -1,9 +1,13 @@
 import { addDaysIso, localDateIsoOf } from '@koovela/domain-time-grid';
+import { newId } from '@koovela/platform-outbox';
+import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
+import type { DomainJob } from '@koovela/platform-runtime';
 import type { Kysely } from 'kysely';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingTenantDb } from '../db.ts';
-import { enqueueSchedulingEvent } from '../events.ts';
+import { enqueueSchedulingEvent, listTenantIdsFromSchemata } from '../events.ts';
+import type { SchedulingSpaces } from '../tenant-db.ts';
 import { computeAvailability } from './free-slots.ts';
 
 export interface BranchAvailabilitySummary {
@@ -85,4 +89,61 @@ export async function publishBranchAvailabilitySummary(
   );
 
   return summary;
+}
+
+/**
+ * Job periódico de resumo de disponibilidade por filial (T059): roda a cada 15 min no `workers`
+ * e publica `scheduling.availability_summary.changed.v1` para filiais ativas com item representativo.
+ */
+export function availabilitySummaryJob(
+  spaces: () => SchedulingSpaces,
+  getPorts: () => SchedulingPorts,
+  getCache: () => FreeTimeCache | undefined,
+): DomainJob {
+  return {
+    name: 'availability-summary',
+    everyMs: 900_000,
+    run: async (db) => {
+      const tenantIds = await listTenantIdsFromSchemata(200, 0, db);
+      const sp = spaces();
+      const ports = getPorts();
+      const cache = getCache();
+      let published = 0;
+
+      for (const tenantId of tenantIds) {
+        const tenant = sp.tenant(tenantId);
+        const businesses = await ports.tenancy.getBusinessesSummary({ tenantId }).catch(() => []);
+        for (const biz of businesses) {
+          if (biz.state && biz.state !== 'published') continue;
+          for (const branch of biz.branches) {
+            if (branch.state && branch.state !== 'active') continue;
+            const latest = await tenant
+              .selectFrom('scheduling_appointment')
+              .select(['item_kind', 'item_id'])
+              .where('branch_id', '=', uuidToBin(branch.branch_id))
+              .orderBy('created_at', 'desc')
+              .limit(1)
+              .executeTakeFirst()
+              .catch((e: { code?: string }) => {
+                if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') return undefined;
+                throw e;
+              });
+            if (!latest) continue;
+
+            await publishBranchAvailabilitySummary(
+              { tenant, ports, cache },
+              {
+                tenantId,
+                branchId: branch.branch_id,
+                representativeItem: { kind: latest.item_kind, id: binToUuid(latest.item_id) },
+                correlationId: newId(),
+              },
+            );
+            published += 1;
+          }
+        }
+      }
+      return published;
+    },
+  };
 }

@@ -58,6 +58,10 @@ export type SeriesChangeKind =
   | 'pause_for_no_shows'
   | 'await_payment';
 
+/** Fila de espera (spec 014, data-model.md). */
+export type SlotOfferState = 'sent' | 'accepted' | 'lost' | 'expired' | 'declined';
+export type WaitlistEntryState = 'active' | 'offered' | 'fulfilled' | 'cancelled' | 'expired' | 'closed_auto';
+
 export interface SchedulingGlobalDb {
   scheduling_outbox: {
     event_id: Buffer;
@@ -67,6 +71,36 @@ export interface SchedulingGlobalDb {
     tenant_id: Buffer | null;
     created_at: Generated<Date>;
     published_at: Date | null;
+  };
+  /** Tenants das entradas de fila do consumidor (spec 014, migração 0013). */
+  scheduling_waitlist_consumer_index: {
+    consumer_id: Buffer;
+    entry_id: Buffer;
+    tenant_id: Buffer;
+  };
+  /** Formas de multa permitidas pelo back-office (spec 010, T009, migração 0025). */
+  scheduling_policy_fee_forms: {
+    setting_key: string;
+    allowed_forms: string;
+    updated_at: Date;
+  };
+  /** Limites do horário ocioso definidos pela Gestão (spec 014, migração 0019); vale a versão mais nova. */
+  scheduling_idle_platform_limits: {
+    version: number;
+    max_discount_bps: number;
+    lead_min_hours: number;
+    lead_max_hours: number;
+    max_offers_per_week: number;
+    eligible_since_days: number;
+    /** Nulo nos valores iniciais. */
+    created_by: Buffer | null;
+    created_at: Generated<Date>;
+  };
+  /** Negócios em que o consumidor já escolheu sobre ofertas (spec 014, migração 0017). */
+  scheduling_offer_optin_index: {
+    consumer_id: Buffer;
+    business_id: Buffer;
+    tenant_id: Buffer;
   };
 }
 
@@ -192,6 +226,8 @@ export interface SchedulingTenantDb {
     campaign_id: Buffer | null;
     loyalty_discount_cents: Generated<bigint | string>;
     loyalty_redemption_id: Buffer | null;
+    /** Desconto do horário ocioso congelado no aceite (spec 014, migração 0018); `price_snapshot_cents` já é o líquido. */
+    idle_discount_cents: Generated<bigint | string>;
     final_amount_cents: bigint | string | null;
     frozen: unknown;
     checked_in_at: Date | null;
@@ -435,5 +471,91 @@ export interface SchedulingTenantDb {
     no_show_pause_threshold: number;
     updated_by: Buffer | null;
     updated_at: Date;
+  };
+  /** Oferta automática à fila, por negócio (spec 014, migração 0014). */
+  /** Horário liberado com rodada de ofertas a fazer; some quando a fila acaba (spec 014, US2). */
+  scheduling_slot_opening: {
+    opening_id: Buffer;
+    branch_id: Buffer;
+    professional_id: Buffer;
+    free_from: Date;
+    free_to: Date;
+    next_run_at: Date;
+    created_at: Generated<Date>;
+  };
+  scheduling_slot_offer: {
+    offer_id: Buffer;
+    /** Junta as opções (até 3) que a pessoa recebeu num aviso só. */
+    offer_group_id: Buffer;
+    kind: 'waitlist' | 'idle';
+    business_id: Buffer;
+    branch_id: Buffer;
+    professional_id: Buffer;
+    start_at: Date;
+    end_at: Date;
+    item_kind: OccupancyItemKind;
+    item_id: Buffer;
+    consumer_id: Buffer;
+    entry_id: Buffer | null;
+    round: number;
+    sent_at: Date;
+    expires_at: Date;
+    state: SlotOfferState;
+    updated_at: Date;
+    /** Só nas ofertas de horário ocioso: desconto e preço já com ele, prometidos no aviso (migração 0018). */
+    discount_bps: number | null;
+    price_cents: bigint | string | null;
+  };
+  /** Versões da regra de horário ocioso do negócio; vale a de maior número (migração 0018). */
+  scheduling_idle_rule_version: {
+    version_id: Buffer;
+    business_id: Buffer;
+    number: number;
+    enabled: boolean | number;
+    service_ids: unknown;
+    professional_ids: unknown;
+    weekdays: unknown;
+    time_windows: unknown;
+    lead_min_hours: number;
+    lead_max_hours: number;
+    discount_bps: number;
+    eligible_since_days: number;
+    max_offers_per_consumer_week: number;
+    valid_from: Date;
+    author_id: Buffer;
+  };
+  /** Consentimento de ofertas por canal; sem linha ou com `opted_out_at`, a pessoa não recebe (REQ-FIL-040). */
+  scheduling_offer_optin: {
+    consumer_id: Buffer;
+    business_id: Buffer;
+    channel: 'push' | 'sms' | 'email';
+    text_version: string;
+    device: 'consumer_app' | 'consumer_web';
+    opted_in_at: Date;
+    opted_out_at: Date | null;
+  };
+  scheduling_waitlist_settings: {
+    business_id: Buffer;
+    auto_offer_enabled: boolean | number;
+    updated_by: Buffer | null;
+    updated_at: Date;
+  };
+  scheduling_waitlist_entry: {
+    entry_id: Buffer;
+    business_id: Buffer;
+    branch_id: Buffer;
+    consumer_id: Buffer;
+    item_kind: OccupancyItemKind;
+    item_id: Buffer;
+    /** Nulo é qualquer profissional. */
+    professional_id: Buffer | null;
+    period_from: string;
+    period_to: string;
+    day_window: string | null;
+    queued_at: Date;
+    /** Fim do último dia do período, no fuso da filial. */
+    expires_at: Date;
+    state: WaitlistEntryState;
+    updated_at: Generated<Date>;
   };
 }

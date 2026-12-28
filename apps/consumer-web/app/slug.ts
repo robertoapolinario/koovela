@@ -20,6 +20,11 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'pagamento-pedido',
   // spec 016: avaliação do atendimento (W18)
   'avaliar',
+  // spec 014: fila de espera (W19)
+  'fila',
+  // spec 020: consentimento de anotações (W31)
+  'consentimento',
+  'oferta',
 ]);
 
 /**

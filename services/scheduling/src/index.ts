@@ -1,6 +1,7 @@
 import type { DomainModule } from '@koovela/platform-runtime';
 import { affectedTenancyConsumer, affectedWorkforceConsumer } from './agenda/affected.ts';
 import { sweepPendingRecordsForTenant } from './agenda/pending-records.ts';
+import { availabilitySummaryJob } from './availability/summary.ts';
 import { expireAppointmentDrafts } from './appointments/expire.ts';
 import { blockConflictConsumer } from './appointments/hooks.ts';
 import { consumerDeactivatedConsumer } from './appointments/on-consumer-deactivated.ts';
@@ -28,7 +29,12 @@ import {
   seriesWorkforceConsumer,
 } from './series/on-events.ts';
 import { seriesLifecycleJob, seriesMaterializeJob, seriesRenewalConsumer } from './series/runtime.ts';
+import { offerOptinConsumerDeactivatedConsumer } from './idle/optin.ts';
+import { idleScanJob } from './idle/scanner.ts';
+import { offerRoundsJob, slotFreedConsumers, type OffersRuntimeDeps } from './offers/detector.ts';
+import { flagsLoaded, releaseIdleFromSnapshot, releaseWaitlistFromSnapshot } from './release-flag.ts';
 import { sharedSpaces } from './tenant-db.ts';
+import { waitlistAutoCloseConsumer, waitlistConsumerDeactivatedConsumer, waitlistExpireJob } from './waitlist/runtime.ts';
 
 export { schedulingPlugin } from './plugin.ts';
 export { DOMAIN, SCHEDULING_EXCHANGE } from './domain.ts';
@@ -38,11 +44,31 @@ const getCache = () => redisFreeTimeCache(() => sharedRedis().catch(() => null))
 let ports: ReturnType<typeof workerPorts> | undefined;
 const getPorts = () => (ports ??= workerPorts());
 
+let waitlistOn: ReturnType<typeof releaseWaitlistFromSnapshot> | undefined;
+const offers: OffersRuntimeDeps = {
+  spaces: sharedSpaces,
+  ports: getPorts,
+  cache: getCache,
+  released: async (tenantId) => {
+    waitlistOn ??= releaseWaitlistFromSnapshot();
+    await flagsLoaded();
+    return waitlistOn({ tenantId });
+  },
+};
+
+let idleOn: ReturnType<typeof releaseIdleFromSnapshot> | undefined;
+const idleReleased = async (tenantId: string): Promise<boolean> => {
+  idleOn ??= releaseIdleFromSnapshot();
+  await flagsLoaded();
+  return idleOn({ tenantId });
+};
+
 export const domainModule: DomainModule = {
   name: DOMAIN,
-  database: null,
+  database: 'koovela_platform',
   plugin,
-  hasOutbox: false,
+  // Global: só a trilha dos limites do horário ocioso; o resto sai do outbox de cada tenant.
+  hasOutbox: true,
   consumers: [
     ...schedulingInvalidationConsumers(sharedSpaces, getCache),
     consumerIndexAppointmentsConsumer(sharedSpaces),
@@ -60,6 +86,10 @@ export const domainModule: DomainModule = {
     seriesWorkforceConsumer(sharedSpaces),
     seriesCatalogConsumer(sharedSpaces, getPorts, getCache),
     seriesPolicyConsumer(sharedSpaces, getPorts, getCache),
+    waitlistAutoCloseConsumer(sharedSpaces),
+    waitlistConsumerDeactivatedConsumer(sharedSpaces),
+    offerOptinConsumerDeactivatedConsumer(sharedSpaces),
+    ...slotFreedConsumers(offers),
   ],
   jobs: [
     seriesMaterializeJob(sharedSpaces, getPorts, getCache),
@@ -67,6 +97,10 @@ export const domainModule: DomainModule = {
     seriesDepositChargeJob(sharedSpaces, getPorts),
     seriesLifecycleJob(sharedSpaces, getPorts, getCache),
     seriesPolicyEffectiveJob(sharedSpaces, getPorts, getCache),
+    waitlistExpireJob(sharedSpaces),
+    availabilitySummaryJob(sharedSpaces, getPorts, getCache),
+    offerRoundsJob(offers),
+    idleScanJob({ ...offers, released: idleReleased, waitlistOn: offers.released }),
     {
       name: 'expire-holds',
       everyMs: 30_000,

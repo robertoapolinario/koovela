@@ -54,6 +54,12 @@ export interface ProfileView {
 
 const mask = (d: string) => (d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`);
 
+/** Documento formatado para o texto de consentimento (spec 020, D73): CNPJ ou CPF mascarado, nunca CPF completo. */
+export function formatConsentDocument(personType: 'individual' | 'company', rawDocument: string): string {
+  const digits = rawDocument.replace(/\D/g, '');
+  return personType === 'individual' ? `CPF ${mask(digits)}` : `CNPJ ${mask(digits)}`;
+}
+
 export async function getProfile(tenant: Kysely<TenantSchemaDb>, crypto: TenancyCrypto, tenantId: string): Promise<ProfileView> {
   const p = await tenant.selectFrom('tenancy_client_profile').selectAll().where('tenant_id', '=', uuidToBin(tenantId)).executeTakeFirst();
   if (!p) throw new AppError('platform.not_found', 404);

@@ -1,0 +1,55 @@
+asyncapi: 3.0.0
+info:
+  title: Koovela Engagement — eventos de anotações e ficha (spec 020)
+  version: 1.0.0
+  description: >
+    Outbox do engagement → engagement.events. NUNCA contêm conteúdo de anotação, alerta ou token de link único.
+    Consome scheduling.appointment.*.v1 (009).
+defaultContentType: application/json
+channels:
+  engagementEvents:
+    address: engagement.events
+    messages:
+      consentChanged: { $ref: '#/components/messages/ConsentChanged' }
+operations:
+  publishCareEvents:
+    action: send
+    channel: { $ref: '#/channels/engagementEvents' }
+components:
+  schemas:
+    Envelope:
+      description: Envelope da CONST IX, igual ao dos eventos da 009.
+      type: object
+      required: [event_id, event_type, version, tenant_id, occurred_at, actor, correlation_id, data]
+      properties:
+        event_id: { type: string, format: uuid }
+        event_type: { type: string }
+        version: { const: 1 }
+        tenant_id: { type: string, format: uuid }
+        occurred_at: { type: string, format: date-time }
+        actor:
+          type: object
+          properties:
+            type: { type: string, enum: [consumer, staff, system] }
+            id: { type: string }
+        correlation_id: { type: string, format: uuid }
+  messages:
+    ConsentChanged:
+      name: engagement.care_consent.changed
+      summary: 'event_type ∈ engagement.care_consent.{requested,granted,refused,revoked}.v1 — requested/revoked avisam pela 011, sem token no evento'
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            properties:
+              data:
+                type: object
+                additionalProperties: false
+                required: [request_id, consumer_id, business_id, state]
+                properties:
+                  request_id: { type: string, format: uuid }
+                  consumer_id: { type: string, format: uuid }
+                  business_id: { type: string, format: uuid }
+                  state: { type: string, enum: [requested, granted, refused, no_answer, revoked] }
+                  expires_at: { type: [string, 'null'], format: date-time }
+                  channel: { type: [string, 'null'], enum: [app, web, notice_link, counter_otp, null] }

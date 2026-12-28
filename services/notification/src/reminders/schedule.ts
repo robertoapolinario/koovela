@@ -62,11 +62,17 @@ function localTime(date: Date, timezone: string): { hour: number; minute: number
   return { hour: part('hour'), minute: part('minute') };
 }
 
+/** Está no horário de silêncio, no fuso da filial (REQ-NOT-013)? */
+export function inQuietHours(at: Date, settings: Pick<ReminderSettings, 'quietStartHour' | 'quietEndHour'>, timezone: string): boolean {
+  const { hour } = localTime(at, timezone);
+  const { quietStartHour: start, quietEndHour: end } = settings;
+  return start > end ? hour >= start || hour < end : hour >= start && hour < end;
+}
+
 /** Lembrete que cairia no silêncio é antecipado para um minuto antes de ele começar. */
 function adjustForQuietHours(date: Date, quietStart: number, quietEnd: number, timezone: string): Date {
   const { hour, minute } = localTime(date, timezone);
-  const inQuiet = quietStart > quietEnd ? hour >= quietStart || hour < quietEnd : hour >= quietStart && hour < quietEnd;
-  if (!inQuiet) return date;
+  if (!inQuietHours(date, { quietStartHour: quietStart, quietEndHour: quietEnd }, timezone)) return date;
   const minutesInQuiet = ((hour - quietStart + 24) % 24) * 60 + minute;
   const minuteStart = Math.floor(date.getTime() / 60_000) * 60_000;
   return new Date(minuteStart - (minutesInQuiet + 1) * 60_000);

@@ -1,8 +1,10 @@
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import {
   confirmMyAppointment,
   createDraftAppointment,
+  getMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
 import { listMyBalances } from '@koovela/sdk/payments';
@@ -10,6 +12,7 @@ import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Icon } from '@koovela/ui-native/icon';
 import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
@@ -23,7 +26,9 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hou
  * Com saldo no estabelecimento, oferece usar uma sessão do pacote no lugar do pagamento (spec 012 US8, T057).
  */
 export default function ConsumerMobileBookScreen() {
-  const { slug, branch_id, item_kind, item_id } = useLocalSearchParams<{
+  const { slug, branch_id, item_kind, item_id, appointment_id } = useLocalSearchParams<{
+    /** Vaga aceita na fila de espera (spec 014): o horário já está seguro, falta revisar e confirmar. */
+    appointment_id?: string;
     slug: string;
     branch_id: string;
     item_kind?: string;
@@ -36,6 +41,19 @@ export default function ConsumerMobileBookScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [balances, setBalances] = useState<readonly { account_id: string; available: number }[]>([]);
   const [balanceAccountId, setBalanceAccountId] = useState('');
+  const waitlistOn = useFlag('scheduling.waitlist');
+
+  useEffect(() => {
+    if (!appointment_id) return;
+    void getMyAppointment(appointment_id)
+      .then((r) => {
+        if (r.status === 200 && r.data.state === 'RASCUNHO') setDraft(r.data);
+        else if (r.status === 200 && r.data.state === 'PENDENTE_PAGAMENTO') router.replace(`/booking/payment?appointment_id=${encodeURIComponent(appointment_id)}&slug=${encodeURIComponent(String(slug ?? ''))}`);
+        else if (r.status === 200 && r.data.state === 'CONFIRMADO') router.replace(`/appointments/${appointment_id}`);
+        else setErr(t('waitlist.offer_hold_gone'));
+      })
+      .catch(() => setErr(t('waitlist.offer_hold_gone')));
+  }, [appointment_id, slug]);
 
   useEffect(() => {
     if (!slug) return;
@@ -89,7 +107,10 @@ export default function ConsumerMobileBookScreen() {
     setErr(null);
     const r = await confirmMyAppointment(
       draft.appointment_id,
-      { note: note.trim() || null },
+      {
+        note: note.trim() || null,
+        policy_version_ack: draft.frozen?.policy_version_id ?? null,
+      },
       { headers: { 'Idempotency-Key': String(Date.now()) } },
     );
     if (r.status === 200) {
@@ -97,7 +118,7 @@ export default function ConsumerMobileBookScreen() {
         router.replace(`/booking/payment?appointment_id=${encodeURIComponent(r.data.appointment_id)}&slug=${encodeURIComponent(String(slug ?? ''))}`);
         return;
       }
-      router.replace(`/appointments/${r.data.appointment_id}`);
+      router.replace(`/appointments/${r.data.appointment_id}?confirmed=1`);
     } else {
       setErr('Não foi possível confirmar.');
     }
@@ -118,6 +139,9 @@ export default function ConsumerMobileBookScreen() {
             <Text style={s.muted}>{fmtDate(draft.start_at)}</Text>
             {draft.payment_source?.kind === 'balance' ? (
               <Text style={s.muted} testID="c08-package-session">{t('payments.balance_paid_with_session')}</Text>
+            ) : null}
+            {draft.policy_consequences?.text ? (
+              <Text style={s.muted} testID="c08-policy-text">{draft.policy_consequences.text}</Text>
             ) : null}
             <TextInput
               style={s.input}
@@ -161,6 +185,22 @@ export default function ConsumerMobileBookScreen() {
               ))
             )}
           </View>
+          {waitlistOn ? (
+            <Pressable
+              style={[s.card, s.waitlist]}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('waitlist.card_title')} ${t('waitlist.card_body')}`}
+              onPress={() => router.push({ pathname: '/waitlist', params: { slug: String(slug), branch_id: String(branch_id), item_kind: item_kind === 'combo' ? 'combo' : 'service', item_id: String(item_id) } })}
+              testID="c07-waitlist"
+            >
+              <Icon name="bell" size={20} color={c.text.brand} />
+              <View style={s.waitlistText}>
+                <Text style={s.rowText}>{t('waitlist.card_title')}</Text>
+                <Text style={s.muted}>{t('waitlist.card_body')}</Text>
+              </View>
+              <Icon name="chevron-right" size={20} color={c.text.secondary} />
+            </Pressable>
+          ) : null}
           </>
         )}
       </ScrollView>
@@ -173,6 +213,8 @@ const s = StyleSheet.create({
   content: { padding: 20, gap: 12 },
   title: { fontFamily: fontFamilyFor(700), fontSize: 22, color: c.text.primary },
   card: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card, gap: 10 },
+  waitlist: { flexDirection: 'row', alignItems: 'center' },
+  waitlistText: { flex: 1 },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotBtn: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: c.border.default, backgroundColor: c.surface.card },
   selected: { borderColor: c.surface.brand, borderWidth: 2 },

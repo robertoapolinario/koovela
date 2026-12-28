@@ -200,4 +200,34 @@ export default defineConfig({
     input: { target: '../contracts/openapi/reviews.openapi.yaml', parserOptions },
     output: { target: 'src/generated/reviews/zod.ts', client: 'zod', mode: 'single' },
   },
+  // Spec 014: fila de espera e horário ocioso; cada história acrescenta as suas rotas ao contrato.
+  waitlistClient: {
+    input: { target: '../contracts/openapi/waitlist-idle.openapi.yaml', parserOptions },
+    output: {
+      target: 'src/generated/waitlist/client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  waitlistZod: {
+    input: { target: '../contracts/openapi/waitlist-idle.openapi.yaml', parserOptions },
+    output: { target: 'src/generated/waitlist/zod.ts', client: 'zod', mode: 'single' },
+  },
+  // Spec 020: anotações de atendimento, consentimento e ficha; cada história acrescenta as suas rotas.
+  careNotesClient: {
+    input: { target: '../contracts/openapi/care-records.openapi.yaml', parserOptions },
+    output: {
+      target: 'src/generated/care-notes/client.ts',
+      client: 'react-query',
+      httpClient: 'fetch',
+      mode: 'single',
+      override: { mutator: { path: 'src/http.ts', name: 'koovelaFetch' } },
+    },
+  },
+  careNotesZod: {
+    input: { target: '../contracts/openapi/care-records.openapi.yaml', parserOptions },
+    output: { target: 'src/generated/care-notes/zod.ts', client: 'zod', mode: 'single' },
+  },
 });

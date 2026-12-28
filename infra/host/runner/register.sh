@@ -11,8 +11,31 @@ set -eu
 DIR=/opt/actions-runner
 TOKEN_FILE=/etc/koovela/secrets/github_runner_token
 REPO_URL=${RUNNER_REPO_URL:-https://github.com/robertoapolinario/koovela}
+install_systemd_dropin() {
+  unit=""
+  if [ -f "$DIR/.service" ]; then
+    unit=$(tr -d '\r\n' < "$DIR/.service")
+  fi
+  if [ -z "$unit" ]; then
+    svc_file=$(ls /etc/systemd/system/actions.runner.*.service 2>/dev/null | head -1 || true)
+    [ -n "$svc_file" ] && unit=$(basename "$svc_file")
+  fi
+  [ -n "$unit" ] || return 0
+  mkdir -p "/etc/systemd/system/${unit}.d"
+  cat > "/etc/systemd/system/${unit}.d/koovela.conf" <<'EOF'
+[Service]
+Restart=always
+RestartSec=30
+EOF
+  systemctl daemon-reload
+}
+
 [ "$(hostname)" != dev-ws-01 ] || { echo "✖ o runner nunca roda na dev-ws-01" >&2; exit 1; }
-if [ -f "$DIR/.runner" ]; then echo "runner já registrado"; exit 0; fi
+if [ -f "$DIR/.runner" ]; then
+  install_systemd_dropin
+  echo "runner já registrado"
+  exit 0
+fi
 if [ ! -s "$TOKEN_FILE" ]; then
   echo "sem $TOKEN_FILE: registre depois com 'sh /opt/koovela/infra/host/runner/register.sh'" >&2
   exit 0
@@ -22,4 +45,5 @@ cd "$DIR"
 su runner -s /bin/sh -c "./config.sh --unattended --replace --url '$REPO_URL' --token '$TOKEN' \
   --name dev-hml-01 --labels dev-hml-01 --work _work"
 ./svc.sh install runner
+install_systemd_dropin
 ./svc.sh start

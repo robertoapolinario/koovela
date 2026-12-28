@@ -538,6 +538,30 @@ paths:
                               slug: { type: [string, 'null'] }
                               timezone: { type: string }
                               state: { type: string, enum: [draft, active, paused, closed] }
+  /v1/internal/tenancy/businesses/{business_id}/document:
+    get:
+      operationId: getBusinessDocumentInternal
+      tags: [internal]
+      x-koovela-action: internal.tenancy.business_document
+      summary: 'Nome, tipo de pessoa e documento formatado (CNPJ ou CPF mascarado; D73) para o consentimento da spec 020; credencial de serviço + X-Tenant-Id'
+      parameters:
+        - { name: business_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Identificação formatada do negócio sem expor CPF completo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [business_id, name, person_type, document_formatted, has_document]
+                properties:
+                  business_id: { type: string, format: uuid }
+                  name: { type: string }
+                  person_type: { type: [string, 'null'], enum: [individual, company, null] }
+                  document_formatted: { type: [string, 'null'] }
+                  has_document: { type: boolean }
+        '401': { description: Sem credencial de serviço }
+        '404': { description: Negócio ou tenant desconhecido }
   /v1/admin/settings/health-deposit-range:
     get:
       operationId: getHealthDepositRange

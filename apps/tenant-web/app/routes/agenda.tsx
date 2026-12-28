@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { t } from '@koovela/i18n';
+import { evaluateFlagsForClient } from '@koovela/sdk/backoffice';
 import {
   changeAppointmentProfessional,
   checkInAppointment,
@@ -41,6 +42,12 @@ export default function TenantAgenda() {
   const [dateIso, setDateIso] = useState(() => new Date().toISOString().slice(0, 10));
   const [proFilter, setProFilter] = useState('');
   const [agenda, setAgenda] = useState<TenantAgendaResponse | null>(null);
+  const [waitlistOn, setWaitlistOn] = useState(false);
+  useEffect(() => {
+    void evaluateFlagsForClient()
+      .then((r) => setWaitlistOn(r.status === 200 && r.data.flags?.['scheduling.waitlist'] === true))
+      .catch(() => undefined);
+  }, []);
   const [selected, setSelected] = useState<StaffAppointmentDetail | null>(null);
   const [seriesRef, setSeriesRef] = useState<SeriesRef | null>(null);
   const [seriesMarks, setSeriesMarks] = useState<ReadonlyMap<string, SeriesMark>>(new Map());
@@ -216,6 +223,11 @@ export default function TenantAgenda() {
             <Link to="/series" className="kv-auth-link" data-testid="agenda-series-link">
               {t('series.manage_link')}
             </Link>
+            {waitlistOn ? (
+              <Link to="/waitlist" className="kv-auth-link" data-testid="agenda-waitlist-link">
+                {t('waitlist.title')}
+              </Link>
+            ) : null}
           </div>
         </div>
 
