@@ -115,6 +115,7 @@ paths:
                   phone_masked: { type: string }
                   expires_at: { type: string, format: date-time }
         '404': { description: Token inválido, vencido ou revogado }
+        '429': { description: 'identity.otp_rate_limited, com Retry-After (um código por minuto)' }
   /v1/a/{token}/{action}:
     post:
       operationId: manageWithOtp

@@ -2089,7 +2089,26 @@
       "none_title": "Nenhuma política publicada",
       "none_body": "Defina as regras abaixo e salve para publicar a primeira versão.",
       "error": "Não foi possível salvar a política. Confira os valores e tente de novo.",
-      "no_business": "Configure o negócio antes de definir a política."
+      "no_business": "Configure o negócio antes de definir a política.",
+      "deposit_when": "Quando exigir sinal",
+      "deposit_when_each": "Definido em cada serviço",
+      "deposit_when_all": "Sempre",
+      "deposit_when_new_or_recent_no_show": "Só de cliente novo",
+      "deposit_when_none": "Nunca",
+      "deposit_hint": "O sinal é pago ao agendar e descontado do valor final. Cliente novo inclui quem faltou nos últimos 90 dias.",
+      "deposit_hint_same": "Vale para os serviços ativos de hoje. Um serviço criado depois entra sem sinal até você salvar a política de novo.",
+      "deposit_mode_none": "Sem sinal",
+      "deposit_mode_all": "Sinal para todos",
+      "deposit_mode_new_or_recent_no_show": "Só de cliente novo ou com falta recente",
+      "deposit_kind": "Como calcular o sinal",
+      "deposit_kind_percent": "Percentual do preço",
+      "deposit_kind_fixed": "Valor fixo",
+      "deposit_value_percent": "Sinal (% do preço, de 10 a 100)",
+      "deposit_value_fixed": "Sinal (R$)",
+      "deposit_minutes": "Prazo para pagar o sinal (minutos, de 5 a 30)",
+      "deposit_no_services": "Cadastre um serviço para poder exigir sinal.",
+      "deposit_services_error": "Não foi possível carregar os serviços. O sinal fica como está.",
+      "deposit_health": "Em saúde, no lugar do sinal vale a taxa de agendamento, definida em Link e QR."
     }
   },
   "public": {

@@ -95,6 +95,7 @@ export default function ManageLinkWeb() {
       const res = await fetch(`${apiBase()}/v1/a/${encodeURIComponent(token)}/otp/request`, {
         method: 'POST',
       });
+      if (res.status === 429) throw new Error(((await res.json()) as { detail?: string }).detail ?? 'Aguarde um minuto para pedir outro código.');
       if (!res.ok) throw new Error('Não foi possível enviar o código de verificação.');
       const body = (await res.json()) as { challenge_id: string; phone_masked: string };
       setOtpChallengeId(body.challenge_id);

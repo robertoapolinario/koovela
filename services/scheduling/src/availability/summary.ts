@@ -1,4 +1,5 @@
 import { addDaysIso, localDateIsoOf } from '@koovela/domain-time-grid';
+import { createLogger } from '@koovela/platform-logger';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { DomainJob } from '@koovela/platform-runtime';
@@ -9,6 +10,8 @@ import type { SchedulingTenantDb } from '../db.ts';
 import { enqueueSchedulingEvent, listTenantIdsFromSchemata } from '../events.ts';
 import type { SchedulingSpaces } from '../tenant-db.ts';
 import { computeAvailability } from './free-slots.ts';
+
+const log = createLogger({ service: 'scheduling', level: 'info' });
 
 export interface BranchAvailabilitySummary {
   readonly branch_id: string;
@@ -94,6 +97,7 @@ export async function publishBranchAvailabilitySummary(
 /**
  * Job periódico de resumo de disponibilidade por filial (T059): roda a cada 15 min no `workers`
  * e publica `scheduling.availability_summary.changed.v1` para filiais ativas com item representativo.
+ * O erro de uma filial fica no log e não para as outras.
  */
 export function availabilitySummaryJob(
   spaces: () => SchedulingSpaces,
@@ -117,29 +121,34 @@ export function availabilitySummaryJob(
           if (biz.state && biz.state !== 'published') continue;
           for (const branch of biz.branches) {
             if (branch.state && branch.state !== 'active') continue;
-            const latest = await tenant
-              .selectFrom('scheduling_appointment')
-              .select(['item_kind', 'item_id'])
-              .where('branch_id', '=', uuidToBin(branch.branch_id))
-              .orderBy('created_at', 'desc')
-              .limit(1)
-              .executeTakeFirst()
-              .catch((e: { code?: string }) => {
-                if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') return undefined;
-                throw e;
-              });
-            if (!latest) continue;
+            try {
+              const latest = await tenant
+                .selectFrom('scheduling_appointment')
+                .select(['item_kind', 'item_id'])
+                .where('branch_id', '=', uuidToBin(branch.branch_id))
+                .orderBy('created_at', 'desc')
+                .limit(1)
+                .executeTakeFirst()
+                .catch((e: { code?: string }) => {
+                  if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') return undefined;
+                  throw e;
+                });
+              if (!latest) continue;
 
-            await publishBranchAvailabilitySummary(
-              { tenant, ports, cache },
-              {
-                tenantId,
-                branchId: branch.branch_id,
-                representativeItem: { kind: latest.item_kind, id: binToUuid(latest.item_id) },
-                correlationId: newId(),
-              },
-            );
-            published += 1;
+              await publishBranchAvailabilitySummary(
+                { tenant, ports, cache },
+                {
+                  tenantId,
+                  branchId: branch.branch_id,
+                  representativeItem: { kind: latest.item_kind, id: binToUuid(latest.item_id) },
+                  correlationId: newId(),
+                },
+              );
+              published += 1;
+            } catch (err) {
+              // Um item sem versão no dia (ou outra falha da filial) não deixa as demais sem resumo.
+              log.warn({ err, tenant_id: tenantId, branch_id: branch.branch_id }, 'resumo de disponibilidade falhou na filial');
+            }
           }
         }
       }

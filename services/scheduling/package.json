@@ -30,6 +30,7 @@
     "@koovela/platform-errors": "workspace:*",
     "@koovela/platform-flags": "workspace:*",
     "@koovela/platform-otel": "workspace:*",
+    "@koovela/platform-logger": "workspace:*",
     "@koovela/platform-outbox": "workspace:*",
     "@koovela/platform-runtime": "workspace:*",
     "@koovela/platform-tenancy": "workspace:*",
