@@ -178,7 +178,9 @@ export async function applyStaffAppointmentEvent(deps: DeliverDeps, env: Envelop
   const tenantId = env.tenant_id;
   const transport: StaffTransport = {
     async sendPush(_userId, token, payload) {
-      if (!deps.senders.push) return;
+      if (!deps.senders.push) {
+        throw new Error('provedor de push não configurado para aviso à equipe');
+      }
       await deps.senders.push.send({
         token,
         title: payload.title,

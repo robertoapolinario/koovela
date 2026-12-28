@@ -6,7 +6,7 @@ import { actorHeaders, GW_TOKEN, startNotificationEnv, type NotificationEnv } fr
 import type { DeliverDeps } from '../dispatch/deliver-types.ts';
 import { domainModule } from '../index.ts';
 import { notificationPlugin } from '../plugin.ts';
-import { applyStaffAppointmentEvent, staffAppointmentsTopology } from './staff-appointments.ts';
+import { staffAppointmentsConsumer, staffAppointmentsTopology } from './staff-appointments.ts';
 
 let env: NotificationEnv;
 
@@ -60,7 +60,56 @@ describe('notification — avisos à equipe em tempo real (011 REQ-NOT-050/051, 
         timezone: 'America/Sao_Paulo',
       },
     });
-    await expect(applyStaffAppointmentEvent(deps, ev)).rejects.toThrow(/equipe/i);
+    const consumer = staffAppointmentsConsumer(() => deps);
+    await expect(consumer.handle(null as never, ev)).rejects.toThrow(/equipe/i);
+  });
+
+  it('falha explicitamente quando há destino push ativo mas deps.senders.push não está configurado', async () => {
+    const tenantId = await env.provision();
+    const spaces = env.openSpaces();
+    const personId = newId();
+    const { uuidToBin } = await import('@koovela/platform-tenancy');
+    await spaces.global
+      .insertInto('notification_destination')
+      .values({
+        id: uuidToBin(newId()),
+        consumer_id: uuidToBin(personId),
+        channel: 'push',
+        token_or_endpoint: 'ExponentPushToken[no-sender]',
+        metadata: JSON.stringify({ platform: 'ios' }),
+      })
+      .execute();
+
+    const deps: DeliverDeps = {
+      spaces,
+      ports: {} as never,
+      staff: {
+        recipients: async () => [{ person_id: personId, role: 'manager', name: 'Rec', email: 'rec@ex.test' }],
+      },
+      senders: {},
+      links: { manage: 'https://a.test', series: 'https://a.test/s' },
+    };
+    const ev = createEnvelope({
+      event_type: 'scheduling.appointment.confirmed.v1',
+      tenant_id: tenantId,
+      occurred_at: new Date('2026-12-28T12:00:00.000Z'),
+      actor: { id: 'consumer-1', type: 'user' },
+      correlation_id: newId(),
+      data: {
+        appointment_id: newId(),
+        business_id: newId(),
+        branch_id: newId(),
+        consumer_id: newId(),
+        professional_id: newId(),
+        item_kind: 'service',
+        item_id: newId(),
+        to_state: 'CONFIRMADO',
+        start_at: '2026-12-29T14:00:00.000Z',
+        timezone: 'America/Sao_Paulo',
+      },
+    });
+    const consumer = staffAppointmentsConsumer(() => deps);
+    await expect(consumer.handle(null as never, ev)).rejects.toThrow(/push/i);
   });
 
   it('evento real despacha push + persiste central P28, respeita preferências K05/KD5, força security_alerts e é idempotente', async () => {
@@ -148,15 +197,15 @@ describe('notification — avisos à equipe em tempo real (011 REQ-NOT-050/051, 
         },
       });
 
-      const first = await applyStaffAppointmentEvent(deps, ev);
-      expect(first.pushSentTo).toEqual([receptionPersonId]); // pro silenciou new_booking_push
-      expect(first.sseBroadcasted).toBe(true);
+      const consumer = staffAppointmentsConsumer(() => deps);
+      const first = await consumer.handle(null as never, ev);
+      expect(first).toBe('dispatched');
       expect(sendPush).toHaveBeenCalledTimes(1);
       expect(sendPush).toHaveBeenCalledWith(expect.objectContaining({ token: 'ExponentPushToken[rec]' }));
 
       // Reentrega do mesmo evento -> idempotente (não reenvia push nem duplica central)
-      const second = await applyStaffAppointmentEvent(deps, ev);
-      expect(second.duplicate).toBe(true);
+      const second = await consumer.handle(null as never, ev);
+      expect(second).toBe('duplicate');
       expect(sendPush).toHaveBeenCalledTimes(1);
 
       // P28: GET /v1/tenant/notifications exige auth + papel
@@ -178,10 +227,48 @@ describe('notification — avisos à equipe em tempo real (011 REQ-NOT-050/051, 
         headers: { ...actorHeaders('staff', receptionPersonId), [TENANT_HEADER]: tenantId, [ROLES_HEADER]: 'manager' },
       });
       expect(listRec.statusCode).toBe(200);
-      const items = (listRec.json() as { items: { type_code: string; body: string }[] }).items;
+      const items = (listRec.json() as { items: { notification_id: string; type_code: string; body: string }[] }).items;
       expect(items).toHaveLength(1);
       expect(items[0]?.type_code).toBe('appointment.created');
       expect(items[0]?.body).not.toContain('ana@ex.test');
+
+      // SSE /v1/tenant/notifications/stream: exige auth, envia retry e evento, e respeita last-event-id
+      expect((await app.inject({ method: 'GET', url: '/v1/tenant/notifications/stream' })).statusCode).toBe(401);
+      expect(
+        (
+          await app.inject({
+            method: 'GET',
+            url: '/v1/tenant/notifications/stream',
+            headers: { ...actorHeaders('consumer', newId()), [TENANT_HEADER]: tenantId },
+          })
+        ).statusCode,
+      ).toBe(403);
+
+      const streamRes = await app.inject({
+        method: 'GET',
+        url: '/v1/tenant/notifications/stream',
+        headers: { ...actorHeaders('staff', receptionPersonId), [TENANT_HEADER]: tenantId, [ROLES_HEADER]: 'manager' },
+      });
+      expect(streamRes.statusCode).toBe(200);
+      expect(streamRes.headers['content-type']).toContain('text/event-stream');
+      expect(streamRes.headers['cache-control']).toBe('no-cache');
+      expect(streamRes.body).toContain('retry: 15000');
+      expect(streamRes.body).toContain('event: notification');
+      expect(streamRes.body).toContain(items[0]!.notification_id);
+
+      const streamResume = await app.inject({
+        method: 'GET',
+        url: '/v1/tenant/notifications/stream',
+        headers: {
+          ...actorHeaders('staff', receptionPersonId),
+          [TENANT_HEADER]: tenantId,
+          [ROLES_HEADER]: 'manager',
+          'last-event-id': items[0]!.notification_id,
+        },
+      });
+      expect(streamResume.statusCode).toBe(200);
+      expect(streamResume.body).toContain('retry: 15000');
+      expect(streamResume.body).not.toContain('event: notification');
     } finally {
       await app.close();
     }

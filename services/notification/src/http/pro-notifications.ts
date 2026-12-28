@@ -150,6 +150,6 @@ export function registerProNotificationRoutes(app: FastifyInstance, deps: ProNot
       .header('content-type', 'text/event-stream')
       .header('cache-control', 'no-cache')
       .code(200)
-      .send(chunks.length > 0 ? chunks.join('') : ': ok\n\n');
+      .send(`retry: 15000\n\n${chunks.length > 0 ? chunks.join('') : ': ok\n\n'}`);
   });
 }
