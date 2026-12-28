@@ -49,6 +49,18 @@ export const ROLES_HEADER = 'x-koovela-roles';
 /** Filiais do escopo (Gerente e Recepção) repassadas pelo gateway; ausente = rede inteira (spec 005, REQ-NEG-070). */
 export const BRANCH_SCOPE_HEADER = 'x-koovela-branch-scope';
 
+/** Pessoa (003, `identity_person`) da conta de equipe, resolvida no gateway: é ela que os avisos e a equipe conhecem. */
+export const PERSON_HEADER = 'x-koovela-person';
+
+/** Pessoa do ator; sem a credencial do gateway, nenhuma. */
+export function trustedPerson(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): string | undefined {
+  const got = headers[GATEWAY_TOKEN_HEADER];
+  if (!gatewayToken || typeof got !== 'string' || got.length !== gatewayToken.length) return undefined;
+  if (!timingSafeEqual(Buffer.from(got), Buffer.from(gatewayToken))) return undefined;
+  const raw = headers[PERSON_HEADER];
+  return typeof raw === 'string' && UUID.test(raw) ? raw : undefined;
+}
+
 /** Papéis repassados pelo gateway; sem a credencial do gateway, nenhum. */
 export function trustedRoles(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): string[] {
   const got = headers[GATEWAY_TOKEN_HEADER];

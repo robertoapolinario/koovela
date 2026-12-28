@@ -32,7 +32,7 @@ export function registerProNotificationRoutes(app: FastifyInstance, deps: ProNot
     const row = await deps.spaces.global
       .selectFrom('notification_preference')
       .select('channels')
-      .where('consumer_id', '=', uuidToBin(caller.subjectId))
+      .where('consumer_id', '=', uuidToBin(caller.personId))
       .where('group', '=', STAFF_PREFS_GROUP)
       .executeTakeFirst();
 
@@ -60,7 +60,7 @@ export function registerProNotificationRoutes(app: FastifyInstance, deps: ProNot
       security_alerts: true,
     };
 
-    const userBin = uuidToBin(caller.subjectId);
+    const userBin = uuidToBin(caller.personId);
     const existing = await deps.spaces.global
       .selectFrom('notification_preference')
       .select('id')
@@ -97,7 +97,7 @@ export function registerProNotificationRoutes(app: FastifyInstance, deps: ProNot
     let q = deps.spaces.global
       .selectFrom('notification_inbox_item')
       .selectAll()
-      .where('consumer_id', '=', uuidToBin(caller.subjectId))
+      .where('consumer_id', '=', uuidToBin(caller.personId))
       .where('tenant_id', '=', uuidToBin(caller.tenantId!));
     if (query.cursor && /^[0-9a-f-]{36}$/i.test(query.cursor)) {
       q = q.where('id', '<', uuidToBin(query.cursor));
@@ -127,7 +127,7 @@ export function registerProNotificationRoutes(app: FastifyInstance, deps: ProNot
     let q = deps.spaces.global
       .selectFrom('notification_inbox_item')
       .selectAll()
-      .where('consumer_id', '=', uuidToBin(caller.subjectId))
+      .where('consumer_id', '=', uuidToBin(caller.personId))
       .where('tenant_id', '=', uuidToBin(caller.tenantId!));
     if (typeof lastId === 'string' && /^[0-9a-f-]{36}$/i.test(lastId)) {
       q = q.where('id', '>', uuidToBin(lastId));
