@@ -81,13 +81,25 @@ paths:
   /v1/tenant/disputes:
     get:
       operationId: listDisputes
+      tags: [client]
       x-koovela-action: policy.dispute.read
       parameters: [ { name: branch_id, in: query, schema: { type: string, format: uuid } }, { name: state, in: query, schema: { type: string } } ]
       responses:
-        '200': { description: Fila de contestações da filial }
+        '200':
+          description: Fila de contestações da filial
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/DisputeItem' }
   /v1/tenant/disputes/{dispute_id}/decide:
     post:
       operationId: decideDispute
+      tags: [client]
       x-koovela-action: policy.dispute.decide
       parameters: [ { name: dispute_id, in: path, required: true, schema: { type: string, format: uuid } } ]
       requestBody:
@@ -100,7 +112,16 @@ paths:
                 decision: { type: string, enum: [accept, reject] }
                 response: { type: string, maxLength: 500 }
       responses:
-        '200': { description: Decidida; aceite reverte multa e contador }
+        '200':
+          description: Decidida; aceite reverte multa e contador
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dispute_id, state]
+                properties:
+                  dispute_id: { type: string, format: uuid }
+                  state: { type: string, enum: [accepted, rejected] }
   /v1/consumer/appointments/{appointment_id}/disputes:
     post:
       operationId: openDispute
@@ -177,3 +198,17 @@ components:
             refunded: { $ref: '#/components/schemas/Money' }
             form: { type: string }
         display_text: { type: string }
+    DisputeItem:
+      type: object
+      required: [dispute_id, appointment_id, branch_id, kind, text, opened_at, due_at, state]
+      properties:
+        dispute_id: { type: string, format: uuid }
+        fee_id: { type: [string, 'null'], format: uuid }
+        appointment_id: { type: string, format: uuid }
+        branch_id: { type: string, format: uuid }
+        kind: { type: string, enum: [fee, not_served] }
+        text: { type: string }
+        opened_at: { type: string, format: date-time }
+        due_at: { type: string, format: date-time }
+        state: { type: string, enum: [open, accepted, rejected, auto_accepted] }
+        response: { type: [string, 'null'] }

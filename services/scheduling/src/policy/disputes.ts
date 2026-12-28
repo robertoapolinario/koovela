@@ -6,6 +6,8 @@ import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { Kysely } from 'kysely';
 import { DOMAIN } from '../domain.ts';
 import type { SchedulingTenantDb } from '../db.ts';
+import { listTenantIdsFromSchemata } from '../events.ts';
+import type { SchedulingSpaces } from '../tenant-db.ts';
 import { decrementNoShowCounter } from './counter.ts';
 import { revertPolicyFee } from './fees.ts';
 
@@ -249,4 +251,26 @@ export async function autoAcceptExpiredDisputes(
     }
     return expired.length;
   });
+}
+
+/**
+ * Tarefa agendada que aceita automaticamente contestações vencidas há 7 dias em todos os tenants
+ * (spec 010, T033; REQ-POL-032). Idempotente: só seleciona `state = 'open'` com `due_at <= now`.
+ */
+export function autoAcceptExpiredDisputesJob(spaces: () => SchedulingSpaces) {
+  return {
+    name: 'auto-accept-expired-disputes',
+    everyMs: 3_600_000,
+    run: async (db: unknown) => {
+      const tenantIds = await listTenantIdsFromSchemata(200, 0, db as never);
+      let total = 0;
+      for (const tid of tenantIds) {
+        total += await autoAcceptExpiredDisputes(spaces().tenant(tid), tid).catch((e: { code?: string }) => {
+          if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_DB_ERROR') return 0;
+          throw e;
+        });
+      }
+      return total;
+    },
+  };
 }
