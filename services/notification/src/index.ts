@@ -17,5 +17,5 @@ export const domainModule: DomainModule = {
   plugin: notificationPlugin,
   hasOutbox: false,
   consumers: [...schedulingConsumers(deliveryFromConfig), expiringSoonConsumer(sharedSpaces)],
-  jobs: [dispatchDueJob(deliveryFromConfig), ownerDailyDigestJob()],
+  jobs: [dispatchDueJob(deliveryFromConfig), ownerDailyDigestJob(deliveryFromConfig)],
 };
