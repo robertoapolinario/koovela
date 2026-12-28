@@ -56,7 +56,7 @@ export const notificationPlugin = fp(
     });
 
     // Entregas e consumo ainda em memória (pendências da spec 011).
-    registerWebhookRoutes(app, new DeliveryRecorder(), opts.webhookSecret ?? webhookSecretFromConfig() ?? '');
+    registerWebhookRoutes(app, new DeliveryRecorder(), opts.webhookSecret ?? webhookSecretFromConfig() ?? '', spaces);
   },
   { name: 'koovela-notification', fastify: '5.x' },
 );

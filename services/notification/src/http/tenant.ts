@@ -87,9 +87,35 @@ export function registerTenantRoutes(
   });
 
   app.get('/v1/tenant/notification-usage', async (request, reply) => {
-    const query = request.query as { date?: string };
-    const tenantId = (request.headers['x-tenant-id'] as string | undefined) ?? 'default';
-    const items = usageTracker.getTenantUsage(tenantId, query.date);
-    return reply.code(200).send({ tenantId, items });
+    const query = (request.query ?? {}) as { date?: string };
+    if (!deps) {
+      const tenantId = (request.headers['x-tenant-id'] as string | undefined) ?? 'default';
+      const items = usageTracker.getTenantUsage(tenantId, query.date);
+      return reply.code(200).send({ tenantId, items });
+    }
+
+    const caller = roleCaller(request, deps.gatewayToken, ['owner', 'manager'], { requireTenant: true });
+    const tenantId = caller.tenantId!;
+    const tdb = deps.spaces.tenant(tenantId);
+    let q = tdb.selectFrom('notification_usage_daily').select(['day', 'channel', 'sent_count', 'cost_cents']);
+    if (query.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date)) {
+      q = q.where('day', '=', query.date);
+    }
+    const rows = await q.orderBy('day', 'desc').orderBy('channel', 'asc').execute();
+    return reply.code(200).send({
+      tenantId,
+      items: rows.map((r) => {
+        const dayStr = r.day instanceof Date ? r.day.toISOString().slice(0, 10) : String(r.day).slice(0, 10);
+        const sent = Number(r.sent_count);
+        return {
+          tenantId,
+          date: dayStr,
+          channel: r.channel,
+          sent,
+          billable: sent,
+          cost_cents: Number(r.cost_cents),
+        };
+      }),
+    });
   });
 }

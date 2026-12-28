@@ -19,6 +19,11 @@ const UpdatePolicySchema = z.object({
   order: z.array(z.enum(['push', 'sms', 'email', 'whatsapp'])).min(1),
 });
 
+const UpdateLimitsSchema = z.object({
+  daily_sms_max: z.number().int().min(0),
+  failover_threshold_pct: z.number().int().min(1).max(100),
+});
+
 export interface AdminRoutesDeps {
   readonly spaces: NotificationSpaces;
   readonly gatewayToken: string | undefined;
@@ -110,5 +115,74 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRoutesDeps)
     });
 
     return reply.code(200).send({ updated: true, version, order: parsed.data.order });
+  });
+
+  app.get('/v1/admin/notification/limits', async (request, reply) => {
+    roleCaller(request, deps.gatewayToken, ['sre']);
+    const rows = await deps.spaces.global
+      .selectFrom('notification_limit')
+      .select(['channel', 'daily_limit'])
+      .where('scope', '=', 'global')
+      .execute();
+    const smsRow = rows.find((r) => r.channel === 'sms');
+    const failoverRow = rows.find((r) => r.channel === 'failover_pct');
+    return reply.code(200).send({
+      daily_sms_max: smsRow ? Number(smsRow.daily_limit) : 500,
+      failover_threshold_pct: failoverRow ? Number(failoverRow.daily_limit) : 10,
+    });
+  });
+
+  app.put('/v1/admin/notification/limits', async (request, reply) => {
+    const caller = roleCaller(request, deps.gatewayToken, ['sre']);
+    const parsed = UpdateLimitsSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'invalid_limits', details: parsed.error.flatten() });
+    }
+
+    await deps.spaces.global.transaction().execute(async (tx) => {
+      const entries = [
+        { channel: 'sms', daily: parsed.data.daily_sms_max, monthly: parsed.data.daily_sms_max * 30 },
+        { channel: 'failover_pct', daily: parsed.data.failover_threshold_pct, monthly: parsed.data.failover_threshold_pct },
+      ];
+      for (const e of entries) {
+        const existing = await tx
+          .selectFrom('notification_limit')
+          .select('id')
+          .where('scope', '=', 'global')
+          .where('channel', '=', e.channel)
+          .executeTakeFirst();
+        if (existing) {
+          await tx
+            .updateTable('notification_limit')
+            .set({
+              daily_limit: e.daily,
+              monthly_limit: e.monthly,
+              updated_by: caller.subjectId,
+              updated_at: new Date(),
+            })
+            .where('id', '=', existing.id)
+            .execute();
+        } else {
+          await tx
+            .insertInto('notification_limit')
+            .values({
+              id: uuidToBin(newId()),
+              scope: 'global',
+              scope_id: null,
+              channel: e.channel,
+              daily_limit: e.daily,
+              monthly_limit: e.monthly,
+              updated_by: caller.subjectId,
+            })
+            .execute();
+        }
+      }
+    });
+
+    return reply.code(200).send({
+      updated: true,
+      daily_sms_max: parsed.data.daily_sms_max,
+      failover_threshold_pct: parsed.data.failover_threshold_pct,
+    });
   });
 }
