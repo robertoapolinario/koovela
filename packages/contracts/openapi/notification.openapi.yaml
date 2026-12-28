@@ -117,6 +117,11 @@ paths:
       responses:
         '200': { description: Executado pela 009 com a política da 010 }
   /v1/tenant/notification-settings:
+    get:
+      operationId: getNotificationSettings
+      x-koovela-action: notification.settings.update
+      responses:
+        '200': { description: Configuração atual de lembretes do tenant (P26b) }
     put:
       operationId: setNotificationSettings
       x-koovela-action: notification.settings.update
