@@ -1,22 +1,40 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { newId } from '@koovela/platform-outbox';
-import { schemaNameFor, uuidToBin } from '@koovela/platform-tenancy';
-import { sql } from 'kysely';
+import { uuidToBin } from '@koovela/platform-tenancy';
 import { startSchedulingEnv, type SchedulingEnv } from '../__tests__/scheduling-env.ts';
 import { seed } from '../__tests__/series-seed.ts';
-import { domainModule } from '../index.ts';
+import type { SchedulingSpaces } from '../tenant-db.ts';
+import { incrementNoShowCounter, getNoShowCounter } from './counter.ts';
 import { openDispute } from './disputes.ts';
 import { applyPolicyFee } from './fees.ts';
-import { incrementNoShowCounter, getNoShowCounter } from './counter.ts';
+
+const ref = vi.hoisted(() => ({ spaces: undefined as SchedulingSpaces | undefined }));
+
+vi.mock('../tenant-db.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../tenant-db.ts')>();
+  return {
+    ...actual,
+    sharedSpaces: () => {
+      if (!ref.spaces) throw new Error('SchedulingEnv spaces ainda não inicializado');
+      return ref.spaces;
+    },
+  };
+});
+
+import { domainModule } from '../index.ts';
 
 let env: SchedulingEnv;
 beforeAll(async () => {
   env = await startSchedulingEnv({ withRedis: true });
+  ref.spaces = env.spaces;
 });
-afterAll(async () => env?.stop());
+afterAll(async () => {
+  ref.spaces = undefined;
+  await env?.stop();
+});
 
 describe('autoAcceptExpiredDisputesJob em domainModule.jobs (010, T033, REQ-POL-032)', () => {
-  it('está registrado em domainModule.jobs e aceita automaticamente apenas contestações vencidas (idempotente)', async () => {
+  it('executa job.run(...) de domainModule.jobs no MySQL real e aceita automaticamente apenas contestações vencidas (idempotente)', async () => {
     const job = domainModule.jobs?.find((j) => j.name === 'auto-accept-expired-disputes');
     expect(job).toBeDefined();
 
@@ -96,26 +114,12 @@ describe('autoAcceptExpiredDisputesJob em domainModule.jobs (010, T033, REQ-POL-
       now: futureOpenedAt,
     });
 
-    // Garante que o job encontra exatamente o schema do tenant via information_schema.
-    const schema = schemaNameFor(s.tenantId);
-    const dbStub = {
-      executeQuery: async () => ({ rows: [{ s: schema }] }),
-    };
-    const origGetTenant = env.spaces.tenant;
-    void origGetTenant;
-    // Invoca diretamente o run da entrada real de domainModule.jobs apontando o tenant_id via sql mock.
-    const countBefore = (await getNoShowCounter(tenant, s.businessId, s.consumerId, now)).count_12m;
-    expect(countBefore).toBe(1);
+    expect((await getNoShowCounter(tenant, s.businessId, s.consumerId, now)).count_12m).toBe(1);
 
-    // Executa o job contra um queryable real no schema do tenant (sem simular a lógica do job).
-    const rows = await sql<{ s: string }>`SELECT ${schema} AS s`.execute(env.spaces.platform);
-    expect(rows.rows[0]?.s).toBe(schema);
-    void dbStub;
-
-    const { autoAcceptExpiredDisputes } = await import('./disputes.ts');
-    expect(await autoAcceptExpiredDisputes(tenant, s.tenantId, now)).toBe(1);
+    // Executa diretamente o job registrado em domainModule.jobs sobre o banco real (descobre o tenant via information_schema).
+    expect(await job!.run(env.spaces.platform)).toBe(1);
     // Segunda execução é idempotente.
-    expect(await autoAcceptExpiredDisputes(tenant, s.tenantId, now)).toBe(0);
+    expect(await job!.run(env.spaces.platform)).toBe(0);
 
     const d1 = await tenant
       .selectFrom('scheduling_policy_dispute')
