@@ -8,6 +8,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 const c = tokens.color;
 
+function signature(alert: CareAlertView): string {
+  const date = new Date(alert.created_at).toLocaleDateString('pt-BR');
+  return alert.author_name ? t('care_alerts.created_by', { name: alert.author_name, date }) : t('care_alerts.created_on', { date });
+}
+
 export interface CareAlertBannerProps {
   readonly consumerId: string;
   readonly businessId?: string | undefined;
@@ -59,7 +64,7 @@ export function CareAlertBanner({ consumerId, businessId, manage = false }: Care
             <Text style={s.body} testID="care-alert-text">
               {alert.body}
             </Text>
-            <Text style={s.hint}>{t('care_alerts.created_on', { date: new Date(alert.created_at).toLocaleDateString('pt-BR') })}</Text>
+            <Text style={s.hint}>{signature(alert)}</Text>
             {manage ? (
               <Pressable accessibilityRole="button" onPress={() => void deactivate(alert.alert_id)} style={s.btn} testID="care-alert-deactivate">
                 <Text style={s.body}>{t('care_alerts.deactivate')}</Text>

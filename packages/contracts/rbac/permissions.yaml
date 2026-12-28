@@ -750,6 +750,7 @@ actions:
   admin.review.terms.read: { spec: '016', scope: platform, description: 'Termos e limites da triagem (G31)', cells: { support: allow } }
   admin.review.terms.update: { spec: '016', scope: platform, audit_category: management, description: 'Nova versão dos termos e limites da triagem (REQ-AVA-031)', cells: { support: allow } }
   internal.identity.staff_contacts: { spec: '016', scope: internal, description: 'Nome e e-mail de quem recebe um aviso da equipe', cells: {} }
+  internal.identity.staff_names: { spec: '020', scope: internal, description: 'Nome de quem da equipe escreveu, pelo id da conta', cells: {} }
 
   # ---------------------------------------------------------------- 014 · fila de espera e horário ocioso
   consumer.waitlist.join: { spec: '014', scope: self, description: 'Entrar na fila de espera de um negócio (C17/W19)', cells: { consumer: allow_scoped } }

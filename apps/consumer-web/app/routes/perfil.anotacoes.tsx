@@ -120,6 +120,11 @@ function CareConsentsBody() {
                 ) : null}
 
                 <div className="kv-form-actions">
+                  {active ? (
+                    <Link to={`/historico/anotacoes?business_id=${item.business_id}`} className="kv-button" data-variant="secondary" data-testid={`notes-${item.business_id}`}>
+                      {t('care.consent.view_notes')}
+                    </Link>
+                  ) : null}
                   <Button
                     type="button"
                     variant="ghost"

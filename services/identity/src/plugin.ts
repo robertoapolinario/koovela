@@ -30,7 +30,7 @@ import { listTeam, removeMember, resolvePeople, revokeMemberSessions, revokeRole
 import { authzContextOf } from './authz/context.ts';
 import { publishProvisionalAudit, recordPrivileged } from './authz/privileged.ts';
 import { confirmEmail, getProfile, updateProfile } from './consumer/stage2.ts';
-import { listStaffContacts } from './team/contacts.ts';
+import { listStaffContacts, listStaffNames } from './team/contacts.ts';
 import { getConsumerContact } from './consumer/contact.ts';
 import { preRegisterConsumer } from './consumer/pre-register.ts';
 import { lookupConsumerByPhone } from './consumer/lookup.ts';
@@ -213,6 +213,7 @@ export const identityPlugin = fp(
         resolvePeople: async (ids) => resolvePeople({ db: opts.db, crypto: await crypto() }, ids),
         acceptedInvitations: async (tenantId) => listAcceptedInvitations(opts.db, tenantId),
         staffContacts: async (input) => listStaffContacts({ db: opts.db, crypto: await crypto() }, input),
+        staffNames: async (input) => listStaffNames({ db: opts.db, crypto: await crypto() }, input),
         inviteStaff: async (i, audit) => createInvitation(await invDeps(), { tenantId: i.tenantId, email: i.email, role: i.role, branchIds: i.branchIds, invitedBy: i.invitedBy, audit, auditAction: 'team.invite' }),
         revokeStaffRole: async (i, audit) => revokeRoleByPerson(await teamDeps(), { ...i, audit }),
         issueCareConsentOtp: async (i) => {

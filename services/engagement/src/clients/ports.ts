@@ -41,6 +41,8 @@ export interface EngagementPorts {
   consumer(consumerId: string, tenantId?: string): Promise<ConsumerIdentity | null>;
   /** Dono do celular, para a busca na base (020). `null`: ninguém ou número inválido. */
   consumerByPhone?(phone: string): Promise<string | null>;
+  /** Nome de quem da equipe escreveu, por id da conta (020). */
+  staffNames?(tenantId: string, accountIds: readonly string[]): Promise<Readonly<Record<string, string>>>;
   businesses(tenantId: string): Promise<readonly BusinessView[]>;
   businessDocument?(tenantId: string, businessId: string): Promise<BusinessDocumentView | null>;
   careOtpIssue?(tenantId: string, input: { readonly consumerId: string; readonly ip: string }): Promise<CareOtpIssueView>;
@@ -106,6 +108,14 @@ export function httpPorts(opts: HttpPortsOptions): EngagementPorts & StorefrontP
         if ((err as { code?: string }).code === 'identity.phone_invalid') return null;
         throw err;
       }
+    },
+    async staffNames(tenantId, accountIds) {
+      const r = await call<{ items: { account_id: string; display_name: string }[] }>('identity', '/v1/internal/identity/staff/names', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ tenant_id: tenantId, account_ids: accountIds }),
+      });
+      return Object.fromEntries((r?.items ?? []).map((i) => [i.account_id, i.display_name]));
     },
     businesses: summary,
     businessDocument: (tenantId, businessId) =>

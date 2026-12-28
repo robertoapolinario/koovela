@@ -64,6 +64,7 @@ export const engagementPlugin = fp(
       consent: careConsent,
       enabled: careEnabled,
       ports,
+      names: () => opts.names ?? namesFromConfig(),
       kek: opts.careNotesKek,
       now: opts.now,
     });

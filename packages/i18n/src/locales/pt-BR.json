@@ -3054,7 +3054,8 @@
       "state_waiting": "Você ainda não respondeu",
       "state_revoked": "Você deixou de permitir",
       "state_refused": "Você não permitiu",
-      "state_no_answer": "Pedido sem resposta em 7 dias"
+      "state_no_answer": "Pedido sem resposta em 7 dias",
+      "view_notes": "Ver anotações"
     },
     "counter": {
       "title": "{{consumer}} permite anotações?",
@@ -3215,7 +3216,29 @@
     "photo_count": "{{n}} de 5 fotos",
     "photo_remove": "Remover foto {{n}}",
     "photo_too_big": "Cada foto pode ter até 5 MB, em JPG, PNG ou WebP.",
-    "photo_error": "Não foi possível enviar a foto. A anotação ainda não foi salva."
+    "photo_error": "Não foi possível enviar a foto. A anotação ainda não foi salva.",
+    "card_title": "Anotação da profissional",
+    "card_privacy": "Só você e a equipe autorizada leem estas anotações.",
+    "card_by": "{{name}} · {{date}}",
+    "card_addendum": "Adendo de {{date}}",
+    "card_addendum_by": "Adendo de {{date}} · {{name}}",
+    "history_title": "Anotações de {{name}}",
+    "history_filters": "Filtrar por data",
+    "history_all": "Todas",
+    "history_90": "Últimos 90 dias",
+    "history_pick": "Escolher data",
+    "history_empty": "Nenhuma anotação neste período.",
+    "history_error": "Não foi possível carregar as anotações.",
+    "yours": "{{date}} · sua anotação",
+    "by": "{{date}} · {{name}}",
+    "today": "Hoje",
+    "edit": "Editar",
+    "edit_until": "até {{date}}",
+    "write_addendum": "Escrever adendo",
+    "last_yours": "Sua última anotação · {{date}}",
+    "previous_title": "Anotações anteriores",
+    "see_all": "Ver todas",
+    "see_less": "Ver menos"
   },
   "care_alerts": {
     "title": "Alertas de cuidado",
@@ -3234,7 +3257,8 @@
     "toggle_hint": "Aparece para quem for atender",
     "field_label": "Alerta (até 140 caracteres)",
     "created_on": "Alerta criado em {{date}}",
-    "partial": "A anotação foi salva, mas o alerta não. Salve de novo para tentar outra vez."
+    "partial": "A anotação foi salva, mas o alerta não. Salve de novo para tentar outra vez.",
+    "created_by": "Alerta de {{name}} em {{date}}"
   },
   "records": {
     "title": "Ficha do cliente",
@@ -3296,7 +3320,10 @@
     "export_error": "Não foi possível exportar a base.",
     "load_error": "Não foi possível carregar a base.",
     "load_more": "Ver mais",
-    "empty_base": "Nenhum cliente encontrado."
+    "empty_base": "Nenhum cliente encontrado.",
+    "open": "Ver ficha",
+    "notes_allowed": "Anotações permitidas",
+    "notes_sensitive": "Conteúdo sensível e criptografado. Cada abertura fica registrada na auditoria."
   },
   "step_up": {
     "title": "Confirme que é você",

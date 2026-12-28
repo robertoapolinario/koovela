@@ -2188,6 +2188,12 @@ export const matrix: Matrix = {
       "description": "Nome e e-mail de quem recebe um aviso da equipe",
       "cells": {}
     },
+    "internal.identity.staff_names": {
+      "spec": "020",
+      "scope": "internal",
+      "description": "Nome de quem da equipe escreveu, pelo id da conta",
+      "cells": {}
+    },
     "consumer.waitlist.join": {
       "spec": "014",
       "scope": "self",
@@ -2759,6 +2765,7 @@ export type ActionId =
   | 'admin.review.terms.read'
   | 'admin.review.terms.update'
   | 'internal.identity.staff_contacts'
+  | 'internal.identity.staff_names'
   | 'consumer.waitlist.join'
   | 'consumer.waitlist.list'
   | 'consumer.waitlist.leave'

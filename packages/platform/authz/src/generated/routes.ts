@@ -818,6 +818,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/internal/identity/staff/names",
+    "action": "internal.identity.staff_names"
+  },
+  {
+    "method": "POST",
     "path": "/v1/internal/identity/staff/accepted-invitations",
     "action": "internal.identity.staff_accepted_invitations"
   },

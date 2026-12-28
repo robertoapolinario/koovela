@@ -3,6 +3,11 @@ import { t } from '@koovela/i18n';
 import { deactivateCareAlert, listCareAlerts, type CareAlertView } from '@koovela/sdk/care-notes';
 import { Alert, Button } from '@koovela/ui-web';
 
+function signature(alert: CareAlertView): string {
+  const date = new Date(alert.created_at).toLocaleDateString('pt-BR');
+  return alert.author_name ? t('care_alerts.created_by', { name: alert.author_name, date }) : t('care_alerts.created_on', { date });
+}
+
 export interface CareAlertBannerProps {
   readonly consumerId: string;
   readonly businessId?: string | undefined;
@@ -10,7 +15,7 @@ export interface CareAlertBannerProps {
   readonly flagOnly?: boolean | undefined;
   /** Na ficha (P09), quem vê o texto também pode desativar. */
   readonly manage?: boolean | undefined;
-  /** Na KD2, mostra quando o alerta foi criado. */
+  /** Na KD2 e na P09, mostra quem criou o alerta e quando. */
   readonly showDate?: boolean | undefined;
 }
 
@@ -62,7 +67,7 @@ export function CareAlertBanner({ consumerId, businessId, flagOnly = false, mana
           items.map((alert) => (
             <div key={alert.alert_id} className="kv-row">
               <p data-testid="care-alert-text">{alert.body}</p>
-              {showDate ? <span className="kv-muted">{t('care_alerts.created_on', { date: new Date(alert.created_at).toLocaleDateString('pt-BR') })}</span> : null}
+              {showDate ? <span className="kv-muted">{signature(alert)}</span> : null}
               {manage ? (
                 <Button type="button" variant="secondary" onClick={() => void deactivate(alert.alert_id)}>
                   {t('care_alerts.deactivate')}

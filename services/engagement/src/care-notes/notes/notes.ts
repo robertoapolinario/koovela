@@ -3,6 +3,7 @@ import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { EngagementPorts } from '../../clients/ports.ts';
+import type { ProfessionalNamePort } from '../../clients/workforce.ts';
 import type { CareNoteState, EngagementTenantDb } from '../../db.ts';
 import type { TeamCaller } from '../../http/caller.ts';
 import type { Enabled } from '../../release-flag.ts';
@@ -34,6 +35,7 @@ export interface CareNoteAddendumView {
   readonly addendum_id: string;
   readonly note_id: string;
   readonly author_id: string;
+  readonly author_name?: string | null;
   readonly body: string;
   readonly created_at: string;
 }
@@ -45,6 +47,11 @@ export interface CareNoteView {
   readonly appointment_id: string;
   readonly holder_consumer_id: string;
   readonly author_professional_id: string;
+  /** Só nas listas. A anotação aparece mesmo sem o nome. */
+  readonly author_name?: string | null;
+  /** Só na lista da equipe. */
+  readonly is_author?: boolean;
+  readonly item_id?: string | null;
   readonly template_id: string | null;
   readonly state: CareNoteState;
   readonly body: string;
@@ -60,6 +67,7 @@ export interface CareNotesDeps {
   readonly consent: CareConsentService;
   readonly enabled: () => Promise<Enabled>;
   readonly ports: () => EngagementPorts;
+  readonly names?: (() => ProfessionalNamePort) | undefined;
   readonly kek?: (() => Buffer) | undefined;
   readonly now?: (() => Date) | undefined;
 }
@@ -140,6 +148,29 @@ export class CareNotesService {
       .executeTakeFirst();
     if (!keyRow) throw new AppError('platform.not_found', 404);
     return openRecordKey(this.kek(), keyRow.wrapped_dek);
+  }
+
+  /** Nome público de quem escreveu, uma consulta por pessoa; sem resposta da equipe, fica nulo. */
+  private authorNames(tenantId: string): (professionalId: string) => Promise<string | null> {
+    const seen = new Map<string, Promise<string | null>>();
+    return (professionalId) => {
+      const known = seen.get(professionalId);
+      if (known) return known;
+      const found = (async () => (await this.deps.names?.().professionalName(tenantId, professionalId)) ?? null)().catch(() => null);
+      seen.set(professionalId, found);
+      return found;
+    };
+  }
+
+  private async signedNote(
+    tdb: Kysely<EngagementTenantDb>,
+    row: Parameters<CareNotesService['hydrateNote']>[1] & { author_account_id: Buffer },
+    now: Date,
+    nameOf: (professionalId: string) => Promise<string | null>,
+  ): Promise<CareNoteView> {
+    const [note, name] = await Promise.all([this.hydrateNote(tdb, row, now), nameOf(binToUuid(row.author_professional_id))]);
+    const author = binToUuid(row.author_account_id);
+    return { ...note, author_name: name, addenda: note.addenda.map((a) => ({ ...a, author_name: a.author_id === author ? name : null })) };
   }
 
   private async hydrateNote(
@@ -618,6 +649,7 @@ export class CareNotesService {
     const rows = await query.execute();
 
     const visible: CareNoteView[] = [];
+    const nameOf = this.authorNames(caller.tenantId);
     for (const row of rows) {
       const noteId = binToUuid(row.note_id);
       const allowed = await canReadCareNote(
@@ -643,7 +675,12 @@ export class CareNotesService {
         operation: 'read',
       });
       if (allowed) {
-        visible.push(await this.hydrateNote(tdb, row, now));
+        const ref = await tdb.selectFrom('engagement_appointment_ref').select('item_id').where('appointment_id', '=', row.appointment_id).executeTakeFirst();
+        visible.push({
+          ...(await this.signedNote(tdb, row, now, nameOf)),
+          is_author: binToUuid(row.author_account_id) === caller.accountId,
+          item_id: ref?.item_id ? binToUuid(ref.item_id) : null,
+        });
       }
     }
 
@@ -665,6 +702,7 @@ export class CareNotesService {
       const tenantId = binToUuid(tr.tenant_id);
       if (!enabled(tenantId)) continue;
       const tdb = this.deps.spaces.tenant(tenantId);
+      const nameOf = this.authorNames(tenantId);
       const accessDeps = tenantDbAccessDeps(tdb, this.deps.now);
       let query = tdb
         .selectFrom('engagement_care_note')
@@ -704,7 +742,7 @@ export class CareNotesService {
           operation: 'read',
         });
         if (allowed) {
-          items.push(await this.hydrateNote(tdb, row, now));
+          items.push(await this.signedNote(tdb, row, now, nameOf));
         }
       }
     }
