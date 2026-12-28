@@ -25,6 +25,14 @@ export interface NotificationPorts {
   appointmentState(tenantId: string, appointmentId: string): Promise<string | null>;
   /** Link de uso único emitido pelo `engagement` na hora do envio (spec 020). */
   careConsentLink?(tenantId: string, requestId: string): Promise<{ readonly token: string; readonly expires_at: string } | null>;
+  /** Pede código OTP com propósito exclusivo `appointment_manage` pela `003` (`identity`) (REQ-NOT-022). */
+  requestManageOtp?(input: { readonly consumerId: string; readonly ip: string }): Promise<{ readonly challenge_id: string; readonly phone_masked: string; readonly expires_at: string }>;
+  /** Confere OTP com propósito exclusivo `appointment_manage` pela `003` (`identity`) antes de remarcar ou cancelar (REQ-NOT-022). */
+  verifyManageOtp?(input: { readonly challengeId: string; readonly consumerId: string; readonly code: string }): Promise<{ readonly verified: boolean }>;
+  /** Cancela o agendamento pela `009` (`scheduling`) depois de validar o OTP. */
+  cancelAppointment?(input: { readonly tenantId: string; readonly appointmentId: string; readonly consumerId: string; readonly reason?: string | null }): Promise<{ readonly appointment_id: string; readonly state: string }>;
+  /** Remarca o agendamento pela `009` (`scheduling`) depois de validar o OTP. */
+  rescheduleAppointment?(input: { readonly tenantId: string; readonly appointmentId: string; readonly consumerId: string; readonly startsAt: string }): Promise<{ readonly appointment_id: string; readonly state: string; readonly starts_at: string }>;
 }
 
 export interface HttpPortsOptions {
@@ -79,5 +87,48 @@ export function httpPorts(opts: HttpPortsOptions): NotificationPorts {
         tenantId,
         body: { request_id: requestId },
       }),
+    async requestManageOtp({ consumerId, ip }) {
+      const r = await call<{ challenge_id: string; phone_masked: string; expires_at: string }>(
+        'identity',
+        '/v1/internal/identity/appointment-manage/otp',
+        { body: { consumer_id: consumerId, ip } },
+      );
+      if (!r) throw new Error('consumidor não encontrado para envio de OTP');
+      return r;
+    },
+    async verifyManageOtp({ challengeId, consumerId, code }) {
+      const token = opts.tokens.identity;
+      if (!token) throw new Error('credencial de serviço ausente: identity');
+      const res = await f(`${opts.baseUrl}/v1/internal/identity/appointment-manage/otp/verify`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ challenge_id: challengeId, consumer_id: consumerId, code }),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404 || res.status === 422) {
+        return { verified: false };
+      }
+      if (!res.ok) throw new Error(`identity respondeu ${res.status}`);
+      const body = (await res.json()) as { verified?: boolean };
+      return { verified: body.verified === true };
+    },
+    async cancelAppointment({ tenantId, appointmentId, consumerId, reason }) {
+      const r = await call<{ appointment_id: string; state: string }>(
+        'scheduling',
+        `/v1/internal/scheduling/appointments/${appointmentId}/cancel`,
+        { tenantId, body: { consumer_id: consumerId, reason: reason ?? null } },
+      );
+      if (!r) throw new Error('agendamento não encontrado para cancelamento');
+      return r;
+    },
+    async rescheduleAppointment({ tenantId, appointmentId, consumerId, startsAt }) {
+      const r = await call<{ appointment_id: string; state: string; starts_at: string }>(
+        'scheduling',
+        `/v1/internal/scheduling/appointments/${appointmentId}/reschedule`,
+        { tenantId, body: { consumer_id: consumerId, starts_at: startsAt } },
+      );
+      if (!r) throw new Error('agendamento não encontrado para remarcação');
+      return r;
+    },
   };
 }

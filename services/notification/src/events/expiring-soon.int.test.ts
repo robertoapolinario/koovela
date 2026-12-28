@@ -20,7 +20,7 @@ describe('notification — consumidor de pacote a vencer (011 T064)', () => {
     expect(consumer?.topology.dlq).toBe('notification.payments.expiring_soon.dlq');
   });
 
-  it('enfileira aviso package_expiring_soon sem PII e é idempotente por event_id', async () => {
+  it('enfileira aviso package_balance_expiring sem PII, com sessões restantes e data, e é idempotente por event_id', async () => {
     const tenantId = await env.provision();
     const spaces = env.openSpaces();
     const consumerId = newId();
@@ -51,7 +51,7 @@ describe('notification — consumidor de pacote a vencer (011 T064)', () => {
     const rows = await spaces.tenant(tenantId)
       .selectFrom('notification_message')
       .select(['idempotency_key', 'type_code', 'context'])
-      .where('type_code', '=', 'package_expiring_soon')
+      .where('type_code', '=', 'package_balance_expiring')
       .execute();
 
     expect(rows).toHaveLength(1);
@@ -59,6 +59,7 @@ describe('notification — consumidor de pacote a vencer (011 T064)', () => {
     const ctx = JSON.parse(rawContext) as Record<string, unknown>;
     expect(ctx).toEqual({
       at: expiresAt,
+      remaining: 3,
     });
     // Garante ausência de PII no contexto salvo
     for (const forbidden of ['email', 'phone', 'name', 'cpf']) {

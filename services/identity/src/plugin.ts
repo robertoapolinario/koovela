@@ -37,6 +37,7 @@ import { lookupConsumerByPhone } from './consumer/lookup.ts';
 import { recordOtpRequest, registerSmsBudgetGauges, type SmsBudgetSource } from './metrics.ts';
 import { deliveryOf, recordDelivery } from './otp/delivery.ts';
 import type { LimitDeps } from './otp/rate-limit.ts';
+import { issueAppointmentManageOtp, verifyAppointmentManageOtp } from './otp/appointment-manage.ts';
 import { issueCareConsentOtp, verifyCareConsentOtp } from './otp/care-consent.ts';
 import { requestOtp } from './otp/request.ts';
 import { refreshSession } from './sessions/refresh.ts';
@@ -218,6 +219,11 @@ export const identityPlugin = fp(
           return issueCareConsentOtp({ db: opts.db, crypto: await crypto(), limits }, i);
         },
         verifyCareConsentOtp: async (i) => verifyCareConsentOtp({ db: opts.db, crypto: await crypto() }, i),
+        issueAppointmentManageOtp: async (i) => {
+          limits ??= limitsFromConfig();
+          return issueAppointmentManageOtp({ db: opts.db, crypto: await crypto(), limits }, i);
+        },
+        verifyAppointmentManageOtp: async (i) => verifyAppointmentManageOtp({ db: opts.db, crypto: await crypto() }, i),
       },
     });
 

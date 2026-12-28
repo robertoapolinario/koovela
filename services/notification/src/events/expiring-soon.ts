@@ -27,7 +27,8 @@ const eventData = z.object({
 });
 
 /**
- * Enfileira o aviso `package_expiring_soon` uma vez por `event_id` (sem PII no contexto nem em log).
+ * Enfileira o aviso `package_balance_expiring` uma vez por `event_id` (sem PII no contexto nem em log),
+ * preservando sessões restantes e data de vencimento (spec 011 T064).
  * O envio efetivo é feito pelo consumidor ou retomado pela tarefa `dispatch-due`.
  */
 export async function applyExpiringSoonEvent(spaces: NotificationSpaces, env: Envelope): Promise<string | null> {
@@ -36,10 +37,11 @@ export async function applyExpiringSoonEvent(spaces: NotificationSpaces, env: En
   return applyOnce(spaces, { tenantId: env.tenant_id, consumer: CONSUMER, eventId: env.event_id }, (trx) =>
     queueMessage(trx, {
       key: `${env.event_id}:${e.consumer_id}`,
-      typeCode: 'package_expiring_soon',
+      typeCode: 'package_balance_expiring',
       consumerId: e.consumer_id,
       context: {
         at: e.expires_at,
+        remaining: e.remaining,
       },
     }),
   );

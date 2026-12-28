@@ -69,6 +69,16 @@ export interface NotificationGlobalDb {
     created_by: string;
     created_at: Generated<Date>;
   };
+  notification_limit: {
+    id: Buffer;
+    scope: string;
+    scope_id: string | null;
+    channel: string;
+    daily_limit: number;
+    monthly_limit: number;
+    updated_by: string;
+    updated_at: Generated<Date>;
+  };
 }
 
 /** Tabelas do domínio no schema do tenant (migração 0003). */
@@ -102,6 +112,7 @@ export interface NotificationTenantDb {
     quiet_end: Generated<string>;
     short_note: string | null;
     discreet_service_ids: unknown;
+    owner_daily_digest: Generated<boolean | number>;
     updated_at: Generated<Date>;
   };
   notification_message: {

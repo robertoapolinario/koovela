@@ -161,7 +161,7 @@
   },
   {
     "domain": "notification",
-    "version": 4,
+    "version": 5,
     "phase": "expand",
     "migrations": [
       {
@@ -175,6 +175,12 @@
         "name": "0004_event_dispatch",
         "phase": "expand",
         "checksum": "346596aba98215344c62df8f82894f5150fc4572a6e7d99b77687658f9d6315e"
+      },
+      {
+        "version": 5,
+        "name": "0005_owner_daily_digest",
+        "phase": "expand",
+        "checksum": "db22b6bec2f51e4f33afea612ae03d173fb7433c585bd22f6babed1e4cd75a50"
       }
     ],
     "appendOnly": [],
@@ -201,10 +207,10 @@
       "CREATE TABLE `notification_outbox` (\n  `id` binary(16) NOT NULL,\n  `event_type` varchar(128) NOT NULL,\n  `payload` json NOT NULL,\n  `published_at` datetime(6) DEFAULT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `notification_scheduled_reminder` (\n  `id` binary(16) NOT NULL,\n  `appointment_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `index` int NOT NULL,\n  `due_at` datetime(6) NOT NULL,\n  `state` varchar(32) NOT NULL DEFAULT 'pending',\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uq_nsr_appointment_index` (`appointment_id`,`index`),\n  KEY `ix_nsr_state_due` (`state`,`due_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `notification_series_ref` (\n  `series_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  PRIMARY KEY (`series_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
-      "CREATE TABLE `notification_settings` (\n  `tenant_id` binary(16) NOT NULL,\n  `reminders` json NOT NULL,\n  `quiet_start` varchar(16) NOT NULL DEFAULT '21:00',\n  `quiet_end` varchar(16) NOT NULL DEFAULT '08:00',\n  `short_note` text,\n  `discreet_service_ids` json NOT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`tenant_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `notification_settings` (\n  `tenant_id` binary(16) NOT NULL,\n  `reminders` json NOT NULL,\n  `quiet_start` varchar(16) NOT NULL DEFAULT '21:00',\n  `quiet_end` varchar(16) NOT NULL DEFAULT '08:00',\n  `short_note` text,\n  `discreet_service_ids` json NOT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  `owner_daily_digest` tinyint(1) NOT NULL DEFAULT '0',\n  PRIMARY KEY (`tenant_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `notification_usage_daily` (\n  `day` date NOT NULL,\n  `channel` varchar(32) NOT NULL,\n  `sent_count` int NOT NULL DEFAULT '0',\n  `cost_cents` int NOT NULL DEFAULT '0',\n  PRIMARY KEY (`day`,`channel`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
     ],
-    "checksum": "5a32e5596661b12768ca7efb475a80147874e0670d98a8ceeba2d327a79f47e5"
+    "checksum": "f372478cd7d2011a286c8df100c008a0344a0a9fb79fdca8bcf0a79e9b15f012"
   },
   {
     "domain": "payments",

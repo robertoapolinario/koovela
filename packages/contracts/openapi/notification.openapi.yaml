@@ -96,6 +96,25 @@ paths:
       parameters: [ { name: token, in: path, required: true, schema: { type: string } } ]
       responses:
         '200': { description: Presença confirmada (aparece na agenda) }
+  /v1/a/{token}/otp/request:
+    post:
+      operationId: requestManageOtp
+      x-koovela-action: public.appointment.manage.change
+      security: []
+      parameters: [ { name: token, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '201':
+          description: Desafio OTP emitido com propósito exclusivo appointment_manage
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge_id, phone_masked, expires_at]
+                properties:
+                  challenge_id: { type: string, format: uuid }
+                  phone_masked: { type: string }
+                  expires_at: { type: string, format: date-time }
+        '404': { description: Token inválido, vencido ou revogado }
   /v1/a/{token}/{action}:
     post:
       operationId: manageWithOtp
@@ -117,6 +136,11 @@ paths:
       responses:
         '200': { description: Executado pela 009 com a política da 010 }
   /v1/tenant/notification-settings:
+    get:
+      operationId: getNotificationSettings
+      x-koovela-action: notification.settings.update
+      responses:
+        '200': { description: Configuração atual de lembretes do tenant (P26b) }
     put:
       operationId: setNotificationSettings
       x-koovela-action: notification.settings.update
@@ -153,6 +177,26 @@ paths:
       x-koovela-action: notification.channel_policy.update
       responses:
         '200': { description: Nova versão da política de canais (auditada) }
+  /v1/admin/notification/limits:
+    get:
+      operationId: getNotificationLimits
+      x-koovela-action: ops.notification.limits.update
+      responses:
+        '200': { description: Limites globais de envio de notificações (G22) }
+    put:
+      operationId: saveNotificationLimits
+      x-koovela-action: ops.notification.limits.update
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [daily_sms_max, failover_threshold_pct]
+              properties:
+                daily_sms_max: { type: integer, minimum: 1 }
+                failover_threshold_pct: { type: number, minimum: 0, maximum: 100 }
+      responses:
+        '200': { description: Limites globais atualizados (G22) }
   /v1/webhooks/notification/{provider}:
     post:
       operationId: providerWebhook

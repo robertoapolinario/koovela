@@ -15,6 +15,8 @@ const VariablesSchema = z.object({
   offerPrice: z.string().min(1).max(60).optional(),
   /** Retenção ou decisão da moderação, com o motivo (até 1000 caracteres). */
   moderationText: z.string().max(1300).optional(),
+  /** Sessões restantes do pacote a vencer (spec 011 T064). */
+  remainingSessions: z.number().int().nonnegative().optional(),
 });
 
 export type RenderVariables = z.infer<typeof VariablesSchema>;
@@ -115,6 +117,14 @@ export function renderNotification(input: RenderInput): RenderedNotification {
     subject = input.channel === 'email' ? `${title} — ${business}` : title;
     // O título não aparece no SMS.
     body = `${input.channel === 'sms' ? `${title}. ` : ''}${serviceLabel}${vars.offerPrice ? ` ${vars.offerPrice}` : ''}.${vars.extraText ? ` ${vars.extraText}` : ''}${vars.manageUrl ? ` Reservar: ${vars.manageUrl}` : ''}`;
+  } else if (input.typeCode === 'package_balance_expiring') {
+    const count = vars.remainingSessions;
+    const countText = count === 1 ? '1 sessão restante' : count !== undefined ? `${count} sessões restantes` : 'sessões restantes';
+    subject = `Suas sessões estão vencendo — ${business}`;
+    body = `Você tem ${countText} em ${business}${vars.dateTime ? `, com validade até ${vars.dateTime}` : ''}.${managePart}`;
+  } else if (input.typeCode === 'chargeback_opened') {
+    subject = `Contestação de pagamento recebida — ${business}`;
+    body = `Um pagamento em ${business} recebeu uma contestação (chargeback).${vars.extraText ? ` ${vars.extraText}` : ''}${managePart}`;
   } else if (input.typeCode === 'pre_registered_first_notice') {
     subject = `${business} usa a Koovela`;
     body = `${business} agendou ${serviceLabel}${datePart} pela Koovela.${addressPart}${managePart}`;

@@ -1048,8 +1048,18 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "POST",
+    "path": "/v1/a/{token}/otp/request",
+    "action": "public.appointment.manage.change"
+  },
+  {
+    "method": "POST",
     "path": "/v1/a/{token}/{action}",
     "action": "public.appointment.manage.change"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/notification-settings",
+    "action": "notification.settings.update"
   },
   {
     "method": "PUT",
@@ -1070,6 +1080,16 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "method": "PUT",
     "path": "/v1/admin/notification/channel-policy",
     "action": "notification.channel_policy.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/notification/limits",
+    "action": "ops.notification.limits.update"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/admin/notification/limits",
+    "action": "ops.notification.limits.update"
   },
   {
     "method": "POST",

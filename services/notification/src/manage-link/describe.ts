@@ -11,6 +11,9 @@ export function describeAppointment(spaces: NotificationSpaces, ports: () => Not
     const ref = await findAppointmentRef(db, link.appointmentId);
     if (!ref) return null;
     const place = await visiblePlace(ports(), await loadSettings(db), link.tenantId, ref);
+    const nowMs = Date.now();
+    const canCancel = ['RASCUNHO', 'PENDENTE_PAGAMENTO', 'CONFIRMADO'].includes(ref.state);
+    const canReschedule = ref.state === 'CONFIRMADO' && ref.start_at.getTime() > nowMs;
     return {
       business_name: place.business?.name ?? null,
       branch_name: place.branch?.name ?? null,
@@ -18,8 +21,8 @@ export function describeAppointment(spaces: NotificationSpaces, ports: () => Not
       starts_at: ref.start_at.toISOString(),
       timezone: place.timezone,
       state: ref.state,
-      can_reschedule: false,
-      can_cancel: false,
+      can_reschedule: canReschedule,
+      can_cancel: canCancel,
     };
   };
 }

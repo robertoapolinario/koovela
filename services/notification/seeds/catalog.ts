@@ -32,6 +32,7 @@ export const NOTIFICATION_CATALOG: NotificationCatalogEntry[] = [
   { code: 'security_alert', group: 'essential', recipients: ['consumer', 'owner'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'inbox'] },
   { code: 'team_schedule_changed', group: 'operational', recipients: ['professional', 'receptionist', 'manager'], urgent: true, allowedChannels: ['push', 'inbox'] },
   { code: 'package_balance_expiring', group: 'engagement', recipients: ['consumer'], urgent: false, allowedChannels: ['push', 'email', 'inbox'] },
+  { code: 'chargeback_opened', group: 'essential', recipients: ['owner'], urgent: true, allowedChannels: ['email', 'push', 'inbox'] },
   { code: 'settlement_notice', group: 'operational', recipients: ['professional', 'manager', 'owner'], urgent: false, allowedChannels: ['push', 'inbox'] },
   { code: 'billing_notice', group: 'essential', recipients: ['owner'], urgent: false, allowedChannels: ['email', 'inbox', 'push'] },
   { code: 'care_consent_notice', group: 'essential', recipients: ['consumer', 'owner', 'professional'], urgent: true, allowedChannels: ['push', 'sms', 'email', 'inbox'] },

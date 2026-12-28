@@ -49,7 +49,8 @@ export const notificationPlugin = fp(
         caller,
         unsubscribeSecret: () => opts.unsubscribeSecret ?? unsubscribeSecretFromConfig(),
       });
-      registerAppointmentLinkRoutes(sub, new DbManageLinkStore(spaces), describeAppointment(spaces, () => opts.ports ?? portsFromConfig()));
+      const resolvePorts = () => opts.ports ?? portsFromConfig();
+      registerAppointmentLinkRoutes(sub, new DbManageLinkStore(spaces), describeAppointment(spaces, resolvePorts), resolvePorts);
       registerInternalRoutes(sub, { spaces, serviceToken: opts.serviceToken, staffTransport: opts.staffTransport });
       const gatewayToken = opts.gatewayToken ?? gatewayTokenFromConfig();
       registerTenantRoutes(sub, undefined, { spaces, gatewayToken });
@@ -58,7 +59,7 @@ export const notificationPlugin = fp(
     });
 
     // Entregas e consumo ainda em memória (pendências da spec 011).
-    registerWebhookRoutes(app, new DeliveryRecorder(), opts.webhookSecret ?? webhookSecretFromConfig() ?? '');
+    registerWebhookRoutes(app, new DeliveryRecorder(), opts.webhookSecret ?? webhookSecretFromConfig() ?? '', spaces);
   },
   { name: 'koovela-notification', fastify: '5.x' },
 );

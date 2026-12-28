@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { uuidToBin } from '@koovela/platform-tenancy';
+import { fromJson } from '../db.ts';
+import { DEFAULT_SETTINGS } from '../reminders/schedule.ts';
 import type { NotificationSpaces } from '../tenant-db.ts';
 import { NotificationUsageTracker } from '../usage/usage.ts';
 import { roleCaller } from './caller.ts';
@@ -36,6 +38,44 @@ export function registerTenantRoutes(
   usageTracker: NotificationUsageTracker = new NotificationUsageTracker(),
   deps?: TenantRoutesDeps,
 ): void {
+  app.get('/v1/tenant/notification-settings', async (request, reply) => {
+    const caller = deps
+      ? roleCaller(request, deps.gatewayToken, ['owner', 'manager'], { requireTenant: true })
+      : null;
+
+    if (deps && caller?.tenantId) {
+      const tdb = deps.spaces.tenant(caller.tenantId);
+      const row = await tdb
+        .selectFrom('notification_settings')
+        .selectAll()
+        .where('tenant_id', '=', uuidToBin(caller.tenantId))
+        .executeTakeFirst();
+
+      if (row) {
+        return reply.code(200).send({
+          settings: {
+            reminders_minutes_before: fromJson<number[]>(row.reminders),
+            quiet_hours: { start: row.quiet_start, end: row.quiet_end },
+            short_note: row.short_note,
+            discreet_service_ids: fromJson<string[]>(row.discreet_service_ids),
+          },
+        });
+      }
+    }
+
+    return reply.code(200).send({
+      settings: {
+        reminders_minutes_before: [...DEFAULT_SETTINGS.remindersMinutes],
+        quiet_hours: {
+          start: `${String(DEFAULT_SETTINGS.quietStartHour).padStart(2, '0')}:00`,
+          end: `${String(DEFAULT_SETTINGS.quietEndHour).padStart(2, '0')}:00`,
+        },
+        short_note: null,
+        discreet_service_ids: [],
+      },
+    });
+  });
+
   app.put('/v1/tenant/notification-settings', async (request, reply) => {
     const caller = deps
       ? roleCaller(request, deps.gatewayToken, ['owner', 'manager'], { requireTenant: true })
@@ -51,6 +91,7 @@ export function registerTenantRoutes(
     const quietEnd = parsed.data.quiet_hours?.end ?? parsed.data.quietEnd ?? '08:00';
     const shortNote = parsed.data.short_note ?? parsed.data.shortNote ?? null;
     const discreetServiceIds = parsed.data.discreet_service_ids ?? parsed.data.discreetServiceIds ?? [];
+    const ownerDailyDigest = parsed.data.owner_daily_digest ?? false;
 
     if (deps && caller?.tenantId) {
       const tdb = deps.spaces.tenant(caller.tenantId);
@@ -61,6 +102,7 @@ export function registerTenantRoutes(
         quiet_end: quietEnd,
         short_note: shortNote,
         discreet_service_ids: JSON.stringify(discreetServiceIds),
+        owner_daily_digest: ownerDailyDigest,
         updated_at: new Date(),
       };
       const existing = await tdb
@@ -82,14 +124,43 @@ export function registerTenantRoutes(
         quiet_hours: { start: quietStart, end: quietEnd },
         short_note: shortNote,
         discreet_service_ids: discreetServiceIds,
+        owner_daily_digest: ownerDailyDigest,
       },
     });
   });
 
   app.get('/v1/tenant/notification-usage', async (request, reply) => {
-    const query = request.query as { date?: string };
-    const tenantId = (request.headers['x-tenant-id'] as string | undefined) ?? 'default';
-    const items = usageTracker.getTenantUsage(tenantId, query.date);
-    return reply.code(200).send({ tenantId, items });
+    const query = (request.query ?? {}) as { date?: string };
+    if (!deps) {
+      const tenantId = (request.headers['x-tenant-id'] as string | undefined) ?? 'default';
+      const items = usageTracker.getTenantUsage(tenantId, query.date);
+      return reply.code(200).send({ tenantId, items });
+    }
+
+    const caller = roleCaller(request, deps.gatewayToken, ['owner', 'manager'], { requireTenant: true });
+    const tenantId = caller.tenantId!;
+    const tdb = deps.spaces.tenant(tenantId);
+    let q = tdb.selectFrom('notification_usage_daily').select(['day', 'channel', 'sent_count', 'cost_cents']);
+    if (query.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date)) {
+      q = q.where('day', '=', query.date);
+    }
+    const rows = await q.orderBy('day', 'desc').orderBy('channel', 'asc').execute();
+    return reply.code(200).send({
+      tenantId,
+      items: rows.map((r) => {
+        const dayStr = r.day instanceof Date ? r.day.toISOString().slice(0, 10) : String(r.day).slice(0, 10);
+        const sent = Number(r.sent_count);
+        return {
+          tenantId,
+          date: dayStr,
+          channel: r.channel,
+          sent_count: sent,
+          billable_count: sent,
+          sent,
+          billable: sent,
+          cost_cents: Number(r.cost_cents),
+        };
+      }),
+    });
   });
 }

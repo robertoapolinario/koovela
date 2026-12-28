@@ -23,6 +23,8 @@ import type { SchedulingPort } from '../clients/scheduling.ts';
 import { healthLookup, type TenancyVerticalPort } from '../clients/tenancy.ts';
 import { commissionQuoteLookup, type WorkforceCommissionPort } from '../clients/workforce.ts';
 import { buildAndPersistSplit } from '../split/build.ts';
+import { createKyselyIdempotencyStore } from '../webhooks/kysely-stores.ts';
+import { hashRequestPayload } from '../webhooks/receiver.ts';
 
 const payAppointmentParamsSchema = z.object({
   appointment_id: z.uuid(),
@@ -145,9 +147,39 @@ async function checkoutFromAppointment(
   const ctx = await scheduling.getPaymentContext(input.tenantId, input.appointmentId);
   // Agendamento de outro consumidor responde como inexistente (isolamento, REQ-PAG-080).
   if (!ctx || ctx.consumer_id !== input.consumerId) throw new AppError('payments.not_found', 404);
-  if (ctx.state !== 'PENDENTE_PAGAMENTO') throw new AppError('payments.appointment_not_payable', 409);
 
   const tenantDb = opts.tenantDb(input.tenantId);
+
+  // Antes de recusar pelo estado (ex.: já CONFIRMADO após pagamento aprovado), confere a Idempotency-Key.
+  // Só devolve a resposta guardada se consumidor, agendamento e pedido forem exatamente os mesmos.
+  if (ctx.state !== 'PENDENTE_PAGAMENTO') {
+    const idempotencyStore = createKyselyIdempotencyStore(tenantDb);
+    const existing = await idempotencyStore.get(input.idempotencyKey);
+    if (existing) {
+      const idempotencyPayload = {
+        appointmentId: input.appointmentId,
+        businessId: ctx.business_id,
+        consumerId: input.consumerId,
+        amountCents: BigInt(ctx.amount_due_cents).toString(),
+        method: input.method,
+        cardToken: input.cardToken ?? null,
+        savedCardId: input.savedCardId ?? null,
+        saveCard: Boolean(input.saveCard),
+      };
+      if (existing.requestHash !== hashRequestPayload(idempotencyPayload)) {
+        throw new AppError('payments.idempotency_conflict', 409);
+      }
+      const saved = existing.responseBody as PaymentHttpResponse;
+      return {
+        payment_id: saved.payment_id,
+        state: saved.state,
+        method: input.method,
+        amount: saved.amount,
+        ...(saved.pix ? { pix: saved.pix } : {}),
+      };
+    }
+    throw new AppError('payments.appointment_not_payable', 409);
+  }
   const splitPlan = await resolveCheckoutSplitPlan(
     {
       tenantDb,
