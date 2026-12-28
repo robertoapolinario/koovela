@@ -328,7 +328,7 @@ describe('falta e cancelamento tardio com pacote (T043; DF D58; REQ-POL-022/026/
     );
   };
   const noShow = (s: Seeded, appointmentId: string) =>
-    policyNoShowConsumer(() => env.spaces).handle(null, {
+    policyNoShowConsumer(() => env.spaces, () => env.ports.tenancy).handle(null, {
       event_id: newId(),
       event_type: 'scheduling.appointment.no_show.v1',
       version: 1,

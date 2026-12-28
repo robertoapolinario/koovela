@@ -37,7 +37,9 @@ export async function resolveBusinessHealth(
   tenantId: string,
   businessId: string,
 ): Promise<HealthPolicyContext> {
-  if (!tenancy) return { isHealth: false, healthDepositCents: null };
+  if (!tenancy) {
+    throw new AppError('platform.dependency_unavailable', 503, { vars: { dependency: 'tenancy' } });
+  }
   let businesses;
   try {
     businesses = await tenancy.getBusinessesSummary({ tenantId });

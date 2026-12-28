@@ -36,6 +36,7 @@ export interface TransitionEventData {
   readonly final_amount: { readonly amount_cents: ReturnType<typeof Number>; readonly currency: string } | null;
   readonly recorded_offline: boolean;
   readonly reason_code: string | null;
+  readonly free_cancel?: boolean | undefined;
 }
 
 export function parseFrozen(v: unknown): Record<string, string | null> {
@@ -162,6 +163,7 @@ export async function transitionAppointment(
     readonly reasonCode?: string | null | undefined;
     readonly elapsedSinceNoShowMs?: number | undefined;
     readonly extraPatch?: Updateable<SchedulingTenantDb['scheduling_appointment']> | undefined;
+    readonly eventDataPatch?: Readonly<Record<string, unknown>> | undefined;
     readonly occurredAt: Date;
     readonly correlationId: string;
   },
@@ -228,7 +230,10 @@ export async function transitionAppointment(
   const eventId = await enqueueSchedulingEvent(
     trx,
     eventType,
-    eventPayloadFromRow(updatedRow, fromState, input.toState, input.reasonCode ?? input.reason ?? null),
+    {
+      ...eventPayloadFromRow(updatedRow, fromState, input.toState, input.reasonCode ?? input.reason ?? null),
+      ...(input.eventDataPatch ?? {}),
+    },
     {
       tenantId: input.tenantId,
       actorType: input.actorType === 'consumer' || input.actorType === 'staff' ? 'user' : 'system',
