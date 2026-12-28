@@ -41,6 +41,25 @@ paths:
                 example_price: { $ref: '#/components/schemas/Money' }
       responses:
         '200': { description: Texto ao consumidor com exemplo em reais }
+  /v1/tenant/policy/no-show-counter:
+    get:
+      operationId: getNoShowCounter
+      tags: [client]
+      x-koovela-action: policy.read
+      parameters:
+        - { name: business_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: consumer_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Contador de faltas do consumidor nos últimos 12 meses e janela de 90 dias
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count_12m, has_recent_90d]
+                properties:
+                  count_12m: { type: integer, minimum: 0 }
+                  has_recent_90d: { type: boolean }
   /v1/internal/scheduling/policy/evaluate:
     post:
       operationId: evaluatePolicy
