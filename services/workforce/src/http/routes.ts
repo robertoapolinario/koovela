@@ -14,6 +14,7 @@ import { archiveCommissionRule, getCommissionSettings, getMyCommissions, getProf
 import { getMyProProfile, updateMyProProfile, uploadMyProPhoto } from '../pro/pro.ts';
 import { listPublicProfessionals } from '../public/public.ts';
 import { publicTenant, tenantCaller } from './caller.ts';
+import { registerPortfolioRoutes } from './portfolio.ts';
 import { moneySchema, parseWith, problemHandler, requireBearer } from './problem.ts';
 
 export interface WorkforceRoutesOptions {
@@ -353,6 +354,18 @@ export async function workforceRoutes(app: FastifyInstance, opts: WorkforceRoute
     assertFlag(req, c.tenantId);
     const q = parseWith(z.object({ period: z.enum(['week', 'month']).optional(), date: dateIso.optional() }), req.query, '/query');
     return getProfessionalCommissions({ tenant: opts.spaces.tenant(c.tenantId), ports: opts.ports, now: opts.now }, c, req.params.professional_id, q);
+  });
+
+  // --- Portfolio (/v1/pro/portfolio & /v1/tenant/portfolio; spec 007 US7, T054) ---
+  registerPortfolioRoutes(app, {
+    spaces: opts.spaces,
+    ports: opts.ports,
+    store: opts.store,
+    cdnBaseUrl: opts.cdnBaseUrl,
+    maxBytes: opts.maxBytes,
+    gatewayToken: gw,
+    assertFlag,
+    now: opts.now,
   });
 
   // --- Pro self-service (/v1/pro/*) ---

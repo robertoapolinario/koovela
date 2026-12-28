@@ -22,6 +22,8 @@ export interface TeamCaller {
   readonly roles: readonly string[];
   /** `null`: a rede inteira. */
   readonly branchScope: readonly string[] | null;
+  readonly actorKind?: 'staff' | 'support' | 'platform_admin' | undefined;
+  readonly grants?: readonly string[] | undefined;
 }
 
 export function teamCaller(req: FastifyRequest, gatewayToken: string | undefined): TeamCaller {
@@ -29,7 +31,13 @@ export function teamCaller(req: FastifyRequest, gatewayToken: string | undefined
   if (!actor) throw new AppError('platform.unauthorized', 401);
   const tenantId = trustedTenant(req.headers, gatewayToken) ?? actor.tenant_id;
   if (!['staff', 'support'].includes(actor.kind) || !tenantId) throw new AppError('authz.forbidden', 403);
-  return { accountId: actor.subject_id, tenantId, roles: trustedRoles(req.headers, gatewayToken), branchScope: trustedBranchScope(req.headers, gatewayToken) };
+  return {
+    accountId: actor.subject_id,
+    tenantId,
+    roles: trustedRoles(req.headers, gatewayToken),
+    branchScope: trustedBranchScope(req.headers, gatewayToken),
+    actorKind: actor.kind === 'support' ? 'support' : 'staff',
+  };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

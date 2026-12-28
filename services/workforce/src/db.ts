@@ -10,6 +10,7 @@ export type CommissionBase = 'full' | 'discounted';
 export type CommissionLevel = 'business' | 'professional' | 'service' | 'professional_service';
 export type CommissionEntryKind = 'earning' | 'adjustment' | 'reversal';
 export type CommissionEntryStatus = 'estimated' | 'confirmed' | 'reversed';
+export type PortfolioPhotoState = 'pending' | 'approved' | 'rejected';
 
 /** Conexão global usada apenas para descoberta de schemas (`information_schema.SCHEMATA`). */
 export interface WorkforceGlobalDb {
@@ -197,6 +198,25 @@ export interface WorkforceTenantDb {
     reason: string | null;
     occurred_at: Date;
     created_at: Generated<Date>;
+  };
+  workforce_portfolio_photo: {
+    photo_id: Buffer;
+    professional_id: Buffer;
+    media_id: Buffer;
+    url: string;
+    caption: string | null;
+    consent_text_version: string;
+    consented_at: Date;
+    state: PortfolioPhotoState;
+    decided_by: Buffer | null;
+    decided_at: Date | null;
+    created_at: Generated<Date>;
+  };
+  workforce_portfolio_settings: {
+    business_id: Buffer;
+    require_approval: boolean | number;
+    updated_by: Buffer | null;
+    updated_at: Generated<Date>;
   };
   workforce_inbox: {
     consumer: string;

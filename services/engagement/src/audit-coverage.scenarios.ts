@@ -1,8 +1,13 @@
 import type { Kysely } from 'kysely';
 import { readAuditOutbox, type AuditCoverage, type AuditHarness } from '@koovela/platform-audit';
 import { newId } from '@koovela/platform-outbox';
+import { uuidToBin } from '@koovela/platform-tenancy';
 import { completedEvent, appointment, startEngagementEnv } from './__tests__/engagement-env.ts';
+import { CareAlertsService } from './care-notes/alerts/alerts.ts';
+import { testCareAlertsKek } from './care-notes/alerts/crypto.ts';
 import { CareConsentService } from './care-notes/consent/consent.ts';
+import { testCareNotesKek } from './care-notes/crypto.ts';
+import { CareNotesService } from './care-notes/notes/notes.ts';
 import { applySchedulingEvent } from './events/scheduling.ts';
 import { decideModeration } from './reviews/moderation/decide.ts';
 import type { AdminCaller } from './reviews/moderation/audit.ts';
@@ -18,6 +23,60 @@ export interface EngagementAuditHarness extends AuditHarness {
 
 const support = (): AdminCaller => ({ accountId: newId(), ip: '10.0.0.1', requestId: newId(), correlationId: newId() });
 const everyone = () => true;
+const meta = () => ({ ip: '10.0.0.1', requestId: newId(), correlationId: newId() });
+
+async function seedCareFixture(h: EngagementAuditHarness) {
+  const businessId = newId();
+  const branchId = newId();
+  const consumerId = newId();
+  const proId = newId();
+  const appointmentId = newId();
+  const now = new Date();
+  const ports = () => ({
+    consumer: async () => ({ name: 'Ana Souza', pre_registered: false }),
+    businesses: async () => [{ business_id: businessId, name: 'Clínica Luz', health_restrictions: true }],
+    businessDocument: async () => ({
+      business_id: businessId,
+      name: 'Clínica Luz',
+      person_type: 'company' as const,
+      document_formatted: 'CNPJ 11.222.333/0001-81',
+      has_document: true,
+    }),
+  });
+  const consent = new CareConsentService({ spaces: h.spaces, enabled: async () => everyone, ports, now: () => now });
+  await h.spaces.global
+    .insertInto('engagement_care_business_tenant')
+    .ignore()
+    .values({ business_id: uuidToBin(businessId), tenant_id: uuidToBin(h.tenantId) })
+    .execute();
+  await h.spaces.global
+    .insertInto('engagement_care_consumer_tenant')
+    .values({ consumer_id: uuidToBin(consumerId), tenant_id: uuidToBin(h.tenantId), updated_at: now })
+    .onDuplicateKeyUpdate({ updated_at: now })
+    .execute();
+  await consent.decideAsConsumer(consumerId, businessId, { decision: 'grant', textVersion: '1', channel: 'app' }, meta());
+  await h.spaces
+    .tenant(h.tenantId)
+    .insertInto('engagement_appointment_ref')
+    .values({
+      appointment_id: uuidToBin(appointmentId),
+      consumer_id: uuidToBin(consumerId),
+      business_id: uuidToBin(businessId),
+      branch_id: uuidToBin(branchId),
+      item_id: uuidToBin(newId()),
+      professional_id: uuidToBin(proId),
+      start_at: now,
+      timezone: 'America/Sao_Paulo',
+      state: 'EM_ATENDIMENTO',
+      completed_at: null,
+      last_event_at: now,
+      origin: 'direct',
+    })
+    .execute();
+  const notes = new CareNotesService({ spaces: h.spaces, consent, enabled: async () => everyone, ports, kek: testCareNotesKek, now: () => now });
+  const alerts = new CareAlertsService({ spaces: h.spaces, consent, enabled: async () => everyone, ports, kek: testCareAlertsKek, now: () => now });
+  return { businessId, consumerId, proId, appointmentId, notes, alerts };
+}
 
 export const auditCoverage: AuditCoverage<EngagementAuditHarness> = {
   async setup() {
@@ -73,6 +132,58 @@ export const auditCoverage: AuditCoverage<EngagementAuditHarness> = {
         { businessId, notesEnabled: true },
         { ip: '10.0.0.1', requestId: newId(), correlationId: newId() },
       );
+    },
+    async 'care_alert.read'(h) {
+      const f = await seedCareFixture(h);
+      await f.alerts.listAlerts(
+        { accountId: newId(), tenantId: h.tenantId, roles: ['receptionist'], branchScope: null },
+        f.consumerId,
+        f.businessId,
+        meta(),
+      );
+    },
+    async 'care_alert.write'(h) {
+      const f = await seedCareFixture(h);
+      await f.alerts.createAlert(
+        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null },
+        f.consumerId,
+        { businessId: f.businessId, body: 'Alergia a amônia' },
+        meta(),
+      );
+    },
+    async 'care_note.write'(h) {
+      const f = await seedCareFixture(h);
+      await f.notes.createNote(
+        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null },
+        f.appointmentId,
+        { body: 'Evolução de atendimento registrada.' },
+        meta(),
+      );
+    },
+    async 'care_note.read'(h) {
+      const f = await seedCareFixture(h);
+      await f.notes.createNote(
+        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null },
+        f.appointmentId,
+        { body: 'Evolução de atendimento registrada.' },
+        meta(),
+      );
+      await f.notes.listConsumerNotes(
+        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null },
+        f.consumerId,
+        f.businessId,
+        meta(),
+      );
+    },
+    async 'consumer.care_note.read'(h) {
+      const f = await seedCareFixture(h);
+      await f.notes.createNote(
+        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null },
+        f.appointmentId,
+        { body: 'Evolução de atendimento registrada.' },
+        meta(),
+      );
+      await f.notes.listMyNotes(f.consumerId, f.businessId, meta());
     },
   },
 };

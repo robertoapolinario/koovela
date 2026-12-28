@@ -38,3 +38,33 @@ export async function enqueueCareConsentChanged(trx: Trx, tenantId: string, d: C
   });
   await enqueue(trx, DOMAIN, ENGAGEMENT_EXCHANGE, env);
 }
+
+export interface CareNoteEventInput {
+  readonly noteId: string;
+  readonly businessId: string;
+  readonly consumerId: string;
+  readonly appointmentId: string;
+  readonly action: 'created' | 'edited' | 'addendum_added';
+  readonly actor: { readonly type: 'user' | 'system'; readonly id: string };
+}
+
+/**
+ * Publica mudança em anotação de atendimento (`engagement.care_note.changed.v1`).
+ * Apenas identificadores: nunca inclui corpo, adendo ou bytes de foto (REQ-ANO-012/052).
+ */
+export async function enqueueCareNoteChanged(trx: Trx, tenantId: string, d: CareNoteEventInput): Promise<void> {
+  const env = createEnvelope({
+    event_type: 'engagement.care_note.changed.v1',
+    tenant_id: tenantId,
+    actor: d.actor,
+    correlation_id: currentContext()?.correlation_id ?? newId(),
+    data: {
+      note_id: d.noteId,
+      business_id: d.businessId,
+      consumer_id: d.consumerId,
+      appointment_id: d.appointmentId,
+      action: d.action,
+    },
+  });
+  await enqueue(trx, DOMAIN, ENGAGEMENT_EXCHANGE, env);
+}

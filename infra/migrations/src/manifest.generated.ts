@@ -16,6 +16,8 @@ import * as m_engagement_0008_antifraud from '../../../services/engagement/migra
 import * as m_engagement_0009_moderation_terms_seed from '../../../services/engagement/migrations/0009_moderation_terms_seed.ts';
 import * as m_engagement_0010_care_consent_tenant from '../../../services/engagement/migrations/0010_care_consent_tenant.ts';
 import * as m_engagement_0011_care_consent_globals from '../../../services/engagement/migrations/0011_care_consent_globals.ts';
+import * as m_engagement_0012_care_notes_tenant from '../../../services/engagement/migrations/0012_care_notes_tenant.ts';
+import * as m_engagement_0013_care_alerts_tenant from '../../../services/engagement/migrations/0013_care_alerts_tenant.ts';
 import * as m_identity_0001_identity_core from '../../../services/identity/migrations/0001_identity_core.ts';
 import * as m_identity_0002_staff_signup from '../../../services/identity/migrations/0002_staff_signup.ts';
 import * as m_identity_0003_care_consent_otp from '../../../services/identity/migrations/0003_care_consent_otp.ts';
@@ -76,6 +78,7 @@ import * as m_tenancy_0004_business_slug_projection from '../../../services/tena
 import * as m_tenancy_0005_business_globals from '../../../services/tenancy/migrations/0005_business_globals.ts';
 import * as m_tenancy_0006_business_tenant from '../../../services/tenancy/migrations/0006_business_tenant.ts';
 import * as m_workforce_0001_workforce from '../../../services/workforce/migrations/0001_workforce.ts';
+import * as m_workforce_0002_portfolio from '../../../services/workforce/migrations/0002_portfolio.ts';
 import { migrationsFromManifest, type ManifestEntry } from './manifest.ts';
 
 export const MANIFEST: readonly ManifestEntry[] = [
@@ -96,6 +99,8 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'engagement', fileName: '0009_moderation_terms_seed.ts', path: 'services/engagement/migrations/0009_moderation_terms_seed.ts', checksum: 'e88cb3a07d4540d3be3037870d9ba2410761bd2acc9ccedfb3752ad7c7959693', mod: m_engagement_0009_moderation_terms_seed },
   { domain: 'engagement', fileName: '0010_care_consent_tenant.ts', path: 'services/engagement/migrations/0010_care_consent_tenant.ts', checksum: '4861857e4097b57100196544fb35707c488851e6eae96e3c967a7cc6f04254e5', mod: m_engagement_0010_care_consent_tenant },
   { domain: 'engagement', fileName: '0011_care_consent_globals.ts', path: 'services/engagement/migrations/0011_care_consent_globals.ts', checksum: '51af1d2c595ae1d9a3a0ca5db0218301c97fb01251132fec38f4f815b7165369', mod: m_engagement_0011_care_consent_globals },
+  { domain: 'engagement', fileName: '0012_care_notes_tenant.ts', path: 'services/engagement/migrations/0012_care_notes_tenant.ts', checksum: '1ba1b83f48242ad8f7e2d149a8e913252b2da46e13ca8655bde55e025618e247', mod: m_engagement_0012_care_notes_tenant },
+  { domain: 'engagement', fileName: '0013_care_alerts_tenant.ts', path: 'services/engagement/migrations/0013_care_alerts_tenant.ts', checksum: '01fce918729dc29297c2c3fcff1d989f2ae8c3c74094c5458b12798f7a0901bc', mod: m_engagement_0013_care_alerts_tenant },
   { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: 'fd0d84fb7ffa1b19e1b3994a01f90494b15630087eb0bfc73312d9b13ac0a28c', mod: m_identity_0001_identity_core },
   { domain: 'identity', fileName: '0002_staff_signup.ts', path: 'services/identity/migrations/0002_staff_signup.ts', checksum: '8d20dba872d31af0153e5ce35cb8b38697c06bebb6c9b6ae2ab5866c43aabd14', mod: m_identity_0002_staff_signup },
   { domain: 'identity', fileName: '0003_care_consent_otp.ts', path: 'services/identity/migrations/0003_care_consent_otp.ts', checksum: '1519dd8e95e8719f1ef6e7ccf221114cd32a15d60f4cc7ca401825b434e6d86f', mod: m_identity_0003_care_consent_otp },
@@ -156,6 +161,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'tenancy', fileName: '0005_business_globals.ts', path: 'services/tenancy/migrations/0005_business_globals.ts', checksum: 'eec250b4d54e80946d0aec3b7d30ab7f5e667387fa0e52a9fce0d73ba46b6e8b', mod: m_tenancy_0005_business_globals },
   { domain: 'tenancy', fileName: '0006_business_tenant.ts', path: 'services/tenancy/migrations/0006_business_tenant.ts', checksum: '71c401057efdadc8894698dd711cb6bb82bf05c462296b68945314b579627df4', mod: m_tenancy_0006_business_tenant },
   { domain: 'workforce', fileName: '0001_workforce.ts', path: 'services/workforce/migrations/0001_workforce.ts', checksum: 'c1cf13b1824102098fbf12ee7c08364e53d2c5ee98c2ab4fd7a5440938960a75', mod: m_workforce_0001_workforce },
+  { domain: 'workforce', fileName: '0002_portfolio.ts', path: 'services/workforce/migrations/0002_portfolio.ts', checksum: 'dbea68a6734b9709d3104f151816b59b6f3a2cd821b9dec4ec0f5d08964e4871', mod: m_workforce_0002_portfolio },
 ];
 
 /** Todas as migrações do repositório, embutidas no bundle. */
