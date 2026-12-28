@@ -5,7 +5,7 @@ import { decideCareConsent, listMyCareConsents, type CareConsentItem } from '@ko
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 import { Icon } from '@koovela/ui-native/icon';
 import { Text } from '@koovela/ui-native/text';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -126,6 +126,17 @@ function ManageScreen() {
                 </View>
 
                 <View style={s.actions}>
+                  {active ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('care.consent.view_notes')} ${item.business_name}`}
+                      onPress={() => router.push(`/historico/anotacoes?business_id=${item.business_id}` as Href)}
+                      style={s.secondaryBtn}
+                      testID={`notes-${item.business_id}`}
+                    >
+                      <Text style={s.secondaryText}>{t('care.consent.view_notes')}</Text>
+                    </Pressable>
+                  ) : null}
                   {active ? (
                     <Pressable
                       accessibilityRole="button"

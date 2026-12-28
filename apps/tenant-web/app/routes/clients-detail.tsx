@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { t } from '@koovela/i18n';
 import { useFlag } from '@koovela/platform-flags/react';
-import { getConsumerRecord, listConsumerCareNotes, type CareNoteView, type ConsumerRecordAppointment, type ConsumerRecordView } from '@koovela/sdk/care-notes';
+import { getConsumerCareConsentStatus, getConsumerRecord, listConsumerCareNotes, type CareNoteView, type ConsumerRecordAppointment, type ConsumerRecordView } from '@koovela/sdk/care-notes';
 import { loadItemNames, loadProfessionalNames } from '@koovela/sdk/names';
 import { Alert, EmptyScreen, EmptyState, Skeleton, StatusBadge, type AppointmentStatus } from '@koovela/ui-web';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
@@ -73,7 +73,8 @@ function ClientRecord() {
           {t('records.consent_link')}
         </Link>
       </div>
-      <CareAlertBanner consumerId={consumerId} businessId={record.business_id} manage />
+      <CareAlertBanner consumerId={consumerId} businessId={record.business_id} manage showDate />
+      <NotesAllowed consumerId={consumerId} businessId={record.business_id} />
       <dl className="kv-stat-grid" aria-label={t('records.summary_title')}>
         {stats.map(([key, value]) => (
           <div key={key} className="kv-stat">
@@ -98,6 +99,30 @@ function ClientRecord() {
         <PreferencesForm record={record} onSaved={setRecord} />
       </div>
     </section>
+  );
+}
+
+/** Etiqueta "Anotações permitidas", só com a permissão em vigor. */
+function NotesAllowed({ consumerId, businessId }: { readonly consumerId: string; readonly businessId: string }) {
+  const [allowed, setAllowed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void getConsumerCareConsentStatus({ consumer_id: consumerId, business_id: businessId })
+      .catch(() => undefined)
+      .then((r) => {
+        if (active) setAllowed(r?.status === 200 && r.data.state === 'granted');
+      });
+    return () => {
+      active = false;
+    };
+  }, [consumerId, businessId]);
+  if (!allowed) return null;
+  return (
+    <div>
+      <span className="kv-status" data-status="confirmed" data-testid="p09-notes-allowed">
+        {t('records.notes_allowed')}
+      </span>
+    </div>
   );
 }
 
@@ -158,18 +183,21 @@ function Notes({ consumerId, businessId }: { readonly consumerId: string; readon
   if (!notes) return <Skeleton shape="card" />;
   if (notes.length === 0) return <EmptyState title={t('records.notes_empty')} />;
   return (
-    <ul className="kv-plain kv-stack">
-      {notes.map((n) => (
-        <li key={n.note_id} className="kv-panel kv-stack">
-          <span className="kv-muted">{[formatDay(n.saved_at), people[n.author_professional_id]].filter(Boolean).join(' · ')}</span>
-          <p>{n.body}</p>
-          {n.addenda.map((a) => (
-            <p key={a.addendum_id} className="kv-muted">
-              {t('records.addendum', { date: formatDay(a.created_at), body: a.body })}
-            </p>
-          ))}
-        </li>
-      ))}
-    </ul>
+    <div className="kv-stack">
+      <Alert tone="info" title={t('records.notes_sensitive')} />
+      <ul className="kv-plain kv-stack">
+        {notes.map((n) => (
+          <li key={n.note_id} className="kv-panel kv-stack">
+            <span className="kv-muted">{[formatDay(n.saved_at), people[n.author_professional_id]].filter(Boolean).join(' · ')}</span>
+            <p>{n.body}</p>
+            {n.addenda.map((a) => (
+              <p key={a.addendum_id} className="kv-muted">
+                {t('records.addendum', { date: formatDay(a.created_at), body: a.body })}
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -16,6 +16,7 @@ import {
 import { Alert, Button, Switch } from '@koovela/ui-web';
 import { CareAlertBanner } from '../CareAlertBanner.tsx';
 import { ConsentRequest } from './ConsentRequest.tsx';
+import { PreviousNotes } from './PreviousNotes.tsx';
 import { PhotoPicker, type PendingPhoto } from './PhotoPicker.tsx';
 
 const ALERT_MAX = 140;
@@ -39,6 +40,7 @@ export function CareNotePanel({ appointmentId, consumerId, consumerName, busines
   const [templates, setTemplates] = useState<readonly CareNoteTemplate[]>([]);
   const [templateId, setTemplateId] = useState('');
   const [body, setBody] = useState('');
+  const [previous, setPrevious] = useState<readonly CareNoteView[]>([]);
   const [activeNote, setActiveNote] = useState<CareNoteView | null>(null);
   const [addendumBody, setAddendumBody] = useState('');
   const [busy, setBusy] = useState(false);
@@ -53,6 +55,7 @@ export function CareNotePanel({ appointmentId, consumerId, consumerName, busines
       if (cr?.status === 200) setConsent(cr.data);
       const nr = await listConsumerCareNotes(consumerId, businessId ? { business_id: businessId } : undefined).catch(() => null);
       if (nr?.status === 200) {
+        setPrevious(nr.data.items.filter((n) => n.appointment_id !== appointmentId));
         const match = nr.data.items.find((n) => n.appointment_id === appointmentId);
         if (match) {
           setActiveNote(match);
@@ -155,6 +158,7 @@ export function CareNotePanel({ appointmentId, consumerId, consumerName, busines
       <div className="kv-stack">
         {alertBanner}
         <ConsentRequest consumerId={consumerId} consumerName={consumerName} businessId={businessId} onGranted={() => void load()} />
+        <PreviousNotes notes={previous} />
       </div>
     );
   }
@@ -251,6 +255,7 @@ export function CareNotePanel({ appointmentId, consumerId, consumerName, busines
           </div>
         </div>
       )}
+      <PreviousNotes notes={previous} />
     </div>
   );
 }

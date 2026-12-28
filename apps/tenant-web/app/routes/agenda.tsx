@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import { evaluateFlagsForClient } from '@koovela/sdk/backoffice';
 import {
   changeAppointmentProfessional,
@@ -38,6 +39,7 @@ const brl = (cents: unknown) =>
  * P03 · Agenda da filial (dia/semana, atualizações SSE em <= 5 s) + P04 (detalhe, nota sigilosa, ações e histórico) (Spec 009).
  */
 export default function TenantAgenda() {
+  const careNotesOn = useFlag('engagement.care_notes');
   const { branches } = useCurrentBusiness();
   const [branchId, setBranchId] = useState('');
   const [view, setView] = useState<'day' | 'week'>('day');
@@ -323,7 +325,14 @@ export default function TenantAgenda() {
           </p>
           {selected.price ? <p>{t('appointments.frozen_price', { price: brl(selected.price.amount_cents) })}</p> : null}
           {selected.note ? <p data-testid="staff-note">{t('appointments.note_staff', { note: selected.note })}</p> : null}
-          {selected.consumer_id ? <CareAlertBanner consumerId={selected.consumer_id} flagOnly /> : null}
+          {careNotesOn && selected.consumer_id ? (
+            <>
+              <CareAlertBanner consumerId={selected.consumer_id} businessId={selected.business_id} flagOnly />
+              <Link className="kv-button" data-variant="secondary" to={`/clients/${selected.consumer_id}`} data-testid="p03-open-record">
+                {t('records.open')}
+              </Link>
+            </>
+          ) : null}
 
           <label className="kv-field">
             <span>{t('appointments.reason_justification')}</span>

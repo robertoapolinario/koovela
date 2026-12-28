@@ -15,6 +15,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CareAlertBanner } from '../../src/care-notes/care-alert-banner';
+import { careNoteHref } from '../../src/care-notes/href';
+import { LastNote } from '../../src/care-notes/last-note';
 import { flushOfflineQueue, getOfflineAgendaStorage } from '../../src/offline/agenda-store.ts';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
@@ -30,14 +32,6 @@ function headline(it: AgendaItem): string {
   const m = it.series_mark;
   if (!m) return it.service_name;
   return `${it.service_name} · ${m.occurrence_count ? t('series.mark_of', { n: m.sequence, total: m.occurrence_count }) : t('series.mark', { n: m.sequence })}`;
-}
-
-/** Anotação do atendimento (Figma K02 212:1191, "Adicionar anotação"). */
-function careNoteHref(it: StaffAppointmentDetail): Href {
-  const q = new URLSearchParams({ appointment_id: it.appointment_id, consumer_id: it.consumer_id });
-  if (it.consumer_display_name) q.set('consumer_name', it.consumer_display_name);
-  if (it.business_id) q.set('business_id', it.business_id);
-  return `/agenda/care-note?${q.toString()}` as Href;
 }
 
 /**
@@ -141,6 +135,7 @@ export default function ProAgendaScreen() {
               {selected.consumer_display_name ?? t('appointments.client_fallback')} · {selected.state}
             </Text>
             {careNotesOn ? <CareAlertBanner consumerId={selected.consumer_id} businessId={selected.business_id} manage /> : null}
+            {careNotesOn ? <LastNote consumerId={selected.consumer_id} consumerName={selected.consumer_display_name ?? t('appointments.client_fallback')} businessId={selected.business_id} /> : null}
             {selected.note ? <Text style={s.rowText}>{t('appointments.note_short', { note: selected.note })}</Text> : null}
             <View style={s.actions}>
               {selected.state === 'CONFIRMADO' ? (
@@ -169,7 +164,7 @@ export default function ProAgendaScreen() {
                 </Pressable>
               ) : null}
               {careNotesOn && (selected.state === 'EM_ATENDIMENTO' || selected.state === 'CONCLUIDO') ? (
-                <Pressable accessibilityRole="button" style={s.secBtn} onPress={() => router.push(careNoteHref(selected))} testID="k02-care-note">
+                <Pressable accessibilityRole="button" style={s.secBtn} onPress={() => router.push(careNoteHref({ appointmentId: selected.appointment_id, consumerId: selected.consumer_id, consumerName: selected.consumer_display_name, businessId: selected.business_id }))} testID="k02-care-note">
                   <Text style={s.rowText}>{t('care_notes.open_btn')}</Text>
                 </Pressable>
               ) : null}

@@ -1,5 +1,6 @@
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import {
   cancelMyAppointment,
   getMyAppointment,
@@ -16,6 +17,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
+import { AppointmentCareNotes } from '../../src/care-notes/note-card';
 import { OfferOptinQuestion } from '../../src/waitlist/offer-optin';
 
 const c = tokens.color;
@@ -36,6 +38,7 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleString('pt-BR');
 export default function ConsumerMobileAppointmentDetail() {
   /** `confirmed`: a pessoa acabou de confirmar; só aí vem a pergunta sobre ofertas (spec 014, REQ-FIL-041). */
   const { id, confirmed } = useLocalSearchParams<{ id: string; confirmed?: string }>();
+  const careNotesOn = useFlag('engagement.care_notes');
   const [appt, setAppt] = useState<Appointment | null>(null);
   const [repeat, setRepeat] = useState<SeriesInput['frequency'] | null>(null);
   const [repeatOpen, setRepeatOpen] = useState(false);
@@ -222,6 +225,7 @@ export default function ConsumerMobileAppointmentDetail() {
         <Text style={s.muted}>
           {fmtDate(appt.start_at)} · {appt.professional.display_name} · {appt.state}
         </Text>
+        {careNotesOn && appt.state === 'CONCLUIDO' ? <AppointmentCareNotes appointmentId={appt.appointment_id} businessId={appt.business_id} /> : null}
         {appt.branch?.address_full ? (
           <Text style={s.rowText} testID="c12-address">
             {t('appointments.address_value', { address: appt.branch.address_full })}

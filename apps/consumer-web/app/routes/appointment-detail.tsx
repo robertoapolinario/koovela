@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import { apiBaseFromHost } from '@koovela/sdk';
 import {
   cancelMyAppointment,
@@ -18,6 +19,7 @@ import {
   type SeriesPackage,
 } from '@koovela/sdk/series-payment';
 import { Alert, Button } from '@koovela/ui-web';
+import { AppointmentCareNotes } from '../components/AppointmentCareNotes.tsx';
 
 const FREQUENCIES: readonly SeriesInput['frequency'][] = ['weekly', 'every_2_weeks', 'every_3_weeks', 'every_4_weeks', 'monthly_by_weekday_position'];
 const ENDS: readonly SeriesInput['ends'][] = ['after_n', 'on_date', 'never'];
@@ -54,6 +56,7 @@ export function meta() {
 export default function AppointmentDetail() {
   const { appointment_id } = useParams();
   const navigate = useNavigate();
+  const careNotesOn = useFlag('engagement.care_notes');
   const [params] = useSearchParams();
   const [appt, setAppt] = useState<Appointment | null>(null);
   const [mode, setMode] = useState<'view' | 'reschedule' | 'cancel' | 'repeat'>('view');
@@ -256,6 +259,7 @@ export default function AppointmentDetail() {
         })}
       </p>
       <p>{t('appointments.state_label', { state: appt.state })}</p>
+      {careNotesOn && appt.state === 'CONCLUIDO' ? <AppointmentCareNotes appointmentId={appt.appointment_id} businessId={appt.business_id} /> : null}
       {appt.branch?.address_full ? (
         <p data-testid="detail-address">{t('appointments.address_value', { address: appt.branch.address_full })}</p>
       ) : (
