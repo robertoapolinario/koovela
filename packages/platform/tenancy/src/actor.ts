@@ -49,6 +49,18 @@ export const ROLES_HEADER = 'x-koovela-roles';
 /** Filiais do escopo (Gerente e Recepção) repassadas pelo gateway; ausente = rede inteira (spec 005, REQ-NEG-070). */
 export const BRANCH_SCOPE_HEADER = 'x-koovela-branch-scope';
 
+/** Permissões que o Proprietário concedeu ao Gerente (003, `tenant_membership.grants`), repassadas pelo gateway. */
+export const GRANTS_HEADER = 'x-koovela-grants';
+
+/** Permissões concedidas; sem a credencial do gateway, nenhuma. */
+export function trustedGrants(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): string[] {
+  const got = headers[GATEWAY_TOKEN_HEADER];
+  if (!gatewayToken || typeof got !== 'string' || got.length !== gatewayToken.length) return [];
+  if (!timingSafeEqual(Buffer.from(got), Buffer.from(gatewayToken))) return [];
+  const raw = headers[GRANTS_HEADER];
+  return typeof raw === 'string' ? raw.split(',').map((g) => g.trim()).filter((g) => /^[a-z_.]{3,60}$/.test(g)) : [];
+}
+
 /** Papéis repassados pelo gateway; sem a credencial do gateway, nenhum. */
 export function trustedRoles(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): string[] {
   const got = headers[GATEWAY_TOKEN_HEADER];

@@ -80,6 +80,7 @@ export default function ProCareNoteScreen() {
         if (problem?.code === 'care.consent_required') setError(t('care_notes.consent_required'));
         else if (problem?.code === 'care.window_closed') setError(t('care_notes.window_closed'));
         else if (problem?.code === 'care.note_closed') setError(t('care_notes.note_closed'));
+        else if (problem?.code === 'care.note_exists') setError(t('care_notes.note_exists'));
         else setError(problem?.detail ?? t('care_notes.save_error'));
       }
     } finally {

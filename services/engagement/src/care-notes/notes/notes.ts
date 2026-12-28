@@ -71,8 +71,15 @@ function callerToAccess(caller: TeamCaller): CareAccessCaller {
     tenantId: caller.tenantId,
     roles: caller.roles,
     grants: caller.grants,
-    professionalId: caller.accountId,
+    professionalId: caller.professionalId ?? null,
+    branchScope: caller.branchScope,
   };
+}
+
+/** O Colaborador só escreve no próprio atendimento (spec 020, Permissões); o Proprietário, em qualquer um. */
+function assertAttends(caller: TeamCaller, professionalId: Buffer | null): void {
+  if (caller.roles.includes('owner')) return;
+  if (!caller.professionalId || !professionalId || binToUuid(professionalId) !== caller.professionalId) throw new AppError('authz.forbidden', 403);
 }
 
 function effectiveState(state: CareNoteState, editableUntil: Date, now: Date): CareNoteState {
@@ -233,6 +240,7 @@ export class CareNotesService {
     }
     const now = this.now();
     const appt = await this.loadEligibleAppointment(caller.tenantId, appointmentId, now);
+    assertAttends(caller, appt.professional_id);
     const businessId = binToUuid(appt.business_id);
     const consumerId = binToUuid(appt.consumer_id);
 
@@ -318,6 +326,7 @@ export class CareNotesService {
 
     const now = this.now();
     const appt = await this.loadEligibleAppointment(caller.tenantId, appointmentId, now);
+    assertAttends(caller, appt.professional_id);
     const businessId = binToUuid(appt.business_id);
     const branchId = binToUuid(appt.branch_id);
     const consumerId = binToUuid(appt.consumer_id);
@@ -404,6 +413,10 @@ export class CareNotesService {
         meta,
         operation: 'create',
       });
+    }).catch((err: unknown) => {
+      // Uma anotação por colaborador em cada atendimento (ux_ecn_appt_author); a segunda vira edição ou adendo.
+      if ((err as { code?: string }).code === 'ER_DUP_ENTRY') throw new AppError('care.note_exists', 409);
+      throw err;
     });
 
     const row = await tdb
@@ -519,6 +532,7 @@ export class CareNotesService {
       {
         noteId,
         businessId,
+        branchId: binToUuid(row.branch_id),
         holderConsumerId: consumerId,
         authorAccountId: binToUuid(row.author_account_id),
         authorProfessionalId: binToUuid(row.author_professional_id),
@@ -579,7 +593,7 @@ export class CareNotesService {
     const accessDeps = tenantDbAccessDeps(tdb, this.deps.now);
     const accessCaller = callerToAccess(caller);
 
-    if (caller.actorKind === 'support' || caller.roles.includes('support') || caller.roles.includes('sre') || caller.roles.includes('receptionist')) {
+    if (caller.actorKind === 'support' || caller.roles.includes('support') || caller.roles.includes('sre') || !caller.roles.some((r) => ['owner', 'manager', 'professional'].includes(r))) {
       await auditCareNoteAccess(tdb, {
         action: 'care_note.read',
         result: 'denied',
@@ -611,6 +625,7 @@ export class CareNotesService {
         {
           noteId,
           businessId: binToUuid(row.business_id),
+          branchId: binToUuid(row.branch_id),
           holderConsumerId: consumerId,
           authorAccountId: binToUuid(row.author_account_id),
           authorProfessionalId: binToUuid(row.author_professional_id),

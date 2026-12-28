@@ -4,9 +4,11 @@ import { careNotesEnabled } from './care-notes/release-flag.ts';
 import { DOMAIN } from './domain.ts';
 import { identityConsumer } from './events/identity.ts';
 import { paymentsConsumer } from './events/payments.ts';
+import { recordsConsumers } from './events/records.ts';
 import { schedulingConsumer } from './events/scheduling.ts';
 import { workforceConsumer } from './events/workforce.ts';
 import { engagementPlugin } from './plugin.ts';
+import { recordContactsJob } from './records/contacts.ts';
 import { reviewsEnabled } from './release-flag.ts';
 import { tenantOutboxRelay } from './reviews/events.ts';
 import { moderationQueueJob } from './reviews/moderation/queue.ts';
@@ -26,7 +28,13 @@ export const domainModule: DomainModule = {
   // Global: só a trilha das mudanças nos termos; o resto sai do outbox de cada tenant.
   hasOutbox: true,
   extraRelay: tenantOutboxRelay(),
-  consumers: [schedulingConsumer(sharedSpaces, { careNotesEnabled, carePorts: portsFromConfig }), workforceConsumer(sharedSpaces), paymentsConsumer(sharedSpaces), identityConsumer(sharedSpaces)],
+  consumers: [
+    schedulingConsumer(sharedSpaces, { careNotesEnabled, carePorts: portsFromConfig }),
+    workforceConsumer(sharedSpaces),
+    paymentsConsumer(sharedSpaces),
+    identityConsumer(sharedSpaces),
+    ...recordsConsumers(sharedSpaces),
+  ],
   jobs: [
     reviewRequestsJob({ spaces: sharedSpaces, enabled: reviewsEnabled }),
     publishReviewsJob({ spaces: sharedSpaces }),
@@ -34,5 +42,6 @@ export const domainModule: DomainModule = {
     moderationQueueJob({ spaces: sharedSpaces }),
     syncRatingSummaryJob({ spaces: sharedSpaces, enabled: reviewsEnabled, storefront: portsFromConfig }),
     expirePendingCareConsentsJob({ spaces: sharedSpaces }),
+    recordContactsJob({ spaces: sharedSpaces, enabled: careNotesEnabled, ports: portsFromConfig }),
   ],
 };

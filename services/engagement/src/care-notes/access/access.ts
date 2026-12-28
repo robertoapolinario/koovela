@@ -7,6 +7,8 @@ import { DOMAIN } from '../../domain.ts';
 
 /** Cache de 5 minutos para "atende o cliente" (spec 020, T008). */
 export const ATTENDANCE_CACHE_TTL_MS = 5 * 60_000;
+/** Permissão que o Proprietário concede ao Gerente na matriz da 003 (REQ-ANO-031). */
+export const MANAGER_CARE_NOTE_GRANT = 'manager.care_note.read';
 const TWELVE_MONTHS_MS = 365 * 24 * 60 * 60_000;
 
 export type CareAccessRole = 'consumer' | 'professional' | 'receptionist' | 'manager' | 'owner' | 'support' | 'sre';
@@ -17,12 +19,16 @@ export interface CareAccessCaller {
   readonly tenantId: string;
   readonly roles: readonly string[];
   readonly grants?: readonly string[] | undefined;
+  /** Id na equipe (007). `null`: a conta não atende neste negócio. */
   readonly professionalId?: string | null | undefined;
+  /** Filiais do Gerente; `null`/ausente: a rede. */
+  readonly branchScope?: readonly string[] | null | undefined;
 }
 
 export interface CareNoteAccessTarget {
   readonly noteId: string;
   readonly businessId: string;
+  readonly branchId?: string | undefined;
   readonly holderConsumerId: string;
   readonly authorAccountId: string;
   readonly authorProfessionalId: string;
@@ -70,7 +76,7 @@ function cacheKey(tenantId: string, businessId: string, consumerId: string, prof
  * - Recepção: sempre negada.
  * - Consumidor: lê apenas as próprias anotações (`holder_consumer_id`).
  * - Proprietário: lê todas do próprio tenant.
- * - Gerente: lê apenas se tiver a liberação `manager.care_note.read` da matriz (003).
+ * - Gerente: lê as da própria filial, e só com a liberação `manager.care_note.read` da matriz (003).
  * - Profissional: vínculo encerrado (`engagement_former_professional`) nunca lê; senão, lê
  *   se for o autor ou se atender o cliente (agendamento futuro confirmado ou concluído em 12 meses).
  */
@@ -88,11 +94,12 @@ export async function canReadCareNote(
 
   if (caller.roles.includes('owner')) return true;
 
-  if (caller.roles.includes('manager')) {
-    return Boolean(caller.grants?.includes('manager.care_note.read'));
+  // Papéis se somam (REQ-IDN-052): sem a liberação, o Gerente que também atende segue pela regra do Colaborador.
+  if (caller.roles.includes('manager') && caller.grants?.includes(MANAGER_CARE_NOTE_GRANT)) {
+    if (!caller.branchScope || !note.branchId || caller.branchScope.includes(note.branchId)) return true;
   }
 
-  if (caller.roles.includes('professional')) {
+  if (caller.roles.includes('professional') && caller.professionalId !== null) {
     const proId = caller.professionalId ?? caller.accountId;
     const ended = await deps.isFormerProfessional({ tenantId: caller.tenantId, professionalId: proId });
     if (ended) return false;
@@ -144,6 +151,17 @@ export function tenantDbAccessDeps(tdb: Kysely<EngagementTenantDb>, now?: () => 
         .limit(1)
         .executeTakeFirst();
       if (futureConfirmed) return true;
+
+      const inService = await tdb
+        .selectFrom('engagement_appointment_ref')
+        .select('appointment_id')
+        .where('business_id', '=', uuidToBin(input.businessId))
+        .where('consumer_id', '=', uuidToBin(input.consumerId))
+        .where('professional_id', '=', uuidToBin(input.professionalId))
+        .where('state', '=', 'EM_ATENDIMENTO')
+        .limit(1)
+        .executeTakeFirst();
+      if (inService) return true;
 
       const recentCompleted = await tdb
         .selectFrom('engagement_appointment_ref')

@@ -73,3 +73,53 @@ export function registerTeamIsolationCases(d: TeamIsolationDeps): void {
     });
   }
 }
+
+export interface CareIsolationSeed {
+  /** Atendimento ainda sem anotação: só cabe uma por colaborador. */
+  readonly openAppointmentId: string;
+  readonly consumerId: string;
+  readonly noteId: string;
+  readonly alertId: string;
+}
+export interface CareIsolationDeps {
+  readonly app: FastifyInstance;
+  readonly gatewayToken: string;
+  /** Conta de quem atendeu, a mesma nos dois tenants: só o tenant muda entre a tentativa e o controle. */
+  readonly professionalAccount: string;
+  /** Atendimento com anotação e alerta do colaborador. */
+  readonly seed: (tenantId: string) => Promise<CareIsolationSeed>;
+}
+
+/** Anotações, alertas, ficha e preferências (spec 020, T041; CONST II). */
+export function registerCareIsolationCases(d: CareIsolationDeps): void {
+  const routes: readonly (readonly ['GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE', string, 'owner' | 'professional', (s: CareIsolationSeed) => string, Record<string, unknown>?])[] = [
+    ['POST', 'appointments/{id}/care-notes', 'professional', (s) => `appointments/${s.openAppointmentId}/care-notes`, { body: 'Outra anotação' }],
+    ['PATCH', 'care-notes/{id}', 'professional', (s) => `care-notes/${s.noteId}`, { body: 'Texto trocado' }],
+    ['POST', 'care-notes/{id}/addenda', 'professional', (s) => `care-notes/${s.noteId}/addenda`, { body: 'Adendo' }],
+    ['DELETE', 'care-alerts/{id}', 'professional', (s) => `care-alerts/${s.alertId}`],
+    ['GET', 'consumers/{id}/record', 'owner', (s) => `consumers/${s.consumerId}/record`],
+    ['PUT', 'consumers/{id}/profile', 'owner', (s) => `consumers/${s.consumerId}/profile`, { preferred_name: 'Trocado' }],
+  ];
+  for (const [method, name, role, path, payload] of routes) {
+    registerIsolationCase<CareIsolationSeed>({
+      domain: 'engagement',
+      name: `spec 020: ${method} /v1/tenant/${name} de outro tenant`,
+      kind: 'endpoint',
+      seed: () => d.seed(currentTenant() as string),
+      attempt: async (seeded, { actor }) => {
+        const res = await d.app.inject({
+          method,
+          url: `/v1/tenant/${path(seeded)}`,
+          headers: {
+            [GATEWAY_TOKEN_HEADER]: d.gatewayToken,
+            [ACTOR_HEADER]: encodeActor({ kind: 'staff', subject_id: d.professionalAccount, session_id: newId(), tenant_id: actor.tenant_id, auth_time: 0 }),
+            [TENANT_HEADER]: actor.tenant_id,
+            [ROLES_HEADER]: role,
+          },
+          ...(payload ? { payload } : {}),
+        });
+        return { kind: 'endpoint', status: res.statusCode };
+      },
+    });
+  }
+}

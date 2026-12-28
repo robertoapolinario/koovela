@@ -24,8 +24,11 @@ describe("consumer_base.read (branch)", () => {
   it("owner (allow) — permitido", () => {
     expect(decide("consumer_base.read", {"role":"owner","granted":false,"support":false,"inScope":true})).toBe('allow');
   });
-  it("support (deny) — negado", () => {
-    expect(decide("consumer_base.read", {"role":"support","granted":true,"support":true,"inScope":true})).toBe('forbidden');
+  it("support (allow_in_support_session) — em sessão de suporte", () => {
+    expect(decide("consumer_base.read", {"role":"support","granted":false,"support":true,"inScope":true})).toBe('allow');
+  });
+  it("support (allow_in_support_session) — fora de sessão de suporte", () => {
+    expect(decide("consumer_base.read", {"role":"support","granted":false,"support":false,"inScope":true})).toBe('forbidden');
   });
   it("finance_ops (absent) — negado", () => {
     expect(decide("consumer_base.read", {"role":"finance_ops","granted":true,"support":true,"inScope":true})).toBe('forbidden');

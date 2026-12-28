@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CORRELATION_HEADER } from '@koovela/platform-otel';
-import { ACTOR_HEADER, BRANCH_SCOPE_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER } from '@koovela/platform-tenancy';
+import { ACTOR_HEADER, BRANCH_SCOPE_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, GRANTS_HEADER, ROLES_HEADER, TENANT_HEADER } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
 import type { Authorize } from './authz.ts';
 
@@ -53,6 +53,7 @@ export function coreProxy(app: FastifyInstance, opts: CoreProxyOptions): void {
     if (opts.gatewayToken) headers[GATEWAY_TOKEN_HEADER] = opts.gatewayToken;
     if (req.actor) headers[ACTOR_HEADER] = encodeActor(req.actor);
     if (req.authzRoles?.length) headers[ROLES_HEADER] = req.authzRoles.join(',');
+    if (req.authzGrants?.length) headers[GRANTS_HEADER] = req.authzGrants.join(',');
     if (req.authzBranchScope) headers[BRANCH_SCOPE_HEADER] = req.authzBranchScope.join(',');
     // Tenant decidido na borda (tenant-resolution.ts); nunca o do cliente.
     if (req.tenantId) headers[TENANT_HEADER] = req.tenantId;

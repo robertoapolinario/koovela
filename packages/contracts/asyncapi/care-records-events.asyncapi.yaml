@@ -4,13 +4,16 @@ info:
   version: 1.0.0
   description: >
     Outbox do engagement → engagement.events. NUNCA contêm conteúdo de anotação, alerta ou token de link único.
-    Consome scheduling.appointment.*.v1 (009).
+    Consome scheduling.appointment.*.v1 (009), scheduling.series.*.v1 (013) e, da 012, pagamentos, devoluções e saldos de pacote.
 defaultContentType: application/json
 channels:
   engagementEvents:
     address: engagement.events
     messages:
       consentChanged: { $ref: '#/components/messages/ConsentChanged' }
+      careNoteChanged: { $ref: '#/components/messages/CareNoteChanged' }
+      careAlertChanged: { $ref: '#/components/messages/CareAlertChanged' }
+      customerBaseExported: { $ref: '#/components/messages/CustomerBaseExported' }
 operations:
   publishCareEvents:
     action: send
@@ -53,3 +56,54 @@ components:
                   state: { type: string, enum: [requested, granted, refused, no_answer, revoked] }
                   expires_at: { type: [string, 'null'], format: date-time }
                   channel: { type: [string, 'null'], enum: [app, web, notice_link, counter_otp, null] }
+    CareNoteChanged:
+      name: engagement.care_note.changed.v1
+      summary: 'Anotação criada, editada ou com adendo — só ids, nunca o texto'
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            properties:
+              data:
+                type: object
+                additionalProperties: false
+                required: [note_id, business_id, consumer_id, appointment_id, action]
+                properties:
+                  note_id: { type: string, format: uuid }
+                  business_id: { type: string, format: uuid }
+                  consumer_id: { type: string, format: uuid }
+                  appointment_id: { type: string, format: uuid }
+                  action: { type: string, enum: [created, edited, addendum_added] }
+    CareAlertChanged:
+      name: engagement.care_alert.changed.v1
+      summary: 'Alerta criado ou desativado — só ids, nunca o texto'
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            properties:
+              data:
+                type: object
+                additionalProperties: false
+                required: [alert_id, consumer_id, business_id, action]
+                properties:
+                  alert_id: { type: string, format: uuid }
+                  consumer_id: { type: string, format: uuid }
+                  business_id: { type: string, format: uuid }
+                  action: { type: string, enum: [created, deactivated] }
+    CustomerBaseExported:
+      name: engagement.customer_base.exported.v1
+      summary: 'Exportação da base pelo Proprietário — só ids e contagem, nunca dados de clientes'
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            properties:
+              data:
+                type: object
+                additionalProperties: false
+                required: [business_id, actor_id, rows]
+                properties:
+                  business_id: { type: string, format: uuid }
+                  actor_id: { type: string, format: uuid }
+                  rows: { type: integer, minimum: 0 }

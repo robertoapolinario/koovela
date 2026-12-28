@@ -45,7 +45,7 @@ function metaOf(req: FastifyRequest): RequestMeta {
 export interface CareNoteRouteDeps {
   readonly service: CareNotesService;
   readonly consumerCaller: (req: FastifyRequest) => string;
-  readonly teamCaller: (req: FastifyRequest) => TeamCaller;
+  readonly teamCaller: (req: FastifyRequest) => Promise<TeamCaller>;
 }
 
 /** Rotas US2 da spec 020: anotações, versões, adendos, modelos e fotos (Cache-Control: no-store). */
@@ -61,14 +61,14 @@ export function registerCareNoteRoutes(app: FastifyInstance, deps: CareNoteRoute
 
   app.get('/v1/tenant/care/templates', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const q = parseWith(bizQuerySchema, req.query, '/query');
     return deps.service.listTemplates(caller, q.business_id);
   });
 
   app.post<{ Params: { appointment_id: string } }>('/v1/tenant/appointments/:appointment_id/care-notes', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const { appointment_id } = parseWith(z.strictObject({ appointment_id: z.uuid() }), req.params, '/path');
     const body = parseWith(createNoteSchema, req.body, '/body');
     const note = await deps.service.createNote(
@@ -82,7 +82,7 @@ export function registerCareNoteRoutes(app: FastifyInstance, deps: CareNoteRoute
 
   app.post<{ Params: { appointment_id: string } }>('/v1/tenant/appointments/:appointment_id/care-note-photos', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const { appointment_id } = parseWith(z.strictObject({ appointment_id: z.uuid() }), req.params, '/path');
     const body = parseWith(uploadPhotoSchema, req.body, '/body');
     const rawBytes = Buffer.from(body.content_base64, 'base64');
@@ -92,7 +92,7 @@ export function registerCareNoteRoutes(app: FastifyInstance, deps: CareNoteRoute
 
   app.patch<{ Params: { note_id: string } }>('/v1/tenant/care-notes/:note_id', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const { note_id } = parseWith(z.strictObject({ note_id: z.uuid() }), req.params, '/path');
     const body = parseWith(editNoteSchema, req.body, '/body');
     return deps.service.editNote(caller, note_id, { body: body.body }, metaOf(req));
@@ -100,7 +100,7 @@ export function registerCareNoteRoutes(app: FastifyInstance, deps: CareNoteRoute
 
   app.post<{ Params: { note_id: string } }>('/v1/tenant/care-notes/:note_id/addenda', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const { note_id } = parseWith(z.strictObject({ note_id: z.uuid() }), req.params, '/path');
     const body = parseWith(editNoteSchema, req.body, '/body');
     const addendum = await deps.service.addAddendum(caller, note_id, { body: body.body }, metaOf(req));
@@ -109,7 +109,7 @@ export function registerCareNoteRoutes(app: FastifyInstance, deps: CareNoteRoute
 
   app.get<{ Params: { consumer_id: string } }>('/v1/tenant/consumers/:consumer_id/care-notes', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const { consumer_id } = parseWith(z.strictObject({ consumer_id: z.uuid() }), req.params, '/path');
     const q = parseWith(bizQuerySchema, req.query, '/query');
     return deps.service.listConsumerNotes(caller, consumer_id, q.business_id, metaOf(req));

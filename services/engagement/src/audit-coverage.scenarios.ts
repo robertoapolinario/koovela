@@ -3,6 +3,7 @@ import { readAuditOutbox, type AuditCoverage, type AuditHarness } from '@koovela
 import { newId } from '@koovela/platform-outbox';
 import { uuidToBin } from '@koovela/platform-tenancy';
 import { completedEvent, appointment, startEngagementEnv } from './__tests__/engagement-env.ts';
+import { recordsCare } from './care-notes/access/records-care.ts';
 import { CareAlertsService } from './care-notes/alerts/alerts.ts';
 import { testCareAlertsKek } from './care-notes/alerts/crypto.ts';
 import { CareConsentService } from './care-notes/consent/consent.ts';
@@ -146,7 +147,7 @@ export const auditCoverage: AuditCoverage<EngagementAuditHarness> = {
     async 'care_alert.write'(h) {
       const f = await seedCareFixture(h);
       await f.alerts.createAlert(
-        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null },
+        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null, professionalId: f.proId },
         f.consumerId,
         { businessId: f.businessId, body: 'Alergia a amônia' },
         meta(),
@@ -155,7 +156,7 @@ export const auditCoverage: AuditCoverage<EngagementAuditHarness> = {
     async 'care_note.write'(h) {
       const f = await seedCareFixture(h);
       await f.notes.createNote(
-        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null },
+        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null, professionalId: f.proId },
         f.appointmentId,
         { body: 'Evolução de atendimento registrada.' },
         meta(),
@@ -164,13 +165,13 @@ export const auditCoverage: AuditCoverage<EngagementAuditHarness> = {
     async 'care_note.read'(h) {
       const f = await seedCareFixture(h);
       await f.notes.createNote(
-        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null },
+        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null, professionalId: f.proId },
         f.appointmentId,
         { body: 'Evolução de atendimento registrada.' },
         meta(),
       );
       await f.notes.listConsumerNotes(
-        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null },
+        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null, professionalId: f.proId },
         f.consumerId,
         f.businessId,
         meta(),
@@ -179,7 +180,7 @@ export const auditCoverage: AuditCoverage<EngagementAuditHarness> = {
     async 'consumer.care_note.read'(h) {
       const f = await seedCareFixture(h);
       await f.notes.createNote(
-        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null },
+        { accountId: f.proId, tenantId: h.tenantId, roles: ['professional'], branchScope: null, professionalId: f.proId },
         f.appointmentId,
         { body: 'Evolução de atendimento registrada.' },
         meta(),
@@ -191,6 +192,7 @@ export const auditCoverage: AuditCoverage<EngagementAuditHarness> = {
       const nowSec = Math.floor(Date.now() / 1000);
       await exportConsumerBase(
         {
+          care: recordsCare,
           spaces: h.spaces,
           enabled: async () => everyone,
           ports: () => ({

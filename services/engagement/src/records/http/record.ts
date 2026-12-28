@@ -18,7 +18,7 @@ const updateProfileSchema = z.strictObject({
 
 export interface RecordRouteDeps {
   readonly service: RecordsService;
-  readonly teamCaller: (req: FastifyRequest) => TeamCaller;
+  readonly teamCaller: (req: FastifyRequest) => Promise<TeamCaller>;
 }
 
 /** Rotas US5 da spec 020: ficha do consumidor (P09) e preferências não sensíveis. */
@@ -27,7 +27,7 @@ export function registerRecordRoutes(app: FastifyInstance, deps: RecordRouteDeps
 
   app.get<{ Params: { consumer_id: string } }>('/v1/tenant/consumers/:consumer_id/record', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const { consumer_id } = parseWith(z.strictObject({ consumer_id: z.uuid() }), req.params, '/path');
     const q = parseWith(bizQuerySchema, req.query, '/query');
     return deps.service.getConsumerRecord(caller, consumer_id, q.business_id);
@@ -35,7 +35,7 @@ export function registerRecordRoutes(app: FastifyInstance, deps: RecordRouteDeps
 
   app.put<{ Params: { consumer_id: string } }>('/v1/tenant/consumers/:consumer_id/profile', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const { consumer_id } = parseWith(z.strictObject({ consumer_id: z.uuid() }), req.params, '/path');
     const body = parseWith(updateProfileSchema, req.body, '/body');
     return deps.service.updateConsumerProfile(caller, consumer_id, {

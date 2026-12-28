@@ -2485,7 +2485,7 @@ export const matrix: Matrix = {
         "receptionist": "allow_scoped",
         "manager": "allow_scoped",
         "owner": "allow",
-        "support": "deny",
+        "support": "allow_in_support_session",
         "sre": "deny"
       }
     },

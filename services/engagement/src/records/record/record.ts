@@ -1,54 +1,26 @@
-import { createHash } from 'node:crypto';
 import { AppError } from '@koovela/platform-errors';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
-import type { EngagementPorts } from '../../clients/ports.ts';
 import type { TeamCaller } from '../../http/caller.ts';
-import type { Enabled } from '../../release-flag.ts';
-import type { EngagementSpaces } from '../../tenant-db.ts';
+import { maskPhone } from '../contacts.ts';
+import { assertReachesConsumer, NEVER_CLIENT, recordsReach, TWELVE_MONTHS_MS, type RecordsDeps, type RecordsReach } from '../reach.ts';
 
-export const MAX_OPERATIONAL_NOTE_LEN = 500;
-export const PREFERENCES_WARNING = 'Preferências operacionais: não registre dados de saúde neste campo.';
+const HISTORY_LIMIT = 20;
 
-export function normalizeName(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
+/** `json` chega convertido do mysql2, ou como texto, conforme a coluna. */
+export function parseTags(raw: unknown): string[] {
+  const list: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  return Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : [];
 }
 
-export function hashFullPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  return createHash('sha256').update(digits, 'utf8').digest('hex');
+export interface ProfileInput {
+  readonly businessId?: string | undefined;
+  readonly preferredName?: string | null | undefined;
+  readonly preferredProfessionalId?: string | null | undefined;
+  readonly operationalNote?: string | null | undefined;
+  readonly tags?: readonly string[] | undefined;
 }
 
-function maskPhone(phone: string | null): string | null {
-  if (!phone) return null;
-  const digits = phone.replace(/\D/g, '');
-  if (digits.length < 4) return '****';
-  return `****-${digits.slice(-4)}`;
-}
-
-function parseTags(raw: unknown): string[] {
-  if (Array.isArray(raw)) return raw.filter((v): v is string => typeof v === 'string');
-  if (typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
-}
-
-export interface RecordsDeps {
-  readonly spaces: EngagementSpaces;
-  readonly enabled: () => Promise<Enabled>;
-  readonly ports: () => EngagementPorts;
-  readonly now?: (() => Date) | undefined;
-}
-
+/** Ficha do consumidor no negócio (P09; REQ-ANO-040 a 042). Pontos e tier esperam a spec 015. */
 export class RecordsService {
   private readonly deps: RecordsDeps;
 
@@ -60,129 +32,145 @@ export class RecordsService {
     return this.deps.now?.() ?? new Date();
   }
 
-  private async ensureEnabled(tenantId: string): Promise<void> {
-    const check = await this.deps.enabled();
-    if (!check(tenantId)) throw new AppError('platform.not_found', 404);
+  async getConsumerRecord(caller: TeamCaller, consumerId: string, businessId?: string) {
+    const reach = await recordsReach(this.deps, caller, businessId);
+    const now = this.now();
+    await assertReachesConsumer(this.deps.care, reach, caller, consumerId, now);
+    return this.view(reach, consumerId, now);
   }
 
-  private async resolveBusinessId(tenantId: string, businessId?: string): Promise<string> {
-    const businesses = await this.deps.ports().businesses(tenantId);
-    const biz = businessId ? businesses.find((b) => b.business_id === businessId) : businesses[0];
-    if (!biz) throw new AppError('platform.not_found', 404);
-    return biz.business_id;
+  async updateConsumerProfile(caller: TeamCaller, consumerId: string, input: ProfileInput) {
+    const reach = await recordsReach(this.deps, caller, input.businessId);
+    if (caller.actorKind === 'support') throw new AppError('authz.forbidden', 403);
+    const now = this.now();
+    await assertReachesConsumer(this.deps.care, reach, caller, consumerId, now);
+
+    // Campo ausente mantém o valor atual; `null` apaga.
+    const changes = {
+      ...(input.preferredName !== undefined ? { preferred_name: input.preferredName?.trim() || null } : {}),
+      ...(input.preferredProfessionalId !== undefined ? { preferred_professional_id: input.preferredProfessionalId ? uuidToBin(input.preferredProfessionalId) : null } : {}),
+      ...(input.operationalNote !== undefined ? { operational_note: input.operationalNote?.trim() || null } : {}),
+      ...(input.tags ? { tags: JSON.stringify([...new Set(input.tags.map((t) => t.trim()).filter(Boolean))]) } : {}),
+      updated_at: now,
+    };
+    await reach.tdb
+      .insertInto('engagement_records_profile')
+      .values({
+        business_id: uuidToBin(reach.businessId),
+        consumer_id: uuidToBin(consumerId),
+        preferred_name: null,
+        preferred_professional_id: null,
+        operational_note: null,
+        tags: null,
+        ...changes,
+      })
+      .onDuplicateKeyUpdate(changes)
+      .execute();
+    return this.view(reach, consumerId, now);
   }
 
-  async getConsumerRecord(caller: TeamCaller, consumerId: string, businessIdOpt?: string) {
-    await this.ensureEnabled(caller.tenantId);
-    const businessId = await this.resolveBusinessId(caller.tenantId, businessIdOpt);
-    const tdb = this.deps.spaces.tenant(caller.tenantId);
+  private async view(reach: RecordsReach, consumerId: string, now: Date) {
+    const { tdb, businessId } = reach;
+    const consumer = uuidToBin(consumerId);
+    const business = uuidToBin(businessId);
+    const since = new Date(now.getTime() - TWELVE_MONTHS_MS);
+    // O Gerente e a Recepção contam só o que houve nas filiais deles; o Colaborador vê a ficha inteira do negócio.
+    const branches = reach.onlyOwnClients ? null : reach.branchIds;
 
-    const profile = await tdb
-      .selectFrom('engagement_records_profile')
-      .selectAll()
-      .where('business_id', '=', uuidToBin(businessId))
-      .where('consumer_id', '=', uuidToBin(consumerId))
-      .executeTakeFirst();
+    const [profile, contact, appointments, series, balances, reviews, alerts] = await Promise.all([
+      tdb.selectFrom('engagement_records_profile').selectAll().where('business_id', '=', business).where('consumer_id', '=', consumer).executeTakeFirst(),
+      this.deps.ports().consumer(consumerId),
+      tdb
+        .selectFrom('engagement_appointment_ref')
+        .select(['appointment_id', 'start_at', 'timezone', 'branch_id', 'item_id', 'professional_id', 'state', 'completed_at'])
+        .where('business_id', '=', business)
+        .where('consumer_id', '=', consumer)
+        .where('state', 'not in', NEVER_CLIENT)
+        .$if(branches !== null, (q) => q.where('branch_id', 'in', (branches ?? []).map(uuidToBin)))
+        .orderBy('start_at', 'desc')
+        .execute(),
+      tdb
+        .selectFrom('engagement_records_series as s')
+        .innerJoin('engagement_series_occurrence as o', 'o.series_id', 's.series_id')
+        .innerJoin('engagement_appointment_ref as r', 'r.appointment_id', 'o.appointment_id')
+        .select('s.series_id')
+        .distinct()
+        .where('s.consumer_id', '=', consumer)
+        .where('s.state', '=', 'active')
+        .where('r.business_id', '=', business)
+        .$if(branches !== null, (q) => q.where('r.branch_id', 'in', (branches ?? []).map(uuidToBin)))
+        .execute(),
+      tdb
+        .selectFrom('engagement_records_balance')
+        .select('balance')
+        .where('business_id', '=', business)
+        .where('consumer_id', '=', consumer)
+        .where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', now)]))
+        .execute(),
+      tdb
+        .selectFrom('engagement_review')
+        .select((eb) => eb.fn.countAll().as('n'))
+        .where('business_id', '=', business)
+        .where('consumer_id', '=', consumer)
+        .where('state', '<>', 'removed')
+        .$if(branches !== null, (q) => q.where('branch_id', 'in', (branches ?? []).map(uuidToBin)))
+        .executeTakeFirstOrThrow(),
+      this.deps.care.withActiveAlert(tdb, businessId, [consumer]),
+    ]);
 
-    let summaryQuery = tdb
-      .selectFrom('engagement_records_summary')
-      .selectAll()
-      .where('business_id', '=', uuidToBin(businessId))
-      .where('consumer_id', '=', uuidToBin(consumerId));
-    if (caller.roles.includes('manager') && !caller.roles.includes('owner') && caller.branchScope?.length) {
-      summaryQuery = summaryQuery.where(
-        'branch_id',
-        'in',
-        caller.branchScope.map((id) => uuidToBin(id)),
-      );
-    }
-    const summaries = await summaryQuery.execute();
-
-    const visits12m = summaries.reduce((acc, r) => acc + Number(r.visits_12m), 0);
-    const noShows12m = summaries.reduce((acc, r) => acc + Number(r.no_shows_12m), 0);
-    const spend12mCents = summaries.reduce((acc, r) => acc + BigInt(r.spend_12m_cents), 0n);
-    const activeSeries = summaries.reduce((acc, r) => acc + Number(r.active_series), 0);
-    const packageBalances = summaries.reduce((acc, r) => acc + Number(r.package_balances), 0);
-    const reviewsCount = summaries.reduce((acc, r) => acc + Number(r.reviews_count), 0);
-    const hasActiveAlert = summaries.some((r) => Boolean(Number(r.has_active_alert)));
-    const lastVisit = summaries
-      .map((r) => r.last_visit_at)
-      .filter((d): d is Date => Boolean(d))
-      .sort((a, b) => b.getTime() - a.getTime())[0];
-
-    const isSupport = caller.actorKind === 'support' || caller.roles.includes('support');
-    const canSeeSpend = caller.roles.includes('owner') || caller.roles.includes('manager');
+    const paid = reach.seesSpend ? await this.paidByAppointment(reach, appointments.map((a) => a.appointment_id)) : null;
+    const visits = appointments.filter((a) => a.completed_at !== null);
+    const lastVisit = Math.max(0, ...visits.map((a) => a.completed_at?.getTime() ?? 0));
 
     return {
       business_id: businessId,
       consumer_id: consumerId,
-      display_name: profile?.display_name ?? null,
-      phone_masked: isSupport ? '****' : maskPhone(profile?.phone_masked ?? null),
+      health: reach.health,
+      display_name: contact?.name ?? null,
+      phone: reach.seesContact ? (contact?.phone ?? null) : null,
+      phone_masked: maskPhone(contact?.phone),
+      email: reach.seesContact ? (contact?.email ?? null) : null,
       preferred_name: profile?.preferred_name ?? null,
       preferred_professional_id: profile?.preferred_professional_id ? binToUuid(profile.preferred_professional_id) : null,
       operational_note: profile?.operational_note ?? null,
-      tags: parseTags(profile?.tags),
-      preferences_warning: PREFERENCES_WARNING,
+      tags: parseTags(profile?.tags ?? null),
       summary: {
-        last_visit_at: lastVisit ? lastVisit.toISOString() : null,
-        visits_12m: visits12m,
-        spend_12m_cents: canSeeSpend ? spend12mCents.toString() : null,
-        no_shows_12m: noShows12m,
-        active_series: activeSeries,
-        package_balances: packageBalances,
-        reviews_count: reviewsCount,
-        has_active_alert: hasActiveAlert,
+        last_visit_at: lastVisit > 0 ? new Date(lastVisit).toISOString() : null,
+        visits_12m: visits.filter((a) => (a.completed_at as Date) >= since).length,
+        spend_12m_cents: paid && [...paid.values()].flat().reduce((sum, p) => sum + (p.paid_at >= since ? Number(p.cents) : 0), 0),
+        no_shows_12m: appointments.filter((a) => a.state === 'NO_SHOW' && a.start_at >= since).length,
+        active_series: series.length,
+        package_balances: balances.reduce((sum, b) => sum + Math.max(0, Number(b.balance)), 0),
+        reviews_count: Number(reviews.n),
+        has_active_alert: alerts.has(consumerId),
       },
+      history: appointments.slice(0, HISTORY_LIMIT).map((a) => ({
+        appointment_id: binToUuid(a.appointment_id),
+        start_at: a.start_at.toISOString(),
+        timezone: a.timezone,
+        branch_id: binToUuid(a.branch_id),
+        item_id: binToUuid(a.item_id),
+        professional_id: a.professional_id ? binToUuid(a.professional_id) : null,
+        state: a.state,
+        paid_cents: paid && (paid.get(binToUuid(a.appointment_id)) ?? []).reduce((sum, p) => sum + Number(p.cents), 0),
+      })),
     };
   }
 
-  async updateConsumerProfile(
-    caller: TeamCaller,
-    consumerId: string,
-    input: {
-      readonly businessId?: string | undefined;
-      readonly preferredName?: string | null | undefined;
-      readonly preferredProfessionalId?: string | null | undefined;
-      readonly operationalNote?: string | null | undefined;
-      readonly tags?: readonly string[] | undefined;
-    },
-  ) {
-    await this.ensureEnabled(caller.tenantId);
-    if (caller.actorKind === 'support' || caller.roles.includes('support') || caller.roles.includes('sre')) {
-      throw new AppError('authz.forbidden', 403);
-    }
-    if (input.operationalNote && input.operationalNote.length > MAX_OPERATIONAL_NOTE_LEN) {
-      throw new AppError('platform.validation_error', 422);
-    }
-    const businessId = await this.resolveBusinessId(caller.tenantId, input.businessId);
-    const tdb = this.deps.spaces.tenant(caller.tenantId);
-    const now = this.now();
-
-    const tagsJson = input.tags ? JSON.stringify(input.tags) : null;
-    await tdb
-      .insertInto('engagement_records_profile')
-      .values({
-        business_id: uuidToBin(businessId),
-        consumer_id: uuidToBin(consumerId),
-        display_name: null,
-        display_name_norm: null,
-        phone_masked: null,
-        phone_hash: null,
-        preferred_name: input.preferredName ?? null,
-        preferred_professional_id: input.preferredProfessionalId ? uuidToBin(input.preferredProfessionalId) : null,
-        operational_note: input.operationalNote ?? null,
-        tags: tagsJson,
-        updated_at: now,
-      })
-      .onDuplicateKeyUpdate({
-        preferred_name: input.preferredName ?? null,
-        preferred_professional_id: input.preferredProfessionalId ? uuidToBin(input.preferredProfessionalId) : null,
-        operational_note: input.operationalNote ?? null,
-        ...(tagsJson !== null ? { tags: tagsJson } : {}),
-        updated_at: now,
-      })
+  private async paidByAppointment(reach: RecordsReach, appointmentIds: readonly Buffer[]): Promise<Map<string, { paid_at: Date; cents: bigint }[]>> {
+    const paid = new Map<string, { paid_at: Date; cents: bigint }[]>();
+    if (appointmentIds.length === 0) return paid;
+    const rows = await reach.tdb
+      .selectFrom('engagement_records_payment')
+      .selectAll()
+      .where('appointment_id', 'in', [...appointmentIds])
+      .where('voided', '=', false)
+      .where('paid_at', 'is not', null)
       .execute();
-
-    return this.getConsumerRecord(caller, consumerId, businessId);
+    for (const row of rows) {
+      const key = binToUuid(row.appointment_id as Buffer);
+      paid.set(key, [...(paid.get(key) ?? []), { paid_at: row.paid_at as Date, cents: BigInt(row.amount_cents) - BigInt(row.refunded_cents) }]);
+    }
+    return paid;
   }
 }

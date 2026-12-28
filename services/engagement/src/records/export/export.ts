@@ -1,89 +1,74 @@
 import { record } from '@koovela/platform-audit';
 import { AppError } from '@koovela/platform-errors';
-import { createEnvelope, enqueue, newId } from '@koovela/platform-outbox';
+import { createEnvelope, enqueue } from '@koovela/platform-outbox';
+import { binToUuid } from '@koovela/platform-tenancy';
 import { DOMAIN, ENGAGEMENT_EXCHANGE } from '../../domain.ts';
 import type { TeamCaller } from '../../http/caller.ts';
-import { listConsumerBase, type BaseServiceDeps } from '../base/base.ts';
+import { baseReach, selectBase, type BaseFilter } from '../base/base.ts';
+import { inParallel } from '../contacts.ts';
+import type { RecordsDeps } from '../reach.ts';
+import { parseTags } from '../record/record.ts';
 
-/** Reautenticação exigida nos últimos 5 minutos para exportação da base (REQ-ANO-044). */
-export const EXPORT_REAUTH_MAX_AGE_SECONDS = 300;
+/** O segundo fator vale por 5 minutos, como nas demais ações sensíveis (REQ-ANO-044). */
+const STEP_UP_MAX_AGE_SECONDS = 300;
+const HEADER = ['nome', 'celular', 'e-mail', 'último atendimento', 'etiquetas'];
+/** O Excel em português só separa as colunas com ponto e vírgula e só lê os acentos com o BOM. */
+const SEPARATOR = ';';
+const BOM = '\uFEFF';
 
 export interface ExportMeta {
   readonly ip: string;
   readonly requestId: string;
   readonly correlationId: string;
-  readonly now?: (() => Date) | undefined;
 }
 
-function csvCell(val: string | number | boolean | null | undefined): string {
-  const s = val === null || val === undefined ? '' : String(val);
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-    return `"${s.replaceAll('"', '""')}"`;
-  }
-  return s;
+/** Texto que começa como fórmula ganha apóstrofo, para a planilha não executar o nome de um cliente. */
+function cell(value: string | null | undefined): string {
+  const text = value ?? '';
+  const safe = /^[=+\-@\t\r]/.test(text) && !/^\+\d+$/.test(text) ? `'${text}` : text;
+  return /[";\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
-/**
- * Exportação da base de consumidores (spec 020 US6, T037; REQ-ANO-044).
- * - Somente o Proprietário (`owner`).
- * - Exige reautenticação recente (`auth_time` dentro de 5 min).
- * - NUNCA inclui anotações de atendimento nem conteúdo de alertas.
- * - Registra auditoria e evento `engagement.customer_base.exported.v1`.
- */
-export async function exportConsumerBase(
-  deps: BaseServiceDeps,
-  caller: TeamCaller,
-  input: { readonly businessId?: string | undefined; readonly branchId?: string | undefined },
-  meta: ExportMeta,
-): Promise<{ filename: string; content_type: string; csv: string; row_count: number }> {
-  const check = await deps.enabled();
-  if (!check(caller.tenantId)) throw new AppError('platform.not_found', 404);
-  if (caller.actorKind === 'support' || !caller.roles.includes('owner')) {
-    throw new AppError('authz.forbidden', 403);
-  }
-  const nowSec = Math.floor((meta.now?.() ?? new Date()).getTime() / 1000);
-  if (!caller.authTime || nowSec - caller.authTime > EXPORT_REAUTH_MAX_AGE_SECONDS) {
-    throw new AppError('auth.reauth_required', 401);
-  }
+/** Exporta a base inteira do negócio, sem anotações nem alertas; só o Proprietário (P11; REQ-ANO-044). */
+export async function exportConsumerBase(deps: RecordsDeps, caller: TeamCaller, filter: BaseFilter, meta: ExportMeta): Promise<{ filename: string; csv: string; rows: number }> {
+  if (caller.actorKind === 'support' || !caller.roles.includes('owner')) throw new AppError('authz.forbidden', 403);
+  const now = deps.now?.() ?? new Date();
+  const reach = await baseReach(deps, caller, filter);
+  if (now.getTime() / 1000 - (caller.authTime ?? 0) > STEP_UP_MAX_AGE_SECONDS) throw new AppError('identity.step_up_required', 403);
 
-  const { items } = await listConsumerBase(deps, caller, { businessId: input.businessId, branchId: input.branchId, limit: 200 });
-  const header = ['consumer_id', 'display_name', 'phone_masked', 'preferred_name', 'visits_12m', 'no_shows_12m', 'last_visit_at'].join(',');
-  const lines = items.map((r) =>
-    [r.consumer_id, r.display_name, r.phone_masked, r.preferred_name, r.visits_12m, r.no_shows_12m, r.last_visit_at].map(csvCell).join(','),
-  );
-  const csv = [header, ...lines].join('\n');
+  const { rows } = await selectBase(deps, reach, filter, null);
+  const day = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short' });
+  const lines = await inParallel(rows, async (r) => {
+    // Celular e e-mail completos não ficam guardados aqui: vêm da 003 na hora.
+    const contact = await deps.ports().consumer(binToUuid(r.consumer_id));
+    return [contact?.name, contact?.phone, contact?.email, r.last_visit_at && day.format(r.last_visit_at), parseTags(r.tags).join(', ')].map(cell).join(SEPARATOR);
+  });
 
-  const tdb = deps.spaces.tenant(caller.tenantId);
-  await tdb.transaction().execute(async (trx) => {
+  await reach.tdb.transaction().execute(async (trx) => {
     await record(trx, DOMAIN, {
       category: 'tenant_admin',
       action: 'consumer_base.export',
       result: 'allowed',
       actor: { id: caller.accountId, profile: 'owner' },
       tenantId: caller.tenantId,
-      target: { type: 'consumer_base', id: input.businessId ?? caller.tenantId },
+      target: { type: 'consumer_base', id: reach.businessId },
       ip: meta.ip,
       requestId: meta.requestId,
       correlationId: meta.correlationId,
-      details: { row_count: items.length },
+      details: { rows: rows.length },
     });
-    const env = createEnvelope({
-      event_type: 'engagement.customer_base.exported.v1',
-      tenant_id: caller.tenantId,
-      actor: { type: 'user', id: caller.accountId },
-      correlation_id: meta.correlationId || newId(),
-      data: {
-        business_id: input.businessId ?? null,
-        row_count: items.length,
-      },
-    });
-    await enqueue(trx, DOMAIN, ENGAGEMENT_EXCHANGE, env);
+    await enqueue(
+      trx,
+      DOMAIN,
+      ENGAGEMENT_EXCHANGE,
+      createEnvelope({
+        event_type: 'engagement.customer_base.exported.v1',
+        tenant_id: caller.tenantId,
+        actor: { type: 'user', id: caller.accountId },
+        correlation_id: meta.correlationId,
+        data: { business_id: reach.businessId, actor_id: caller.accountId, rows: rows.length },
+      }),
+    );
   });
-
-  return {
-    filename: 'clientes-koovela.csv',
-    content_type: 'text/csv; charset=utf-8',
-    csv,
-    row_count: items.length,
-  };
+  return { filename: `clientes-${now.toISOString().slice(0, 10)}.csv`, csv: `${BOM}${[HEADER.join(SEPARATOR), ...lines].join('\r\n')}\r\n`, rows: rows.length };
 }

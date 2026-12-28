@@ -2,24 +2,26 @@ import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { readAuditOutbox } from '@koovela/platform-audit';
 import { createEnvelope, newId } from '@koovela/platform-outbox';
-import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER, uuidToBin } from '@koovela/platform-tenancy';
+import { ACTOR_HEADER, BRANCH_SCOPE_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, GRANTS_HEADER, ROLES_HEADER, TENANT_HEADER, trustedActor, uuidToBin } from '@koovela/platform-tenancy';
 import { startEngagementEnv } from '../../__tests__/engagement-env.ts';
+import { deliver } from '../../__tests__/records-env.ts';
 import { engagementPlugin } from '../../plugin.ts';
+import { sharedSpaces } from '../../tenant-db.ts';
 import { testCareAlertsKek } from '../alerts/crypto.ts';
 import { clearAttendanceCache } from './access.ts';
-import { revokeCareAccessOnEngagementEnded } from './grants.ts';
 import { testCareNotesKek } from '../crypto.ts';
 
 const GW_TOKEN = 'gw-test-token-care-audit-020';
 const SECRET_NOTE = 'Evolução sigilosa pós procedimento';
 const SECRET_ALERT = 'Alergia grave a lidocaína';
 
-function staffHeaders(tenantId: string, accountId: string, role: string) {
+function staffHeaders(tenantId: string, accountId: string, role: string, extra: Record<string, string> = {}) {
   return {
     [GATEWAY_TOKEN_HEADER]: GW_TOKEN,
     [ACTOR_HEADER]: encodeActor({ kind: 'staff', subject_id: accountId, tenant_id: tenantId, session_id: newId(), auth_time: Math.floor(Date.now() / 1000) }),
     [TENANT_HEADER]: tenantId,
     [ROLES_HEADER]: role,
+    ...extra,
   };
 }
 
@@ -42,7 +44,10 @@ describe('US4 auditoria e fim de vínculo (T026; REQ-ANO-032/033/034, SC-003)', 
     const businessId = newId();
     const branchId = newId();
     const consumerId = newId();
-    const proId = newId();
+    // A conta que entra no painel e o cadastro na equipe (007) têm ids diferentes.
+    const [proAccount, proId] = [newId(), newId()];
+    const [strangerAccount, strangerId] = [newId(), newId()];
+    const professionals = new Map([[proAccount, proId], [strangerAccount, strangerId]]);
     const appointmentId = newId();
 
     const app = Fastify({ genReqId: () => newId() });
@@ -54,6 +59,7 @@ describe('US4 auditoria e fim de vínculo (T026; REQ-ANO-032/033/034, SC-003)', 
       careNotesKek: testCareNotesKek,
       careAlertsKek: testCareAlertsKek,
       now: () => now,
+      team: { ownProfessionalId: async (_t, headers) => professionals.get(trustedActor(headers, GW_TOKEN)?.subject_id ?? '') ?? null },
       ports: {
         consumer: async () => ({ name: 'Beatriz Lima', pre_registered: false }),
         businesses: async () => [{ business_id: businessId, name: 'Clínica Sol', health_restrictions: true }],
@@ -112,7 +118,7 @@ describe('US4 auditoria e fim de vínculo (T026; REQ-ANO-032/033/034, SC-003)', 
       const nRes = await app.inject({
         method: 'POST',
         url: `/v1/tenant/appointments/${appointmentId}/care-notes`,
-        headers: staffHeaders(tenantId, proId, 'professional'),
+        headers: staffHeaders(tenantId, proAccount, 'professional'),
         payload: { body: SECRET_NOTE },
       });
       expect(nRes.statusCode).toBe(201);
@@ -120,7 +126,7 @@ describe('US4 auditoria e fim de vínculo (T026; REQ-ANO-032/033/034, SC-003)', 
       const aRes = await app.inject({
         method: 'POST',
         url: `/v1/tenant/consumers/${consumerId}/care-alerts`,
-        headers: staffHeaders(tenantId, proId, 'professional'),
+        headers: staffHeaders(tenantId, proAccount, 'professional'),
         payload: { business_id: businessId, body: SECRET_ALERT },
       });
       expect(aRes.statusCode).toBe(201);
@@ -129,10 +135,31 @@ describe('US4 auditoria e fim de vínculo (T026; REQ-ANO-032/033/034, SC-003)', 
       const beforeNotes = await app.inject({
         method: 'GET',
         url: `/v1/tenant/consumers/${consumerId}/care-notes?business_id=${businessId}`,
-        headers: staffHeaders(tenantId, proId, 'professional'),
+        headers: staffHeaders(tenantId, proAccount, 'professional'),
       });
       expect(beforeNotes.statusCode).toBe(200);
       expect(beforeNotes.json().items).toHaveLength(1);
+
+      // Quem não atende o cliente não escreve no atendimento nem lê a anotação de outro.
+      const foreignWrite = await app.inject({
+        method: 'POST',
+        url: `/v1/tenant/appointments/${appointmentId}/care-notes`,
+        headers: staffHeaders(tenantId, strangerAccount, 'professional'),
+        payload: { body: 'x' },
+      });
+      expect(foreignWrite.statusCode).toBe(403);
+      const notesAs = (headers: Record<string, string>) => app.inject({ method: 'GET', url: `/v1/tenant/consumers/${consumerId}/care-notes?business_id=${businessId}`, headers });
+      expect((await notesAs(staffHeaders(tenantId, strangerAccount, 'professional'))).json().items).toEqual([]);
+
+      // Gerente: só com a liberação do Proprietário e só na própria filial (REQ-ANO-031)
+      const managerNotes = async (extra: Record<string, string>) => {
+        const res = await notesAs(staffHeaders(tenantId, newId(), 'manager', extra));
+        return res.statusCode === 200 ? res.json().items.length : res.statusCode;
+      };
+      const granted = { [GRANTS_HEADER]: 'manager.care_note.read' };
+      expect(await managerNotes({ [BRANCH_SCOPE_HEADER]: branchId })).not.toBe(1);
+      expect(await managerNotes({ ...granted, [BRANCH_SCOPE_HEADER]: branchId })).toBe(1);
+      expect(await managerNotes({ ...granted, [BRANCH_SCOPE_HEADER]: newId() })).toBe(0);
 
       // Suporte em sessão aberta: SEMPRE negado (403)
       const supNotes = await app.inject({
@@ -157,13 +184,13 @@ describe('US4 auditoria e fim de vínculo (T026; REQ-ANO-032/033/034, SC-003)', 
         correlation_id: newId(),
         data: { professional_id: proId },
       });
-      expect(await revokeCareAccessOnEngagementEnded(spaces, ended)).toBe(true);
+      await deliver(ended);
 
       // Após fim do vínculo: profissional perde acesso à anotação e ao conteúdo do alerta
       const afterNotes = await app.inject({
         method: 'GET',
         url: `/v1/tenant/consumers/${consumerId}/care-notes?business_id=${businessId}`,
-        headers: staffHeaders(tenantId, proId, 'professional'),
+        headers: staffHeaders(tenantId, proAccount, 'professional'),
       });
       expect(afterNotes.statusCode).toBe(200);
       expect(afterNotes.json().items).toHaveLength(0);
@@ -171,7 +198,7 @@ describe('US4 auditoria e fim de vínculo (T026; REQ-ANO-032/033/034, SC-003)', 
       const afterAlerts = await app.inject({
         method: 'GET',
         url: `/v1/tenant/consumers/${consumerId}/care-alerts?business_id=${businessId}`,
-        headers: staffHeaders(tenantId, proId, 'professional'),
+        headers: staffHeaders(tenantId, proAccount, 'professional'),
       });
       expect(afterAlerts.statusCode).toBe(200);
       expect(afterAlerts.json().items).toEqual([]);
@@ -185,6 +212,7 @@ describe('US4 auditoria e fim de vínculo (T026; REQ-ANO-032/033/034, SC-003)', 
       expect(serialized).not.toContain(SECRET_ALERT);
     } finally {
       await app.close();
+      await sharedSpaces().destroy();
       await env.stop();
     }
   }, 180_000);

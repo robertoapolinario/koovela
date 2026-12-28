@@ -1,117 +1,175 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { t } from '@koovela/i18n';
-import { getConsumerRecord, updateConsumerProfile, type ConsumerRecordView } from '@koovela/sdk/care-notes';
-import { Alert, Button, Skeleton } from '@koovela/ui-web';
-import { useCurrentBusiness } from '../business.ts';
+import { useFlag } from '@koovela/platform-flags/react';
+import { getConsumerRecord, listConsumerCareNotes, type CareNoteView, type ConsumerRecordAppointment, type ConsumerRecordView } from '@koovela/sdk/care-notes';
+import { loadItemNames, loadProfessionalNames } from '@koovela/sdk/names';
+import { Alert, EmptyScreen, EmptyState, Skeleton, StatusBadge, type AppointmentStatus } from '@koovela/ui-web';
+import { problemDetail, useCurrentBusiness } from '../business.ts';
 import { CareAlertBanner } from '../components/CareAlertBanner.tsx';
+import { formatCents, formatDay } from '../components/records/format.ts';
+import { PreferencesForm } from '../components/records/PreferencesForm.tsx';
+import { useNames } from '../components/reviews/use-team-reviews.ts';
 
 export const meta = () => [{ title: `${t('records.title')} · Koovela` }];
 
-/**
- * P09 · Ficha do consumidor no painel (spec 020 US5, T033; REQ-ANO-041/042).
- * Exibe blocos conforme o papel (sem anotações nem pontos, que aguardam a 015) e link para P10.
- */
+const TABS = ['history', 'notes'] as const;
+const STATUS: Readonly<Record<string, AppointmentStatus>> = {
+  CONFIRMADO: 'confirmed',
+  PENDENTE_PAGAMENTO: 'pending',
+  EM_ATENDIMENTO: 'in_service',
+  CONCLUIDO: 'completed',
+  CANCELADO_USUARIO: 'cancelled',
+  CANCELADO_ESTABELECIMENTO: 'cancelled',
+  EXPIRADO: 'cancelled',
+  NO_SHOW: 'no_show',
+};
+
+/** P09 · Ficha do cliente (spec 020 US5, REQ-ANO-040 a 042; Figma 214:11063). Pontos aguardam a 015. */
 export default function ClientDetailRoute() {
-  const { consumer_id } = useParams();
+  return useFlag('engagement.care_notes') ? <ClientRecord /> : <EmptyScreen code="P09" title={t('records.title')} />;
+}
+
+function ClientRecord() {
+  const { consumer_id: consumerId = '' } = useParams();
   const { business } = useCurrentBusiness();
-  const [record, setRecord] = useState<ConsumerRecordView | null>(null);
-  const [preferredName, setPreferredName] = useState('');
-  const [operationalNote, setOperationalNote] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const businessId = business?.business_id;
+  const [record, setRecord] = useState<ConsumerRecordView>();
+  const [error, setError] = useState<string>();
+  const [tab, setTab] = useState<(typeof TABS)[number]>('history');
 
   const load = useCallback(async () => {
-    if (!consumer_id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const r = await getConsumerRecord(consumer_id, business ? { business_id: business.business_id } : undefined);
-      if (r.status === 200) {
-        setRecord(r.data);
-        setPreferredName(r.data.preferred_name ?? '');
-        setOperationalNote(r.data.operational_note ?? '');
-      } else {
-        setError(t('care_notes.consumer_error'));
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [consumer_id, business]);
-
+    if (!businessId) return;
+    setError(undefined);
+    const r = await getConsumerRecord(consumerId, { business_id: businessId }).catch(() => undefined);
+    if (r?.status === 200) setRecord(r.data);
+    else setError(problemDetail(r?.data, t('records.record_error')));
+  }, [consumerId, businessId]);
   useEffect(() => {
     void load();
   }, [load]);
 
-  async function savePreferences() {
-    if (!consumer_id || !record) return;
-    setSaving(true);
-    setNotice(null);
-    setError(null);
-    try {
-      const r = await updateConsumerProfile(consumer_id, {
-        business_id: record.business_id,
-        preferred_name: preferredName.trim() || null,
-        operational_note: operationalNote.trim() || null,
-      });
-      if (r.status === 200) {
-        setRecord(r.data);
-        setNotice(t('care.settings.saved'));
-      } else {
-        setError(t('care_notes.save_error'));
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
+  if (error) return <Alert tone="error" title={error} />;
+  if (!record) return <Skeleton shape="card" />;
+  const { summary } = record;
+  const name = record.preferred_name ?? record.display_name ?? t('records.no_name');
+  const stats = [
+    ['last_visit', formatDay(summary.last_visit_at)],
+    ['visits', summary.visits_12m],
+    ...(summary.spend_12m_cents === null ? [] : [['spend', formatCents(summary.spend_12m_cents)] as const]),
+    ['no_shows', summary.no_shows_12m],
+    ['series', summary.active_series],
+    ['packages', summary.package_balances],
+    ['reviews', summary.reviews_count],
+  ] as const;
   return (
     <section data-screen-code="P09" className="kv-stack">
-      <div className="kv-row">
-        <h1>{record?.display_name ?? consumer_id}</h1>
-        <Link to="/clients/consent" className="kv-auth-link">
+      <div className="kv-split">
+        <div>
+          <h1>{name}</h1>
+          <p className="kv-muted">{[record.phone ?? record.phone_masked, record.email, ...record.tags].filter(Boolean).join(' · ')}</p>
+        </div>
+        <Link className="kv-button" data-variant="secondary" to={`/clients/consent?${new URLSearchParams({ consumer_id: consumerId, consumer_name: name }).toString()}`}>
           {t('records.consent_link')}
         </Link>
       </div>
-      {consumer_id ? <CareAlertBanner consumerId={consumer_id} businessId={record?.business_id} flagOnly /> : null}
-      {loading ? (
-        <Skeleton shape="card" />
-      ) : record ? (
-        <div className="kv-grid-2">
-          <div className="kv-panel kv-stack" data-testid="p09-summary">
-            <h2>{t('records.summary_title')}</h2>
-            <p className="kv-muted">{t('records.visits_12m', { count: record.summary.visits_12m })}</p>
-            <p className="kv-muted">{t('records.no_shows_12m', { count: record.summary.no_shows_12m })}</p>
-            <p className="kv-muted">{t('records.active_series', { count: record.summary.active_series })}</p>
-            <p className="kv-muted">{t('records.reviews_count', { count: record.summary.reviews_count })}</p>
-            {record.summary.spend_12m_cents !== null ? (
-              <p className="kv-muted">{t('records.spend_12m', { value: (Number(record.summary.spend_12m_cents) / 100).toFixed(2) })}</p>
-            ) : null}
-            <p className="kv-muted">{t('records.phone_label', { value: record.phone_masked ?? '—' })}</p>
+      <CareAlertBanner consumerId={consumerId} businessId={record.business_id} manage />
+      <dl className="kv-stat-grid" aria-label={t('records.summary_title')}>
+        {stats.map(([key, value]) => (
+          <div key={key} className="kv-stat">
+            <dt>{t(`records.stat_${key}`)}</dt>
+            <dd>{value}</dd>
           </div>
-          <div className="kv-panel kv-stack" data-testid="p09-preferences">
-            <h2>{t('records.preferences_title')}</h2>
-            <Alert tone="warning" title={record.preferences_warning} />
-            {notice ? <Alert tone="success" title={notice} /> : null}
-            {error ? <Alert tone="error" title={error} /> : null}
-            <label className="kv-field">
-              <span>{t('records.preferred_name_label')}</span>
-              <input className="kv-input" maxLength={120} value={preferredName} onChange={(e) => setPreferredName(e.target.value)} />
-            </label>
-            <label className="kv-field">
-              <span>{t('records.operational_note_label')}</span>
-              <textarea className="kv-input" rows={4} maxLength={500} value={operationalNote} onChange={(e) => setOperationalNote(e.target.value)} />
-            </label>
-            <Button type="button" variant="primary" disabled={saving} onClick={() => void savePreferences()}>
-              {t('records.save_preferences')}
-            </Button>
+        ))}
+      </dl>
+      <div className="kv-records-columns">
+        <div>
+          <div className="kv-tabs" role="tablist" aria-label={t('records.tabs_label')}>
+            {TABS.map((id) => (
+              <button key={id} type="button" role="tab" id={`p09-tab-${id}`} aria-controls="p09-panel" aria-selected={tab === id} className={tab === id ? 'kv-tab kv-tab-active' : 'kv-tab'} onClick={() => setTab(id)}>
+                {t(`records.tab_${id}`)}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" id="p09-panel" aria-labelledby={`p09-tab-${tab}`}>
+            {tab === 'history' ? <History items={record.history} /> : <Notes consumerId={consumerId} businessId={record.business_id} />}
           </div>
         </div>
-      ) : (
-        <Alert tone="error" title={error ?? t('care_notes.consumer_error')} />
-      )}
+        <PreferencesForm record={record} onSaved={setRecord} />
+      </div>
     </section>
+  );
+}
+
+function History({ items }: { readonly items: readonly ConsumerRecordAppointment[] }) {
+  const itemNames = useNames(loadItemNames);
+  const people = useNames(loadProfessionalNames);
+  if (items.length === 0) return <EmptyState title={t('records.history_empty')} />;
+  return (
+    <div className="kv-table-wrap">
+      <table className="kv-table" aria-label={t('records.tab_history')}>
+        <thead>
+          <tr>
+            <th scope="col">{t('records.col_date')}</th>
+            <th scope="col">{t('records.col_service')}</th>
+            <th scope="col">{t('records.col_professional')}</th>
+            <th scope="col">{t('records.col_state')}</th>
+            <th scope="col" className="kv-num">{t('records.col_paid')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((a) => {
+            const status = STATUS[a.state];
+            return (
+              <tr key={a.appointment_id}>
+                <td>{formatDay(a.start_at, a.timezone)}</td>
+                <td>{itemNames[a.item_id] ?? '—'}</td>
+                <td>{(a.professional_id && people[a.professional_id]) ?? '—'}</td>
+                <td>{status ? <StatusBadge status={status} /> : t('records.state_other')}</td>
+                <td className="kv-num">{formatCents(a.paid_cents)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Leitura auditada: só busca quando a aba é aberta. Quem não pode ler recebe a recusa da API. */
+function Notes({ consumerId, businessId }: { readonly consumerId: string; readonly businessId: string }) {
+  const people = useNames(loadProfessionalNames);
+  const [notes, setNotes] = useState<readonly CareNoteView[]>();
+  const [denied, setDenied] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    void listConsumerCareNotes(consumerId, { business_id: businessId })
+      .catch(() => undefined)
+      .then((r) => {
+        if (!active) return;
+        if (r?.status === 200) setNotes(r.data.items);
+        else setDenied(r?.status === 403 ? t('records.notes_denied') : t('care_notes.consumer_error'));
+      });
+    return () => {
+      active = false;
+    };
+  }, [consumerId, businessId]);
+  if (denied) return <Alert tone="info" title={denied} />;
+  if (!notes) return <Skeleton shape="card" />;
+  if (notes.length === 0) return <EmptyState title={t('records.notes_empty')} />;
+  return (
+    <ul className="kv-plain kv-stack">
+      {notes.map((n) => (
+        <li key={n.note_id} className="kv-panel kv-stack">
+          <span className="kv-muted">{[formatDay(n.saved_at), people[n.author_professional_id]].filter(Boolean).join(' · ')}</span>
+          <p>{n.body}</p>
+          {n.addenda.map((a) => (
+            <p key={a.addendum_id} className="kv-muted">
+              {t('records.addendum', { date: formatDay(a.created_at), body: a.body })}
+            </p>
+          ))}
+        </li>
+      ))}
+    </ul>
   );
 }
