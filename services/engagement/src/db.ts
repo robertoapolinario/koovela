@@ -50,6 +50,7 @@ export interface EngagementGlobalDb {
 export type CareConsentState = 'requested' | 'granted' | 'refused' | 'no_answer' | 'revoked';
 export type CareConsentChannel = 'app' | 'web' | 'notice_link' | 'counter_otp';
 export type CareNoteState = 'draft' | 'saved' | 'closed';
+export type CareAlertState = 'active' | 'deactivated';
 
 export type ModerationDecision = 'publish' | 'keep' | 'remove';
 
@@ -225,6 +226,11 @@ export interface EngagementTenantDb {
     wrapped_dek: string;
     created_at: Generated<Date>;
   };
+  engagement_care_alert_key: {
+    key_ref: Buffer;
+    wrapped_dek: string;
+    created_at: Generated<Date>;
+  };
   engagement_care_note: {
     note_id: Buffer;
     business_id: Buffer;
@@ -271,6 +277,18 @@ export interface EngagementTenantDb {
     content_type: string;
     position: number | null;
     cipher_bytes: Buffer;
+    created_at: Generated<Date>;
+  };
+  engagement_care_alert: {
+    alert_id: Buffer;
+    consumer_id: Buffer;
+    business_id: Buffer;
+    author_id: Buffer;
+    body: string;
+    state: CareAlertState;
+    key_ref: Buffer;
+    deactivated_by: Buffer | null;
+    deactivated_at: Date | null;
     created_at: Generated<Date>;
   };
 }
