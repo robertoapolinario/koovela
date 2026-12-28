@@ -92,7 +92,7 @@ describe('porta de política da 010 em produção (012 T028)', () => {
 
     const full = await ask(
       s,
-      localPolicyPort({ spaces: () => env.spaces, policyOn: on, paymentsOn: on }),
+      localPolicyPort({ spaces: () => env.spaces, tenancy: () => env.ports.tenancy, policyOn: on, paymentsOn: on }),
     );
     expect(full).toMatchObject({
       requires_payment: true,
@@ -102,7 +102,7 @@ describe('porta de política da 010 em produção (012 T028)', () => {
   });
 
   it('exceção do consumidor dispensa o sinal; "só consumidor novo" deixa de cobrar quem já concluiu um atendimento', async () => {
-    const port = localPolicyPort({ spaces: () => env.spaces, policyOn: on, paymentsOn: on });
+    const port = localPolicyPort({ spaces: () => env.spaces, tenancy: () => env.ports.tenancy, policyOn: on, paymentsOn: on });
 
     const exempt = await seed(env, {});
     await withPolicy(exempt, { mode: 'all', consumerException: true });
