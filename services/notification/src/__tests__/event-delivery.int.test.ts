@@ -462,7 +462,7 @@ describe('link de gestão sem login (REQ-NOT-020/033)', () => {
     const path = `/v1/a/${/\/a\/([\w-]{43})/.exec(w.sms[0]!.body)![1]!}`;
     expect((await app.inject(path)).json()).toMatchObject({
       appointment_id: event.data.appointment_id, business_name: 'Studio Bela', branch_name: 'Paulista', service_name: 'Corte', starts_at: start.toISOString(),
-      timezone: 'America/Sao_Paulo', state: 'CONFIRMADO', can_reschedule: false, can_cancel: false,
+      timezone: 'America/Sao_Paulo', state: 'CONFIRMADO', can_reschedule: true, can_cancel: true,
     });
     w.w.health = true;
     expect((await app.inject(path)).json()).toMatchObject({ business_name: 'Studio Bela', service_name: null });
