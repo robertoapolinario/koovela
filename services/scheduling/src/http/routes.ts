@@ -51,6 +51,7 @@ export async function schedulingRoutes(app: FastifyInstance, opts: SchedulingRou
 
   registerPolicyRoutes(app, {
     spaces: opts.spaces,
+    tenancy: opts.ports.tenancy,
     gatewayToken: opts.gatewayToken,
     assertFlag,
     now: opts.now,
