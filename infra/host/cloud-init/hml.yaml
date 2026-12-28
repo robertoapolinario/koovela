@@ -70,6 +70,7 @@ runcmd:
   # código de operação do repositório público (compose, scripts, systemd)
   - git clone --depth 1 https://github.com/robertoapolinario/koovela.git /opt/koovela
   - install -m 0755 /opt/koovela/infra/host/koovela-deploy/koovela-deploy /usr/local/bin/koovela-deploy
+  - install -m 0755 /opt/koovela/infra/host/koovela-deploy/disk-cleanup.sh /usr/local/bin/koovela-disk-cleanup
   - install -m 0755 /opt/koovela/infra/host/koovela-deploy/partitions-monthly.sh /usr/local/bin/koovela-partitions-monthly
   - install -m 0755 /opt/koovela/infra/host/koovela-deploy/secrets.sh /usr/local/bin/koovela-sync-secrets
   - install -d -m 0750 -o root -g docker /etc/koovela
@@ -102,4 +103,4 @@ runcmd:
   - echo "e129f0ffb318df105d5bfe077981e1e064fda500be5e9f115574f490d0e21429  /tmp/runner.tar.gz" | sha256sum -c - && tar -xzf /tmp/runner.tar.gz -C /opt/actions-runner && rm -f /tmp/runner.tar.gz && chown -R runner:runner /opt/actions-runner
   - /opt/actions-runner/bin/installdependencies.sh
   - sh /opt/koovela/infra/host/runner/register.sh
-  - systemctl enable koovela-hml.service koovela-backup-daily.timer koovela-binlog-ship.timer koovela-backup-retention.timer koovela-backup-metrics.timer koovela-edge-scan.timer koovela-partitions-monthly.timer
+  - systemctl enable koovela-hml.service koovela-backup-daily.timer koovela-binlog-ship.timer koovela-backup-retention.timer koovela-backup-metrics.timer koovela-edge-scan.timer koovela-disk-cleanup.timer koovela-partitions-monthly.timer

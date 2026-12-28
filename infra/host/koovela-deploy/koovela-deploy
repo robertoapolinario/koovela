@@ -44,6 +44,17 @@ NTFY_TOKEN=${NTFY_TOKEN:-$(read_secret ntfy_token)}
 MIGRATE=${MIGRATE:-1}
 # O dev garante este mínimo de tenants sintéticos antes de migrar (REQ-TEN-039/060).
 DEV_SYNTHETIC_TENANTS=${DEV_SYNTHETIC_TENANTS:-50}
+# Proteção de disco em /: abaixo de 15 GB limpa imagens antigas; abaixo de 5 GB recusa o deploy.
+MIN_FREE_BEFORE_CLEANUP_KB=${MIN_FREE_BEFORE_CLEANUP_KB:-15728640}
+MIN_FREE_HARD_KB=${MIN_FREE_HARD_KB:-5242880}
+SELF_DIR=$(cd "$(dirname "$0")" && pwd)
+if [ -n "${DISK_CLEANUP:-}" ]; then
+  DISK_CLEANUP_BIN=$DISK_CLEANUP
+elif [ -x "$SELF_DIR/disk-cleanup.sh" ]; then
+  DISK_CLEANUP_BIN="$SELF_DIR/disk-cleanup.sh"
+else
+  DISK_CLEANUP_BIN=/usr/local/bin/koovela-disk-cleanup
+fi
 # Autoatualização do repositório e scripts do host (apenas no dev).
 REPO_DIR_EXPLICIT=0
 [ -n "${REPO_DIR:-}" ] && REPO_DIR_EXPLICIT=1
@@ -249,6 +260,46 @@ data_up() {
     || { record failed; metric 0; alert "serviços de dados não subiram para $VERSION"; die "serviços de dados não subiram"; }
 }
 
+free_kb() {
+  if [ -n "${DISK_FREE_KB_CMD:-}" ]; then
+    sh -c "$DISK_FREE_KB_CMD"
+    return
+  fi
+  df -Pk / | awk 'NR==2 {print $4}'
+}
+
+run_cleanup() { # [images.env]
+  [ -x "$DISK_CLEANUP_BIN" ] || { alert "script de limpeza ausente ($DISK_CLEANUP_BIN); deploy segue"; return 0; }
+  if [ -n "${1:-}" ]; then
+    STATE_DIR="$STATE_DIR" SECRETS_DIR="$SECRETS_DIR" DOCKER="$DOCKER" NTFY_URL="$NTFY_URL" NTFY_TOKEN="$NTFY_TOKEN" \
+      "$DISK_CLEANUP_BIN" --images-only --keep-env "$1" \
+      || alert "limpeza de imagens falhou em $VERSION; deploy segue"
+  else
+    STATE_DIR="$STATE_DIR" SECRETS_DIR="$SECRETS_DIR" DOCKER="$DOCKER" NTFY_URL="$NTFY_URL" NTFY_TOKEN="$NTFY_TOKEN" \
+      "$DISK_CLEANUP_BIN" --images-only \
+      || alert "limpeza de imagens falhou em $VERSION; deploy segue"
+  fi
+}
+
+pre_deploy_disk_check() {
+  free=$(free_kb 2>/dev/null || echo "")
+  if [ -z "$free" ]; then
+    alert "não foi possível medir espaço livre em / antes do deploy de $VERSION"
+    return 0
+  fi
+  if [ "$free" -lt "$MIN_FREE_BEFORE_CLEANUP_KB" ]; then
+    echo "• espaço livre em / abaixo de 15 GB (${free} KB); limpando imagens antigas"
+    run_cleanup "$IMAGES_ENV"
+    free=$(free_kb 2>/dev/null || echo "")
+    if [ -n "$free" ] && [ "$free" -lt "$MIN_FREE_HARD_KB" ]; then
+      record failed
+      metric 0
+      alert "espaço livre em / abaixo de 5 GB (${free} KB) após limpeza; deploy de $VERSION recusado"
+      die "espaço em disco insuficiente em / (${free} KB livres)"
+    fi
+  fi
+}
+
 install_if_changed() { # src dest mode
   src=$1; dest=$2; mode=$3
   [ -f "$src" ] || return 0
@@ -327,6 +378,9 @@ if [ "$ENVIRONMENT" = dev ] && [ "$SELF_UPDATE" = 1 ]; then
   fi
 fi
 
+# 1c. Espaço em disco: abaixo de 15 GB limpa imagens antigas; se seguir abaixo de 5 GB, recusa.
+pre_deploy_disk_check
+
 # 2. Migrações (globais → canário → demais) com a imagem nova, antes da troca de versão; a contract
 #    que o portão bloquearia fica para depois da troca (migrate_deferred).
 data_up
@@ -350,6 +404,7 @@ if healthy; then
   metric 1
   migrate_deferred
   seed_dev
+  run_cleanup "$IMAGES_ENV"
   echo "✔ $ENVIRONMENT em $VERSION ($KIND)"
 else
   record failed

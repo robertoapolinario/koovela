@@ -1,0 +1,10 @@
+[Unit]
+Description=Koovela: limpeza diária de disco (agenda)
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 UTC
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
