@@ -73,6 +73,17 @@ export function registerAppointmentLinkRoutes(
     return { appointment_id: c.appointmentId, attendance_confirmed: true, confirmed_at: c.confirmedAt.toISOString() };
   });
 
+  app.post<{ Params: { token: string } }>('/v1/a/:token/otp/request', async (req, reply) => {
+    const link = await links.open(req.params.token);
+    if (!link) throw linkNotFound();
+    const p = ports?.();
+    if (!p?.requestManageOtp) {
+      throw new AppError('notification.otp_unavailable', 503);
+    }
+    const issued = await p.requestManageOtp({ consumerId: link.consumerId, ip: req.ip });
+    return reply.status(201).send(issued);
+  });
+
   const requireVerifiedOtp = async (token: string, challengeId: string, otpCode: string) => {
     const link = await links.open(token);
     if (!link) throw linkNotFound();
