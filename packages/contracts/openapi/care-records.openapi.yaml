@@ -229,7 +229,7 @@ paths:
               schema: { $ref: '#/components/schemas/CareNoteView' }
         '403': { description: care.consent_required ou care.not_appointment_professional ou care.notes_disabled }
         '404': { description: Agendamento desconhecido no tenant }
-        '409': { description: care.window_closed ou care.appointment_not_eligible }
+        '409': { description: care.window_closed ou care.appointment_not_eligible ou care.note_exists }
   /v1/tenant/appointments/{appointment_id}/care-note-photos:
     post:
       operationId: createCareNotePhotoUpload
@@ -370,6 +370,92 @@ paths:
               schema: { $ref: '#/components/schemas/CareAlertDeactivatedResponse' }
         '403': { description: care.not_alert_author }
         '404': { description: Alerta desconhecido no negócio }
+  /v1/tenant/consumers:
+    get:
+      operationId: listConsumerBase
+      x-koovela-action: consumer_base.read
+      parameters:
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: q, in: query, description: Começo do nome ou celular completo, schema: { type: string, maxLength: 120 } }
+        - { name: last_visit_before, in: query, schema: { type: string, format: date-time } }
+        - { name: first_seen_after, in: query, description: Primeiro agendamento a partir desta data, schema: { type: string, format: date-time } }
+        - { name: min_visits_12m, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: min_spend_12m_cents, in: query, description: Só para quem vê valores, schema: { type: integer, minimum: 1 } }
+        - { name: min_no_shows_12m, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: tag, in: query, schema: { type: string, minLength: 1, maxLength: 40 } }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 40 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Clientes com agendamento no alcance do papel (sem texto de anotações ou alertas)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerBaseListResponse' }
+        '403': { description: authz.forbidden }
+        '404': { description: Negócio desconhecido no tenant }
+  /v1/tenant/consumers/export:
+    post:
+      operationId: exportConsumerBase
+      x-koovela-action: consumer_base.export
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                business_id: { type: string, format: uuid }
+                branch_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: CSV da base inteira, sem anotações nem alertas (segundo fator do Proprietário há até 5 minutos)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerBaseExportResponse' }
+        '403': { description: authz.forbidden ou identity.step_up_required }
+        '404': { description: Negócio desconhecido no tenant }
+  /v1/tenant/consumers/{consumer_id}/record:
+    get:
+      operationId: getConsumerRecord
+      x-koovela-action: consumer_record.read
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Ficha consolidada do consumidor (sem texto de anotações ou alertas; pontos aguardam 015)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerRecordView' }
+        '404': { description: Consumidor sem agendamento no alcance de quem pede }
+  /v1/tenant/consumers/{consumer_id}/profile:
+    put:
+      operationId: updateConsumerProfile
+      x-koovela-action: consumer_record.write
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                business_id: { type: string, format: uuid }
+                preferred_name: { type: [string, 'null'], maxLength: 120 }
+                preferred_professional_id: { type: [string, 'null'], format: uuid }
+                operational_note: { type: [string, 'null'], maxLength: 500 }
+                tags: { type: array, maxItems: 20, items: { type: string, maxLength: 40 } }
+      responses:
+        '200':
+          description: Preferências operacionais salvas (campo ausente não muda)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerRecordView' }
+        '403': { description: authz.forbidden }
+        '404': { description: Consumidor sem agendamento no alcance de quem pede }
   /v1/internal/engagement/care-consents/link:
     post:
       operationId: issueInternalCareConsentLink
@@ -613,3 +699,76 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/CareAlertView' }
+    ConsumerRecordSummary:
+      type: object
+      required: [last_visit_at, visits_12m, spend_12m_cents, no_shows_12m, active_series, package_balances, reviews_count, has_active_alert]
+      properties:
+        last_visit_at: { type: [string, 'null'], format: date-time }
+        visits_12m: { type: integer }
+        spend_12m_cents: { type: [integer, 'null'], description: Nulo para quem não vê valores }
+        no_shows_12m: { type: integer }
+        active_series: { type: integer }
+        package_balances: { type: integer, description: Sessões de pacote ainda válidas }
+        reviews_count: { type: integer }
+        has_active_alert: { type: boolean }
+    ConsumerRecordAppointment:
+      type: object
+      required: [appointment_id, start_at, timezone, branch_id, item_id, professional_id, state, paid_cents]
+      properties:
+        appointment_id: { type: string, format: uuid }
+        start_at: { type: string, format: date-time }
+        timezone: { type: string }
+        branch_id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid }
+        professional_id: { type: [string, 'null'], format: uuid }
+        state: { type: string }
+        paid_cents: { type: [integer, 'null'], description: Nulo para quem não vê valores }
+    ConsumerRecordView:
+      type: object
+      required: [business_id, consumer_id, health, display_name, phone, phone_masked, email, preferred_name, preferred_professional_id, operational_note, tags, summary, history]
+      properties:
+        business_id: { type: string, format: uuid }
+        consumer_id: { type: string, format: uuid }
+        health: { type: boolean, description: Negócio de saúde; a tela usa o vocabulário de paciente }
+        display_name: { type: [string, 'null'] }
+        phone: { type: [string, 'null'], description: Completo só para Proprietário, Gerente e Recepção }
+        phone_masked: { type: [string, 'null'] }
+        email: { type: [string, 'null'], description: Só para Proprietário, Gerente e Recepção }
+        preferred_name: { type: [string, 'null'] }
+        preferred_professional_id: { type: [string, 'null'], format: uuid }
+        operational_note: { type: [string, 'null'] }
+        tags: { type: array, items: { type: string } }
+        summary: { $ref: '#/components/schemas/ConsumerRecordSummary' }
+        history: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/ConsumerRecordAppointment' } }
+    ConsumerBaseItem:
+      type: object
+      required: [consumer_id, display_name, phone_masked, preferred_name, tags, last_visit_at, visits_12m, spend_12m_cents, no_shows_12m, has_active_alert]
+      properties:
+        consumer_id: { type: string, format: uuid }
+        display_name: { type: [string, 'null'] }
+        phone_masked: { type: [string, 'null'] }
+        preferred_name: { type: [string, 'null'] }
+        tags: { type: array, items: { type: string } }
+        last_visit_at: { type: [string, 'null'], format: date-time }
+        visits_12m: { type: integer }
+        spend_12m_cents: { type: [integer, 'null'], description: Nulo para quem não vê valores }
+        no_shows_12m: { type: integer }
+        has_active_alert: { type: boolean }
+    ConsumerBaseListResponse:
+      type: object
+      required: [business_id, health, total, next_cursor, items]
+      properties:
+        business_id: { type: string, format: uuid }
+        health: { type: boolean }
+        total: { type: integer }
+        next_cursor: { type: [string, 'null'] }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ConsumerBaseItem' }
+    ConsumerBaseExportResponse:
+      type: object
+      required: [filename, csv, rows]
+      properties:
+        filename: { type: string }
+        csv: { type: string }
+        rows: { type: integer }

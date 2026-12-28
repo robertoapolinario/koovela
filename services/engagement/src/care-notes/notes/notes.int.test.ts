@@ -3,7 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import { readAuditOutbox } from '@koovela/platform-audit';
 import { newId } from '@koovela/platform-outbox';
-import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER, uuidToBin } from '@koovela/platform-tenancy';
+import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER, trustedActor, uuidToBin } from '@koovela/platform-tenancy';
 import { startEngagementEnv } from '../../__tests__/engagement-env.ts';
 import type { EngagementTenantDb } from '../../db.ts';
 import { engagementPlugin } from '../../plugin.ts';
@@ -102,6 +102,7 @@ describe('care-notes US2 integração (T016; REQ-ANO-011..014, REQ-ANO-032/052)'
       careNotesEnabled: () => true,
       careNotesKek: testCareNotesKek,
       now: () => clock,
+      team: { ownProfessionalId: async (_t, headers) => trustedActor(headers, GW_TOKEN)?.subject_id ?? null },
       ports: {
         consumer: async () => ({ name: 'Ana Paula', pre_registered: false }),
         businesses: async (tid) =>

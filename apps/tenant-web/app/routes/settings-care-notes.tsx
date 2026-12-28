@@ -5,6 +5,7 @@ import { useFlag } from '@koovela/platform-flags/react';
 import { getCareSettings, setCareSettings, type CareSettingsView } from '@koovela/sdk/care-notes';
 import { Alert, EmptyScreen, Skeleton, Switch } from '@koovela/ui-web';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
+import { ManagerReadGrants } from '../components/records/ManagerReadGrants.tsx';
 import { SettingsTabs } from '../components/SettingsTabs.tsx';
 
 export const meta = () => [{ title: `${t('care.tab_title')} · Koovela` }];
@@ -113,6 +114,7 @@ function SettingsCareNotes() {
               <p className="kv-muted">{t('care.settings.who_never_body')}</p>
             </div>
             <p className="kv-muted">{t('care.settings.who_audit_note')}</p>
+            <ManagerReadGrants />
           </div>
         </div>
       ) : (

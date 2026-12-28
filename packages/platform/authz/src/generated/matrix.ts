@@ -2457,6 +2457,58 @@ export const matrix: Matrix = {
         "support": "deny",
         "sre": "deny"
       }
+    },
+    "consumer_record.read": {
+      "spec": "020",
+      "scope": "branch",
+      "description": "Consultar ficha consolidada do consumidor no negócio (P09)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "consumer_record.write": {
+      "spec": "020",
+      "scope": "branch",
+      "description": "Atualizar preferências não sensíveis da ficha do consumidor (P09)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "deny",
+        "sre": "deny"
+      }
+    },
+    "consumer_base.read": {
+      "spec": "020",
+      "scope": "branch",
+      "description": "Listar e buscar base de consumidores por nome/celular (nunca por texto de anotação) (P11)",
+      "cells": {
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session",
+        "sre": "deny"
+      }
+    },
+    "consumer_base.export": {
+      "spec": "020",
+      "scope": "network",
+      "audit_category": "tenant_admin",
+      "sensitive": true,
+      "description": "Exportar base de consumidores sem anotações nem alertas (só Proprietário com reautenticação) (P11)",
+      "cells": {
+        "owner": "allow",
+        "manager": "deny",
+        "receptionist": "deny",
+        "professional": "deny",
+        "support": "deny",
+        "sre": "deny"
+      }
     }
   }
 };
@@ -2736,4 +2788,8 @@ export type ActionId =
   | 'consumer.care_note.read'
   | 'care_alert.read'
   | 'care_alert.read_content'
-  | 'care_alert.write';
+  | 'care_alert.write'
+  | 'consumer_record.read'
+  | 'consumer_record.write'
+  | 'consumer_base.read'
+  | 'consumer_base.export';

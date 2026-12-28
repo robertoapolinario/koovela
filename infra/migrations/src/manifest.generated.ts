@@ -18,6 +18,7 @@ import * as m_engagement_0010_care_consent_tenant from '../../../services/engage
 import * as m_engagement_0011_care_consent_globals from '../../../services/engagement/migrations/0011_care_consent_globals.ts';
 import * as m_engagement_0012_care_notes_tenant from '../../../services/engagement/migrations/0012_care_notes_tenant.ts';
 import * as m_engagement_0013_care_alerts_tenant from '../../../services/engagement/migrations/0013_care_alerts_tenant.ts';
+import * as m_engagement_0014_records_tenant from '../../../services/engagement/migrations/0014_records_tenant.ts';
 import * as m_identity_0001_identity_core from '../../../services/identity/migrations/0001_identity_core.ts';
 import * as m_identity_0002_staff_signup from '../../../services/identity/migrations/0002_staff_signup.ts';
 import * as m_identity_0003_care_consent_otp from '../../../services/identity/migrations/0003_care_consent_otp.ts';
@@ -103,6 +104,7 @@ export const MANIFEST: readonly ManifestEntry[] = [
   { domain: 'engagement', fileName: '0011_care_consent_globals.ts', path: 'services/engagement/migrations/0011_care_consent_globals.ts', checksum: '51af1d2c595ae1d9a3a0ca5db0218301c97fb01251132fec38f4f815b7165369', mod: m_engagement_0011_care_consent_globals },
   { domain: 'engagement', fileName: '0012_care_notes_tenant.ts', path: 'services/engagement/migrations/0012_care_notes_tenant.ts', checksum: '1ba1b83f48242ad8f7e2d149a8e913252b2da46e13ca8655bde55e025618e247', mod: m_engagement_0012_care_notes_tenant },
   { domain: 'engagement', fileName: '0013_care_alerts_tenant.ts', path: 'services/engagement/migrations/0013_care_alerts_tenant.ts', checksum: '01fce918729dc29297c2c3fcff1d989f2ae8c3c74094c5458b12798f7a0901bc', mod: m_engagement_0013_care_alerts_tenant },
+  { domain: 'engagement', fileName: '0014_records_tenant.ts', path: 'services/engagement/migrations/0014_records_tenant.ts', checksum: '5780f0b941ea0437aad83da738636526d5a00d17c7003c6bc4977d66aa691f71', mod: m_engagement_0014_records_tenant },
   { domain: 'identity', fileName: '0001_identity_core.ts', path: 'services/identity/migrations/0001_identity_core.ts', checksum: 'fd0d84fb7ffa1b19e1b3994a01f90494b15630087eb0bfc73312d9b13ac0a28c', mod: m_identity_0001_identity_core },
   { domain: 'identity', fileName: '0002_staff_signup.ts', path: 'services/identity/migrations/0002_staff_signup.ts', checksum: '8d20dba872d31af0153e5ce35cb8b38697c06bebb6c9b6ae2ab5866c43aabd14', mod: m_identity_0002_staff_signup },
   { domain: 'identity', fileName: '0003_care_consent_otp.ts', path: 'services/identity/migrations/0003_care_consent_otp.ts', checksum: '1519dd8e95e8719f1ef6e7ccf221114cd32a15d60f4cc7ca401825b434e6d86f', mod: m_identity_0003_care_consent_otp },

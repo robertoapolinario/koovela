@@ -2,7 +2,7 @@ import { index, layout, prefix, route, type RouteConfig } from '@react-router/de
 
 /** painel.koovela.com: menu lateral P01…P26 com seletor de filial; /pro (KD1…KD7); onboarding O01–O05 fora do menu. */
 const tenant: [string, string][] = [
-  ['clients', 'P11'], ['loyalty', 'P20'],
+  ['loyalty', 'P20'],
   ['invoices', 'P23'],
 ];
 
@@ -38,7 +38,9 @@ export default [
     route('settings/client-profile', 'routes/settings-client-profile.tsx', { id: 'P26-client-profile' }),
     // Spec 020 US1: P26 Anotações e P10 Consentimento no balcão.
     route('settings/care-notes', 'routes/settings-care-notes.tsx', { id: 'P26-care-notes' }),
+    route('clients', 'routes/clients.tsx', { id: 'P11' }),
     route('clients/consent', 'routes/clients-consent.tsx', { id: 'P10' }),
+    route('clients/:consumer_id', 'routes/clients-detail.tsx', { id: 'P09' }),
     // P19 · Política de cancelamento e no-show (spec 010 US1/US6).
     route('settings/policy', 'routes/policy.tsx', { id: 'P19' }),
     // P37 · Contestações de multa — fila da filial (spec 010 US5; Figma 136:7729).

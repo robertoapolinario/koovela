@@ -4,7 +4,7 @@ import type { FastifyRequest } from 'fastify';
 import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
 import { CORRELATION_HEADER } from '@koovela/platform-otel';
-import { trustedActor, trustedBranchScope, trustedRoles, trustedTenant } from '@koovela/platform-tenancy';
+import { trustedActor, trustedBranchScope, trustedGrants, trustedRoles, trustedTenant } from '@koovela/platform-tenancy';
 import type { AdminCaller } from '../reviews/moderation/audit.ts';
 
 /** Consumidor da credencial resolvida no gateway (REQ-IDN-041); nenhum cabeçalho do cliente é aceito. */
@@ -24,6 +24,9 @@ export interface TeamCaller {
   readonly branchScope: readonly string[] | null;
   readonly actorKind?: 'staff' | 'support' | 'platform_admin' | undefined;
   readonly grants?: readonly string[] | undefined;
+  readonly authTime?: number | undefined;
+  /** Id na equipe (007) de quem tem o papel Colaborador; `null`: não atende aqui. Nunca é o id da conta. */
+  readonly professionalId?: string | null | undefined;
 }
 
 export function teamCaller(req: FastifyRequest, gatewayToken: string | undefined): TeamCaller {
@@ -37,6 +40,8 @@ export function teamCaller(req: FastifyRequest, gatewayToken: string | undefined
     roles: trustedRoles(req.headers, gatewayToken),
     branchScope: trustedBranchScope(req.headers, gatewayToken),
     actorKind: actor.kind === 'support' ? 'support' : 'staff',
+    grants: trustedGrants(req.headers, gatewayToken),
+    authTime: actor.auth_time,
   };
 }
 

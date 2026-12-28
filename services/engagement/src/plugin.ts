@@ -1,15 +1,17 @@
 import fp from 'fastify-plugin';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
 import type { EngagementPorts, StorefrontPort } from './clients/ports.ts';
 import type { OwnProfessionalPort, ProfessionalNamePort } from './clients/workforce.ts';
 import { registerModerationRoutes } from './http/admin.ts';
-import { adminCaller, consumerCaller, publicTenant, requireService, teamCaller } from './http/caller.ts';
+import { AppError } from '@koovela/platform-errors';
+import { adminCaller, consumerCaller, publicTenant, requireService, teamCaller, type TeamCaller } from './http/caller.ts';
 import { registerConsumerReviewRoutes } from './http/consumer.ts';
 import { registerInternalRatingRoutes } from './http/internal.ts';
 import { problemHandler } from './http/problem.ts';
 import { registerPublicReviewRoutes } from './http/public.ts';
 import { registerTeamReviewRoutes } from './http/tenant.ts';
+import { recordsCare } from './care-notes/access/records-care.ts';
 import { CareAlertsService } from './care-notes/alerts/alerts.ts';
 import { CareConsentService } from './care-notes/consent/consent.ts';
 import { registerCareAlertRoutes } from './care-notes/http/alerts.ts';
@@ -17,6 +19,9 @@ import { registerCareConsentRoutes } from './care-notes/http/consent.ts';
 import { registerCareNoteRoutes } from './care-notes/http/notes.ts';
 import { CareNotesService } from './care-notes/notes/notes.ts';
 import { careNotesEnabled } from './care-notes/release-flag.ts';
+import { registerBaseRoutes } from './records/http/base.ts';
+import { registerRecordRoutes } from './records/http/record.ts';
+import { RecordsService } from './records/record/record.ts';
 import { reviewsEnabled, type Enabled } from './release-flag.ts';
 import { PublicReviews } from './reviews/public/public-reviews.ts';
 import { ReviewSubmission } from './reviews/submit/submit.ts';
@@ -47,16 +52,17 @@ export const engagementPlugin = fp(
     const ports = () => opts.ports ?? portsFromConfig();
     const reviews = new ReviewSubmission({ ...base, ports, now: opts.now });
     const publicReviews = new PublicReviews({ ...base, storefront: () => opts.storefront ?? portsFromConfig() });
+    const careEnabled = opts.careNotesEnabled ? async () => opts.careNotesEnabled! : careNotesEnabled;
     const careConsent = new CareConsentService({
       spaces: base.spaces,
-      enabled: opts.careNotesEnabled ? async () => opts.careNotesEnabled! : careNotesEnabled,
+      enabled: careEnabled,
       ports,
       now: opts.now,
     });
     const careNotes = new CareNotesService({
       spaces: base.spaces,
       consent: careConsent,
-      enabled: opts.careNotesEnabled ? async () => opts.careNotesEnabled! : careNotesEnabled,
+      enabled: careEnabled,
       ports,
       kek: opts.careNotesKek,
       now: opts.now,
@@ -64,12 +70,21 @@ export const engagementPlugin = fp(
     const careAlerts = new CareAlertsService({
       spaces: base.spaces,
       consent: careConsent,
-      enabled: opts.careNotesEnabled ? async () => opts.careNotesEnabled! : careNotesEnabled,
+      enabled: careEnabled,
       ports,
       kek: opts.careAlertsKek,
       now: opts.now,
     });
+    const recordsDeps = { care: recordsCare, spaces: base.spaces, enabled: careEnabled, ports, now: opts.now };
+    const records = new RecordsService(recordsDeps);
     const gatewayToken = () => opts.gatewayToken ?? gatewayTokenFromConfig();
+    /** Quem atende é conhecido pela 007: o id na equipe não é o id da conta. O Proprietário não precisa dele. */
+    const careTeamCaller = async (req: FastifyRequest): Promise<TeamCaller> => {
+      const caller = teamCaller(req, gatewayToken());
+      if (!(await careEnabled())(caller.tenantId)) throw new AppError('platform.not_found', 404);
+      if (!caller.roles.includes('professional') || caller.roles.includes('owner')) return caller;
+      return { ...caller, professionalId: await (opts.team ?? teamFromConfig()).ownProfessionalId(caller.tenantId, req.headers) };
+    };
     await app.register(async (sub) => {
       problemHandler(sub);
       registerConsumerReviewRoutes(sub, reviews, (req) => consumerCaller(req, gatewayToken()));
@@ -86,12 +101,17 @@ export const engagementPlugin = fp(
       registerCareNoteRoutes(sub, {
         service: careNotes,
         consumerCaller: (req) => consumerCaller(req, gatewayToken()),
-        teamCaller: (req) => teamCaller(req, gatewayToken()),
+        teamCaller: careTeamCaller,
       });
       registerCareAlertRoutes(sub, {
         service: careAlerts,
-        teamCaller: (req) => teamCaller(req, gatewayToken()),
+        teamCaller: careTeamCaller,
       });
+      registerRecordRoutes(sub, {
+        service: records,
+        teamCaller: careTeamCaller,
+      });
+      registerBaseRoutes(sub, { service: recordsDeps, teamCaller: careTeamCaller });
     });
   },
   { name: 'koovela-engagement', fastify: '5.x' },

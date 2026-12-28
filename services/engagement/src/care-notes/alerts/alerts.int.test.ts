@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import { readAuditOutbox } from '@koovela/platform-audit';
 import { newId } from '@koovela/platform-outbox';
-import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER, uuidToBin } from '@koovela/platform-tenancy';
+import { ACTOR_HEADER, encodeActor, GATEWAY_TOKEN_HEADER, ROLES_HEADER, TENANT_HEADER, trustedActor, uuidToBin } from '@koovela/platform-tenancy';
 import { startEngagementEnv } from '../../__tests__/engagement-env.ts';
 import { engagementPlugin } from '../../plugin.ts';
 import { testCareAlertsKek } from './crypto.ts';
@@ -53,6 +53,7 @@ describe('care-alerts US3 integração (T022; REQ-ANO-021/022/052)', () => {
       careNotesEnabled: () => true,
       careAlertsKek: testCareAlertsKek,
       now: () => now,
+      team: { ownProfessionalId: async (_t, headers) => trustedActor(headers, GW_TOKEN)?.subject_id ?? null },
       ports: {
         consumer: async () => ({ name: 'Carlos Eduardo', pre_registered: false }),
         businesses: async (tid) =>

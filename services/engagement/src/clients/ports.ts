@@ -3,6 +3,9 @@ export interface ConsumerIdentity {
   readonly name: string;
   /** Cadastro feito pela recepção, sem o celular confirmado por OTP. */
   readonly pre_registered: boolean;
+  /** Celular em E.164 e e-mail confirmado, para a ficha e a exportação da base (020); nunca guardados aqui. */
+  readonly phone?: string;
+  readonly email?: string | null;
   /** A mesma pessoa tem vínculo ativo na equipe do tenant consultado (REQ-AVA-040). */
   readonly tenant_staff?: boolean;
 }
@@ -36,6 +39,8 @@ export interface CareOtpIssueView {
 export interface EngagementPorts {
   /** `null`: a conta não existe mais ou foi desativada. */
   consumer(consumerId: string, tenantId?: string): Promise<ConsumerIdentity | null>;
+  /** Dono do celular, para a busca na base (020). `null`: ninguém ou número inválido. */
+  consumerByPhone?(phone: string): Promise<string | null>;
   businesses(tenantId: string): Promise<readonly BusinessView[]>;
   businessDocument?(tenantId: string, businessId: string): Promise<BusinessDocumentView | null>;
   careOtpIssue?(tenantId: string, input: { readonly consumerId: string; readonly ip: string }): Promise<CareOtpIssueView>;
@@ -89,6 +94,19 @@ export function httpPorts(opts: HttpPortsOptions): EngagementPorts & StorefrontP
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ consumer_id: consumerId, tenant_id: tenantId }),
       }),
+    async consumerByPhone(phone) {
+      try {
+        const r = await call<{ consumer_id: string }>('identity', '/v1/internal/identity/consumers/lookup-by-phone', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ phone }),
+        });
+        return r?.consumer_id ?? null;
+      } catch (err) {
+        if ((err as { code?: string }).code === 'identity.phone_invalid') return null;
+        throw err;
+      }
+    },
     businesses: summary,
     businessDocument: (tenantId, businessId) =>
       call<BusinessDocumentView>('tenancy', `/v1/internal/tenancy/businesses/${businessId}/document`, { headers: { 'x-tenant-id': tenantId } }),

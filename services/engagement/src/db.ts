@@ -291,4 +291,43 @@ export interface EngagementTenantDb {
     deactivated_at: Date | null;
     created_at: Generated<Date>;
   };
+  engagement_records_profile: {
+    business_id: Buffer;
+    consumer_id: Buffer;
+    preferred_name: string | null;
+    preferred_professional_id: Buffer | null;
+    operational_note: string | null;
+    /** `json`: chega já convertido do mysql2 e é gravado como texto. */
+    tags: unknown;
+    updated_at: Generated<Date>;
+  };
+  engagement_records_contact: {
+    consumer_id: Buffer;
+    display_name: string | null;
+    display_name_norm: string | null;
+    phone_masked: string | null;
+    synced_at: Date;
+  };
+  engagement_records_payment: {
+    payment_id: string;
+    appointment_id: Buffer | null;
+    amount_cents: bigint | string;
+    refunded_cents: bigint | string;
+    voided: number | boolean;
+    paid_at: Date | null;
+  };
+  engagement_records_series: {
+    series_id: Buffer;
+    consumer_id: Buffer;
+    state: string;
+    last_event_at: Date;
+  };
+  engagement_records_balance: {
+    account_id: Buffer;
+    business_id: Buffer;
+    consumer_id: Buffer;
+    balance: number;
+    expires_at: Date | null;
+    last_event_at: Date;
+  };
 }

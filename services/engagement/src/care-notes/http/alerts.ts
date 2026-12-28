@@ -34,7 +34,7 @@ function metaOf(req: FastifyRequest): RequestMeta {
 
 export interface CareAlertRouteDeps {
   readonly service: CareAlertsService;
-  readonly teamCaller: (req: FastifyRequest) => TeamCaller;
+  readonly teamCaller: (req: FastifyRequest) => Promise<TeamCaller>;
 }
 
 /** Rotas US3 da spec 020: alertas de cuidado (Cache-Control: no-store). */
@@ -43,7 +43,7 @@ export function registerCareAlertRoutes(app: FastifyInstance, deps: CareAlertRou
 
   app.get<{ Params: { consumer_id: string } }>('/v1/tenant/consumers/:consumer_id/care-alerts', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const { consumer_id } = parseWith(z.strictObject({ consumer_id: z.uuid() }), req.params, '/path');
     const q = parseWith(bizQuerySchema, req.query, '/query');
     return deps.service.listAlerts(caller, consumer_id, q.business_id, metaOf(req));
@@ -51,7 +51,7 @@ export function registerCareAlertRoutes(app: FastifyInstance, deps: CareAlertRou
 
   app.post<{ Params: { consumer_id: string } }>('/v1/tenant/consumers/:consumer_id/care-alerts', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const { consumer_id } = parseWith(z.strictObject({ consumer_id: z.uuid() }), req.params, '/path');
     const body = parseWith(createAlertSchema, req.body, '/body');
     const created = await deps.service.createAlert(
@@ -65,7 +65,7 @@ export function registerCareAlertRoutes(app: FastifyInstance, deps: CareAlertRou
 
   app.delete<{ Params: { alert_id: string } }>('/v1/tenant/care-alerts/:alert_id', async (req, reply) => {
     noStore(reply);
-    const caller = deps.teamCaller(req);
+    const caller = await deps.teamCaller(req);
     const { alert_id } = parseWith(z.strictObject({ alert_id: z.uuid() }), req.params, '/path');
     return deps.service.deactivateAlert(caller, alert_id, metaOf(req));
   });

@@ -79,6 +79,8 @@ declare module 'fastify' {
     authzRoles?: readonly string[];
     /** Filiais do escopo no tenant ativo; `null` = rede inteira (spec 005). */
     authzBranchScope?: readonly string[] | null;
+    /** Permissões concedidas pelo Proprietário no tenant ativo (003). */
+    authzGrants?: readonly string[];
     /** Pessoa da conta de equipe (003). */
     authzPersonId?: string;
   }
@@ -101,6 +103,7 @@ export function authorizer(deps: AuthzDeps): Authorize {
     // No contexto da equipe, `subject_id` é a pessoa; no ator, é a conta.
     if (actor.kind === 'staff') req.authzPersonId = ctx.subject_id;
     const tenantRoles = ctx.roles.filter((r) => !r.tenant_id || r.tenant_id === ctx.tenant_id);
+    req.authzGrants = [...new Set(tenantRoles.flatMap((r) => r.grants ?? []))];
     const granting = tenantRoles.filter((r) => can(matrix, { ...ctx, roles: [r] }, action, res) === 'allow');
     // `professional` carrega `branch_scope: null` por ser escopo próprio (self), não rede inteira;
     // quando concede sozinho sem papel com lista de filiais, mantém `null` como os domínios esperam.

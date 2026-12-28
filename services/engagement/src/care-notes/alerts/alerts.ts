@@ -10,13 +10,13 @@ import { DOMAIN } from '../../domain.ts';
 import type { TeamCaller } from '../../http/caller.ts';
 import type { Enabled } from '../../release-flag.ts';
 import type { EngagementSpaces } from '../../tenant-db.ts';
+import { MANAGER_CARE_NOTE_GRANT, tenantDbAccessDeps } from '../access/access.ts';
 import type { CareConsentService, RequestMeta } from '../consent/consent.ts';
 import { careAlertsKekFromConfig, createAlertKey, openAlertKey, openAlertText, sealAlertText } from './crypto.ts';
 import { enqueueCareAlertChanged } from './events.ts';
 
 export const ALERT_MAX_BODY_LEN = 140;
 export const ALERT_BODY_AAD = 'engagement_care_alert.body';
-const TWELVE_MONTHS_MS = 365 * 24 * 60 * 60_000;
 
 export interface CareAlertView {
   readonly alert_id: string;
@@ -76,47 +76,28 @@ export class CareAlertsService {
     if (caller.actorKind === 'support' || caller.roles.includes('support') || caller.roles.includes('sre')) {
       return false;
     }
-    if (caller.roles.includes('receptionist') && !caller.roles.includes('owner') && !caller.roles.includes('professional')) {
-      return false;
-    }
     if (caller.roles.includes('owner')) return true;
-    if (caller.roles.includes('manager')) {
-      return Boolean(caller.grants?.includes('manager.care_note.read'));
-    }
-    if (caller.roles.includes('professional')) {
-      const ended = await tdb
-        .selectFrom('engagement_former_professional')
-        .select('professional_id')
-        .where('professional_id', '=', uuidToBin(caller.accountId))
-        .executeTakeFirst();
-      if (ended) return false;
+    if (caller.roles.includes('manager') && caller.grants?.includes(MANAGER_CARE_NOTE_GRANT) && (await this.inBranches(tdb, caller, businessId, consumerId))) return true;
+    if (!caller.roles.includes('professional') || !caller.professionalId) return false;
+    const deps = tenantDbAccessDeps(tdb);
+    const who = { tenantId: caller.tenantId, professionalId: caller.professionalId };
+    if (await deps.isFormerProfessional(who)) return false;
+    return deps.hasActiveAttendance({ ...who, businessId, consumerId, now });
+  }
 
-      const future = await tdb
-        .selectFrom('engagement_appointment_ref')
-        .select('appointment_id')
-        .where('business_id', '=', uuidToBin(businessId))
-        .where('consumer_id', '=', uuidToBin(consumerId))
-        .where('professional_id', '=', uuidToBin(caller.accountId))
-        .where('state', '=', 'CONFIRMADO')
-        .where('start_at', '>=', now)
-        .limit(1)
-        .executeTakeFirst();
-      if (future) return true;
-
-      const cutoff = new Date(now.getTime() - TWELVE_MONTHS_MS);
-      const recent = await tdb
-        .selectFrom('engagement_appointment_ref')
-        .select('appointment_id')
-        .where('business_id', '=', uuidToBin(businessId))
-        .where('consumer_id', '=', uuidToBin(consumerId))
-        .where('professional_id', '=', uuidToBin(caller.accountId))
-        .where('state', '=', 'CONCLUIDO')
-        .where('completed_at', '>=', cutoff)
-        .limit(1)
-        .executeTakeFirst();
-      return Boolean(recent);
-    }
-    return false;
+  /** O alerta não tem filial: o Gerente alcança o de quem já teve agendamento numa filial dele. */
+  private async inBranches(tdb: Kysely<EngagementTenantDb>, caller: TeamCaller, businessId: string, consumerId: string): Promise<boolean> {
+    if (!caller.branchScope) return true;
+    if (caller.branchScope.length === 0) return false;
+    const row = await tdb
+      .selectFrom('engagement_appointment_ref')
+      .select('appointment_id')
+      .where('business_id', '=', uuidToBin(businessId))
+      .where('consumer_id', '=', uuidToBin(consumerId))
+      .where('branch_id', 'in', caller.branchScope.map((id) => uuidToBin(id)))
+      .limit(1)
+      .executeTakeFirst();
+    return Boolean(row);
   }
 
   async listAlerts(caller: TeamCaller, consumerId: string, businessIdOpt: string | undefined, meta: RequestMeta) {
@@ -317,4 +298,18 @@ export class CareAlertsService {
       deactivated_at: now.toISOString(),
     };
   }
+}
+
+/** Quais destes consumidores têm alerta ativo, para o indicativo da ficha e da base. Nunca lê o texto. */
+export async function consumersWithActiveAlert(tdb: Kysely<EngagementTenantDb>, businessId: string, consumerIds: readonly Buffer[]): Promise<Set<string>> {
+  if (consumerIds.length === 0) return new Set();
+  const rows = await tdb
+    .selectFrom('engagement_care_alert')
+    .select('consumer_id')
+    .distinct()
+    .where('business_id', '=', uuidToBin(businessId))
+    .where('consumer_id', 'in', [...consumerIds])
+    .where('state', '=', 'active')
+    .execute();
+  return new Set(rows.map((r) => binToUuid(r.consumer_id)));
 }

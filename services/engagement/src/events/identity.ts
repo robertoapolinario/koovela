@@ -25,7 +25,7 @@ const deactivatedData = z.object({
 
 /**
  * Anonimiza o nome do autor das avaliações para `"cliente Koovela"` quando a conta do consumidor
- * é excluída/desativada (spec 016, T040 parcial, LGPD), mantendo nota e texto.
+ * é excluída/desativada (spec 016, T040 parcial, LGPD), mantendo nota e texto, e apaga a cópia do nome na ficha (020).
  * Idempotente via `engagement_inbox` em cada tenant.
  */
 export async function applyConsumerDeactivated(spaces: EngagementSpaces, env: Envelope): Promise<number> {
@@ -45,6 +45,7 @@ export async function applyConsumerDeactivated(spaces: EngagementSpaces, env: En
             .set({ author_display: ANONYMOUS_AUTHOR, show_first_name: false })
             .where('consumer_id', '=', consumerBin)
             .execute();
+          await trx.deleteFrom('engagement_records_contact').where('consumer_id', '=', consumerBin).execute();
         },
       );
       if (didApply) applied += 1;
