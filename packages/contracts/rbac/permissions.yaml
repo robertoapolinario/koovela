@@ -839,3 +839,13 @@ actions:
     audit_category: tenant_admin
     description: Criar ou desativar alerta de cuidado (K02/KD2)
     cells: { professional: allow_scoped, owner: allow, receptionist: deny, manager: deny, support: deny, sre: deny }
+  consumer_record.read:
+    spec: '020'
+    scope: branch
+    description: Consultar ficha consolidada do consumidor no negócio (P09)
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow, support: allow_in_support_session }
+  consumer_record.write:
+    spec: '020'
+    scope: branch
+    description: Atualizar preferências não sensíveis da ficha do consumidor (P09)
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow, support: deny, sre: deny }

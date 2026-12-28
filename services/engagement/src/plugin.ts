@@ -17,6 +17,8 @@ import { registerCareConsentRoutes } from './care-notes/http/consent.ts';
 import { registerCareNoteRoutes } from './care-notes/http/notes.ts';
 import { CareNotesService } from './care-notes/notes/notes.ts';
 import { careNotesEnabled } from './care-notes/release-flag.ts';
+import { registerRecordRoutes } from './records/http/record.ts';
+import { RecordsService } from './records/record/record.ts';
 import { reviewsEnabled, type Enabled } from './release-flag.ts';
 import { PublicReviews } from './reviews/public/public-reviews.ts';
 import { ReviewSubmission } from './reviews/submit/submit.ts';
@@ -69,6 +71,12 @@ export const engagementPlugin = fp(
       kek: opts.careAlertsKek,
       now: opts.now,
     });
+    const records = new RecordsService({
+      spaces: base.spaces,
+      enabled: opts.careNotesEnabled ? async () => opts.careNotesEnabled! : careNotesEnabled,
+      ports,
+      now: opts.now,
+    });
     const gatewayToken = () => opts.gatewayToken ?? gatewayTokenFromConfig();
     await app.register(async (sub) => {
       problemHandler(sub);
@@ -90,6 +98,10 @@ export const engagementPlugin = fp(
       });
       registerCareAlertRoutes(sub, {
         service: careAlerts,
+        teamCaller: (req) => teamCaller(req, gatewayToken()),
+      });
+      registerRecordRoutes(sub, {
+        service: records,
         teamCaller: (req) => teamCaller(req, gatewayToken()),
       });
     });

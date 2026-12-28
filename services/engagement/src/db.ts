@@ -291,4 +291,32 @@ export interface EngagementTenantDb {
     deactivated_at: Date | null;
     created_at: Generated<Date>;
   };
+  engagement_records_profile: {
+    business_id: Buffer;
+    consumer_id: Buffer;
+    display_name: string | null;
+    display_name_norm: string | null;
+    phone_masked: string | null;
+    phone_hash: string | null;
+    preferred_name: string | null;
+    preferred_professional_id: Buffer | null;
+    operational_note: string | null;
+    tags: unknown;
+    updated_at: Generated<Date>;
+  };
+  engagement_records_summary: {
+    business_id: Buffer;
+    branch_id: Buffer;
+    consumer_id: Buffer;
+    last_visit_at: Date | null;
+    last_visit_any_branch_at: Date | null;
+    visits_12m: number;
+    spend_12m_cents: bigint | string;
+    no_shows_12m: number;
+    active_series: number;
+    package_balances: number;
+    reviews_count: number;
+    has_active_alert: number | boolean;
+    updated_at: Generated<Date>;
+  };
 }

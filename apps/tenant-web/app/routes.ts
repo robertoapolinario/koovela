@@ -39,6 +39,7 @@ export default [
     // Spec 020 US1: P26 Anotações e P10 Consentimento no balcão.
     route('settings/care-notes', 'routes/settings-care-notes.tsx', { id: 'P26-care-notes' }),
     route('clients/consent', 'routes/clients-consent.tsx', { id: 'P10' }),
+    route('clients/:consumer_id', 'routes/clients-detail.tsx', { id: 'P09' }),
     // P19 · Política de cancelamento e no-show (spec 010 US1/US6).
     route('settings/policy', 'routes/policy.tsx', { id: 'P19' }),
     // P37 · Contestações de multa — fila da filial (spec 010 US5; Figma 136:7729).

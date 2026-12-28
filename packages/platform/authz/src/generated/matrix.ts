@@ -2451,6 +2451,31 @@ export const matrix: Matrix = {
         "support": "deny",
         "sre": "deny"
       }
+    },
+    "consumer_record.read": {
+      "spec": "020",
+      "scope": "branch",
+      "description": "Consultar ficha consolidada do consumidor no negócio (P09)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "allow_in_support_session"
+      }
+    },
+    "consumer_record.write": {
+      "spec": "020",
+      "scope": "branch",
+      "description": "Atualizar preferências não sensíveis da ficha do consumidor (P09)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "deny",
+        "sre": "deny"
+      }
     }
   }
 };
@@ -2729,4 +2754,6 @@ export type ActionId =
   | 'consumer.care_note.read'
   | 'care_alert.read'
   | 'care_alert.read_content'
-  | 'care_alert.write';
+  | 'care_alert.write'
+  | 'consumer_record.read'
+  | 'consumer_record.write';

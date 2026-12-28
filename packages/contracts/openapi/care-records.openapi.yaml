@@ -370,6 +370,44 @@ paths:
               schema: { $ref: '#/components/schemas/CareAlertDeactivatedResponse' }
         '403': { description: care.not_alert_author }
         '404': { description: Alerta desconhecido no negócio }
+  /v1/tenant/consumers/{consumer_id}/record:
+    get:
+      operationId: getConsumerRecord
+      x-koovela-action: consumer_record.read
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Ficha consolidada do consumidor (sem texto de anotações ou alertas; pontos aguardam 015)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerRecordView' }
+  /v1/tenant/consumers/{consumer_id}/profile:
+    put:
+      operationId: updateConsumerProfile
+      x-koovela-action: consumer_record.write
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                business_id: { type: string, format: uuid }
+                preferred_name: { type: [string, 'null'], maxLength: 120 }
+                preferred_professional_id: { type: [string, 'null'], format: uuid }
+                operational_note: { type: [string, 'null'], maxLength: 500 }
+                tags: { type: array, maxItems: 20, items: { type: string, maxLength: 40 } }
+      responses:
+        '200':
+          description: Preferências operacionais salvas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerRecordView' }
   /v1/internal/engagement/care-consents/link:
     post:
       operationId: issueInternalCareConsentLink
@@ -613,3 +651,29 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/CareAlertView' }
+    ConsumerRecordSummary:
+      type: object
+      required: [last_visit_at, visits_12m, spend_12m_cents, no_shows_12m, active_series, package_balances, reviews_count, has_active_alert]
+      properties:
+        last_visit_at: { type: [string, 'null'], format: date-time }
+        visits_12m: { type: integer }
+        spend_12m_cents: { type: [string, 'null'] }
+        no_shows_12m: { type: integer }
+        active_series: { type: integer }
+        package_balances: { type: integer }
+        reviews_count: { type: integer }
+        has_active_alert: { type: boolean }
+    ConsumerRecordView:
+      type: object
+      required: [business_id, consumer_id, display_name, phone_masked, preferred_name, preferred_professional_id, operational_note, tags, preferences_warning, summary]
+      properties:
+        business_id: { type: string, format: uuid }
+        consumer_id: { type: string, format: uuid }
+        display_name: { type: [string, 'null'] }
+        phone_masked: { type: [string, 'null'] }
+        preferred_name: { type: [string, 'null'] }
+        preferred_professional_id: { type: [string, 'null'], format: uuid }
+        operational_note: { type: [string, 'null'] }
+        tags: { type: array, items: { type: string } }
+        preferences_warning: { type: string }
+        summary: { $ref: '#/components/schemas/ConsumerRecordSummary' }

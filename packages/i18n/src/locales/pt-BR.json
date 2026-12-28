@@ -3182,5 +3182,29 @@
     "deactivated": "Alerta desativado.",
     "consent_required": "O cliente ainda não autorizou anotações e alertas.",
     "error": "Não foi possível concluir a operação no alerta."
+  },
+  "records": {
+    "title": "Ficha do cliente",
+    "consent_link": "Consentimento (P10)",
+    "summary_title": "Resumo",
+    "visits_12m": "Visitas (12m): {{count}}",
+    "no_shows_12m": "Faltas (12m): {{count}}",
+    "active_series": "Séries ativas: {{count}}",
+    "reviews_count": "Avaliações: {{count}}",
+    "spend_12m": "Gasto (12m): R$ {{value}}",
+    "phone_label": "Telefone: {{value}}",
+    "preferences_title": "Preferências",
+    "preferred_name_label": "Como prefere ser chamado",
+    "operational_note_label": "Observação operacional (até 500 caracteres)",
+    "save_preferences": "Salvar preferências",
+    "base_title": "Clientes",
+    "search_label": "Buscar por nome (prefixo) ou celular completo",
+    "search_placeholder": "Ex.: Ana ou 11999991234",
+    "search_btn": "Buscar",
+    "export_btn": "Exportar base (CSV)",
+    "export_hint": "A exportação não inclui anotações nem alertas e exige reautenticação recente.",
+    "export_error": "Não foi possível exportar a base.",
+    "empty_base": "Nenhum cliente encontrado.",
+    "open_record": "Abrir ficha"
   }
 }
