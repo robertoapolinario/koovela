@@ -1638,6 +1638,36 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
   },
   {
     "method": "GET",
+    "path": "/v1/pro/portfolio",
+    "action": "workforce.profile.self.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/pro/portfolio",
+    "action": "workforce.profile.self.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/pro/portfolio/{photo_id}",
+    "action": "workforce.profile.self.update"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/portfolio",
+    "action": "workforce.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/portfolio/{photo_id}/decision",
+    "action": "workforce.professional.update"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/tenant/portfolio/settings",
+    "action": "workforce.professional.update"
+  },
+  {
+    "method": "GET",
     "path": "/v1/public/{slug}/professionals",
     "action": "public.professionals.read"
   },
