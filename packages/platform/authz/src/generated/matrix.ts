@@ -2362,6 +2362,50 @@ export const matrix: Matrix = {
       "scope": "internal",
       "description": "Conferir código OTP de consentimento no balcão (020)",
       "cells": {}
+    },
+    "care_alert.read": {
+      "spec": "020",
+      "scope": "branch",
+      "audit_category": "tenant_admin",
+      "description": "Consultar alerta de cuidado (profissional com agendamento vê o texto; recepção vê só has_active_alert)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow",
+        "support": "deny",
+        "sre": "deny"
+      }
+    },
+    "care_alert.read_content": {
+      "spec": "020",
+      "scope": "self",
+      "audit_category": "tenant_admin",
+      "description": "Ler o conteúdo de alerta de cuidado (recepção, suporte e SRE sempre negados)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "deny",
+        "manager": {
+          "allow_if_granted": "manager.care_note.read"
+        },
+        "owner": "allow",
+        "support": "deny",
+        "sre": "deny"
+      }
+    },
+    "care_alert.write": {
+      "spec": "020",
+      "scope": "self",
+      "audit_category": "tenant_admin",
+      "description": "Criar ou desativar alerta de cuidado (K02/KD2)",
+      "cells": {
+        "professional": "allow_scoped",
+        "owner": "allow",
+        "receptionist": "deny",
+        "manager": "deny",
+        "support": "deny",
+        "sre": "deny"
+      }
     }
   }
 };
@@ -2633,4 +2677,7 @@ export type ActionId =
   | 'internal.engagement.care_consent_link'
   | 'internal.tenancy.business_document'
   | 'internal.identity.care_otp_issue'
-  | 'internal.identity.care_otp_verify';
+  | 'internal.identity.care_otp_verify'
+  | 'care_alert.read'
+  | 'care_alert.read_content'
+  | 'care_alert.write';

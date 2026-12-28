@@ -178,6 +178,57 @@ paths:
               schema: { $ref: '#/components/schemas/CareConsentRecord' }
         '400': { description: identity.otp_invalid }
         '404': { description: Pedido desconhecido ou vencido }
+  /v1/tenant/consumers/{consumer_id}/care-alerts:
+    get:
+      operationId: listCareAlerts
+      x-koovela-action: care_alert.read
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Profissional com agendamento e Proprietário veem conteúdo; Recepção vê apenas has_active_alert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareAlertListResponse' }
+        '403': { description: authz.forbidden }
+    post:
+      operationId: createCareAlert
+      x-koovela-action: care_alert.write
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                business_id: { type: string, format: uuid }
+                body: { type: string, minLength: 1, maxLength: 140 }
+      responses:
+        '201':
+          description: Alerta criado (cifrado por registro)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareAlertView' }
+        '403': { description: care.consent_required ou care.notes_disabled }
+  /v1/tenant/care-alerts/{alert_id}:
+    delete:
+      operationId: deactivateCareAlert
+      x-koovela-action: care_alert.write
+      parameters:
+        - { name: alert_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Alerta desativado com histórico preservado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareAlertDeactivatedResponse' }
+        '403': { description: care.not_alert_author }
+        '404': { description: Alerta desconhecido no negócio }
   /v1/internal/engagement/care-consents/link:
     post:
       operationId: issueInternalCareConsentLink
@@ -322,3 +373,35 @@ components:
         text_version: { type: string }
         expires_at: { type: string, format: date-time }
         phone_masked: { type: [string, 'null'] }
+    CareAlertState:
+      type: string
+      enum: [active, deactivated]
+    CareAlertView:
+      type: object
+      required: [alert_id, consumer_id, business_id, author_id, body, state, created_at]
+      properties:
+        alert_id: { type: string, format: uuid }
+        consumer_id: { type: string, format: uuid }
+        business_id: { type: string, format: uuid }
+        author_id: { type: string, format: uuid }
+        body: { type: string, maxLength: 140 }
+        state: { $ref: '#/components/schemas/CareAlertState' }
+        deactivated_by: { type: [string, 'null'], format: uuid }
+        deactivated_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+    CareAlertDeactivatedResponse:
+      type: object
+      required: [alert_id, state, deactivated_by, deactivated_at]
+      properties:
+        alert_id: { type: string, format: uuid }
+        state: { $ref: '#/components/schemas/CareAlertState' }
+        deactivated_by: { type: string, format: uuid }
+        deactivated_at: { type: string, format: date-time }
+    CareAlertListResponse:
+      type: object
+      required: [has_active_alert, items]
+      properties:
+        has_active_alert: { type: boolean }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CareAlertView' }

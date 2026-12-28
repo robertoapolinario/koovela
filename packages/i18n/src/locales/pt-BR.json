@@ -3104,5 +3104,19 @@
     "fee_unavailable": "Indisponível",
     "results_note": "A taxa soma o que foi retido nos pagamentos feitos pela Koovela.",
     "results_failed": "Não foi possível carregar o resultado. Tente de novo."
+  },
+  "care_alerts": {
+    "title": "Alertas de cuidado",
+    "has_alert_badge": "Há alerta",
+    "has_alert_hint": "Este cliente possui alerta ativo visível apenas ao profissional que vai atendê-lo.",
+    "empty": "Nenhum alerta ativo.",
+    "input_label": "Novo alerta (até 140 caracteres)",
+    "input_placeholder": "Ex.: alergia a amônia",
+    "create": "Criar alerta",
+    "deactivate": "Desativar",
+    "created": "Alerta criado.",
+    "deactivated": "Alerta desativado.",
+    "consent_required": "O cliente ainda não autorizou anotações e alertas.",
+    "error": "Não foi possível concluir a operação no alerta."
   }
 }

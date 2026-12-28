@@ -19,6 +19,7 @@
     "@koovela/platform-audit": "workspace:*",
     "@koovela/platform-authz": "workspace:*",
     "@koovela/platform-config": "workspace:*",
+    "@koovela/platform-crypto": "workspace:*",
     "@koovela/platform-errors": "workspace:*",
     "@koovela/platform-flags": "workspace:*",
     "@koovela/platform-logger": "workspace:*",

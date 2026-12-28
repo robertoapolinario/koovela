@@ -507,6 +507,21 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "care.consent.request"
   },
   {
+    "method": "GET",
+    "path": "/v1/tenant/consumers/{consumer_id}/care-alerts",
+    "action": "care_alert.read"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/consumers/{consumer_id}/care-alerts",
+    "action": "care_alert.write"
+  },
+  {
+    "method": "DELETE",
+    "path": "/v1/tenant/care-alerts/{alert_id}",
+    "action": "care_alert.write"
+  },
+  {
     "method": "POST",
     "path": "/v1/internal/engagement/care-consents/link",
     "action": "internal.engagement.care_consent_link"

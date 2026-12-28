@@ -799,3 +799,21 @@ actions:
   internal.tenancy.business_document: { spec: '020', scope: internal, description: 'Nome, tipo de pessoa e CNPJ ou CPF mascarado do negócio para o texto de consentimento (D73)', cells: {} }
   internal.identity.care_otp_issue: { spec: '020', scope: internal, description: 'Emitir desafio OTP no celular do consumidor para consentimento no balcão (020)', cells: {} }
   internal.identity.care_otp_verify: { spec: '020', scope: internal, description: 'Conferir código OTP de consentimento no balcão (020)', cells: {} }
+  care_alert.read:
+    spec: '020'
+    scope: branch
+    audit_category: tenant_admin
+    description: Consultar alerta de cuidado (profissional com agendamento vê o texto; recepção vê só has_active_alert)
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow, support: deny, sre: deny }
+  care_alert.read_content:
+    spec: '020'
+    scope: self
+    audit_category: tenant_admin
+    description: Ler o conteúdo de alerta de cuidado (recepção, suporte e SRE sempre negados)
+    cells: { professional: allow_scoped, receptionist: deny, manager: { allow_if_granted: manager.care_note.read }, owner: allow, support: deny, sre: deny }
+  care_alert.write:
+    spec: '020'
+    scope: self
+    audit_category: tenant_admin
+    description: Criar ou desativar alerta de cuidado (K02/KD2)
+    cells: { professional: allow_scoped, owner: allow, receptionist: deny, manager: deny, support: deny, sre: deny }

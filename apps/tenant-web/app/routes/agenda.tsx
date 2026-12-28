@@ -18,6 +18,7 @@ import {
   type TenantAgendaResponse,
 } from '@koovela/sdk/appointments';
 import { Button } from '@koovela/ui-web';
+import { CareAlertBanner } from '../components/CareAlertBanner.tsx';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
 import { loadBranchSeriesMarks, SeriesScopeDialog, type SeriesMark, type SeriesRef } from '../components/scheduling/SeriesScopeDialog.tsx';
 
@@ -322,6 +323,7 @@ export default function TenantAgenda() {
           </p>
           {selected.price ? <p>{t('appointments.frozen_price', { price: brl(selected.price.amount_cents) })}</p> : null}
           {selected.note ? <p data-testid="staff-note">{t('appointments.note_staff', { note: selected.note })}</p> : null}
+          {selected.consumer_id ? <CareAlertBanner consumerId={selected.consumer_id} flagOnly /> : null}
 
           <label className="kv-field">
             <span>{t('appointments.reason_justification')}</span>

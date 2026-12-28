@@ -10,7 +10,9 @@ import { registerInternalRatingRoutes } from './http/internal.ts';
 import { problemHandler } from './http/problem.ts';
 import { registerPublicReviewRoutes } from './http/public.ts';
 import { registerTeamReviewRoutes } from './http/tenant.ts';
+import { CareAlertsService } from './care-notes/alerts/alerts.ts';
 import { CareConsentService } from './care-notes/consent/consent.ts';
+import { registerCareAlertRoutes } from './care-notes/http/alerts.ts';
 import { registerCareConsentRoutes } from './care-notes/http/consent.ts';
 import { careNotesEnabled } from './care-notes/release-flag.ts';
 import { reviewsEnabled, type Enabled } from './release-flag.ts';
@@ -31,6 +33,7 @@ export interface EngagementPluginOptions {
   readonly gatewayToken?: string | undefined;
   readonly enabled?: Enabled | undefined;
   readonly careNotesEnabled?: Enabled | undefined;
+  readonly careAlertsKek?: (() => Buffer) | undefined;
   readonly now?: (() => Date) | undefined;
 }
 
@@ -47,6 +50,14 @@ export const engagementPlugin = fp(
       ports,
       now: opts.now,
     });
+    const careAlerts = new CareAlertsService({
+      spaces: base.spaces,
+      consent: careConsent,
+      enabled: opts.careNotesEnabled ? async () => opts.careNotesEnabled! : careNotesEnabled,
+      ports,
+      kek: opts.careAlertsKek,
+      now: opts.now,
+    });
     const gatewayToken = () => opts.gatewayToken ?? gatewayTokenFromConfig();
     await app.register(async (sub) => {
       problemHandler(sub);
@@ -60,6 +71,10 @@ export const engagementPlugin = fp(
         consumerCaller: (req) => consumerCaller(req, gatewayToken()),
         teamCaller: (req) => teamCaller(req, gatewayToken()),
         requireService: (req) => requireService(req, opts.serviceToken ?? serviceTokenFromConfig()),
+      });
+      registerCareAlertRoutes(sub, {
+        service: careAlerts,
+        teamCaller: (req) => teamCaller(req, gatewayToken()),
       });
     });
   },
