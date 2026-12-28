@@ -102,6 +102,7 @@ export interface NotificationTenantDb {
     quiet_end: Generated<string>;
     short_note: string | null;
     discreet_service_ids: unknown;
+    owner_daily_digest: Generated<boolean | number>;
     updated_at: Generated<Date>;
   };
   notification_message: {

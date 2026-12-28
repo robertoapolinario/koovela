@@ -51,6 +51,7 @@ export function registerTenantRoutes(
     const quietEnd = parsed.data.quiet_hours?.end ?? parsed.data.quietEnd ?? '08:00';
     const shortNote = parsed.data.short_note ?? parsed.data.shortNote ?? null;
     const discreetServiceIds = parsed.data.discreet_service_ids ?? parsed.data.discreetServiceIds ?? [];
+    const ownerDailyDigest = parsed.data.owner_daily_digest ?? false;
 
     if (deps && caller?.tenantId) {
       const tdb = deps.spaces.tenant(caller.tenantId);
@@ -61,6 +62,7 @@ export function registerTenantRoutes(
         quiet_end: quietEnd,
         short_note: shortNote,
         discreet_service_ids: JSON.stringify(discreetServiceIds),
+        owner_daily_digest: ownerDailyDigest,
         updated_at: new Date(),
       };
       const existing = await tdb
@@ -82,6 +84,7 @@ export function registerTenantRoutes(
         quiet_hours: { start: quietStart, end: quietEnd },
         short_note: shortNote,
         discreet_service_ids: discreetServiceIds,
+        owner_daily_digest: ownerDailyDigest,
       },
     });
   });
