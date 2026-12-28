@@ -4,6 +4,8 @@ import { sealBytesWithDek } from '../crypto.ts';
 /** Limite de fotos por anotação e tamanho máximo por foto (spec 020 US2, T018). */
 export const MAX_CARE_NOTE_PHOTOS = 5;
 export const MAX_CARE_NOTE_PHOTO_BYTES = 5 * 1024 * 1024;
+/** Corpo JSON com a foto em base64 (4/3 do tamanho) e folga para o resto. */
+export const CARE_NOTE_PHOTO_BODY_LIMIT = Math.ceil((MAX_CARE_NOTE_PHOTO_BYTES * 4) / 3) + 1024;
 export const PHOTO_AAD = 'engagement_care_note_photo.cipher_bytes';
 
 export interface SanitizedEncryptedPhoto {

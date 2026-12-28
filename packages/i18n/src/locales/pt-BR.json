@@ -3198,7 +3198,24 @@
     "consumer_empty": "Você ainda não tem anotações de atendimento.",
     "consumer_error": "Não foi possível carregar as anotações.",
     "loading": "Carregando anotações...",
-    "back": "Voltar"
+    "back": "Voltar",
+    "open_btn": "Adicionar anotação",
+    "client_can_read": "{{name}} pode ler o que você escrever.",
+    "disabled": "As anotações estão desligadas neste negócio.",
+    "no_consent_title": "{{name}} ainda não permitiu anotações",
+    "no_consent_body": "O atendimento segue normalmente. Sem a permissão, não dá para anotar nem criar alerta.",
+    "ask_title": "Pedir agora",
+    "ask_body": "{{name}} responde no próprio celular, pelo app ou com um código que recebe.",
+    "ask_send": "Enviar pedido para {{name}}",
+    "ask_code": "{{name}} está sem o app: usar código",
+    "ask_sent": "Pedido enviado. {{name}} responde no próprio celular.",
+    "ask_error": "Não foi possível enviar o pedido. Tente de novo.",
+    "ask_own": "Você não pode responder no lugar do cliente.",
+    "photo_add": "Adicionar foto",
+    "photo_count": "{{n}} de 5 fotos",
+    "photo_remove": "Remover foto {{n}}",
+    "photo_too_big": "Cada foto pode ter até 5 MB, em JPG, PNG ou WebP.",
+    "photo_error": "Não foi possível enviar a foto. A anotação ainda não foi salva."
   },
   "care_alerts": {
     "title": "Alertas de cuidado",
@@ -3212,7 +3229,12 @@
     "created": "Alerta criado.",
     "deactivated": "Alerta desativado.",
     "consent_required": "O cliente ainda não autorizou anotações e alertas.",
-    "error": "Não foi possível concluir a operação no alerta."
+    "error": "Não foi possível concluir a operação no alerta.",
+    "toggle_title": "Alerta de cuidado",
+    "toggle_hint": "Aparece para quem for atender",
+    "field_label": "Alerta (até 140 caracteres)",
+    "created_on": "Alerta criado em {{date}}",
+    "partial": "A anotação foi salva, mas o alerta não. Salve de novo para tentar outra vez."
   },
   "records": {
     "title": "Ficha do cliente",

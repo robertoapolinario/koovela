@@ -1,5 +1,6 @@
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import {
   checkInAppointment,
   checkOutAppointment,
@@ -13,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CareAlertBanner } from '../../src/care-notes/care-alert-banner';
 import { flushOfflineQueue, getOfflineAgendaStorage } from '../../src/offline/agenda-store.ts';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
@@ -30,11 +32,20 @@ function headline(it: AgendaItem): string {
   return `${it.service_name} · ${m.occurrence_count ? t('series.mark_of', { n: m.sequence, total: m.occurrence_count }) : t('series.mark', { n: m.sequence })}`;
 }
 
+/** Anotação do atendimento (Figma K02 212:1191, "Adicionar anotação"). */
+function careNoteHref(it: StaffAppointmentDetail): Href {
+  const q = new URLSearchParams({ appointment_id: it.appointment_id, consumer_id: it.consumer_id });
+  if (it.consumer_display_name) q.set('consumer_name', it.consumer_display_name);
+  if (it.business_id) q.set('business_id', it.business_id);
+  return `/agenda/care-note?${q.toString()}` as Href;
+}
+
 /**
  * K01 (Agenda 7 dias com cache local) + K02 (detalhe e ações de atendimento com fila offline idempotente) (Spec 009),
  * com a marca "série n/N" (Spec 013, T048; REQ-SER-051).
  */
 export default function ProAgendaScreen() {
+  const careNotesOn = useFlag('engagement.care_notes');
   const [items, setItems] = useState<AgendaItem[]>([]);
   const [selected, setSelected] = useState<StaffAppointmentDetail | null>(null);
   const [offlineMode, setOfflineMode] = useState(false);
@@ -129,6 +140,7 @@ export default function ProAgendaScreen() {
             <Text style={s.muted}>
               {selected.consumer_display_name ?? t('appointments.client_fallback')} · {selected.state}
             </Text>
+            {careNotesOn ? <CareAlertBanner consumerId={selected.consumer_id} businessId={selected.business_id} manage /> : null}
             {selected.note ? <Text style={s.rowText}>{t('appointments.note_short', { note: selected.note })}</Text> : null}
             <View style={s.actions}>
               {selected.state === 'CONFIRMADO' ? (
@@ -154,6 +166,11 @@ export default function ProAgendaScreen() {
                   testID="k02-payment"
                 >
                   <Text style={s.rowText}>{t('payments.on_site.open_btn')}</Text>
+                </Pressable>
+              ) : null}
+              {careNotesOn && (selected.state === 'EM_ATENDIMENTO' || selected.state === 'CONCLUIDO') ? (
+                <Pressable accessibilityRole="button" style={s.secBtn} onPress={() => router.push(careNoteHref(selected))} testID="k02-care-note">
+                  <Text style={s.rowText}>{t('care_notes.open_btn')}</Text>
                 </Pressable>
               ) : null}
               <Pressable style={s.secBtn} onPress={() => setSelected(null)}>

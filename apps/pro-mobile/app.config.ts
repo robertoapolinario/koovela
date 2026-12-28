@@ -15,7 +15,11 @@ const config: ExpoConfig = {
     package: 'com.koovela.pro',
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon-foreground.png', backgroundImage: './assets/adaptive-icon-background.png' },
   },
-  plugins: ['expo-router'],
+  plugins: [
+    'expo-router',
+    // Fotos da anotação vêm só da galeria (spec 020, REQ-ANO-011): sem câmera nem microfone.
+    ['expo-image-picker', { photosPermission: 'O Koovela Pro usa as fotos que você escolher nas anotações do atendimento.', cameraPermission: false, microphonePermission: false }],
+  ],
   experiments: { typedRoutes: true },
 };
 

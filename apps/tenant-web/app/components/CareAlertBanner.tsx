@@ -10,13 +10,15 @@ export interface CareAlertBannerProps {
   readonly flagOnly?: boolean | undefined;
   /** Na ficha (P09), quem vê o texto também pode desativar. */
   readonly manage?: boolean | undefined;
+  /** Na KD2, mostra quando o alerta foi criado. */
+  readonly showDate?: boolean | undefined;
 }
 
 /**
  * Alerta de cuidado para KD2 (conteúdo visível a quem atende) e P03 (Recepção vê só o indicativo).
  * Spec 020 US3, T024.
  */
-export function CareAlertBanner({ consumerId, businessId, flagOnly = false, manage = false }: CareAlertBannerProps) {
+export function CareAlertBanner({ consumerId, businessId, flagOnly = false, manage = false, showDate = false }: CareAlertBannerProps) {
   const [hasAlert, setHasAlert] = useState(false);
   const [failed, setFailed] = useState(false);
   const [items, setItems] = useState<readonly CareAlertView[]>([]);
@@ -60,6 +62,7 @@ export function CareAlertBanner({ consumerId, businessId, flagOnly = false, mana
           items.map((alert) => (
             <div key={alert.alert_id} className="kv-row">
               <p data-testid="care-alert-text">{alert.body}</p>
+              {showDate ? <span className="kv-muted">{t('care_alerts.created_on', { date: new Date(alert.created_at).toLocaleDateString('pt-BR') })}</span> : null}
               {manage ? (
                 <Button type="button" variant="secondary" onClick={() => void deactivate(alert.alert_id)}>
                   {t('care_alerts.deactivate')}

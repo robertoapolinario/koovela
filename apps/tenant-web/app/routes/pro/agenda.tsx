@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '@koovela/i18n';
+import { useFlag } from '@koovela/platform-flags/react';
 import {
   checkInAppointment,
   checkOutAppointment,
@@ -8,10 +9,13 @@ import {
 } from '@koovela/sdk/appointments';
 import { listMySeriesMarks } from '@koovela/sdk/series';
 import { Button } from '@koovela/ui-web';
+import { CareNotePanel } from '../../components/care-note/CareNotePanel.tsx';
 
 const fmtDate = (iso: string, timeZone?: string) => new Date(iso).toLocaleString('pt-BR', timeZone ? { timeZone } : undefined);
 
 type SeriesMark = { readonly sequence: number; readonly occurrence_count: number | null };
+/** Estados em que o Colaborador pode anotar (REQ-ANO-011). */
+const NOTE_STATES: ReadonlySet<string> = new Set(['EM_ATENDIMENTO', 'CONCLUIDO']);
 const MINUTE_MS = 60_000;
 
 const markText = (m: SeriesMark) => (m.occurrence_count ? t('series.mark_of', { n: m.sequence, total: m.occurrence_count }) : t('series.mark', { n: m.sequence }));
@@ -25,9 +29,12 @@ export function meta() {
 
 /** KD1 · Agenda enxuta do colaborador (até 7 dias) e KD2 detalhe com check-in/out em /pro (Spec 009), com a marca "série n/N" (Spec 013, T048). */
 export default function ProWebAgenda() {
+  const careNotesOn = useFlag('engagement.care_notes');
   const [items, setItems] = useState<StaffAppointmentDetail[]>([]);
-  const [selected, setSelected] = useState<StaffAppointmentDetail | null>(null);
+  const [opened, setSelected] = useState<StaffAppointmentDetail | null>(null);
   const [marks, setMarks] = useState<ReadonlyMap<string, SeriesMark>>(new Map());
+  // Depois do check-in, o detalhe aberto acompanha o novo estado.
+  const selected = opened ? (items.find((it) => it.appointment_id === opened.appointment_id) ?? opened) : null;
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -102,6 +109,15 @@ export default function ProWebAgenda() {
         <div className="kv-panel kv-stack" data-testid="kd2-detail">
           <h2>{t('appointments.kd2_title', { service: selected.service_name })}</h2>
           <p>{selected.note ?? t('appointments.no_notes')}</p>
+          {careNotesOn && NOTE_STATES.has(selected.state) ? (
+            <CareNotePanel
+              key={selected.appointment_id}
+              appointmentId={selected.appointment_id}
+              consumerId={selected.consumer_id}
+              consumerName={selected.consumer_display_name ?? t('appointments.client_fallback')}
+              businessId={selected.business_id}
+            />
+          ) : null}
           <Button type="button" variant="secondary" onClick={() => setSelected(null)}>
             {t('appointments.close')}
           </Button>
