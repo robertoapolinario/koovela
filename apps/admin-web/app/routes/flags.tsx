@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '@koovela/i18n';
-import { Button, Chip, Field, ProgressBar } from '@koovela/ui-web';
+import { Button, Chip, Field, OtpField, ProgressBar } from '@koovela/ui-web';
 import { changeFlag, listFlags, listFlagVersions, revertFlag, type Flag, type FlagVersion } from '@koovela/sdk/backoffice';
+import { stepUp } from '@koovela/sdk/identity';
 
 /**
  * G09 · Feature flags (Figma 18:1236; spec 004, T054; REQ-FLG-008..011): flags com tipo, estado por
@@ -31,6 +32,9 @@ export default function Flags() {
   const [versions, setVersions] = useState<FlagVersion[]>([]);
   const [form, setForm] = useState({ default: false, killOff: false, include: '', exclude: '', percentage: '0', reshuffle: false, justification: '' });
   const [preview, setPreview] = useState<number | null>(null);
+  const [stepUpAction, setStepUpAction] = useState<{ kind: 'save' | 'dry_run' } | { kind: 'revert'; to: number } | null>(null);
+  const [otpCode, setOtpCode] = useState('');
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -48,6 +52,9 @@ export default function Flags() {
     const c = f.environments[env]?.config;
     setEditing(f);
     setPreview(null);
+    setStepUpAction(null);
+    setOtpCode('');
+    setError(undefined);
     setForm({ default: Boolean(c?.default), killOff: Boolean(c?.kill_switch_off), include: (c?.include ?? []).join('\n'), exclude: (c?.exclude ?? []).join('\n'), percentage: String((c?.percentage ?? 0) / 100), reshuffle: false, justification: '' });
     const v = await listFlagVersions(f.flag_key);
     setVersions(v.status === 200 ? v.data.items : []);
@@ -74,9 +81,16 @@ export default function Flags() {
       const r = await changeFlag(editing.flag_key, body(dryRun), { headers: { 'if-match': `"${editing.version}"` } });
       if (r.status !== 200) {
         const p = r.data as Problem | undefined;
-        return setError(p?.code === 'flags.version_conflict' ? t('admin.flags.conflict') : p?.code === 'identity.step_up_required' ? t('admin.flags.step_up') : (p?.detail ?? t('admin.flags.error')));
+        if (p?.code === 'identity.step_up_required') {
+          setStepUpAction({ kind: dryRun ? 'dry_run' : 'save' });
+          setOtpCode('');
+          return setError(t('admin.flags.step_up'));
+        }
+        return setError(p?.code === 'flags.version_conflict' ? t('admin.flags.conflict') : (p?.detail ?? t('admin.flags.error')));
       }
       if (dryRun) return setPreview(r.data.affected_tenants);
+      setStepUpAction(null);
+      setOtpCode('');
       setNotice(t('admin.flags.saved', { count: r.data.affected_tenants }));
       setEditing(null);
       await load();
@@ -93,13 +107,42 @@ export default function Flags() {
       const r = await revertFlag(editing.flag_key, { to_version: to, justification: form.justification.trim() }, { headers: { 'if-match': `"${editing.version}"` } });
       if (r.status !== 200) {
         const p = r.data as Problem | undefined;
-        return setError(p?.code === 'identity.step_up_required' ? t('admin.flags.step_up') : (p?.detail ?? t('admin.flags.error')));
+        if (p?.code === 'identity.step_up_required') {
+          setStepUpAction({ kind: 'revert', to });
+          setOtpCode('');
+          return setError(t('admin.flags.step_up'));
+        }
+        return setError(p?.detail ?? t('admin.flags.error'));
       }
+      setStepUpAction(null);
+      setOtpCode('');
       setNotice(t('admin.flags.reverted', { version: to }));
       setEditing(null);
       await load();
     } catch {
       setError(t('admin.flags.error'));
+    }
+  }
+
+  async function confirmStepUp() {
+    if (!stepUpAction || otpCode.length !== 6) return;
+    setError(undefined);
+    setBusy(true);
+    try {
+      const confirmed = await stepUp({ method: 'totp', code: otpCode });
+      if (confirmed.status !== 200) {
+        const p = confirmed.data as Problem | undefined;
+        return setError(p?.detail ?? t('admin.flags.step_up_invalid'));
+      }
+      const pending = stepUpAction;
+      setStepUpAction(null);
+      setOtpCode('');
+      if (pending.kind === 'revert') await revert(pending.to);
+      else await submit(pending.kind === 'dry_run');
+    } catch {
+      setError(t('admin.flags.step_up_invalid'));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -202,6 +245,28 @@ export default function Flags() {
             <textarea className="kv-textarea" rows={2} value={form.justification} onChange={(e) => setForm({ ...form, justification: e.target.value })} minLength={10} maxLength={500} />
           </label>
           {error ? <p role="alert">{error}</p> : null}
+          {stepUpAction ? (
+            <div className="kv-panel kv-stack" data-testid="flag-step-up">
+              <h3>{t('admin.flags.step_up_title')}</h3>
+              <p className="kv-muted">{t('admin.flags.step_up_hint')}</p>
+              <OtpField id="flag-step-up-otp" value={otpCode} onChange={setOtpCode} />
+              <div className="kv-row">
+                <Button type="button" onClick={() => void confirmStepUp()} loading={busy} disabled={busy || otpCode.length !== 6}>
+                  {t('admin.flags.step_up_submit')}
+                </Button>
+                <button
+                  type="button"
+                  className="kv-link-button"
+                  onClick={() => {
+                    setStepUpAction(null);
+                    setOtpCode('');
+                  }}
+                >
+                  {t('admin.flags.cancel')}
+                </button>
+              </div>
+            </div>
+          ) : null}
           {preview !== null ? (
             <p role="status" data-testid="flag-preview">
               {t('admin.flags.preview', { count: preview })}
@@ -214,7 +279,15 @@ export default function Flags() {
             <Button type="submit" disabled={form.justification.trim().length < 10 || preview === null}>
               {t('admin.flags.save')}
             </Button>
-            <button type="button" className="kv-link-button" onClick={() => setEditing(null)}>
+            <button
+              type="button"
+              className="kv-link-button"
+              onClick={() => {
+                setEditing(null);
+                setStepUpAction(null);
+                setOtpCode('');
+              }}
+            >
               {t('admin.flags.cancel')}
             </button>
           </div>
