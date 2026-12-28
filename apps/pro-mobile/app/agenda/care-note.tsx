@@ -15,6 +15,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CareAlertBanner } from '../../src/care-notes/care-alert-banner';
 
 const c = tokens.color;
 
@@ -115,6 +116,7 @@ export default function ProCareNoteScreen() {
         <View style={s.warningBox} testID="k02-warning">
           <Text style={s.warningText}>{t('care_notes.warning_not_medical_record')}</Text>
         </View>
+        {consumer_id ? <CareAlertBanner consumerId={String(consumer_id)} businessId={business_id ? String(business_id) : undefined} /> : null}
         {templates.length > 0 && !activeNote ? (
           <View style={s.group}>
             <Text style={s.label}>{t('care_notes.template_label')}</Text>

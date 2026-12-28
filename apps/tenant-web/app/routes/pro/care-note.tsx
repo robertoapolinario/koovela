@@ -11,6 +11,7 @@ import {
   type CareNoteView,
 } from '@koovela/sdk/care-notes';
 import { Alert, Button } from '@koovela/ui-web';
+import { CareAlertBanner } from '../../components/CareAlertBanner.tsx';
 
 /**
  * KD2 · Anotação do atendimento no painel do colaborador (spec 020 US2, T020; REQ-ANO-011..014).
@@ -104,6 +105,7 @@ export default function ProCareNoteWeb() {
         <p className="kv-muted">{t('care_notes.subtitle')}</p>
       </header>
       <Alert tone="info" title={t('care_notes.warning_not_medical_record')} />
+      {consumerId ? <CareAlertBanner consumerId={consumerId} businessId={businessId || undefined} /> : null}
       {error ? <Alert tone="error" title={error} /> : null}
       {notice ? <Alert tone="success" title={notice} /> : null}
       {templates.length > 0 && !activeNote ? (
