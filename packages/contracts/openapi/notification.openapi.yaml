@@ -205,3 +205,26 @@ paths:
       parameters: [ { name: provider, in: path, required: true, schema: { type: string } } ]
       responses:
         '204': { description: Status de entrega (assinatura do provedor verificada) }
+  /v1/pro/notification-preferences:
+    get:
+      operationId: getProNotificationPreferences
+      x-koovela-action: pro.notification.preferences
+      responses:
+        '200': { description: Preferências de avisos da equipe (K05/KD5) }
+    put:
+      operationId: updateProNotificationPreferences
+      x-koovela-action: pro.notification.preferences
+      responses:
+        '200': { description: Preferências atualizadas (security_alerts sempre true) }
+  /v1/tenant/notifications:
+    get:
+      operationId: listTenantNotifications
+      x-koovela-action: tenant.notification.inbox.read
+      responses:
+        '200': { description: Central de avisos da equipe (P28) }
+  /v1/tenant/notifications/stream:
+    get:
+      operationId: streamTenantNotifications
+      x-koovela-action: tenant.notification.inbox.read
+      responses:
+        '200': { description: Stream SSE de avisos da equipe (P28) }
