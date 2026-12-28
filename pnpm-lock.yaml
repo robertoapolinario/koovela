@@ -1342,6 +1342,9 @@ importers:
       '@koovela/platform-config':
         specifier: workspace:*
         version: link:../../packages/platform/config
+      '@koovela/platform-crypto':
+        specifier: workspace:*
+        version: link:../../packages/platform/crypto
       '@koovela/platform-errors':
         specifier: workspace:*
         version: link:../../packages/platform/errors
@@ -1351,6 +1354,9 @@ importers:
       '@koovela/platform-logger':
         specifier: workspace:*
         version: link:../../packages/platform/logger
+      '@koovela/platform-media':
+        specifier: workspace:*
+        version: link:../../packages/platform/media
       '@koovela/platform-otel':
         specifier: workspace:*
         version: link:../../packages/platform/otel

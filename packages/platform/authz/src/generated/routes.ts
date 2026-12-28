@@ -507,6 +507,41 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "care.consent.request"
   },
   {
+    "method": "GET",
+    "path": "/v1/consumer/care-notes",
+    "action": "consumer.care_note.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/care/templates",
+    "action": "care_note.write"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/{appointment_id}/care-notes",
+    "action": "care_note.write"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/appointments/{appointment_id}/care-note-photos",
+    "action": "care_note.write"
+  },
+  {
+    "method": "PATCH",
+    "path": "/v1/tenant/care-notes/{note_id}",
+    "action": "care_note.write"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tenant/care-notes/{note_id}/addenda",
+    "action": "care_note.write"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/consumers/{consumer_id}/care-notes",
+    "action": "care_note.read"
+  },
+  {
     "method": "POST",
     "path": "/v1/internal/engagement/care-consents/link",
     "action": "internal.engagement.care_consent_link"
