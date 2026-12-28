@@ -16,6 +16,7 @@ export function problemHandler(app: FastifyInstance): void {
     const status = (err as { statusCode?: number }).statusCode ?? 500;
     const appErr = err instanceof AppError ? err : status >= 400 && status < 500 ? PlatformErrors.clientError(status) : PlatformErrors.internal();
     if (appErr.status >= 500) req.log.error({ err }, 'erro no notification');
+    if (appErr.code === 'identity.otp_rate_limited') void reply.header('retry-after', String(appErr.vars.retry_after ?? 60));
     // O caminho do link de gestão e do descadastro leva um segredo: `instance` fica de fora.
     return reply.status(appErr.status).type('application/problem+json').send(toProblem(appErr, req.id, t));
   });

@@ -8,15 +8,21 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
  */
 export const OTP_HELP = `uso: pnpm koovela otp last <celular>
 
-  Mostra o código do último SMS de OTP enviado pelo adaptador fake (ambiente local).`;
+  Mostra o código do último SMS de OTP enviado pelo adaptador fake (ambiente local).
+
+     pnpm koovela otp aviso <celular>
+
+  Mostra o texto do último aviso por SMS, com o link de gestão.`;
 
 export type RedisRead = (args: readonly string[]) => Promise<string>;
 
 export const fakeSmsKey = (e164: string): string => `sms:fake:${e164}`;
 
+export const fakeNoticeKey = (e164: string): string => `sms:fake:aviso:${e164}`;
+
 export async function otpCommand(argv: readonly string[], read: RedisRead): Promise<number> {
   const [sub, phone] = argv;
-  if (sub !== 'last' || !phone) {
+  if ((sub !== 'last' && sub !== 'aviso') || !phone) {
     console.log(OTP_HELP);
     return sub === 'help' || sub === '--help' ? 0 : 1;
   }
@@ -25,12 +31,17 @@ export async function otpCommand(argv: readonly string[], read: RedisRead): Prom
     console.error('✖ celular inválido');
     return 1;
   }
-  const raw = (await read(['LINDEX', fakeSmsKey(p.number), '0'])).trim();
+  const raw = (await read(['LINDEX', (sub === 'aviso' ? fakeNoticeKey : fakeSmsKey)(p.number), '0'])).trim();
   if (!raw) {
     console.error(`✖ nenhum SMS para ${p.number} na última hora`);
     return 1;
   }
   const msg = JSON.parse(raw) as { body?: string; at?: string };
+  if (sub === 'aviso') {
+    console.log(msg.body ?? raw);
+    if (msg.at) console.error(`  enviado em ${msg.at}`);
+    return 0;
+  }
   const code = /\b(\d{6})\b/.exec(msg.body ?? '')?.[1];
   console.log(code ?? msg.body ?? raw);
   if (msg.at) console.error(`  enviado em ${msg.at}`);

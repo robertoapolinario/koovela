@@ -1,9 +1,11 @@
 import { loadKeys } from '@koovela/platform-config';
 import { offerUnsubscribeSecret } from '@koovela/platform-crypto';
+import { redisFakeSink } from '@koovela/platform-sms';
 import { httpPorts, type NotificationPorts } from './clients/ports.ts';
 import { httpStaff } from './clients/staff.ts';
 import { sendersFrom } from './dispatch/config.ts';
 import type { DeliverDeps } from './dispatch/deliver.ts';
+import { sharedRedis } from './redis.ts';
 import { unsubscribeSecretFrom } from './preferences/unsubscribe.ts';
 import { sharedSpaces } from './tenant-db.ts';
 
@@ -48,6 +50,9 @@ export function portsFromConfig(): NotificationPorts {
   return ports;
 }
 
+/** Avisos do SMS `fake`, separados dos códigos (`sms:fake`), para um não esconder o outro. */
+export const NOTICE_SMS_PREFIX = 'sms:fake:aviso';
+
 let delivery: DeliverDeps | undefined;
 /** Dependências do envio. Montadas no primeiro uso: provedor declarado sem credencial falha ali, e o aviso fica na fila. */
 export function deliveryFromConfig(): DeliverDeps {
@@ -63,7 +68,7 @@ export function deliveryFromConfig(): DeliverDeps {
     spaces: sharedSpaces(),
     ports: portsFromConfig(),
     staff: httpStaff({ baseUrl: cfg.CORE_URL, tokens: { identity: cfg.IDENTITY_SERVICE_TOKEN, workforce: cfg.WORKFORCE_SERVICE_TOKEN } }),
-    senders: sendersFrom({ ...cfg, KOOVELA_ENV: env }),
+    senders: sendersFrom({ ...cfg, KOOVELA_ENV: env }, redisFakeSink(sharedRedis, NOTICE_SMS_PREFIX)),
     links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar`, offer: `${web}/oferta`, offerUnsubscribe: `${web}/perfil/notificacoes?sair=`, careConsent: `${web}/a/consentimento`, staffClients: `${panel}/clients`, staffReviews: { manager: `${panel}/reviews`, professional: `${panel}/pro/profile/reviews` } },
     unsubscribeSecret: unsubscribeSecretFromConfig(),
     offerUnsubscribeSecret: offerUnsubscribeSecretFromConfig(),
