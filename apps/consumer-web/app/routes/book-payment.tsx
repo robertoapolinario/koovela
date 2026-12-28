@@ -230,9 +230,18 @@ export default function BookPayment() {
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }, [payment?.pix?.qr_code_svg]);
 
+  const depositDueRaw =
+    appointment?.frozen && 'deposit_due_cents' in appointment.frozen
+      ? appointment.frozen.deposit_due_cents
+      : null;
+  const depositDueCents = depositDueRaw ? Number(depositDueRaw) : null;
+  const hasDeposit = depositDueCents !== null && Number.isFinite(depositDueCents) && depositDueCents > 0;
+  const fullPriceCents = Number(appointment?.price?.amount_cents ?? 0);
   const displayAmountCents = isHealthVertical
-    ? Number(business.health_deposit?.amount_cents ?? appointment?.price?.amount_cents ?? 0)
-    : Number(appointment?.price?.amount_cents ?? 0);
+    ? Number(business.health_deposit?.amount_cents ?? (hasDeposit ? depositDueCents : fullPriceCents))
+    : hasDeposit
+      ? depositDueCents
+      : fullPriceCents;
 
   async function handleStartPix() {
     if (!appointmentId) return;
@@ -412,6 +421,20 @@ export default function BookPayment() {
                     <strong>{t('payments.health_booking_fee_label')}:</strong> {brl(displayAmountCents)}
                   </p>
                   <p className="kv-muted">{t('payments.health_booking_fee_notice')}</p>
+                </div>
+              ) : hasDeposit ? (
+                <div className="kv-stack" data-testid="checkout-deposit">
+                  <p data-testid="checkout-amount">
+                    <strong>{t('payments.deposit_due_label')}:</strong> {brl(displayAmountCents)}
+                  </p>
+                  {fullPriceCents > displayAmountCents ? (
+                    <p className="kv-muted" data-testid="checkout-remaining">
+                      {t('payments.remaining_on_site', {
+                        total: brl(fullPriceCents),
+                        remaining: brl(fullPriceCents - displayAmountCents),
+                      })}
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 <p data-testid="checkout-amount">

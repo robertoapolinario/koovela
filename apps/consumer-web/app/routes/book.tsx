@@ -15,6 +15,7 @@ import { ApiStatus, Button, Icon } from '@koovela/ui-web';
 import { appOriginFromLocation, isAppHost } from '../host.ts';
 import { OfferOptinQuestion } from '../offer-optin.tsx';
 import { loadPublicCatalog, loadPublicPage, loadPublicRatings } from '../public-api.ts';
+import { localDateIso } from '../lib/local-date.ts';
 import { normalizeSlug } from '../slug.ts';
 import type { Route } from './+types/book';
 
@@ -70,7 +71,9 @@ export default function BookAppointment() {
   const [branchId, setBranchId] = useState(search.get('branch_id') ?? business.branches[0]?.branch_id ?? '');
   const [itemKind, setItemKind] = useState<'service' | 'combo'>(initialKind);
   const [itemId, setItemId] = useState(search.get('item_id') ?? flatItems[0]?.id ?? '');
-  const [dateIso, setDateIso] = useState(() => search.get('date') ?? new Date().toISOString().slice(0, 10));
+  const [dateIso, setDateIso] = useState(
+    () => search.get('date') ?? localDateIso(new Date(), business.branches[0]?.timezone || 'America/Sao_Paulo'),
+  );
   const [professionalId, setProfessionalId] = useState<string>(() => search.get('professional_id') ?? '');
   const [slots, setSlots] = useState<{ start: string; professional_ids: string[] }[]>([]);
   const [pros, setPros] = useState<{ professional_id: string; display_name: string }[]>([]);

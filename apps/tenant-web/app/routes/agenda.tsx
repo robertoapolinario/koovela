@@ -20,6 +20,7 @@ import {
 import { Button } from '@koovela/ui-web';
 import { CareAlertBanner } from '../components/CareAlertBanner.tsx';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
+import { localDateIso } from '../lib/local-date.ts';
 import { loadBranchSeriesMarks, SeriesScopeDialog, type SeriesMark, type SeriesRef } from '../components/scheduling/SeriesScopeDialog.tsx';
 
 export function meta() {
@@ -40,7 +41,7 @@ export default function TenantAgenda() {
   const { branches } = useCurrentBusiness();
   const [branchId, setBranchId] = useState('');
   const [view, setView] = useState<'day' | 'week'>('day');
-  const [dateIso, setDateIso] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dateIso, setDateIso] = useState(() => localDateIso(new Date(), branches[0]?.timezone || 'America/Sao_Paulo'));
   const [proFilter, setProFilter] = useState('');
   const [agenda, setAgenda] = useState<TenantAgendaResponse | null>(null);
   const [waitlistOn, setWaitlistOn] = useState(false);

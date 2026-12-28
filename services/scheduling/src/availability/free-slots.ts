@@ -117,7 +117,10 @@ export async function computeAvailability(
       }
     }
 
-    const refAt = localDayRangeUtc(q.fromDateIso, timezone).start;
+    const todayLocal = localDateIsoOf(now, timezone);
+    const dayStart = localDayRangeUtc(q.fromDateIso, timezone).start;
+    // Serviço/combo criado hoje tem valid_from = agora (ex.: 14h); usar 00h devolveria 404 para hoje.
+    const refAt = q.fromDateIso === todayLocal && now.getTime() > dayStart.getTime() ? now : dayStart;
     const serviceVer =
       q.itemKind === 'service'
         ? await deps.ports.catalog.getServiceVersionAt({ tenantId: q.tenantId, serviceId: q.itemId, branchId: q.branchId, at: refAt })
@@ -165,7 +168,6 @@ export async function computeAvailability(
       };
     }
 
-    const todayLocal = localDateIsoOf(now, timezone);
     const horizonLastDate = addDaysIso(todayLocal, settings.horizon_days - 1);
     const horizonEndMs = localDayRangeUtc(addDaysIso(todayLocal, settings.horizon_days), timezone).start.getTime();
     const minStartMs = q.mode === 'consumer' ? now.getTime() + settings.min_lead_min * 60_000 : 0;
