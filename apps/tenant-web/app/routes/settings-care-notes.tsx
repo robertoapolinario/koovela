@@ -113,6 +113,9 @@ function SettingsCareNotes() {
               <p className="kv-muted">{t('care.settings.who_never_body')}</p>
             </div>
             <p className="kv-muted">{t('care.settings.who_audit_note')}</p>
+            <Link to="/team" className="kv-auth-link" data-testid="link-manager-care-grant">
+              {t('care.settings.manager_grant_link', { defaultValue: 'Gerenciar liberação do Gerente em Equipe' })}
+            </Link>
           </div>
         </div>
       ) : (
