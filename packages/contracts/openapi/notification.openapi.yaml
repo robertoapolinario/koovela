@@ -96,6 +96,25 @@ paths:
       parameters: [ { name: token, in: path, required: true, schema: { type: string } } ]
       responses:
         '200': { description: Presença confirmada (aparece na agenda) }
+  /v1/a/{token}/otp/request:
+    post:
+      operationId: requestManageOtp
+      x-koovela-action: public.appointment.manage.change
+      security: []
+      parameters: [ { name: token, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '201':
+          description: Desafio OTP emitido com propósito exclusivo appointment_manage
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge_id, phone_masked, expires_at]
+                properties:
+                  challenge_id: { type: string, format: uuid }
+                  phone_masked: { type: string }
+                  expires_at: { type: string, format: date-time }
+        '404': { description: Token inválido, vencido ou revogado }
   /v1/a/{token}/{action}:
     post:
       operationId: manageWithOtp

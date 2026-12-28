@@ -15,15 +15,15 @@ const ManageOtpSchema = z.object({
 const ConfirmSchema = z.object({ channel: z.enum(['web_link', 'app_link']).default('web_link') }).default({ channel: 'web_link' });
 
 const CancelWithOtpSchema = z.object({
-  challenge_id: z.string().uuid(),
-  otp_code: z.string().trim().min(4).max(12),
+  otp_challenge_id: z.string().uuid(),
+  code: z.string().trim().min(4).max(12),
   reason: z.string().max(500).nullable().optional(),
 });
 
 const RescheduleWithOtpSchema = z.object({
-  challenge_id: z.string().uuid(),
-  otp_code: z.string().trim().min(4).max(12),
-  starts_at: z.iso.datetime({ offset: true }),
+  otp_challenge_id: z.string().uuid(),
+  code: z.string().trim().min(4).max(12),
+  start: z.iso.datetime({ offset: true }),
 });
 
 /** O que a tela W30 mostra do agendamento. */
@@ -104,7 +104,7 @@ export function registerAppointmentLinkRoutes(
 
   app.post<{ Params: { token: string } }>('/v1/a/:token/cancel', async (req) => {
     const body = parseWith(CancelWithOtpSchema, req.body, '/body');
-    const { link, ports: p } = await requireVerifiedOtp(req.params.token, body.challenge_id, body.otp_code);
+    const { link, ports: p } = await requireVerifiedOtp(req.params.token, body.otp_challenge_id, body.code);
     if (!p.cancelAppointment) {
       throw new AppError('notification.scheduling_unavailable', 503);
     }
@@ -118,7 +118,7 @@ export function registerAppointmentLinkRoutes(
 
   app.post<{ Params: { token: string } }>('/v1/a/:token/reschedule', async (req) => {
     const body = parseWith(RescheduleWithOtpSchema, req.body, '/body');
-    const { link, ports: p } = await requireVerifiedOtp(req.params.token, body.challenge_id, body.otp_code);
+    const { link, ports: p } = await requireVerifiedOtp(req.params.token, body.otp_challenge_id, body.code);
     if (!p.rescheduleAppointment) {
       throw new AppError('notification.scheduling_unavailable', 503);
     }
@@ -126,7 +126,7 @@ export function registerAppointmentLinkRoutes(
       tenantId: link.tenantId,
       appointmentId: link.appointmentId,
       consumerId: link.consumerId,
-      startsAt: body.starts_at,
+      startsAt: body.start,
     });
   });
 }

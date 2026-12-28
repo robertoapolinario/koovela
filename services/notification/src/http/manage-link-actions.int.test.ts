@@ -1,8 +1,10 @@
 import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { authorizer, buildGateway } from '@koovela/gateway';
 import { newId } from '@koovela/platform-outbox';
 import { uuidToBin } from '@koovela/platform-tenancy';
-import { startNotificationEnv, type NotificationEnv } from '../__tests__/notification-env.ts';
+import { credentialIssuer } from '@koovela/testing-isolation';
+import { GW_TOKEN, startNotificationEnv, type NotificationEnv } from '../__tests__/notification-env.ts';
 import { httpPorts } from '../clients/ports.ts';
 import { DbManageLinkStore } from '../manage-link/db-manage-link.ts';
 import { notificationPlugin } from '../plugin.ts';
@@ -14,8 +16,8 @@ beforeAll(async () => {
 });
 afterAll(async () => env?.stop());
 
-describe('notification — link de gestão OTP dedicado appointment_manage (011 item 6, REQ-NOT-020..023)', () => {
-  it('usa rota real POST /v1/internal/identity/appointment-manage/otp* (nunca care-consent), expõe POST /v1/a/:token/otp/request e bloqueia 009 sem OTP válido', async () => {
+describe('notification — link de gestão OTP dedicado appointment_manage passando pelo gateway (011 item 6, REQ-NOT-020..023)', () => {
+  it('segue o contrato (otp_challenge_id, code, start), passa pelo gateway e bloqueia 009 sem OTP appointment_manage válido', async () => {
     const tenantId = await env.provision();
     const spaces = env.openSpaces();
     const appointmentId = newId();
@@ -33,8 +35,7 @@ describe('notification — link de gestão OTP dedicado appointment_manage (011 
     const calledUrls: string[] = [];
     const challenges = new Map<string, { purpose: 'appointment_manage' | 'care_consent'; code: string; consumerId: string }>();
 
-    // Servidor HTTP real de ponta a ponta para `httpPorts` — valida URLs, payload e recusa cross-purpose.
-    const fakeIdentityAndScheduling: typeof fetch = async (input, init) => {
+    const coreFetch: typeof fetch = async (input, init) => {
       const url = String(input);
       calledUrls.push(url);
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, string>) : {};
@@ -62,21 +63,53 @@ describe('notification — link de gestão OTP dedicado appointment_manage (011 
     const ports = httpPorts({
       baseUrl: 'http://core.local',
       tokens: { identity: 'id-tok', scheduling: 'sch-tok' },
-      fetch: fakeIdentityAndScheduling,
+      fetch: coreFetch,
     });
 
-    const app = Fastify({ logger: false });
-    await app.register(notificationPlugin, { spaces, ports });
-    await app.ready();
+    const core = Fastify({ logger: false });
+    await core.register(notificationPlugin, { spaces, ports, gatewayToken: GW_TOKEN });
+    await core.ready();
+
+    const issuer = credentialIssuer();
+    const gwFetch = (async (url: URL | string, init: RequestInit = {}) => {
+      const u = new URL(String(url));
+      const r = await core.inject({
+        method: (init.method ?? 'GET') as 'GET' | 'POST',
+        url: u.pathname + u.search,
+        headers: init.headers as Record<string, string>,
+        ...(init.body ? { payload: String(init.body) } : {}),
+      });
+      return new Response(r.body, {
+        status: r.statusCode,
+        headers: { 'content-type': String(r.headers['content-type'] ?? 'application/json') },
+      });
+    }) as typeof fetch;
+
+    const gateway = await buildGateway({
+      version: 't',
+      corsAllowedOrigins: [],
+      probes: [],
+      rateLimit: { max: 1000, windowSeconds: 60 },
+      authn: { jwks: () => issuer.jwks(), revoked: { exists: async () => 0 } },
+      core: {
+        coreUrl: 'http://core',
+        fetch: gwFetch,
+        gatewayToken: GW_TOKEN,
+        authorize: authorizer({
+          context: async (a) => ({ subject_id: a.subject_id, roles: [{ role: 'consumer' }] }) as never,
+          record: async () => undefined,
+        }),
+      },
+    });
 
     try {
-      // 1. Token inexistente -> 404 em otp/request e cancel
+      // 1. Token inexistente -> 404 passando pelo gateway
       const ghostToken = Buffer.concat([uuidToBin(newId()), Buffer.alloc(16, 7)]).toString('base64url');
-      expect((await app.inject({ method: 'POST', url: `/v1/a/${ghostToken}/otp/request` })).statusCode).toBe(404);
+      expect((await gateway.inject({ method: 'POST', url: `/v1/a/${ghostToken}/otp/request` })).statusCode).toBe(404);
       expect(calledUrls).toHaveLength(0);
 
-      // 2. Pede OTP pelo link -> 201 via appointment-manage/otp
-      const reqOtp = await app.inject({ method: 'POST', url: `/v1/a/${token}/otp/request` });
+      // 2. Pede OTP pelo link passando pelo GATEWAY -> 201 via appointment-manage/otp
+      const reqOtp = await gateway.inject({ method: 'POST', url: `/v1/a/${token}/otp/request` });
       expect(reqOtp.statusCode).toBe(201);
       const issued = reqOtp.json<{ challenge_id: string; phone_masked: string }>();
       expect(issued.phone_masked).toContain('*****-4321');
@@ -85,41 +118,42 @@ describe('notification — link de gestão OTP dedicado appointment_manage (011 
       // 3. Desafio de care_consent é RECUSADO (401) e 009 NÃO é chamada
       const careChallengeId = newId();
       challenges.set(careChallengeId, { purpose: 'care_consent', code: '111222', consumerId });
-      const crossRes = await app.inject({
+      const crossRes = await gateway.inject({
         method: 'POST',
         url: `/v1/a/${token}/cancel`,
-        payload: { challenge_id: careChallengeId, otp_code: '111222' },
+        payload: { otp_challenge_id: careChallengeId, code: '111222' },
       });
       expect(crossRes.statusCode).toBe(401);
       expect(calledUrls.some((u) => u.includes('/scheduling/'))).toBe(false);
 
       // 4. Código errado -> 401 e 009 NÃO é chamada
-      const badOtp = await app.inject({
+      const badOtp = await gateway.inject({
         method: 'POST',
         url: `/v1/a/${token}/reschedule`,
-        payload: { challenge_id: issued.challenge_id, otp_code: '000000', starts_at: newStart },
+        payload: { otp_challenge_id: issued.challenge_id, code: '000000', start: newStart },
       });
       expect(badOtp.statusCode).toBe(401);
       expect(calledUrls.some((u) => u.includes('/scheduling/'))).toBe(false);
 
-      // 5. Código válido de appointment_manage -> remarca e cancela pela 009
-      const okReschedule = await app.inject({
+      // 5. Código válido de appointment_manage -> remarca e cancela pela 009 passando pelo gateway
+      const okReschedule = await gateway.inject({
         method: 'POST',
         url: `/v1/a/${token}/reschedule`,
-        payload: { challenge_id: issued.challenge_id, otp_code: '654321', starts_at: newStart },
+        payload: { otp_challenge_id: issued.challenge_id, code: '654321', start: newStart },
       });
       expect(okReschedule.statusCode).toBe(200);
 
-      const okCancel = await app.inject({
+      const okCancel = await gateway.inject({
         method: 'POST',
         url: `/v1/a/${token}/cancel`,
-        payload: { challenge_id: issued.challenge_id, otp_code: '654321', reason: 'Imprevisto' },
+        payload: { otp_challenge_id: issued.challenge_id, code: '654321', reason: 'Imprevisto' },
       });
       expect(okCancel.statusCode).toBe(200);
       expect(okCancel.json()).toEqual({ appointment_id: appointmentId, state: 'CANCELADO_USUARIO' });
       expect(calledUrls.some((u) => u.includes('care-consent'))).toBe(false);
     } finally {
-      await app.close();
+      await gateway.close();
+      await core.close();
     }
   });
 });

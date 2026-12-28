@@ -35,6 +35,8 @@ export default function ManageLinkWeb() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<'none' | 'reschedule' | 'cancel'>('none');
   const [otpCode, setOtpCode] = useState('');
+  const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null);
+  const [otpPhoneMasked, setOtpPhoneMasked] = useState<string | null>(null);
   const [newStartsAt, setNewStartsAt] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -82,17 +84,46 @@ export default function ManageLinkWeb() {
     }
   };
 
-  const handleOtpAction = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!token || actionMode === 'none') return;
+  const handleRequestOtp = async () => {
+    if (!token) return;
     setSubmitting(true);
     setStatusMsg(null);
     setError(null);
     try {
+      const res = await fetch(`${apiBase()}/v1/a/${encodeURIComponent(token)}/otp/request`, {
+        method: 'POST',
+      });
+      if (!res.ok) throw new Error('Não foi possível enviar o código de verificação.');
+      const body = (await res.json()) as { challenge_id: string; phone_masked: string };
+      setOtpChallengeId(body.challenge_id);
+      setOtpPhoneMasked(body.phone_masked);
+      setStatusMsg(`Código enviado para ${body.phone_masked}.`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao enviar código de verificação.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOtpAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || actionMode === 'none') return;
+    if (!otpChallengeId) {
+      setError('Solicite o código de verificação antes de confirmar.');
+      return;
+    }
+    setSubmitting(true);
+    setStatusMsg(null);
+    setError(null);
+    try {
+      const startIsoWithTz =
+        actionMode === 'reschedule' && newStartsAt
+          ? new Date(newStartsAt).toISOString()
+          : '';
       const payload =
         actionMode === 'reschedule'
-          ? { otp_code: otpCode.trim(), starts_at: newStartsAt }
-          : { otp_code: otpCode.trim() };
+          ? { otp_challenge_id: otpChallengeId, code: otpCode.trim(), start: startIsoWithTz }
+          : { otp_challenge_id: otpChallengeId, code: otpCode.trim() };
       const res = await fetch(`${apiBase()}/v1/a/${encodeURIComponent(token)}/${actionMode}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -109,11 +140,13 @@ export default function ManageLinkWeb() {
         setData((prev) => (prev ? { ...prev, state: 'CANCELADO_USUARIO' } : prev));
         setStatusMsg('Agendamento cancelado.');
       } else {
-        setData((prev) => (prev ? { ...prev, state: 'REAGENDADO', starts_at: newStartsAt || prev.starts_at } : prev));
+        setData((prev) => (prev ? { ...prev, state: 'REAGENDADO', starts_at: startIsoWithTz || prev.starts_at } : prev));
         setStatusMsg('Agendamento remarcado!');
       }
       setActionMode('none');
       setOtpCode('');
+      setOtpChallengeId(null);
+      setOtpPhoneMasked(null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao processar solicitação.');
     } finally {
@@ -205,6 +238,14 @@ export default function ManageLinkWeb() {
                 value={newStartsAt}
                 onChange={(e) => setNewStartsAt(e.target.value)}
               />
+            ) : null}
+            <div className="kv-form-actions">
+              <Button type="button" variant="secondary" disabled={submitting} onClick={() => void handleRequestOtp()}>
+                {otpChallengeId ? 'Reenviar código' : 'Enviar código de verificação'}
+              </Button>
+            </div>
+            {otpPhoneMasked ? (
+              <p className="kv-muted">Enviado para {otpPhoneMasked}</p>
             ) : null}
             <Field
               id="otp-code"
