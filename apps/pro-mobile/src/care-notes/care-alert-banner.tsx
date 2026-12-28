@@ -1,24 +1,27 @@
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
-import { listCareAlerts, type CareAlertView } from '@koovela/sdk/care-notes';
+import { deactivateCareAlert, listCareAlerts, type CareAlertView } from '@koovela/sdk/care-notes';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 import { Text } from '@koovela/ui-native/text';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 const c = tokens.color;
 
 export interface CareAlertBannerProps {
   readonly consumerId: string;
   readonly businessId?: string | undefined;
+  /** No atendimento (Figma 212:1191), autor e Proprietário podem desativar (REQ-ANO-022); o servidor recusa os demais. */
+  readonly manage?: boolean | undefined;
 }
 
 /**
  * Componente de alerta de cuidado para K02 (spec 020 US3, T024).
  * Profissional com agendamento vê o texto; se não houver permissão de conteúdo, vê só o indicativo.
  */
-export function CareAlertBanner({ consumerId, businessId }: CareAlertBannerProps) {
+export function CareAlertBanner({ consumerId, businessId, manage = false }: CareAlertBannerProps) {
   const [hasAlert, setHasAlert] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [items, setItems] = useState<readonly CareAlertView[]>([]);
 
   useEffect(() => {
@@ -36,6 +39,15 @@ export function CareAlertBanner({ consumerId, businessId }: CareAlertBannerProps
       });
   }, [consumerId, businessId]);
 
+  async function deactivate(alertId: string) {
+    setFailed(false);
+    const r = await deactivateCareAlert(alertId).catch(() => undefined);
+    if (r?.status !== 200) return setFailed(true);
+    const left = items.filter((i) => i.alert_id !== alertId);
+    setItems(left);
+    setHasAlert(left.length > 0);
+  }
+
   if (!hasAlert) return null;
 
   return (
@@ -43,15 +55,24 @@ export function CareAlertBanner({ consumerId, businessId }: CareAlertBannerProps
       <Text style={s.badge}>{t('care_alerts.has_alert_badge')}</Text>
       {items.length > 0 ? (
         items.map((alert) => (
-          <Text key={alert.alert_id} style={s.body} testID="care-alert-text">
-            {alert.body}
-          </Text>
+          <View key={alert.alert_id} style={s.item}>
+            <Text style={s.body} testID="care-alert-text">
+              {alert.body}
+            </Text>
+            <Text style={s.hint}>{t('care_alerts.created_on', { date: new Date(alert.created_at).toLocaleDateString('pt-BR') })}</Text>
+            {manage ? (
+              <Pressable accessibilityRole="button" onPress={() => void deactivate(alert.alert_id)} style={s.btn} testID="care-alert-deactivate">
+                <Text style={s.body}>{t('care_alerts.deactivate')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
         ))
       ) : (
         <Text style={s.hint} testID="care-alert-hint">
           {t('care_alerts.has_alert_hint')}
         </Text>
       )}
+      {failed ? <Text style={s.hint}>{t('care_alerts.error')}</Text> : null}
     </View>
   );
 }
@@ -66,6 +87,8 @@ const s = StyleSheet.create({
     gap: 4,
   },
   badge: { fontFamily: fontFamilyFor(700), fontSize: 13, color: c.text.primary },
+  item: { gap: 4 },
+  btn: { minHeight: 44, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border.input, alignItems: 'center', justifyContent: 'center' },
   body: { fontFamily: fontFamilyFor(400), fontSize: 14, color: c.text.primary },
   hint: { fontFamily: fontFamilyFor(400), fontSize: 13, color: c.text.secondary },
 });
