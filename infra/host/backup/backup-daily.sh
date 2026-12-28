@@ -9,7 +9,11 @@ KIND_TAGS="--tag kind=daily"
 trap 'write_metrics daily 0 0; log_event platform.backup.failed.v1 "{\"kind\":\"daily\",\"date\":\"$DAY\"}"; rm -rf "$DIR"' EXIT INT TERM
 rm -rf "$DIR"; mkdir -p "$(dirname "$DIR")"
 log_event platform.backup.started.v1 "{\"kind\":\"daily\",\"date\":\"$DAY\"}"
-DB_HOST=${MYSQL_HOST:-${PRIVATE_IP:-127.0.0.1}}
+if command -v resolve_mysql_host >/dev/null 2>&1; then
+  DB_HOST=$(resolve_mysql_host)
+else
+  DB_HOST=${MYSQL_HOST:-${PRIVATE_IP:-127.0.0.1}}
+fi
 MYSQL="mysql -h $DB_HOST -uroot -p$(cat $S/mysql_root_password) -N"
 
 # Versão por domínio de cada tenant no instante do dump (spec 002, T088): lida antes e depois. Se uma

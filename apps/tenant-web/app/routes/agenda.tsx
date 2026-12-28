@@ -75,12 +75,11 @@ export default function TenantAgenda() {
     });
     if (r.status === 200) {
       setAgenda(r.data);
-      if (selected) {
-        const refreshed = r.data.appointments.find((a) => a.appointment_id === selected.appointment_id) ?? null;
-        setSelected(refreshed);
-      }
+      setSelected((prev) =>
+        prev ? (r.data.appointments.find((a) => a.appointment_id === prev.appointment_id) ?? null) : null,
+      );
     }
-  }, [branchId, view, dateIso, proFilter, selected]);
+  }, [branchId, view, dateIso, proFilter]);
 
   useEffect(() => {
     void loadAgenda();
