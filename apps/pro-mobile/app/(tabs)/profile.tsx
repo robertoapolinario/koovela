@@ -6,18 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { useFlag } from '@koovela/platform-flags/react';
-import { apiBaseFromHost } from '@koovela/sdk';
-import { getMyProProfile, updateMyProProfile, type SelfProProfile } from '@koovela/sdk/workforce';
+import { getMyProProfile, listMyPortfolio, updateMyProProfile, type MyPortfolioPhoto, type SelfProProfile } from '@koovela/sdk/workforce';
 import { router, type Href } from 'expo-router';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
-interface PortfolioSummary {
-  photo_id: string;
-  caption: string | null;
-  state: 'pending' | 'approved' | 'rejected';
-}
-
-const PORTFOLIO_STATE: Record<PortfolioSummary['state'], string> = {
+const PORTFOLIO_STATE: Record<MyPortfolioPhoto['state'], string> = {
   pending: 'Pendente',
   approved: 'Aprovada',
   rejected: 'Recusada',
@@ -34,7 +27,7 @@ export default function ProfileScreen() {
   const [consent, setConsent] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string>();
   const [portfolioCount, setPortfolioCount] = useState(0);
-  const [portfolioItems, setPortfolioItems] = useState<PortfolioSummary[]>([]);
+  const [portfolioItems, setPortfolioItems] = useState<MyPortfolioPhoto[]>([]);
 
   const load = useCallback(async () => {
     const r = await getMyProProfile().catch(() => undefined);
@@ -44,12 +37,10 @@ export default function ProfileScreen() {
       setSpecialties(r.data.specialties.join(', '));
       setConsent(Boolean(r.data.image_consent_at));
     }
-    const pr = await fetch(`${apiBaseFromHost('app.koovela.com', 'https:')}/v1/pro/portfolio`, { credentials: 'include' })
-      .then((res) => (res.ok ? (res.json() as Promise<{ items: PortfolioSummary[]; count: number }>) : undefined))
-      .catch(() => undefined);
-    if (pr) {
-      setPortfolioCount(pr.count);
-      setPortfolioItems(pr.items);
+    const pr = await listMyPortfolio().catch(() => undefined);
+    if (pr?.status === 200) {
+      setPortfolioCount(pr.data.count);
+      setPortfolioItems(pr.data.items);
     }
   }, []);
 

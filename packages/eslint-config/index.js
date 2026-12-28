@@ -36,6 +36,8 @@ export default tseslint.config(
     plugins: { i18next },
     rules: {
       'koovela/no-raw-design-values': 'error',
+      // Fora do SDK, a escrita na web sai sem `X-Koovela-CSRF` e o gateway a recusa (REQ-FND-070).
+      'no-restricted-globals': ['error', { name: 'fetch', message: 'Use o cliente de @koovela/sdk.' }],
       // Texto de interface só por i18n (REQ-FND-064)
       'i18next/no-literal-string': [
         'error',

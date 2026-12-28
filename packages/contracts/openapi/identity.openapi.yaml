@@ -421,6 +421,49 @@ paths:
                         email: { type: string, format: email }
         '401': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /v1/internal/identity/staff/accepted-invitations:
+    post:
+      operationId: listAcceptedInvitationsInternal
+      tags: [internal]
+      x-koovela-action: internal.identity.staff_accepted_invitations
+      summary: 'Colaboradores que aceitaram o convite e seguem na equipe (spec 007): o workforce liga cada um ao cadastro; credencial de serviço'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant_id]
+              properties:
+                tenant_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Uma entrada por pessoa, com todos os convites de colaborador enviados ao e-mail dela (o reenvio cria outro); sem nome nem e-mail
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [person_id, invitations]
+                      properties:
+                        person_id: { type: string, format: uuid }
+                        invitations:
+                          type: array
+                          items:
+                            type: object
+                            required: [invitation_id, invited_by, created_at]
+                            properties:
+                              invitation_id: { type: string, format: uuid }
+                              invited_by: { type: string, format: uuid }
+                              created_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /v1/internal/identity/staff/revoke-role:
     post:
       operationId: revokeStaffRoleInternal

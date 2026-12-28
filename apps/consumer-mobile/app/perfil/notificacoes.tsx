@@ -1,12 +1,11 @@
 /* eslint-disable i18next/no-literal-string */
 import { tokens } from '@koovela/design-tokens';
-import { apiBaseFromHost } from '@koovela/sdk';
+import { getConsumerPreferences, saveConsumerPreferences, succeeded } from '@koovela/sdk/notifications';
 import {
   applyPreferences,
   PREFERENCE_SWITCHES,
   preferencesBody,
   type PreferenceGroup,
-  type PreferencesPayload,
   type PreferenceSwitch,
 } from '@koovela/sdk/notification-preferences';
 import { useEffect, useState } from 'react';
@@ -48,14 +47,11 @@ export default function ConsumerNotificationPreferencesMobile() {
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
-  const base = apiBaseFromHost('app.koovela.com', 'https:');
-
   useEffect(() => {
-    void fetch(`${base}/v1/consumer/notification-preferences`, { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: PreferencesPayload | null) => setGroups((prev) => applyPreferences(prev, data)))
+    void getConsumerPreferences()
+      .then((res) => setGroups((prev) => applyPreferences(prev, succeeded(res) ? res.data : null)))
       .catch(() => {});
-  }, [base]);
+  }, []);
 
   const toggleChannel = (groupIdx: number, channel: PreferenceSwitch, value: boolean) => {
     setGroups((prev) =>
@@ -67,13 +63,8 @@ export default function ConsumerNotificationPreferencesMobile() {
     setSaving(true);
     setSavedMsg(null);
     try {
-      const res = await fetch(`${base}/v1/consumer/notification-preferences`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(preferencesBody(groups)),
-      });
-      if (res.ok) setSavedMsg('Preferências salvas.');
+      const res = await saveConsumerPreferences(preferencesBody(groups));
+      if (succeeded(res)) setSavedMsg('Preferências salvas.');
     } finally {
       setSaving(false);
     }

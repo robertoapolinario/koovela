@@ -61,6 +61,18 @@ export function trustedGrants(headers: Readonly<Record<string, unknown>>, gatewa
   return typeof raw === 'string' ? raw.split(',').map((g) => g.trim()).filter((g) => /^[a-z_.]{3,60}$/.test(g)) : [];
 }
 
+/** Pessoa (003, `identity_person`) da conta de equipe, resolvida no gateway: é ela que os avisos e a equipe conhecem. */
+export const PERSON_HEADER = 'x-koovela-person';
+
+/** Pessoa do ator; sem a credencial do gateway, nenhuma. */
+export function trustedPerson(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): string | undefined {
+  const got = headers[GATEWAY_TOKEN_HEADER];
+  if (!gatewayToken || typeof got !== 'string' || got.length !== gatewayToken.length) return undefined;
+  if (!timingSafeEqual(Buffer.from(got), Buffer.from(gatewayToken))) return undefined;
+  const raw = headers[PERSON_HEADER];
+  return typeof raw === 'string' && UUID.test(raw) ? raw : undefined;
+}
+
 /** Papéis repassados pelo gateway; sem a credencial do gateway, nenhum. */
 export function trustedRoles(headers: Readonly<Record<string, unknown>>, gatewayToken: string | undefined): string[] {
   const got = headers[GATEWAY_TOKEN_HEADER];

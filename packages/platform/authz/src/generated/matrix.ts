@@ -1364,6 +1364,12 @@ export const matrix: Matrix = {
       "description": "Resolução de nome público por person_id sem PII de contato",
       "cells": {}
     },
+    "internal.identity.staff_accepted_invitations": {
+      "spec": "007",
+      "scope": "internal",
+      "description": "Quem aceitou o convite de colaborador, para o workforce ligar a pessoa ao cadastro",
+      "cells": {}
+    },
     "internal.identity.staff_invite": {
       "spec": "007",
       "scope": "internal",
@@ -2659,6 +2665,7 @@ export type ActionId =
   | 'internal.workforce.read'
   | 'internal.workforce.commission.quote'
   | 'internal.identity.people_resolve'
+  | 'internal.identity.staff_accepted_invitations'
   | 'internal.identity.staff_invite'
   | 'internal.identity.staff_revoke_role'
   | 'internal.tenancy.branch_hours_read'

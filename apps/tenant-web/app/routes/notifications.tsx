@@ -1,6 +1,7 @@
 /* eslint-disable i18next/no-literal-string */
 import { useCallback, useEffect, useState } from 'react';
 import { apiBaseFromHost } from '@koovela/sdk';
+import { listTeamNotifications, succeeded } from '@koovela/sdk/notifications';
 
 interface StaffNotificationItem {
   readonly notification_id: string;
@@ -31,13 +32,12 @@ export default function NotificationsPage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`${apiBase()}/v1/tenant/notifications`, { credentials: 'include' });
-      if (!res.ok) {
+      const res = await listTeamNotifications<StaffNotificationItem>();
+      if (!succeeded(res)) {
         setError('Não foi possível carregar os avisos.');
         return;
       }
-      const data = (await res.json()) as { items?: StaffNotificationItem[] };
-      setItems(Array.isArray(data.items) ? data.items : []);
+      setItems(res.data.items ?? []);
       setError(null);
     } finally {
       setLoading(false);

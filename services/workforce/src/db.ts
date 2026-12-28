@@ -59,6 +59,8 @@ export interface WorkforceTenantDb {
     professional_id: Buffer;
     business_id: Buffer;
     person_id: Buffer | null;
+    /** Convite enviado no cadastro; quem o aceita vira o `person_id`. */
+    invitation_id: Generated<Buffer | null>;
     display_name: string;
     bio: string | null;
     specialties: unknown;

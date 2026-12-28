@@ -311,7 +311,13 @@ export default function PublicSlug() {
             )}
             {hidePrice ? <p data-testid="no-price">{t('public.health_no_price')}</p> : null}
             {page.health_deposit ? <p data-testid="health-deposit">{t('public.health_deposit', { value: brl(BigInt(page.health_deposit.amount_cents)) })}</p> : null}
-            <p className="kv-muted">{page.payment_mode === 'on_site_only' ? t('public.pay_on_site') : t('public.pay_online')}</p>
+            <p className="kv-muted">
+              {page.payment_mode === 'on_site_only'
+                ? page.health_deposit
+                  ? t('public.pay_rest_on_site')
+                  : t('public.pay_on_site')
+                : t('public.pay_online')}
+            </p>
             <MyBalances slug={slug} />
           </aside>
         </div>

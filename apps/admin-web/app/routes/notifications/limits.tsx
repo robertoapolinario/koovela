@@ -1,6 +1,6 @@
 /* eslint-disable i18next/no-literal-string */
 import { useState } from 'react';
-import { apiBaseFromHost } from '@koovela/sdk';
+import { saveNotificationLimits, succeeded } from '@koovela/sdk/notifications';
 import { Button } from '@koovela/ui-web';
 
 export function meta() {
@@ -17,26 +17,16 @@ export default function AdminNotificationLimitsPage() {
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const apiBase = () =>
-    typeof window !== 'undefined'
-      ? apiBaseFromHost(window.location.hostname, window.location.protocol)
-      : '';
-
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setStatusMsg(null);
     try {
-      const res = await fetch(`${apiBase()}/v1/admin/notification/limits`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          daily_sms_max: Number(dailySmsMax),
-          failover_threshold_pct: Number(failoverThreshold),
-        }),
+      const res = await saveNotificationLimits({
+        daily_sms_max: Number(dailySmsMax),
+        failover_threshold_pct: Number(failoverThreshold),
       });
-      if (res.ok) setStatusMsg('Limites atualizados.');
+      if (succeeded(res)) setStatusMsg('Limites atualizados.');
       else setStatusMsg('Não foi possível atualizar os limites.');
     } finally {
       setSaving(false);

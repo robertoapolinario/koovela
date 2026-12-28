@@ -161,3 +161,32 @@ export async function acceptInvitation(
     return challenge ? { tenant_id: tenantId, mfa_challenge_id: challenge, enrollment_required: true } : { tenant_id: tenantId, enrollment_required: false };
   });
 }
+
+export interface AcceptedInvitations {
+  readonly person_id: string;
+  readonly invitations: readonly { readonly invitation_id: string; readonly invited_by: string; readonly created_at: string }[];
+}
+
+/**
+ * Colaboradores ativos que entraram por convite, com todos os convites enviados ao e-mail deles: reenviar
+ * cria outro convite, e o workforce guarda o primeiro (spec 007). Só identificadores.
+ */
+export async function listAcceptedInvitations(db: Kysely<IdentityDb>, tenantId: string): Promise<{ items: AcceptedInvitations[] }> {
+  const rows = await db
+    .selectFrom('identity_invitation as sent')
+    .innerJoin('identity_staff_account as a', 'a.email_hmac', 'sent.email_hmac')
+    .innerJoin('identity_tenant_membership as m', (j) => j.onRef('m.person_id', '=', 'a.person_id').onRef('m.tenant_id', '=', 'sent.tenant_id').onRef('m.role', '=', 'sent.role'))
+    .select(['a.person_id', 'sent.invitation_id', 'sent.invited_by', 'sent.created_at'])
+    .where('sent.tenant_id', '=', uuidToBin(tenantId))
+    .where('sent.role', '=', 'professional')
+    .where('m.state', '=', 'active')
+    .orderBy('sent.created_at')
+    .execute();
+  const people = new Map<string, AcceptedInvitations['invitations'][number][]>();
+  for (const r of rows) {
+    const invitations = people.get(binToUuid(r.person_id)) ?? [];
+    invitations.push({ invitation_id: binToUuid(r.invitation_id), invited_by: binToUuid(r.invited_by), created_at: r.created_at.toISOString() });
+    people.set(binToUuid(r.person_id), invitations);
+  }
+  return { items: [...people].map(([person_id, invitations]) => ({ person_id, invitations })) };
+}

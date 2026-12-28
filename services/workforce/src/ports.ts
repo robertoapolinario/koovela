@@ -73,6 +73,25 @@ export interface WorkforcePorts {
   };
 }
 
+/** Quem aceitou o convite de colaborador no tenant, com todos os convites enviados ao e-mail da pessoa (003). */
+export type AcceptedInvitationsPort = (tenantId: string) => Promise<
+  readonly { readonly person_id: string; readonly invitations: readonly { readonly invitation_id: string; readonly invited_by: string; readonly created_at: string }[] }[]
+>;
+
+export function httpAcceptedInvitations(opts: { readonly baseUrl: string; readonly token: string | undefined }): AcceptedInvitationsPort {
+  return async (tenantId) => {
+    if (!opts.token) throw new Error('IDENTITY_SERVICE_TOKEN ausente: convites aceitos não podem ser lidos');
+    const res = await fetch(`${opts.baseUrl}/v1/internal/identity/staff/accepted-invitations`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${opts.token}` },
+      body: JSON.stringify({ tenant_id: tenantId }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`identity accepted-invitations falhou: ${res.status}`);
+    return ((await res.json()) as { items: Awaited<ReturnType<AcceptedInvitationsPort>> }).items;
+  };
+}
+
 export function defaultPorts(opts: {
   readonly coreBaseUrl?: string | undefined;
   readonly identityToken?: () => string | undefined;

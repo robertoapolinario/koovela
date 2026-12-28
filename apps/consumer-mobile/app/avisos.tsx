@@ -1,7 +1,7 @@
 /* eslint-disable i18next/no-literal-string */
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
-import { apiBaseFromHost } from '@koovela/sdk';
+import { listConsumerInbox, succeeded } from '@koovela/sdk/notifications';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -37,11 +37,9 @@ export default function ConsumerInboxTab() {
     setLoading(true);
     setError(null);
     try {
-      const base = apiBaseFromHost('app.koovela.com', 'https:');
-      const res = await fetch(`${base}/v1/consumer/inbox`, { credentials: 'include' });
-      if (!res.ok) throw new Error('Falha ao carregar avisos');
-      const data = (await res.json()) as { items?: InboxItem[] };
-      setItems(Array.isArray(data.items) ? data.items : []);
+      const res = await listConsumerInbox<InboxItem>();
+      if (!succeeded(res)) throw new Error('Falha ao carregar avisos');
+      setItems(res.data.items ?? []);
     } catch {
       setError('Não foi possível carregar seus avisos.');
     } finally {
