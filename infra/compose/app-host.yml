@@ -64,7 +64,9 @@ services:
       mysql_password_tenancy, tenancy_service_token, mysql_password_identity, mysql_password_backoffice,
       mysql_password_catalog, mysql_password_workforce, mysql_password_scheduling,
       mysql_password_notification, gateway_service_token, identity_service_token, catalog_service_token,
-      workforce_service_token, scheduling_service_token, crypto_kek_ref, hmac_key_phone, hmac_key_email,
+      workforce_service_token, scheduling_service_token, mysql_password_payments, payments_service_token,
+      psp_webhook_secret, mysql_password_engagement, engagement_service_token, crypto_kek_ref,
+      hmac_key_phone, hmac_key_email,
       hmac_key_cpf, hmac_key_otp, jwt_signing_key_ref, turnstile_secret, sms_webhook_secret, resend_api_key,
       audit_seal_key_id, audit_seal_secret, media_s3_key_id, media_s3_secret, cloudflare_purge_token
     ]
@@ -80,7 +82,9 @@ services:
       mysql_migrator_password, tenancy_service_token, mysql_password_identity, mysql_password_backoffice,
       mysql_password_catalog, mysql_password_workforce, mysql_password_scheduling,
       mysql_password_notification, gateway_service_token, identity_service_token, catalog_service_token,
-      workforce_service_token, scheduling_service_token, crypto_kek_ref, hmac_key_phone, hmac_key_email,
+      workforce_service_token, scheduling_service_token, mysql_password_payments, payments_service_token,
+      psp_webhook_secret, mysql_password_engagement, engagement_service_token, crypto_kek_ref,
+      hmac_key_phone, hmac_key_email,
       hmac_key_cpf, hmac_key_otp, jwt_signing_key_ref, turnstile_secret, sms_webhook_secret, resend_api_key,
       audit_seal_key_id, audit_seal_secret, media_s3_key_id, media_s3_secret, cloudflare_purge_token
     ]
@@ -98,7 +102,8 @@ services:
     secrets: [
       sentry_dsn, mysql_migrator_password, mysql_password_tenancy, mysql_password_gateway,
       mysql_password_platform, tenancy_service_token, mysql_password_identity, mysql_password_backoffice,
-      mysql_password_catalog, mysql_password_workforce, mysql_password_scheduling, mysql_password_notification
+      mysql_password_catalog, mysql_password_workforce, mysql_password_scheduling, mysql_password_notification,
+      mysql_password_payments, mysql_password_engagement
     ]
     deploy: { resources: { limits: { memory: 768m, cpus: '1.0' } } }
 
@@ -153,6 +158,11 @@ secrets:
   catalog_service_token: { file: /etc/koovela/secrets/catalog_service_token }
   workforce_service_token: { file: /etc/koovela/secrets/workforce_service_token }
   scheduling_service_token: { file: /etc/koovela/secrets/scheduling_service_token }
+  mysql_password_payments: { file: /etc/koovela/secrets/mysql_password_payments }
+  payments_service_token: { file: /etc/koovela/secrets/payments_service_token }
+  psp_webhook_secret: { file: /etc/koovela/secrets/psp_webhook_secret }
+  mysql_password_engagement: { file: /etc/koovela/secrets/mysql_password_engagement }
+  engagement_service_token: { file: /etc/koovela/secrets/engagement_service_token }
   crypto_kek_ref: { file: /etc/koovela/secrets/crypto_kek_ref }
   hmac_key_phone: { file: /etc/koovela/secrets/hmac_key_phone }
   hmac_key_email: { file: /etc/koovela/secrets/hmac_key_email }
