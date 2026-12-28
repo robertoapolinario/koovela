@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { t } from '@koovela/i18n';
 import { Alert, Button, EmptyState, Field, Skeleton } from '@koovela/ui-web';
+import { listServices } from '@koovela/sdk/catalog';
 import { getPolicy, previewPolicy, savePolicy, type PolicyInput } from '@koovela/sdk/policy';
+import { DepositRule, depositFrom, depositInput, type DepositForm, type DepositService } from '../components/policy/DepositRule.tsx';
 import { SettingsTabs } from '../components/SettingsTabs.tsx';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
 
 /**
  * P19 · Política de cancelamento e no-show (Figma P19; spec 010 US1/US6; REQ-POL-*): a versão vigente vem de
  * GET /v1/tenant/policy, o texto ao cliente de POST /v1/tenant/policy/preview e cada gravação (só o dono) cria
- * uma versão nova pelo PUT. Depósito, exceções e modos por serviço da versão vigente são mantidos como estão.
+ * uma versão nova pelo PUT. O sinal é escolhido por serviço; exceções da versão vigente são mantidas como estão.
  */
 export const meta = () => [{ title: `${t('business.policy.title')} · Koovela` }];
 
@@ -42,7 +44,8 @@ interface PolicyState {
 
 const NUMBERS = ['free_cancel_hours', 'free_reschedule_hours', 'late_cancel_fee_pct', 'no_show_fee_pct', 'grace_minutes'] as const;
 type NumberKey = (typeof NUMBERS)[number];
-type Form = Record<NumberKey, string> & { fee_form: FeeForm | '' };
+/** `deposit` ausente: saúde ou serviços ainda não lidos; o sinal da versão vigente fica como está. */
+type Form = Record<NumberKey, string> & { fee_form: FeeForm | ''; deposit?: DepositForm | undefined };
 const LIMITS: Record<NumberKey, readonly [number, number]> = {
   free_cancel_hours: [0, 168],
   free_reschedule_hours: [0, 168],
@@ -72,6 +75,8 @@ export function toInput(businessId: string, form: Form, base: PolicyVersion | nu
     if (n < min || n > max) return undefined;
     values[key] = n;
   }
+  const deposit = form.deposit ? depositInput(form.deposit, base) : {};
+  if (!deposit) return undefined;
   return {
     business_id: businessId,
     ...values,
@@ -86,7 +91,21 @@ export function toInput(businessId: string, form: Form, base: PolicyVersion | nu
           exceptions: base.exceptions,
         }
       : {}),
+    ...deposit,
   };
+}
+
+/** Serviços ativos do negócio, página por página; `null` se a leitura falhar. */
+async function activeServices(businessId: string): Promise<DepositService[] | null> {
+  const all: DepositService[] = [];
+  let cursor: string | null | undefined;
+  do {
+    const r = await listServices({ business_id: businessId, state: 'active', limit: 100, ...(cursor ? { cursor } : {}) }).catch(() => undefined);
+    if (r?.status !== 200) return null;
+    all.push(...(Array.isArray(r.data.items) ? r.data.items : []));
+    cursor = r.data.next_cursor;
+  } while (cursor);
+  return all;
 }
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -99,17 +118,21 @@ export default function Policy() {
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [services, setServices] = useState<readonly DepositService[] | null>();
   const businessId = business?.business_id;
+  // Em saúde vale a taxa de agendamento fixa (005), definida em "Link e QR".
+  const health = business?.price_display === 'never';
 
   useEffect(() => {
     if (!businessId) return;
-    void getPolicy({ business_id: businessId }).then((r) => {
+    void Promise.all([getPolicy({ business_id: businessId }), health ? undefined : activeServices(businessId)]).then(([r, list]) => {
       if (r.status !== 200) return setError(problemDetail(r.data, t('business.error')));
       const s = r.data as unknown as PolicyState;
       setState(s);
-      setForm(fromVersion(s.active));
+      setServices(list);
+      setForm({ ...fromVersion(s.active), deposit: list ? depositFrom(s.active, list) : undefined });
     });
-  }, [businessId]);
+  }, [businessId, health]);
 
   const input = businessId ? toInput(businessId, form, state?.active ?? null) : undefined;
   const inputKey = input ? JSON.stringify(input) : '';
@@ -180,6 +203,9 @@ export default function Policy() {
                 onChange={(e) => setForm({ ...form, [key]: e.target.value })}
               />
             ))}
+            {form.deposit && services ? <DepositRule form={form.deposit} services={services} onChange={(deposit) => setForm({ ...form, deposit })} /> : null}
+            {health ? <p className="kv-muted">{t('business.policy.deposit_health')}</p> : null}
+            {services === null ? <Alert tone="warning" title={t('business.policy.deposit_services_error')} /> : null}
             <fieldset className="kv-stack">
               <legend>{t('business.policy.fee_form')}</legend>
               {state.allowed_fee_forms.map((f) => (

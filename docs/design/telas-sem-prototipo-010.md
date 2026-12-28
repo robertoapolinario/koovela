@@ -15,6 +15,7 @@ Protótipo: Figma `uHnkbY8CjhyvGU31WrpKN0`. Registro das telas da política de c
 
 | Tela | Base no protótipo | Situação no código |
 | --- | --- | --- |
+| Valor, prazo e lista por serviço do sinal | `P19` (`14:2227`) | O quadro mostra só "Quando exigir sinal". Os campos usam os componentes que a tela já tem (`apps/tenant-web/app/components/policy/DepositRule.tsx`) |
 | Caixa `"informei a política"` no agendamento manual | `P05` (`11:610`, gaveta `11:766`) | Servidor já aceita `policy_informed`; tela parada até o quadro incluir a caixa (issue da 010) |
 | Contestar multa pelo cliente (app e web) | `C13` / `W06` | Rota `POST /v1/consumer/appointments/{appointment_id}/disputes` existe; telas paradas sem quadro |
 | Formas de multa permitidas na Gestão | Back-office | Rota `PUT /v1/ops/scheduling/fee-forms` com papel `sre` e auditoria (PR #268); tela parada sem quadro. Padrão continua `record_only` |

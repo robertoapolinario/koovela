@@ -1,3 +1,5 @@
+import { AppError } from '@koovela/platform-errors';
+
 /** O que o domínio lê dos outros pelas APIs internas. Nada disso é guardado: nome e contato só passam pelo envio. */
 export interface ConsumerContact {
   readonly name: string;
@@ -57,6 +59,8 @@ export function httpPorts(opts: HttpPortsOptions): NotificationPorts {
       signal: AbortSignal.timeout(3000),
     });
     if (res.status === 404) return null;
+    // Limite de códigos da 003: a pessoa precisa saber quanto esperar.
+    if (service === 'identity' && res.status === 429) throw new AppError('identity.otp_rate_limited', 429, { vars: { retry_after: Number(res.headers.get('retry-after')) || 60 } });
     if (!res.ok) throw new Error(`${service} respondeu ${res.status}`);
     return (await res.json()) as T;
   }

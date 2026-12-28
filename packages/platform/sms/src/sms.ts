@@ -1,3 +1,5 @@
+import { globalKey } from '@koovela/platform-tenancy';
+
 /**
  * Envio de SMS do OTP (spec 003, T017; research R3): interface `SmsProvider` com adaptadores `fake`
  * (local, CI e dev sintético: grava para leitura, custo zero) e `generic-http` (provedor real,
@@ -28,6 +30,25 @@ export type SmsLog = (event: { readonly provider: string; readonly ref: string; 
 /** Onde o `fake` guarda as mensagens (memória nos testes; Redis no ambiente local, para `pnpm koovela otp last`). */
 export interface FakeSmsSink {
   record(msg: SmsMessage): Promise<void>;
+}
+
+/** O pedaço do Redis que o registro do `fake` usa. */
+export interface FakeSinkRedis {
+  lpush(key: string, value: string): Promise<unknown>;
+  ltrim(key: string, start: number, stop: number): Promise<unknown>;
+  expire(key: string, seconds: number): Promise<unknown>;
+}
+
+/** Onde o SMS `fake` fica: as 10 últimas mensagens por celular, por 1 hora, em `<prefixo>:<E.164>`. */
+export function redisFakeSink(redis: () => Promise<FakeSinkRedis>, prefix: string): FakeSmsSink {
+  return {
+    async record(msg) {
+      const r = await redis();
+      await r.lpush(globalKey(prefix, msg.to), JSON.stringify({ body: msg.body, ref: msg.ref, at: new Date().toISOString() }));
+      await r.ltrim(globalKey(prefix, msg.to), 0, 9);
+      await r.expire(globalKey(prefix, msg.to), 3600);
+    },
+  };
 }
 
 export function fakeSms(sink?: FakeSmsSink): SmsProvider & { readonly messages: SmsMessage[]; last(to: string): SmsMessage | undefined } {
