@@ -5,6 +5,14 @@ import { startEngagementEnv } from '../../__tests__/engagement-env.ts';
 import { CareConsentService } from '../consent/consent.ts';
 
 /**
+ * Remove UUIDs do texto serializado antes de procurar CPF sem pontuação: os 12 últimos caracteres
+ * hexadecimais de um UUIDv7 podem conter 11–12 dígitos 0–9 consecutivos e gerar falso positivo.
+ */
+function stripUuids(text: string): string {
+  return text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '');
+}
+
+/**
  * T004 (spec 020, REQ-ANO-012/052, D73, SC-004):
  * - Nenhuma tabela `engagement_care_*` tem índice FULLTEXT.
  * - Eventos, logs e texto de consentimento nunca vazam CPF completo nem token do link único.
@@ -62,7 +70,7 @@ describe('segurança e não-vazamento em care-notes (T004)', () => {
       for (const r of outbox.rows) events.push(r.payload);
       const serialized = JSON.stringify(events);
       expect(serialized).not.toContain(issued!.token);
-      expect(serialized).not.toMatch(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/);
+      expect(stripUuids(serialized)).not.toMatch(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/);
 
       const linkView = await svc.openLink(issued!.token);
       expect(linkView).not.toBeNull();
@@ -72,4 +80,25 @@ describe('segurança e não-vazamento em care-notes (T004)', () => {
       await env.stop();
     }
   }, 180_000);
+
+  it('stripUuids evita falso positivo em UUIDv7 sem mascarar CPF real (com ou sem pontuação)', () => {
+    const cpfRegex = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}/;
+    const onlyUuids = JSON.stringify({
+      request_id: '01a2ba71-20fc-7469-b57e-041540399618',
+      consumer_id: '01a2ba73-f99d-72bd-b418-16158210859a',
+    });
+    expect(stripUuids(onlyUuids)).not.toMatch(cpfRegex);
+
+    const withFormattedCpf = JSON.stringify({
+      request_id: '01a2ba71-20fc-7469-b57e-041540399618',
+      document: '123.456.789-01',
+    });
+    expect(stripUuids(withFormattedCpf)).toMatch(cpfRegex);
+
+    const withUnformattedCpf = JSON.stringify({
+      request_id: '01a2ba73-f99d-72bd-b418-16158210859a',
+      document: '12345678901',
+    });
+    expect(stripUuids(withUnformattedCpf)).toMatch(cpfRegex);
+  });
 });
