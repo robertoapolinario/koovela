@@ -22,6 +22,8 @@ async function api(page: Page) {
         return route.fulfill({ json: { items: [{ branch_id: BR, business_id: BIZ, name: 'Matriz', slug: 'matriz', state: 'active', timezone: 'America/Sao_Paulo' }] } });
       case 'GET /v1/tenant/agenda':
         return route.fulfill({ json: { branch_id: BR, view: 'day', date: '2026-12-28', timezone: 'America/Sao_Paulo', professionals: [{ professional_id: PRO, display_name: 'Júlia Ramos' }], appointments: [appointment], free_starts: [], blocks: [] } });
+      case `GET /v1/tenant/appointments/${APPT}/history`:
+        return route.fulfill({ json: { appointment_id: APPT, transitions: [] } });
       case 'GET /v1/pro/agenda':
         return route.fulfill({ json: { professional_id: PRO, synced_at: '2026-12-28T12:00:00.000Z', items: [appointment] } });
       case 'GET /v1/tenant/care/consent-requests':
