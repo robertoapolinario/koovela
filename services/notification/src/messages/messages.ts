@@ -46,6 +46,14 @@ export interface MessageContext {
   /** Spec 020: pedido ou revogação de consentimento (sem token). */
   readonly request_id?: string | undefined;
   readonly business_id?: string | undefined;
+  /** Sessões restantes de pacote a vencer (spec 011 T064). */
+  readonly remaining?: number | undefined;
+  /** Chargeback aberto (spec 011 / 012): somente identificadores, centavos em texto, prazo e motivo. */
+  readonly chargeback_id?: string | undefined;
+  readonly payment_id?: string | undefined;
+  readonly amount_cents?: string | undefined;
+  readonly due_at?: string | null | undefined;
+  readonly reason_code?: string | null | undefined;
 }
 
 export interface NewMessage {

@@ -178,6 +178,7 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
           ...(when ? { dateTime: localDateTime(when, timezone) } : {}),
           ...(idle ? { offerTitle: idleTitle(offer, timezone, deps.now?.() ?? new Date(), professionalName), offerPrice: idlePrice(idle) } : {}),
           ...(priceText ? { extraText: priceText } : idle ? { extraText: idleDeadline(offer, timezone, channel, deps.now?.() ?? new Date()) } : offer ? { extraText: offerNote(offer, timezone) } : {}),
+          ...(context.remaining !== undefined ? { remainingSessions: context.remaining } : {}),
           ...(context.moderation ? { moderationText: moderationText(context.moderation, 'consumer') } : {}),
           // No SMS o link entra depois do corte, para nunca sair pela metade.
           ...(manageUrl && !short ? { manageUrl } : {}),
