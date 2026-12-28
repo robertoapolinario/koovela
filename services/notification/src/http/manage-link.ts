@@ -80,7 +80,9 @@ export function registerAppointmentLinkRoutes(
     if (!p?.requestManageOtp) {
       throw new AppError('notification.otp_unavailable', 503);
     }
-    const issued = await p.requestManageOtp({ consumerId: link.consumerId, ip: req.ip });
+    const clientIpHeader = req.headers['x-koovela-client-ip'];
+    const clientIp = typeof clientIpHeader === 'string' && clientIpHeader.trim() ? clientIpHeader.trim() : req.ip;
+    const issued = await p.requestManageOtp({ consumerId: link.consumerId, ip: clientIp });
     return reply.status(201).send(issued);
   });
 

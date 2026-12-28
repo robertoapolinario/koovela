@@ -33,6 +33,7 @@ describe('notification — link de gestão OTP dedicado appointment_manage passa
     });
 
     const calledUrls: string[] = [];
+    const seenOtpIps: string[] = [];
     const challenges = new Map<string, { purpose: 'appointment_manage' | 'care_consent'; code: string; consumerId: string }>();
 
     const coreFetch: typeof fetch = async (input, init) => {
@@ -40,6 +41,7 @@ describe('notification — link de gestão OTP dedicado appointment_manage passa
       calledUrls.push(url);
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, string>) : {};
       if (url.endsWith('/v1/internal/identity/appointment-manage/otp')) {
+        if (body.ip) seenOtpIps.push(body.ip);
         const challengeId = newId();
         challenges.set(challengeId, { purpose: 'appointment_manage', code: '654321', consumerId: body.consumer_id! });
         return new Response(JSON.stringify({ challenge_id: challengeId, phone_masked: '(11) *****-4321', expires_at: '2027-02-05T14:10:00.000Z' }), { status: 201 });
@@ -108,9 +110,20 @@ describe('notification — link de gestão OTP dedicado appointment_manage passa
       expect((await gateway.inject({ method: 'POST', url: `/v1/a/${ghostToken}/otp/request` })).statusCode).toBe(404);
       expect(calledUrls).toHaveLength(0);
 
-      // 2. Pede OTP pelo link passando pelo GATEWAY -> 201 via appointment-manage/otp
-      const reqOtp = await gateway.inject({ method: 'POST', url: `/v1/a/${token}/otp/request` });
+      // 2. Dois clientes atrás do gateway chegam à 003 com IPs diferentes (não dividem limite de 20/h)
+      const reqOtp = await gateway.inject({
+        method: 'POST',
+        url: `/v1/a/${token}/otp/request`,
+        headers: { 'cf-connecting-ip': '198.51.100.10' },
+      });
       expect(reqOtp.statusCode).toBe(201);
+      const reqOtp2 = await gateway.inject({
+        method: 'POST',
+        url: `/v1/a/${token}/otp/request`,
+        headers: { 'cf-connecting-ip': '198.51.100.20' },
+      });
+      expect(reqOtp2.statusCode).toBe(201);
+      expect(seenOtpIps).toEqual(['198.51.100.10', '198.51.100.20']);
       const issued = reqOtp.json<{ challenge_id: string; phone_masked: string }>();
       expect(issued.phone_masked).toContain('*****-4321');
       expect(calledUrls.some((u) => u.includes('care-consent'))).toBe(false);

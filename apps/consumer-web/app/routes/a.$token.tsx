@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { apiBaseFromHost } from '@koovela/sdk';
 import { Alert, Button, Field, Logo, Skeleton, StatusBadge } from '@koovela/ui-web';
+import { localDateTimeToIsoWithZone } from '../lib/manage-link-tz.ts';
 
 export function meta() {
   return [{ title: 'Gerenciar agendamento · Koovela' }];
@@ -118,7 +119,7 @@ export default function ManageLinkWeb() {
     try {
       const startIsoWithTz =
         actionMode === 'reschedule' && newStartsAt
-          ? new Date(newStartsAt).toISOString()
+          ? localDateTimeToIsoWithZone(newStartsAt, data?.timezone || 'America/Sao_Paulo')
           : '';
       const payload =
         actionMode === 'reschedule'
