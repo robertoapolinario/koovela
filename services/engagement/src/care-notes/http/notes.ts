@@ -7,6 +7,7 @@ import type { TeamCaller } from '../../http/caller.ts';
 import { parseWith } from '../../http/problem.ts';
 import type { RequestMeta } from '../consent/consent.ts';
 import type { CareNotesService } from '../notes/notes.ts';
+import { CARE_NOTE_PHOTO_BODY_LIMIT } from '../photos/photos.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -80,7 +81,7 @@ export function registerCareNoteRoutes(app: FastifyInstance, deps: CareNoteRoute
     return reply.status(201).send(note);
   });
 
-  app.post<{ Params: { appointment_id: string } }>('/v1/tenant/appointments/:appointment_id/care-note-photos', async (req, reply) => {
+  app.post<{ Params: { appointment_id: string } }>('/v1/tenant/appointments/:appointment_id/care-note-photos', { bodyLimit: CARE_NOTE_PHOTO_BODY_LIMIT }, async (req, reply) => {
     noStore(reply);
     const caller = await deps.teamCaller(req);
     const { appointment_id } = parseWith(z.strictObject({ appointment_id: z.uuid() }), req.params, '/path');
