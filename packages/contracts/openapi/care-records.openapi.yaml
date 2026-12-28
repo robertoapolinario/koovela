@@ -370,6 +370,42 @@ paths:
               schema: { $ref: '#/components/schemas/CareAlertDeactivatedResponse' }
         '403': { description: care.not_alert_author }
         '404': { description: Alerta desconhecido no negócio }
+  /v1/tenant/consumers:
+    get:
+      operationId: listConsumerBase
+      x-koovela-action: consumer_base.read
+      parameters:
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+        - { name: branch_id, in: query, schema: { type: string, format: uuid } }
+        - { name: q, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: Lista de consumidores (sem texto de anotações ou alertas)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerBaseListResponse' }
+  /v1/tenant/consumers/export:
+    post:
+      operationId: exportConsumerBase
+      x-koovela-action: consumer_base.export
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                business_id: { type: string, format: uuid }
+                branch_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: CSV exportado sem anotações nem alertas (exige reautenticação recente do Proprietário)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerBaseExportResponse' }
+        '401': { description: auth.reauth_required }
+        '403': { description: authz.forbidden }
   /v1/tenant/consumers/{consumer_id}/record:
     get:
       operationId: getConsumerRecord
@@ -677,3 +713,31 @@ components:
         tags: { type: array, items: { type: string } }
         preferences_warning: { type: string }
         summary: { $ref: '#/components/schemas/ConsumerRecordSummary' }
+    ConsumerBaseItem:
+      type: object
+      required: [consumer_id, business_id, display_name, phone_masked, preferred_name, visits_12m, no_shows_12m, last_visit_at, has_active_alert]
+      properties:
+        consumer_id: { type: string, format: uuid }
+        business_id: { type: string, format: uuid }
+        display_name: { type: [string, 'null'] }
+        phone_masked: { type: [string, 'null'] }
+        preferred_name: { type: [string, 'null'] }
+        visits_12m: { type: integer }
+        no_shows_12m: { type: integer }
+        last_visit_at: { type: [string, 'null'], format: date-time }
+        has_active_alert: { type: boolean }
+    ConsumerBaseListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ConsumerBaseItem' }
+    ConsumerBaseExportResponse:
+      type: object
+      required: [filename, content_type, csv, row_count]
+      properties:
+        filename: { type: string }
+        content_type: { type: string }
+        csv: { type: string }
+        row_count: { type: integer }

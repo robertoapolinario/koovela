@@ -17,6 +17,7 @@ import { registerCareConsentRoutes } from './care-notes/http/consent.ts';
 import { registerCareNoteRoutes } from './care-notes/http/notes.ts';
 import { CareNotesService } from './care-notes/notes/notes.ts';
 import { careNotesEnabled } from './care-notes/release-flag.ts';
+import { registerBaseRoutes } from './records/http/base.ts';
 import { registerRecordRoutes } from './records/http/record.ts';
 import { RecordsService } from './records/record/record.ts';
 import { reviewsEnabled, type Enabled } from './release-flag.ts';
@@ -103,6 +104,11 @@ export const engagementPlugin = fp(
       registerRecordRoutes(sub, {
         service: records,
         teamCaller: (req) => teamCaller(req, gatewayToken()),
+      });
+      registerBaseRoutes(sub, {
+        service: { spaces: base.spaces, enabled: opts.careNotesEnabled ? async () => opts.careNotesEnabled! : careNotesEnabled, ports },
+        teamCaller: (req) => teamCaller(req, gatewayToken()),
+        now: opts.now,
       });
     });
   },

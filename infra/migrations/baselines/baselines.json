@@ -52,7 +52,7 @@
   },
   {
     "domain": "engagement",
-    "version": 13,
+    "version": 14,
     "phase": "expand",
     "migrations": [
       {
@@ -102,6 +102,12 @@
         "name": "0013_care_alerts_tenant",
         "phase": "expand",
         "checksum": "01fce918729dc29297c2c3fcff1d989f2ae8c3c74094c5458b12798f7a0901bc"
+      },
+      {
+        "version": 14,
+        "name": "0014_records_tenant",
+        "phase": "expand",
+        "checksum": "81f62af93977001959da6bdbd201727a5fb8017c2093226db7b1ca586d4edad6"
       }
     ],
     "appendOnly": [],
@@ -122,6 +128,8 @@
       "engagement_on_site_payment",
       "engagement_outbox",
       "engagement_rating_projection",
+      "engagement_records_profile",
+      "engagement_records_summary",
       "engagement_review",
       "engagement_review_decision",
       "engagement_review_reply",
@@ -148,6 +156,8 @@
       "CREATE TABLE `engagement_on_site_payment` (\n  `payment_id` varchar(64) NOT NULL,\n  `appointment_id` binary(16) NOT NULL,\n  `voided` tinyint(1) NOT NULL,\n  PRIMARY KEY (`payment_id`),\n  KEY `ix_eosp_appointment` (`appointment_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_outbox` (\n  `event_id` char(36) NOT NULL,\n  `event_type` varchar(120) NOT NULL,\n  `exchange` varchar(120) NOT NULL,\n  `payload` json NOT NULL,\n  `headers` json NOT NULL,\n  `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n  `published_at` datetime(3) DEFAULT NULL,\n  `attempts` int NOT NULL DEFAULT '0',\n  PRIMARY KEY (`event_id`),\n  KEY `engagement_outbox_pending` (`published_at`,`created_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_rating_projection` (\n  `scope` varchar(16) NOT NULL,\n  `scope_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `sum_12m` int NOT NULL,\n  `count_12m` int NOT NULL,\n  `updated_at` datetime(6) NOT NULL,\n  PRIMARY KEY (`scope`,`scope_id`),\n  KEY `ix_erp_business` (`business_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_records_profile` (\n  `business_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `display_name` varchar(200) DEFAULT NULL,\n  `display_name_norm` varchar(200) DEFAULT NULL,\n  `phone_masked` varchar(32) DEFAULT NULL,\n  `phone_hash` char(64) DEFAULT NULL,\n  `preferred_name` varchar(120) DEFAULT NULL,\n  `preferred_professional_id` binary(16) DEFAULT NULL,\n  `operational_note` varchar(500) DEFAULT NULL,\n  `tags` json DEFAULT NULL,\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`business_id`,`consumer_id`),\n  KEY `ix_erp_biz_name` (`business_id`,`display_name_norm`),\n  KEY `ix_erp_biz_phone_hash` (`business_id`,`phone_hash`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+      "CREATE TABLE `engagement_records_summary` (\n  `business_id` binary(16) NOT NULL,\n  `branch_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `last_visit_at` datetime(6) DEFAULT NULL,\n  `last_visit_any_branch_at` datetime(6) DEFAULT NULL,\n  `visits_12m` int NOT NULL DEFAULT '0',\n  `spend_12m_cents` bigint NOT NULL DEFAULT '0',\n  `no_shows_12m` int NOT NULL DEFAULT '0',\n  `active_series` int NOT NULL DEFAULT '0',\n  `package_balances` int NOT NULL DEFAULT '0',\n  `reviews_count` int NOT NULL DEFAULT '0',\n  `has_active_alert` tinyint(1) NOT NULL DEFAULT '0',\n  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  PRIMARY KEY (`business_id`,`branch_id`,`consumer_id`),\n  KEY `ix_ers_biz_branch_visit` (`business_id`,`branch_id`,`last_visit_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_review` (\n  `review_id` binary(16) NOT NULL,\n  `appointment_id` binary(16) NOT NULL,\n  `consumer_id` binary(16) NOT NULL,\n  `business_id` binary(16) NOT NULL,\n  `branch_id` binary(16) NOT NULL,\n  `item_id` binary(16) NOT NULL,\n  `professional_id` binary(16) DEFAULT NULL,\n  `rating` smallint NOT NULL,\n  `tags` json NOT NULL,\n  `comment` varchar(1000) DEFAULT NULL,\n  `show_first_name` tinyint(1) NOT NULL,\n  `author_display` varchar(120) NOT NULL,\n  `service_month` char(7) NOT NULL,\n  `state` varchar(16) NOT NULL,\n  `publish_at` datetime(6) DEFAULT NULL,\n  `editable_until` datetime(6) NOT NULL,\n  `idempotency_key` varchar(255) NOT NULL,\n  `edited_at` datetime(6) DEFAULT NULL,\n  `removed_at` datetime(6) DEFAULT NULL,\n  `removed_by` varchar(16) DEFAULT NULL,\n  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  `hold_reason` varchar(16) DEFAULT NULL,\n  `announced` tinyint(1) NOT NULL DEFAULT '1',\n  PRIMARY KEY (`review_id`),\n  UNIQUE KEY `appointment_id` (`appointment_id`),\n  KEY `ix_er_state_publish` (`state`,`publish_at`),\n  KEY `ix_er_business_publish` (`business_id`,`state`,`publish_at`,`review_id`),\n  KEY `ix_er_branch_publish` (`branch_id`,`state`,`publish_at`,`review_id`),\n  KEY `ix_er_professional_publish` (`professional_id`,`state`,`publish_at`,`review_id`),\n  CONSTRAINT `ck_er_rating` CHECK ((`rating` between 1 and 5))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_review_decision` (\n  `decision_id` binary(16) NOT NULL,\n  `review_id` binary(16) NOT NULL,\n  `report_id` binary(16) DEFAULT NULL,\n  `moderator_id` binary(16) NOT NULL,\n  `decision` varchar(16) NOT NULL,\n  `basis` varchar(24) NOT NULL,\n  `reason` varchar(1000) NOT NULL,\n  `rating` smallint NOT NULL,\n  `comment` varchar(1000) DEFAULT NULL,\n  `created_at` datetime(6) NOT NULL,\n  PRIMARY KEY (`decision_id`),\n  KEY `ix_erd_review` (`review_id`,`created_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_review_reply` (\n  `review_id` binary(16) NOT NULL,\n  `author_id` binary(16) NOT NULL,\n  `author_role` varchar(16) NOT NULL,\n  `body` varchar(1000) NOT NULL,\n  `editable_until` datetime(6) NOT NULL,\n  `created_at` datetime(6) NOT NULL,\n  `updated_at` datetime(6) NOT NULL,\n  PRIMARY KEY (`review_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
@@ -157,7 +167,7 @@
       "CREATE TABLE `engagement_review_volume` (\n  `business_id` binary(16) NOT NULL,\n  `day` char(10) NOT NULL,\n  `submitted` int NOT NULL,\n  `manual_on_site` int NOT NULL,\n  PRIMARY KEY (`business_id`,`day`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
       "CREATE TABLE `engagement_series_occurrence` (\n  `appointment_id` binary(16) NOT NULL,\n  `series_id` binary(16) NOT NULL,\n  PRIMARY KEY (`appointment_id`),\n  KEY `ix_eso_series` (`series_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
     ],
-    "checksum": "dc0be443cec20031c3694b1acf5f1ddf2ddf966f8d635537d7b86d8613b8008d"
+    "checksum": "cdfd5554d6c19b961948cb23baacaa07af74e2560eeb964690d0d8bd3ca84b48"
   },
   {
     "domain": "notification",

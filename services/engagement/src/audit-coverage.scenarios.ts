@@ -8,6 +8,7 @@ import { testCareAlertsKek } from './care-notes/alerts/crypto.ts';
 import { CareConsentService } from './care-notes/consent/consent.ts';
 import { testCareNotesKek } from './care-notes/crypto.ts';
 import { CareNotesService } from './care-notes/notes/notes.ts';
+import { exportConsumerBase } from './records/export/export.ts';
 import { applySchedulingEvent } from './events/scheduling.ts';
 import { decideModeration } from './reviews/moderation/decide.ts';
 import type { AdminCaller } from './reviews/moderation/audit.ts';
@@ -184,6 +185,23 @@ export const auditCoverage: AuditCoverage<EngagementAuditHarness> = {
         meta(),
       );
       await f.notes.listMyNotes(f.consumerId, f.businessId, meta());
+    },
+    async 'consumer_base.export'(h) {
+      const f = await seedCareFixture(h);
+      const nowSec = Math.floor(Date.now() / 1000);
+      await exportConsumerBase(
+        {
+          spaces: h.spaces,
+          enabled: async () => everyone,
+          ports: () => ({
+            consumer: async () => null,
+            businesses: async () => [{ business_id: f.businessId, name: 'Clínica Luz', health_restrictions: true }],
+          }),
+        },
+        { accountId: newId(), tenantId: h.tenantId, roles: ['owner'], branchScope: null, authTime: nowSec },
+        { businessId: f.businessId },
+        meta(),
+      );
     },
   },
 };

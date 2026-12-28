@@ -24,6 +24,7 @@ export interface TeamCaller {
   readonly branchScope: readonly string[] | null;
   readonly actorKind?: 'staff' | 'support' | 'platform_admin' | undefined;
   readonly grants?: readonly string[] | undefined;
+  readonly authTime?: number | undefined;
 }
 
 export function teamCaller(req: FastifyRequest, gatewayToken: string | undefined): TeamCaller {
@@ -37,6 +38,7 @@ export function teamCaller(req: FastifyRequest, gatewayToken: string | undefined
     roles: trustedRoles(req.headers, gatewayToken),
     branchScope: trustedBranchScope(req.headers, gatewayToken),
     actorKind: actor.kind === 'support' ? 'support' : 'staff',
+    authTime: actor.auth_time,
   };
 }
 

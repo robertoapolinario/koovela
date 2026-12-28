@@ -61,7 +61,7 @@ export async function applyRecordsEvent(spaces: EngagementSpaces, env: Envelope)
         last_visit_at: null,
         last_visit_any_branch_at: null,
         visits_12m: 0,
-        spend_12m_cents: 0,
+        spend_12m_cents: 0n,
         no_shows_12m: 0,
         active_series: 0,
         package_balances: 0,
