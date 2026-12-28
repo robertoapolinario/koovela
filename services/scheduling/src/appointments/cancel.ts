@@ -106,6 +106,16 @@ export async function cancelAppointment(deps: CancelDeps, input: CancelInput): P
     }
 
     const wasConfirmed = row.state === 'CONFIRMADO';
+    const health =
+      wasConfirmed && input.actorType === 'consumer'
+        ? await resolveBusinessHealth(deps.ports.tenancy, tenantId, binToUuid(row.business_id))
+        : null;
+    const cancelEvaluation =
+      wasConfirmed && input.actorType === 'consumer' && health
+        ? await policyConsequence(trx, row as AppointmentRow, now, 'cancel', health)
+        : null;
+    const isFreeCancel = cancelEvaluation ? now.getTime() <= cancelEvaluation.deadline_free_at.getTime() : undefined;
+
     const { updatedRow, eventType } = await transitionAppointment(trx, {
       tenantId,
       row: row as AppointmentRow,
@@ -116,11 +126,18 @@ export async function cancelAppointment(deps: CancelDeps, input: CancelInput): P
       reason,
       occurredAt: now,
       correlationId: input.correlationId,
+      ...(isFreeCancel !== undefined ? { eventDataPatch: { free_cancel: isFreeCancel } } : {}),
     });
 
-    if (wasConfirmed && input.actorType === 'consumer') {
-      const health = await resolveBusinessHealth(deps.ports.tenancy, tenantId, binToUuid(row.business_id));
-      await settleLateCancel(trx, { tenantId, row, actorId: input.actorId, correlationId: input.correlationId, now, health });
+    if (wasConfirmed && input.actorType === 'consumer' && cancelEvaluation && !isFreeCancel) {
+      await settleLateCancel(trx, {
+        tenantId,
+        row,
+        actorId: input.actorId,
+        correlationId: input.correlationId,
+        now,
+        ev: cancelEvaluation,
+      });
     }
 
     // Ocorrência de série não conta no limite de futuros (REQ-SER-005), então não desconta.
@@ -180,12 +197,10 @@ async function settleLateCancel(
     readonly actorId: string;
     readonly correlationId: string;
     readonly now: Date;
-    readonly health: { readonly isHealth: boolean; readonly healthDepositCents: bigint | null };
+    readonly ev: NonNullable<Awaited<ReturnType<typeof policyConsequence>>>;
   },
 ): Promise<void> {
-  const { row, now } = input;
-  const ev = await policyConsequence(trx, row, now, 'cancel', input.health);
-  if (!ev || now.getTime() <= ev.deadline_free_at.getTime()) return;
+  const { row, now, ev } = input;
   const base = { tenantId: input.tenantId, appointmentId: binToUuid(row.appointment_id), branchId: binToUuid(row.branch_id), actorId: input.actorId, correlationId: input.correlationId };
   const amountCents =
     ev.consequence.kind === 'health_deposit_retained' ? ev.consequence.retained_cents : ev.consequence.fee_cents;
