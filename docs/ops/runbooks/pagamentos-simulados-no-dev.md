@@ -7,29 +7,26 @@ dados sintéticos e nunca vale em produção. O `cloud-init` só roda na criaç�
 o deploy do dev falharia por falta dos arquivos. O deploy também não atualiza `/opt/koovela`: sem o `git pull` do
 passo 4, a pilha continua com o `app-host.yml` antigo.
 
-1. **Aplicar o OpenTofu** em `infra/tofu/envs/dev`. O plano deve mostrar só cinco segredos novos no Vault:
-   `mysql_password_payments`, `payments_service_token`, `psp_webhook_secret`, `mysql_password_engagement` e
-   `engagement_service_token`. Se mostrar troca de host, pare.
-2. **Preencher os cinco segredos**, uma vez só (repetir troca os valores). O arquivo gerado tem nomes e OCIDs, sem valores:
+1. **Provisionar e sincronizar os cinco segredos no dev** (idempotente, com trava `jq` que só aceita criar os
+   cinco segredos no Vault e nunca expõe valores). Primeiro simule com `--dry-run`, depois rode sem a flag:
 
    ```sh
-   for s in mysql_password_payments payments_service_token psp_webhook_secret mysql_password_engagement engagement_service_token; do
-     id=$(oci vault secret list -c "$TF_VAR_compartment_id" --name "$s" --query 'data[0].id' --raw-output)
-     oci vault secret update-base64 --force --secret-id "$id" \
-       --secret-content-content "$(openssl rand -base64 32 | tr -d '\n' | openssl base64 -A)" >/dev/null && echo "$s $id"
-   done > /tmp/ocids-novos.txt
+   export TF_VAR_compartment_id="<ocid-do-compartimento-dev>"
+   sh tools/ops/dev-secrets.sh --dry-run
+   sh tools/ops/dev-secrets.sh
    ```
 
-3. **Integrar o PR** que declara os cinco segredos no `infra/compose/app-host.yml` e fazer o passo 4 em seguida.
-4. **Levar os OCIDs ao `dev-hml-01`** (o `sed` garante a quebra de linha no fim do arquivo) e, no host, rodar o bloco:
+   O script valida a conta do dev, roda `tofu init` + `plan` com `-target` só nos 5 segredos
+   (`mysql_password_payments`, `payments_service_token`, `psp_webhook_secret`, `mysql_password_engagement` e
+   `engagement_service_token`), recusa qualquer mudança fora deles, preenche apenas os que ainda estiverem em
+   `current-version-number = 1` (via arquivo temporário `0600`), acrescenta as linhas faltantes em
+   `/etc/koovela/secrets.ocids` (com backup e checando `deploy.lock`), roda `koovela-secrets.service` e confere
+   que os 5 arquivos existem sem mostrar valores.
+
+2. **Integrar o PR** que declara os cinco segredos no `infra/compose/app-host.yml` e fazer o passo 3 em seguida.
+3. **Atualizar os domínios no `dev-hml-01` e subir** (o `cloud-init` só roda na criação do host):
 
    ```sh
-   ssh ssh-app-dev.koovela.com "sudo sed -i '\$a\\' /etc/koovela/secrets.ocids && sudo tee -a /etc/koovela/secrets.ocids >/dev/null" < /tmp/ocids-novos.txt
-   ```
-
-   ```sh
-   sudo systemctl start koovela-secrets.service
-   sudo ls /etc/koovela/secrets | grep -cE 'payments|psp_webhook|engagement'   # tem de dar 5
    sudo git -C /opt/koovela pull --ff-only
    sudo cp /etc/koovela/app.env /etc/koovela/app.env.antes
    D=platform,tenancy,identity,backoffice,catalog,workforce,scheduling,notification,payments,engagement
@@ -43,9 +40,9 @@ passo 4, a pilha continua com o `app-host.yml` antigo.
    ```
 
    O deploy cria os usuários do banco e carrega os domínios. Se a saúde falhar, ele volta sozinho.
-5. **Cadastrar as taxas da Koovela** no back-office (Pagamentos, taxas): uma pessoa de finanças ou SRE cria a versão e
+4. **Cadastrar as taxas da Koovela** no back-office (Pagamentos, taxas): uma pessoa de finanças ou SRE cria a versão e
    **outra** aprova. Sem isso o checkout responde `payments.fee_config_missing`.
-6. **Conferir**: `/v1/health` verde e um agendamento sintético pago com cartão de teste. Final `0002` é recusado.
+5. **Conferir**: `/v1/health` verde e um agendamento sintético pago com cartão de teste. Final `0002` é recusado.
 
 O recebedor fica em análise e o Pix fica pendente até chegar um webhook assinado com `psp_webhook_secret`. Sem esse
 segredo, todo webhook é recusado.
