@@ -30,3 +30,23 @@ export async function transformImage(input: Buffer, maxBytes: number): Promise<V
   }
   return out;
 }
+
+/**
+ * Remove TODOS os metadados (EXIF, GPS, XMP, IPTC) preservando a imagem em um formato seguro
+ * para ser cifrada no servidor antes do armazenamento (spec 020 US2, T018).
+ */
+export async function stripImageMetadata(input: Buffer, maxBytes: number): Promise<{ body: Buffer; contentType: string }> {
+  if (input.length === 0 || input.length > maxBytes) throw new AppError('media.too_large', 413, { vars: { max_bytes: maxBytes } });
+  const meta = await sharp(input, { failOn: 'error' })
+    .metadata()
+    .catch(() => undefined);
+  if (!meta?.format || !(ACCEPTED as readonly string[]).includes(meta.format)) throw new AppError('media.unsupported_type', 415);
+  const pipeline = sharp(input, { failOn: 'error' }).rotate();
+  if (meta.format === 'png') {
+    return { body: await pipeline.png().toBuffer(), contentType: 'image/png' };
+  }
+  if (meta.format === 'webp') {
+    return { body: await pipeline.webp({ quality: 85 }).toBuffer(), contentType: 'image/webp' };
+  }
+  return { body: await pipeline.jpeg({ quality: 85 }).toBuffer(), contentType: 'image/jpeg' };
+}

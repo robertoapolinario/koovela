@@ -514,6 +514,85 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SelfProProfile' }
         '422': { $ref: '#/components/responses/Problem' }
+  /v1/pro/portfolio:
+    get:
+      operationId: listMyPortfolio
+      tags: [client]
+      x-koovela-action: workforce.profile.self.read
+      responses:
+        '200': { description: 'Lista as fotos do próprio portfólio (até 30, K05/KD5)' }
+    post:
+      operationId: uploadPortfolioPhoto
+      tags: [client]
+      x-koovela-action: workforce.profile.self.update
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, consent]
+              properties:
+                file: { type: string, format: binary }
+                consent: { type: boolean }
+                consent_text_version: { type: string, maxLength: 32 }
+                caption: { type: string, maxLength: 140 }
+      responses:
+        '201': { description: Foto adicionada ao portfólio (EXIF removido; pending até aprovação) }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/pro/portfolio/{photo_id}:
+    delete:
+      operationId: deleteMyPortfolioPhoto
+      tags: [client]
+      x-koovela-action: workforce.profile.self.update
+      parameters:
+        - { name: photo_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Foto removida do próprio portfólio }
+  /v1/tenant/portfolio:
+    get:
+      operationId: listPortfolioQueue
+      tags: [client]
+      x-koovela-action: workforce.read
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [pending, approved, rejected] } }
+      responses:
+        '200': { description: Fila de aprovação de portfólio da equipe }
+  /v1/tenant/portfolio/{photo_id}/decision:
+    post:
+      operationId: decidePortfolioPhoto
+      tags: [client]
+      x-koovela-action: workforce.professional.update
+      parameters:
+        - { name: photo_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approve, reject] }
+      responses:
+        '200': { description: Decisão registrada sobre a foto do portfólio }
+  /v1/tenant/portfolio/settings:
+    put:
+      operationId: updatePortfolioSettings
+      tags: [client]
+      x-koovela-action: workforce.professional.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [business_id, require_approval]
+              properties:
+                business_id: { type: string, format: uuid }
+                require_approval: { type: boolean }
+      responses:
+        '200': { description: Configuração de aprovação de portfólio atualizada }
   /v1/public/{slug}/professionals:
     get:
       operationId: listPublicProfessionals

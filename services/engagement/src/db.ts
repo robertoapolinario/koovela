@@ -49,6 +49,8 @@ export interface EngagementGlobalDb {
 
 export type CareConsentState = 'requested' | 'granted' | 'refused' | 'no_answer' | 'revoked';
 export type CareConsentChannel = 'app' | 'web' | 'notice_link' | 'counter_otp';
+export type CareNoteState = 'draft' | 'saved' | 'closed';
+export type CareAlertState = 'active' | 'deactivated';
 
 export type ModerationDecision = 'publish' | 'keep' | 'remove';
 
@@ -217,6 +219,76 @@ export interface EngagementTenantDb {
     token_hash: string;
     expires_at: Date;
     used_at: Date | null;
+    created_at: Generated<Date>;
+  };
+  engagement_care_note_key: {
+    key_ref: Buffer;
+    wrapped_dek: string;
+    created_at: Generated<Date>;
+  };
+  engagement_care_alert_key: {
+    key_ref: Buffer;
+    wrapped_dek: string;
+    created_at: Generated<Date>;
+  };
+  engagement_care_note: {
+    note_id: Buffer;
+    business_id: Buffer;
+    branch_id: Buffer;
+    subject_person_id: Buffer;
+    holder_consumer_id: Buffer;
+    appointment_id: Buffer;
+    author_professional_id: Buffer;
+    author_account_id: Buffer;
+    template_id: string | null;
+    body: string;
+    state: CareNoteState;
+    version_count: number;
+    saved_at: Date;
+    editable_until: Date;
+    key_ref: Buffer;
+    created_at: Generated<Date>;
+    updated_at: Generated<Date>;
+  };
+  engagement_care_note_version: {
+    version_id: Buffer;
+    note_id: Buffer;
+    version_num: number;
+    body: string;
+    author_id: Buffer;
+    created_at: Generated<Date>;
+  };
+  engagement_care_note_addendum: {
+    addendum_id: Buffer;
+    note_id: Buffer;
+    author_id: Buffer;
+    body: string;
+    created_at: Generated<Date>;
+  };
+  engagement_care_note_photo: {
+    photo_id: Buffer;
+    note_id: Buffer | null;
+    appointment_id: Buffer;
+    business_id: Buffer;
+    holder_consumer_id: Buffer;
+    author_account_id: Buffer;
+    key_ref: Buffer;
+    object_ref: string;
+    content_type: string;
+    position: number | null;
+    cipher_bytes: Buffer;
+    created_at: Generated<Date>;
+  };
+  engagement_care_alert: {
+    alert_id: Buffer;
+    consumer_id: Buffer;
+    business_id: Buffer;
+    author_id: Buffer;
+    body: string;
+    state: CareAlertState;
+    key_ref: Buffer;
+    deactivated_by: Buffer | null;
+    deactivated_at: Date | null;
     created_at: Generated<Date>;
   };
 }
