@@ -51,6 +51,7 @@ export default [
     route('settings/audit', 'routes/settings-audit.tsx', { id: 'P26-audit' }),
     // T051 (spec 011): P26b — Consumo do mês por canal (Figma P26b).
     route('settings/notifications/usage', 'routes/settings-notifications-usage.tsx', { id: 'P26b' }),
+    route('notifications', 'routes/notifications.tsx', { id: 'P28' }),
   ]),
   // Entrada da equipe (spec 003, T056): fora do menu lateral.
   route('entrar', 'routes/entrar.tsx', { id: 'W05-staff-login' }),
