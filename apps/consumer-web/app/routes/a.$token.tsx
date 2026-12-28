@@ -155,7 +155,7 @@ export default function ManageLinkWeb() {
     }
   };
 
-  const active = data !== null && data.state !== 'CANCELADO_USUARIO';
+  const active = data !== null && data.state !== 'CANCELADO_USUARIO' && data.state !== 'REAGENDADO';
   const when = data
     ? new Date(data.starts_at).toLocaleString('pt-BR', {
         timeZone: data.timezone || 'America/Sao_Paulo',
@@ -196,6 +196,10 @@ export default function ManageLinkWeb() {
             {data.professional_name ? <p>Com {data.professional_name}</p> : null}
             <p>{when}</p>
           </section>
+        ) : null}
+
+        {data && data.state === 'REAGENDADO' ? (
+          <Alert tone="info" title="Enviamos um novo link com o horário atualizado." />
         ) : null}
 
         {data && active && actionMode === 'none' ? (

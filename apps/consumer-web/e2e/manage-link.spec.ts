@@ -79,12 +79,19 @@ test('T027: confirmar presença sem OTP, remarcar e cancelar com OTP e axe AA', 
   await page.getByLabel('Código de verificação (OTP)').fill('123456');
   await page.getByRole('button', { name: 'Confirmar remarcação' }).click();
   await expect(page.getByText('Agendamento remarcado!')).toBeVisible();
+  await expect(page.getByText('Enviamos um novo link com o horário atualizado.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remarcar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancelar agendamento' })).toHaveCount(0);
 
-  // 3. Cancelar com OTP
-  await page.getByRole('button', { name: 'Cancelar agendamento' }).click();
-  await page.getByRole('button', { name: 'Enviar código de verificação' }).click();
-  await page.getByLabel('Código de verificação (OTP)').fill('123456');
-  await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
-  await expect(page.getByText('Agendamento cancelado.')).toBeVisible();
-  await expectNoA11yViolations(page);
+  // 3. Cancelar com OTP em uma página nova, com agendamento CONFIRMADO
+  const cancelPage = await page.context().newPage();
+  await mockManageLinkApi(cancelPage);
+  await cancelPage.goto('/a/tok123');
+  await cancelPage.getByRole('button', { name: 'Cancelar agendamento' }).click();
+  await cancelPage.getByRole('button', { name: 'Enviar código de verificação' }).click();
+  await cancelPage.getByLabel('Código de verificação (OTP)').fill('123456');
+  await cancelPage.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+  await expect(cancelPage.getByText('Agendamento cancelado.')).toBeVisible();
+  await expectNoA11yViolations(cancelPage);
+  await cancelPage.close();
 });
