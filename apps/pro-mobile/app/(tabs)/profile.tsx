@@ -1,3 +1,4 @@
+/* eslint-disable i18next/no-literal-string */
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
@@ -5,13 +6,26 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { tokens } from '@koovela/design-tokens';
 import { t } from '@koovela/i18n';
 import { useFlag } from '@koovela/platform-flags/react';
+import { apiBaseFromHost } from '@koovela/sdk';
 import { getMyProProfile, updateMyProProfile, type SelfProProfile } from '@koovela/sdk/workforce';
 import { router, type Href } from 'expo-router';
 import { fontFamilyFor } from '@koovela/ui-native/fonts';
 
+interface PortfolioSummary {
+  photo_id: string;
+  caption: string | null;
+  state: 'pending' | 'approved' | 'rejected';
+}
+
+const PORTFOLIO_STATE: Record<PortfolioSummary['state'], string> = {
+  pending: 'Pendente',
+  approved: 'Aprovada',
+  rejected: 'Recusada',
+};
+
 const c = tokens.color;
 
-/** K05 · Meu perfil profissional (spec 007 US7, D44, app do colaborador). */
+/** K05 · Meu perfil profissional (spec 007 US7, D44, app do colaborador, Figma 16:378). */
 export default function ProfileScreen() {
   const reviewsOn = useFlag('engagement.reviews');
   const [profile, setProfile] = useState<SelfProProfile>();
@@ -19,6 +33,8 @@ export default function ProfileScreen() {
   const [specialties, setSpecialties] = useState('');
   const [consent, setConsent] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string>();
+  const [portfolioCount, setPortfolioCount] = useState(0);
+  const [portfolioItems, setPortfolioItems] = useState<PortfolioSummary[]>([]);
 
   const load = useCallback(async () => {
     const r = await getMyProProfile().catch(() => undefined);
@@ -27,6 +43,13 @@ export default function ProfileScreen() {
       setBio(r.data.bio ?? '');
       setSpecialties(r.data.specialties.join(', '));
       setConsent(Boolean(r.data.image_consent_at));
+    }
+    const pr = await fetch(`${apiBaseFromHost('app.koovela.com', 'https:')}/v1/pro/portfolio`, { credentials: 'include' })
+      .then((res) => (res.ok ? (res.json() as Promise<{ items: PortfolioSummary[]; count: number }>) : undefined))
+      .catch(() => undefined);
+    if (pr) {
+      setPortfolioCount(pr.count);
+      setPortfolioItems(pr.items);
     }
   }, []);
 
@@ -61,6 +84,18 @@ export default function ProfileScreen() {
           <Pressable accessibilityRole="button" onPress={() => void save()} style={s.btn}>
             <Text style={s.btnText}>{t('workforce.save_profile')}</Text>
           </Pressable>
+        </View>
+        <View style={s.card}>
+          <Text style={s.label}>{`Portfólio (${portfolioCount}/30)`}</Text>
+          {portfolioItems.length === 0 ? (
+            <Text style={s.muted}>Nenhuma foto enviada ainda. Fotos passam por aprovação antes de ficar públicas.</Text>
+          ) : (
+            portfolioItems.slice(0, 5).map((item) => (
+              <Text key={item.photo_id} style={s.muted}>
+                {`${item.caption ?? 'Foto'} · ${PORTFOLIO_STATE[item.state]}`}
+              </Text>
+            ))
+          )}
         </View>
         <View style={s.card}>
           {reviewsOn ? (

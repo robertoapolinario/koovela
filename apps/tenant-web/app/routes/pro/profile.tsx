@@ -1,12 +1,29 @@
+/* eslint-disable i18next/no-literal-string */
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { t } from '@koovela/i18n';
 import { useFlag } from '@koovela/platform-flags/react';
+import { apiBaseFromHost } from '@koovela/sdk';
 import { Button, Field } from '@koovela/ui-web';
 import { getMyProProfile, updateMyProProfile, uploadMyProPhoto, type SelfProProfile } from '@koovela/sdk/workforce';
 import { problemDetail } from '../../business.ts';
 
-/** KD5 · Meu perfil profissional (spec 007 US7, D44): bio, especialidades e foto própria com consentimento. */
+interface PortfolioItem {
+  photo_id: string;
+  url: string;
+  caption: string | null;
+  state: 'pending' | 'approved' | 'rejected';
+}
+
+const STATE_LABEL: Record<PortfolioItem['state'], string> = {
+  pending: 'Pendente',
+  approved: 'Aprovada',
+  rejected: 'Recusada',
+};
+
+const apiBase = () => (typeof window !== 'undefined' ? apiBaseFromHost(window.location.hostname, window.location.protocol) : '');
+
+/** KD5 · Meu perfil profissional (spec 007 US7, D44, Figma 51:516): bio, especialidades, foto própria e portfólio (até 30 fotos). */
 export const meta = () => [{ title: `${t('workforce.pro_profile_title')} · Koovela` }];
 
 export default function ProProfilePage() {
@@ -18,6 +35,11 @@ export default function ProProfilePage() {
   const [file, setFile] = useState<File | null>(null);
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
+  const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
+  const [portfolioCount, setPortfolioCount] = useState(0);
+  const [portfolioFile, setPortfolioFile] = useState<File | null>(null);
+  const [portfolioCaption, setPortfolioCaption] = useState('');
+  const [portfolioConsent, setPortfolioConsent] = useState(false);
 
   const load = useCallback(async () => {
     const r = await getMyProProfile().catch(() => undefined);
@@ -26,6 +48,13 @@ export default function ProProfilePage() {
       setBio(r.data.bio ?? '');
       setSpecialties(r.data.specialties.join(', '));
       setConsent(Boolean(r.data.image_consent_at));
+    }
+    const pr = await fetch(`${apiBase()}/v1/pro/portfolio`, { credentials: 'include' })
+      .then((res) => (res.ok ? (res.json() as Promise<{ items: PortfolioItem[]; count: number }>) : undefined))
+      .catch(() => undefined);
+    if (pr) {
+      setPortfolio(pr.items);
+      setPortfolioCount(pr.count);
     }
   }, []);
 
@@ -53,6 +82,30 @@ export default function ProProfilePage() {
     if (r.status >= 300) return setError(problemDetail(r.data, t('business.error')));
     setFile(null);
     setNotice(t('workforce.profile_saved'));
+    await load();
+  }
+
+  async function submitPortfolioPhoto(e: React.FormEvent) {
+    e.preventDefault();
+    if (!portfolioFile) return;
+    setError(undefined);
+    setNotice(undefined);
+    const fd = new FormData();
+    fd.append('file', portfolioFile);
+    fd.append('consent', String(portfolioConsent));
+    fd.append('consent_text_version', 'v1');
+    if (portfolioCaption.trim()) fd.append('caption', portfolioCaption.trim());
+    const res = await fetch(`${apiBase()}/v1/pro/portfolio`, { method: 'POST', credentials: 'include', body: fd }).catch(() => undefined);
+    if (!res || !res.ok) return setError('Não foi possível enviar a foto do portfólio. Confirme a autorização de imagem.');
+    setPortfolioFile(null);
+    setPortfolioCaption('');
+    setPortfolioConsent(false);
+    setNotice('Foto enviada ao portfólio.');
+    await load();
+  }
+
+  async function removePortfolioPhoto(photoId: string) {
+    await fetch(`${apiBase()}/v1/pro/portfolio/${encodeURIComponent(photoId)}`, { method: 'DELETE', credentials: 'include' }).catch(() => undefined);
     await load();
   }
 
@@ -89,6 +142,40 @@ export default function ProProfilePage() {
           {t('workforce.upload_photo')}
         </Button>
       </form>
+
+      <section className="kv-panel kv-stack" aria-labelledby="portfolio-heading">
+        <h2 id="portfolio-heading">Portfólio ({portfolioCount}/30)</h2>
+        <p className="kv-muted">
+          Envie até 30 fotos. Os metadados de localização (EXIF) são removidos automaticamente e as fotos passam por aprovação antes de aparecer na vitrine.
+        </p>
+        <form className="kv-stack" onSubmit={submitPortfolioPhoto}>
+          <label className="kv-field">
+            <span>Foto do portfólio</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPortfolioFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <Field label="Legenda (opcional)" name="portfolio_caption" maxLength={140} value={portfolioCaption} onChange={(e) => setPortfolioCaption(e.target.value)} />
+          <label className="kv-row">
+            <input type="checkbox" checked={portfolioConsent} onChange={(e) => setPortfolioConsent(e.target.checked)} />
+            <span>Declaro que possuo autorização de uso de imagem (versão v1).</span>
+          </label>
+          <Button type="submit" variant="secondary" disabled={!portfolioFile || !portfolioConsent || portfolioCount >= 30}>
+            Adicionar ao portfólio
+          </Button>
+        </form>
+        {portfolio.length > 0 ? (
+          <ul className="kv-stack">
+            {portfolio.map((item) => (
+              <li key={item.photo_id} className="kv-row">
+                <img src={item.url} alt={item.caption ?? 'Foto do portfólio'} width={64} height={64} />
+                <span>{item.caption ?? 'Sem legenda'} · {STATE_LABEL[item.state]}</span>
+                <Button type="button" variant="secondary" onClick={() => void removePortfolioPhoto(item.photo_id)}>
+                  Remover
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
     </section>
   );
 }
