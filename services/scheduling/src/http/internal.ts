@@ -5,6 +5,8 @@ import { AppError } from '@koovela/platform-errors';
 import { redisKey, runWithTenant, TENANT_HEADER, trustedTenant } from '@koovela/platform-tenancy';
 import { currentContext } from '@koovela/platform-tenant-context';
 import { idleFeeContext } from '../idle/fee.ts';
+import { cancelAppointment } from '../appointments/cancel.ts';
+import { rescheduleAppointment } from '../appointments/reschedule.ts';
 import { commissionInputFor } from '../appointments/commission-items.ts';
 import type { FreeTimeCache } from '../cache/free-time-cache.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
@@ -410,6 +412,74 @@ export function registerInternalRoutes(app: FastifyInstance, opts: InternalRoute
           })),
         },
       };
+    },
+  );
+
+  app.post<{ Params: { appointment_id: string } }>(
+    '/v1/internal/scheduling/appointments/:appointment_id/cancel',
+    async (req) => {
+      const tenantId = requireServiceTenant(req);
+      const appointmentId = parseWith(uuid, req.params.appointment_id, '/params/appointment_id');
+      const body = parseWith(
+        z.strictObject({ consumer_id: uuid, reason: z.string().max(500).nullable().optional() }),
+        req.body,
+        '/body',
+      );
+      const view = await cancelAppointment(
+        {
+          tenantFor: (t) => opts.spaces.tenant(t),
+          projections: opts.spaces.projections,
+          ports: opts.ports,
+          cache: opts.cache,
+          now: opts.now,
+        },
+        {
+          appointmentId,
+          actorType: 'consumer',
+          actorId: body.consumer_id,
+          tenantId,
+          reason: body.reason ?? null,
+          correlationId: currentContext()?.correlation_id ?? req.id,
+        },
+      );
+      return { appointment_id: view.appointment_id, state: view.state };
+    },
+  );
+
+  app.post<{ Params: { appointment_id: string } }>(
+    '/v1/internal/scheduling/appointments/:appointment_id/reschedule',
+    async (req) => {
+      const tenantId = requireServiceTenant(req);
+      const appointmentId = parseWith(uuid, req.params.appointment_id, '/params/appointment_id');
+      const body = parseWith(
+        z.strictObject({
+          consumer_id: uuid,
+          starts_at: z.iso.datetime({ offset: true }),
+          professional_id: uuid.nullable().optional(),
+        }),
+        req.body,
+        '/body',
+      );
+      const view = await rescheduleAppointment(
+        {
+          tenantFor: (t) => opts.spaces.tenant(t),
+          projections: opts.spaces.projections,
+          ports: opts.ports,
+          getRedis: opts.getRedis,
+          cache: opts.cache,
+          now: opts.now,
+        },
+        {
+          appointmentId,
+          actorType: 'consumer',
+          actorId: body.consumer_id,
+          tenantId,
+          startIso: body.starts_at,
+          professionalId: body.professional_id,
+          correlationId: currentContext()?.correlation_id ?? req.id,
+        },
+      );
+      return { appointment_id: view.appointment_id, state: view.state, starts_at: view.start_at };
     },
   );
 }

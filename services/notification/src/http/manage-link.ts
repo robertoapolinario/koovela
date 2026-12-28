@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '@koovela/platform-errors';
+import type { NotificationPorts } from '../clients/ports.ts';
 import { ManageLinkActions } from '../manage-link/actions.ts';
 import type { DbManageLinkStore, ManageLinkView } from '../manage-link/db-manage-link.ts';
 import type { ManageLinkStore } from '../manage-link/manage-link.ts';
@@ -12,6 +13,18 @@ const ManageOtpSchema = z.object({
 });
 
 const ConfirmSchema = z.object({ channel: z.enum(['web_link', 'app_link']).default('web_link') }).default({ channel: 'web_link' });
+
+const CancelWithOtpSchema = z.object({
+  challenge_id: z.string().uuid(),
+  otp_code: z.string().trim().min(4).max(12),
+  reason: z.string().max(500).nullable().optional(),
+});
+
+const RescheduleWithOtpSchema = z.object({
+  challenge_id: z.string().uuid(),
+  otp_code: z.string().trim().min(4).max(12),
+  starts_at: z.iso.datetime({ offset: true }),
+});
 
 /** O que a tela W30 mostra do agendamento. */
 export interface LinkedAppointment {
@@ -31,11 +44,16 @@ export type DescribeAppointment = (link: ManageLinkView) => Promise<LinkedAppoin
 const linkNotFound = () => new AppError('notification.manage_link_not_found', 404);
 
 /**
- * Link de gestão no endereço do contrato (REQ-NOT-020/021/023). Remarcar e cancelar
- * (`/v1/a/{token}/{action}`) dependem do OTP da 003 e dos comandos da 009 e ainda não existem: a rota
- * fica fora até conferir o código de verdade.
+ * Link de gestão no endereço do contrato (REQ-NOT-020/021/022/023).
+ * Confirmar presença dispensa OTP; remarcar e cancelar exigem código verificado pela `003` (`identity`)
+ * antes de chamar os comandos da `009` (`scheduling`). Sem código válido, nada muda no agendamento.
  */
-export function registerAppointmentLinkRoutes(app: FastifyInstance, links: DbManageLinkStore, describe?: DescribeAppointment): void {
+export function registerAppointmentLinkRoutes(
+  app: FastifyInstance,
+  links: DbManageLinkStore,
+  describe?: DescribeAppointment,
+  ports?: () => NotificationPorts,
+): void {
   app.get<{ Params: { token: string } }>('/v1/a/:token', async (req, reply) => {
     const link = await links.open(req.params.token);
     if (!link) throw linkNotFound();
@@ -53,6 +71,52 @@ export function registerAppointmentLinkRoutes(app: FastifyInstance, links: DbMan
     const c = await links.confirmAttendance(req.params.token, channel);
     if (!c) throw linkNotFound();
     return { appointment_id: c.appointmentId, attendance_confirmed: true, confirmed_at: c.confirmedAt.toISOString() };
+  });
+
+  const requireVerifiedOtp = async (token: string, challengeId: string, otpCode: string) => {
+    const link = await links.open(token);
+    if (!link) throw linkNotFound();
+    const p = ports?.();
+    if (!p?.verifyManageOtp) {
+      throw new AppError('notification.otp_unavailable', 503);
+    }
+    const result = await p.verifyManageOtp({
+      challengeId,
+      consumerId: link.consumerId,
+      code: otpCode,
+    });
+    if (!result.verified) {
+      throw new AppError('notification.otp_invalid', 401);
+    }
+    return { link, ports: p };
+  };
+
+  app.post<{ Params: { token: string } }>('/v1/a/:token/cancel', async (req) => {
+    const body = parseWith(CancelWithOtpSchema, req.body, '/body');
+    const { link, ports: p } = await requireVerifiedOtp(req.params.token, body.challenge_id, body.otp_code);
+    if (!p.cancelAppointment) {
+      throw new AppError('notification.scheduling_unavailable', 503);
+    }
+    return p.cancelAppointment({
+      tenantId: link.tenantId,
+      appointmentId: link.appointmentId,
+      consumerId: link.consumerId,
+      reason: body.reason ?? null,
+    });
+  });
+
+  app.post<{ Params: { token: string } }>('/v1/a/:token/reschedule', async (req) => {
+    const body = parseWith(RescheduleWithOtpSchema, req.body, '/body');
+    const { link, ports: p } = await requireVerifiedOtp(req.params.token, body.challenge_id, body.otp_code);
+    if (!p.rescheduleAppointment) {
+      throw new AppError('notification.scheduling_unavailable', 503);
+    }
+    return p.rescheduleAppointment({
+      tenantId: link.tenantId,
+      appointmentId: link.appointmentId,
+      consumerId: link.consumerId,
+      startsAt: body.starts_at,
+    });
   });
 }
 
