@@ -1,0 +1,10 @@
+[Unit]
+Description=Koovela: limpeza diária de disco (imagens antigas, logs do runner e journal)
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/koovela-disk-cleanup
+Nice=10
+IOSchedulingClass=idle

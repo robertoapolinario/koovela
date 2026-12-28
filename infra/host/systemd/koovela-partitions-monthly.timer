@@ -1,0 +1,10 @@
+[Unit]
+Description=Koovela: manutenção mensal de partições da agenda (agenda)
+
+[Timer]
+OnCalendar=monthly
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
