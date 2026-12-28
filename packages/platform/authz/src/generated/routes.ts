@@ -1002,6 +1002,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "public.appointment.manage.change"
   },
   {
+    "method": "GET",
+    "path": "/v1/tenant/notification-settings",
+    "action": "notification.settings.update"
+  },
+  {
     "method": "PUT",
     "path": "/v1/tenant/notification-settings",
     "action": "notification.settings.update"

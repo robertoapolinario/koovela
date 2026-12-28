@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { uuidToBin } from '@koovela/platform-tenancy';
+import { fromJson } from '../db.ts';
+import { DEFAULT_SETTINGS } from '../reminders/schedule.ts';
 import type { NotificationSpaces } from '../tenant-db.ts';
 import { NotificationUsageTracker } from '../usage/usage.ts';
 import { roleCaller } from './caller.ts';
@@ -36,6 +38,44 @@ export function registerTenantRoutes(
   usageTracker: NotificationUsageTracker = new NotificationUsageTracker(),
   deps?: TenantRoutesDeps,
 ): void {
+  app.get('/v1/tenant/notification-settings', async (request, reply) => {
+    const caller = deps
+      ? roleCaller(request, deps.gatewayToken, ['owner', 'manager'], { requireTenant: true })
+      : null;
+
+    if (deps && caller?.tenantId) {
+      const tdb = deps.spaces.tenant(caller.tenantId);
+      const row = await tdb
+        .selectFrom('notification_settings')
+        .selectAll()
+        .where('tenant_id', '=', uuidToBin(caller.tenantId))
+        .executeTakeFirst();
+
+      if (row) {
+        return reply.code(200).send({
+          settings: {
+            reminders_minutes_before: fromJson<number[]>(row.reminders),
+            quiet_hours: { start: row.quiet_start, end: row.quiet_end },
+            short_note: row.short_note,
+            discreet_service_ids: fromJson<string[]>(row.discreet_service_ids),
+          },
+        });
+      }
+    }
+
+    return reply.code(200).send({
+      settings: {
+        reminders_minutes_before: [...DEFAULT_SETTINGS.remindersMinutes],
+        quiet_hours: {
+          start: `${String(DEFAULT_SETTINGS.quietStartHour).padStart(2, '0')}:00`,
+          end: `${String(DEFAULT_SETTINGS.quietEndHour).padStart(2, '0')}:00`,
+        },
+        short_note: null,
+        discreet_service_ids: [],
+      },
+    });
+  });
+
   app.put('/v1/tenant/notification-settings', async (request, reply) => {
     const caller = deps
       ? roleCaller(request, deps.gatewayToken, ['owner', 'manager'], { requireTenant: true })
