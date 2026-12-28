@@ -18,6 +18,7 @@ import {
   type TimeOffItem,
 } from '@koovela/sdk/workforce';
 import { WorkforceTabs } from '../components/workforce/WorkforceTabs.tsx';
+import { activeScheduleFor, mergeScheduleDay } from '../components/workforce/schedule-merge.ts';
 import { problemDetail, useCurrentBusiness } from '../business.ts';
 
 /**
@@ -93,10 +94,15 @@ export default function SchedulesPage() {
     setError(undefined);
     setWarning(undefined);
     setNotice(undefined);
+    const intervals = mergeScheduleDay(schedules, branchId, validFrom, {
+      weekday: Number(weekday),
+      start,
+      end,
+    });
     const r = await createSchedule(selectedPro, {
       branch_id: branchId,
       valid_from: validFrom,
-      intervals: [{ weekday: Number(weekday), start, end }],
+      intervals,
     });
     if (r.status >= 300) return setError(problemDetail(r.data, t('business.error')));
     if (r.status === 201 && r.data.outside_opening_hours) setWarning(t('workforce.outside_hours_warning'));
@@ -211,12 +217,16 @@ export default function SchedulesPage() {
       </form>
 
       <ul className="kv-plain kv-stack">
-        {schedules.map((s) => (
-          <li key={s.schedule_id} className="kv-device" data-testid="schedule-row">
-            <strong>{s.valid_from}</strong>
-            <span>{s.intervals.map((iv) => `${iv.weekday}: ${iv.start}-${iv.end}`).join(', ')}</span>
-          </li>
-        ))}
+        {(() => {
+          const active = branchId ? activeScheduleFor(schedules, branchId, validFrom) : undefined;
+          const visible = active ? [active] : schedules.filter((s) => !branchId || s.branch_id === branchId);
+          return visible.map((s) => (
+            <li key={s.schedule_id} className="kv-device" data-testid="schedule-row">
+              <strong>{s.valid_from}</strong>
+              <span>{s.intervals.map((iv) => `${iv.weekday}: ${iv.start}-${iv.end}`).join(', ')}</span>
+            </li>
+          ));
+        })()}
       </ul>
 
       <form className="kv-panel kv-stack" onSubmit={submitTimeOff} aria-label={t('workforce.time_off_title')}>
