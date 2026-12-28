@@ -88,7 +88,12 @@ async function resolveHoursForBranch(deps: ScheduleDeps, tenantId: string, branc
 export async function listSchedules(tenant: Kysely<WorkforceTenantDb>, c: Caller, professionalId: string, branchId?: string): Promise<ScheduleItemView[]> {
   await loadProfessional(tenant, c, professionalId);
   if (branchId && !reachesBranch(c, branchId)) throw notFound();
-  let q = tenant.selectFrom('workforce_schedule').selectAll().where('professional_id', '=', uuidToBin(professionalId)).orderBy('valid_from', 'desc');
+  let q = tenant
+    .selectFrom('workforce_schedule')
+    .selectAll()
+    .where('professional_id', '=', uuidToBin(professionalId))
+    .orderBy('valid_from', 'desc')
+    .orderBy('schedule_id', 'desc');
   if (branchId) q = q.where('branch_id', '=', uuidToBin(branchId));
   const rows = await q.execute();
   const visible = rows.filter((r) => reachesBranch(c, binToUuid(r.branch_id)));
@@ -327,6 +332,7 @@ export async function getWorkIntervals(
     .where('professional_id', '=', proBin)
     .where('branch_id', '=', brBin)
     .orderBy('valid_from', 'desc')
+    .orderBy('schedule_id', 'desc')
     .execute();
   if (schedules.length === 0) return { version: `v${branchHours?.version ?? 0}`, intervals: [] };
 

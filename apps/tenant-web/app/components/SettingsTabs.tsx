@@ -9,6 +9,7 @@ const TABS = [
   ['/settings', 'business.settings.tab_link'],
   ['/settings/client-profile', 'business.settings.tab_profile'],
   ['/settings/policy', 'business.settings.tab_policy'],
+  ['/settings/disputes', 'business.settings.tab_disputes'],
 ] as const;
 
 export function SettingsTabs() {

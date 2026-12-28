@@ -6,7 +6,7 @@ import { cancelAppointment } from '../appointments/cancel.ts';
 import { rescheduleAppointment } from '../appointments/reschedule.ts';
 import type { SchedulingTenantDb, SeriesScope } from '../db.ts';
 import { actorUuid } from '../events.ts';
-import { policyConsequence } from '../policy/consequence.ts';
+import { policyConsequence, resolveBusinessHealth } from '../policy/consequence.ts';
 import { assertCanAct, type OccurrenceActor } from './choose-alternative.ts';
 import { alternativesOf, CONFLICT_DEADLINE_MS, isConflict, markConflict, refreshAlternatives } from './conflicts.ts';
 import { publishSeriesEvent, recordSeriesChange, type SeriesActor } from './events.ts';
@@ -114,13 +114,21 @@ export const feesAckRequired = (total: bigint): AppError =>
   new AppError('series.fees_ack_required', 409, { vars: { amount: `R$ ${(Number(total) / 100).toFixed(2).replace('.', ',')}` } });
 
 /** Total de multas que o consumidor pagaria ao cancelar estas ocorrências agora (política congelada de cada uma). */
-export async function cancelFeesCents(deps: MaterializerDeps, appointmentIds: readonly Buffer[], now: Date): Promise<bigint> {
+export async function cancelFeesCents(
+  deps: MaterializerDeps,
+  appointmentIds: readonly Buffer[],
+  now: Date,
+  tenantId: string,
+): Promise<bigint> {
   let total = 0n;
   for (const id of appointmentIds) {
     const appt = await deps.tenant.selectFrom('scheduling_appointment').selectAll().where('appointment_id', '=', id).executeTakeFirst();
     if (!appt || appt.state !== 'CONFIRMADO') continue;
-    const ev = await policyConsequence(deps.tenant, appt, now, 'cancel');
-    total += ev?.consequence.fee_cents ?? 0n;
+    const health = await resolveBusinessHealth(deps.ports.tenancy, tenantId, binToUuid(appt.business_id));
+    const ev = await policyConsequence(deps.tenant, appt, now, 'cancel', health);
+    if (!ev) continue;
+    total +=
+      ev.consequence.kind === 'health_deposit_retained' ? ev.consequence.retained_cents : ev.consequence.fee_cents;
   }
   return total;
 }
@@ -129,7 +137,7 @@ export async function cancelScope(deps: MaterializerDeps, input: ChangeScopeInpu
   const appointments = ctx.targets.filter((t) => t.state === 'materialized' && t.appointment_id).map((t) => t.appointment_id!);
   // Cancelamento pelo estabelecimento não gera multa ao consumidor (009/010).
   if (input.actor.kind === 'consumer' && input.feesAck !== true) {
-    const total = await cancelFeesCents(deps, appointments, ctx.now);
+    const total = await cancelFeesCents(deps, appointments, ctx.now, input.tenantId);
     if (total > 0n) throw feesAckRequired(total);
   }
 

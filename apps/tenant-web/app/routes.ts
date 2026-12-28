@@ -41,6 +41,8 @@ export default [
     route('clients/consent', 'routes/clients-consent.tsx', { id: 'P10' }),
     // P19 · Política de cancelamento e no-show (spec 010 US1/US6).
     route('settings/policy', 'routes/policy.tsx', { id: 'P19' }),
+    // P37 · Contestações de multa — fila da filial (spec 010 US5; Figma 136:7729).
+    route('settings/disputes', 'routes/disputes.tsx', { id: 'P37' }),
     // P15/P16/P17 (specs 003 + 007): equipe, escalas, folgas, trocas e comissões.
     route('team', 'routes/team.tsx', { id: 'P15' }),
     route('team/schedules', 'routes/schedules.tsx', { id: 'P17' }),
