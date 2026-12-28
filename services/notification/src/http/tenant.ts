@@ -111,6 +111,8 @@ export function registerTenantRoutes(
           tenantId,
           date: dayStr,
           channel: r.channel,
+          sent_count: sent,
+          billable_count: sent,
           sent,
           billable: sent,
           cost_cents: Number(r.cost_cents),
