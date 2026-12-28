@@ -644,6 +644,16 @@ actions:
     scope: public
     description: REQ-NOT-060 — Webhook assinado de provedores de notificação
     cells: {}
+  pro.notification.preferences:
+    spec: '011'
+    scope: self
+    description: REQ-NOT-043/050/051 — Preferências de avisos da equipe (K05/KD5)
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow }
+  tenant.notification.inbox.read:
+    spec: '011'
+    scope: branch
+    description: REQ-NOT-050/051 — Central de avisos e stream SSE da equipe (P28)
+    cells: { professional: allow_scoped, receptionist: allow_scoped, manager: allow_scoped, owner: allow }
 
   # ---------------------------------------------------------------- 012 · pagamentos e split
   consumer.payment.create: { spec: '012', scope: self, audit_category: financial, description: 'Iniciar checkout Pix ou cartão (C10/C11/W13)', cells: { consumer: allow_scoped } }

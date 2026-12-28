@@ -10,6 +10,7 @@ import { registerConsumerRoutes } from './http/consumer.ts';
 import { registerInternalRoutes } from './http/internal.ts';
 import { registerAppointmentLinkRoutes } from './http/manage-link.ts';
 import { registerNotificationPreferencesRoutes } from './http/preferences.ts';
+import { registerProNotificationRoutes } from './http/pro-notifications.ts';
 import { problemHandler } from './http/problem.ts';
 import { registerTenantRoutes } from './http/tenant.ts';
 import { registerWebhookRoutes } from './http/webhooks.ts';
@@ -53,6 +54,7 @@ export const notificationPlugin = fp(
       const gatewayToken = opts.gatewayToken ?? gatewayTokenFromConfig();
       registerTenantRoutes(sub, undefined, { spaces, gatewayToken });
       registerAdminRoutes(sub, { spaces, gatewayToken });
+      registerProNotificationRoutes(sub, { spaces, gatewayToken });
     });
 
     // Entregas e consumo ainda em memória (pendências da spec 011).

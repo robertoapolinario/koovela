@@ -1732,6 +1732,28 @@ export const matrix: Matrix = {
       "description": "REQ-NOT-060 — Webhook assinado de provedores de notificação",
       "cells": {}
     },
+    "pro.notification.preferences": {
+      "spec": "011",
+      "scope": "self",
+      "description": "REQ-NOT-043/050/051 — Preferências de avisos da equipe (K05/KD5)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
+    "tenant.notification.inbox.read": {
+      "spec": "011",
+      "scope": "branch",
+      "description": "REQ-NOT-050/051 — Central de avisos e stream SSE da equipe (P28)",
+      "cells": {
+        "professional": "allow_scoped",
+        "receptionist": "allow_scoped",
+        "manager": "allow_scoped",
+        "owner": "allow"
+      }
+    },
     "consumer.payment.create": {
       "spec": "012",
       "scope": "self",
@@ -2629,6 +2651,8 @@ export type ActionId =
   | 'notification.template.update'
   | 'notification.channel_policy.update'
   | 'public.notification.provider_webhook'
+  | 'pro.notification.preferences'
+  | 'tenant.notification.inbox.read'
   | 'consumer.payment.create'
   | 'consumer.card.list'
   | 'consumer.card.remove'

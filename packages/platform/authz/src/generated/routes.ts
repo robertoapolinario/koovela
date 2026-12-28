@@ -1077,6 +1077,26 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "public.notification.provider_webhook"
   },
   {
+    "method": "GET",
+    "path": "/v1/pro/notification-preferences",
+    "action": "pro.notification.preferences"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/pro/notification-preferences",
+    "action": "pro.notification.preferences"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/notifications",
+    "action": "tenant.notification.inbox.read"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tenant/notifications/stream",
+    "action": "tenant.notification.inbox.read"
+  },
+  {
     "method": "POST",
     "path": "/v1/consumer/appointments/{appointment_id}/payments",
     "action": "consumer.payment.create"
