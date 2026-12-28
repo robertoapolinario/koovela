@@ -7,7 +7,7 @@ import { moderationText } from '../templates/review-moderation.ts';
 import type { DeliverDeps, DeliverResult } from './deliver-types.ts';
 
 /** Avisos cujo destinatário é uma pessoa da equipe, e não um consumidor. */
-export const STAFF_TYPES: readonly string[] = ['review_low_rating', 'review_decision_staff', 'care_consent_revoked_staff'];
+export const STAFF_TYPES: readonly string[] = ['review_low_rating', 'review_decision_staff', 'care_consent_revoked_staff', 'chargeback_opened'];
 
 interface StaffEmail {
   readonly to: string;
@@ -50,31 +50,60 @@ export async function deliverToStaff(deps: DeliverDeps, db: Kysely<NotificationT
 
 async function prepare(deps: DeliverDeps, tenantId: string, message: ClaimedMessage): Promise<StaffEmail | null> {
   const { branch_id: branchId, professional_id: professionalId, business_id: businessId } = message.context;
-  if (!deps.staff || (!branchId && !businessId)) throw new Error('aviso à equipe sem a filial ou sem a configuração');
+  if (!deps.staff || (!branchId && !businessId && message.typeCode !== 'chargeback_opened')) {
+    throw new Error('aviso à equipe sem a filial ou sem a configuração');
+  }
   const businesses = await deps.ports.businesses(tenantId);
-  const business = businessId ? businesses.find((b) => b.business_id === businessId) : businesses.find((b) => b.branches.some((x) => x.branch_id === branchId));
-  const lookupBranch = branchId ?? business?.branches[0]?.branch_id ?? businessId!;
+  const business = businessId
+    ? businesses.find((b) => b.business_id === businessId)
+    : branchId
+      ? businesses.find((b) => b.branches.some((x) => x.branch_id === branchId))
+      : businesses[0];
+  const lookupBranch = branchId ?? business?.branches[0]?.branch_id ?? businessId ?? business?.business_id;
+  if (!lookupBranch) return null;
   const recipients = await deps.staff.recipients({ tenantId, branchId: lookupBranch, professionalId: professionalId ?? null });
   // `consumerId` é a coluna do destinatário; aqui, a pessoa da equipe.
   const contact = recipients.find((r) => r.person_id === message.consumerId);
   if (!contact) return null;
+  if (message.typeCode === 'chargeback_opened' && contact.role !== 'owner') return null;
   const manageUrl =
     message.typeCode === 'care_consent_revoked_staff'
       ? deps.links.staffClients ?? deps.links.staffReviews?.manager
-      : deps.links.staffReviews
-        ? reviewsUrl(deps.links.staffReviews, contact)
-        : undefined;
+      : message.typeCode === 'chargeback_opened'
+        ? deps.links.staffReviews?.manager
+        : deps.links.staffReviews
+          ? reviewsUrl(deps.links.staffReviews, contact)
+          : undefined;
+  const extraText =
+    message.typeCode === 'chargeback_opened'
+      ? chargebackExtraText(message.context, business?.branches[0]?.timezone ?? 'America/Sao_Paulo')
+      : undefined;
   const mail = renderNotification({
     typeCode: message.typeCode,
     channel: 'email',
     locale: 'pt-BR',
     variables: {
       ...(business?.name ? { businessName: business.name } : {}),
+      ...(extraText ? { extraText } : {}),
       ...(message.context.moderation ? { moderationText: moderationText(message.context.moderation, 'staff') } : {}),
       ...(manageUrl ? { manageUrl } : {}),
     },
   });
   return { to: contact.email, ...mail };
+}
+
+function chargebackExtraText(ctx: ClaimedMessage['context'], timezone: string): string {
+  const parts: string[] = [];
+  if (ctx.amount_cents) {
+    const cents = BigInt(ctx.amount_cents);
+    parts.push(`Valor contestado: R$ ${cents / 100n},${String(cents % 100n).padStart(2, '0')}.`);
+  }
+  if (ctx.due_at) {
+    const formatted = new Intl.DateTimeFormat('pt-BR', { timeZone: timezone, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(ctx.due_at));
+    parts.push(`Prazo para resposta: ${formatted}.`);
+  }
+  if (ctx.reason_code) parts.push(`Código: ${ctx.reason_code}.`);
+  return parts.join(' ');
 }
 
 /** O colaborador responde pelo perfil dele; o Proprietário e o Gerente, pelo painel. */
