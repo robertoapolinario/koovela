@@ -2362,6 +2362,29 @@ export const matrix: Matrix = {
       "scope": "internal",
       "description": "Conferir código OTP de consentimento no balcão (020)",
       "cells": {}
+    },
+    "care_note.write": {
+      "spec": "020",
+      "scope": "self",
+      "audit_category": "tenant_admin",
+      "description": "Registrar anotação de atendimento, editar em 24h, criar adendo e enviar foto (K02/KD2)",
+      "cells": {
+        "professional": "allow_scoped",
+        "owner": "allow",
+        "receptionist": "deny",
+        "manager": "deny",
+        "support": "deny",
+        "sre": "deny"
+      }
+    },
+    "consumer.care_note.read": {
+      "spec": "020",
+      "scope": "self",
+      "audit_category": "tenant_admin",
+      "description": "Ler as próprias anotações de atendimento e adendos (C03/W06)",
+      "cells": {
+        "consumer": "allow_scoped"
+      }
     }
   }
 };
@@ -2633,4 +2656,6 @@ export type ActionId =
   | 'internal.engagement.care_consent_link'
   | 'internal.tenancy.business_document'
   | 'internal.identity.care_otp_issue'
-  | 'internal.identity.care_otp_verify';
+  | 'internal.identity.care_otp_verify'
+  | 'care_note.write'
+  | 'consumer.care_note.read';

@@ -34,6 +34,7 @@ export default [
     // Spec 020: W31 / W32 — Consentimento para anotações de atendimento.
     route('consentimento/:businessId', 'routes/consentimento.$businessId.tsx', { id: 'W31' }),
     route('perfil/anotacoes', 'routes/perfil.anotacoes.tsx', { id: 'W32' }),
+    route('historico/anotacoes', 'routes/historico.anotacoes.tsx', { id: 'W06-care-notes' }),
     route('oferta/:offerId', 'routes/oferta.$offerId.tsx', { id: 'W19-offer' }),
   ]),
   // T031 (spec 011): Link de gestão sem login.

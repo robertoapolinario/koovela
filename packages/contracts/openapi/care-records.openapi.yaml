@@ -178,6 +178,147 @@ paths:
               schema: { $ref: '#/components/schemas/CareConsentRecord' }
         '400': { description: identity.otp_invalid }
         '404': { description: Pedido desconhecido ou vencido }
+  /v1/consumer/care-notes:
+    get:
+      operationId: listMyCareNotes
+      x-koovela-action: consumer.care_note.read
+      parameters:
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Anotações sobre o consumidor, com adendos e fotos (leitura auditada, Cache-Control no-store)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareNoteListResponse' }
+  /v1/tenant/care/templates:
+    get:
+      operationId: listCareNoteTemplates
+      x-koovela-action: care_note.write
+      parameters:
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Modelos versionados da vertical do negócio (D69)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareNoteTemplateListResponse' }
+  /v1/tenant/appointments/{appointment_id}/care-notes:
+    post:
+      operationId: createCareNote
+      x-koovela-action: care_note.write
+      parameters:
+        - { name: appointment_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+                template_id: { type: [string, 'null'], maxLength: 64 }
+                photo_upload_ids: { type: array, maxItems: 5, items: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: Anotação salva (cifrada por registro, editável por 24 h)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareNoteView' }
+        '403': { description: care.consent_required ou care.not_appointment_professional ou care.notes_disabled }
+        '404': { description: Agendamento desconhecido no tenant }
+        '409': { description: care.window_closed ou care.appointment_not_eligible }
+  /v1/tenant/appointments/{appointment_id}/care-note-photos:
+    post:
+      operationId: createCareNotePhotoUpload
+      x-koovela-action: care_note.write
+      parameters:
+        - { name: appointment_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content_base64]
+              properties:
+                content_base64: { type: string, minLength: 1 }
+                content_type: { type: string, enum: [image/jpeg, image/png, image/webp] }
+      responses:
+        '201':
+          description: Foto sem metadados EXIF e cifrada no servidor
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareNotePhotoUploadResponse' }
+        '403': { description: care.consent_required ou care.not_appointment_professional }
+        '404': { description: Agendamento desconhecido no tenant }
+        '409': { description: care.photo_limit_reached }
+  /v1/tenant/care-notes/{note_id}:
+    patch:
+      operationId: editCareNote
+      x-koovela-action: care_note.write
+      parameters:
+        - { name: note_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        '200':
+          description: Nova versão registrada dentro da janela de 24 h
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareNoteView' }
+        '403': { description: care.consent_required ou care.not_note_author }
+        '404': { description: Anotação não encontrada no negócio }
+        '409': { description: care.note_closed }
+  /v1/tenant/care-notes/{note_id}/addenda:
+    post:
+      operationId: addAddendum
+      x-koovela-action: care_note.write
+      parameters:
+        - { name: note_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        '201':
+          description: Adendo registrado mantendo o original preservado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareNoteAddendumView' }
+        '403': { description: care.consent_required ou care.read_forbidden }
+        '404': { description: Anotação não encontrada no negócio }
+  /v1/tenant/consumers/{consumer_id}/care-notes:
+    get:
+      operationId: listConsumerCareNotes
+      x-koovela-action: care_note.read
+      parameters:
+        - { name: consumer_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: business_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Anotações permitidas ao papel (cada leitura auditada, sem conteúdo no log)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CareNoteListResponse' }
+        '403': { description: care.read_forbidden }
   /v1/internal/engagement/care-consents/link:
     post:
       operationId: issueInternalCareConsentLink
@@ -322,3 +463,70 @@ components:
         text_version: { type: string }
         expires_at: { type: string, format: date-time }
         phone_masked: { type: [string, 'null'] }
+    CareNoteTemplate:
+      type: object
+      required: [template_id, vertical_code, version, title, body_hint]
+      properties:
+        template_id: { type: string }
+        vertical_code: { type: string }
+        version: { type: string }
+        title: { type: string }
+        body_hint: { type: string }
+    CareNoteTemplateListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CareNoteTemplate' }
+    CareNotePhotoView:
+      type: object
+      required: [photo_id, position, content_type]
+      properties:
+        photo_id: { type: string, format: uuid }
+        position: { type: integer, minimum: 1, maximum: 5 }
+        content_type: { type: string }
+    CareNotePhotoUploadResponse:
+      type: object
+      required: [photo_id, content_type]
+      properties:
+        photo_id: { type: string, format: uuid }
+        content_type: { type: string }
+    CareNoteAddendumView:
+      type: object
+      required: [addendum_id, note_id, author_id, body, created_at]
+      properties:
+        addendum_id: { type: string, format: uuid }
+        note_id: { type: string, format: uuid }
+        author_id: { type: string, format: uuid }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    CareNoteView:
+      type: object
+      required: [note_id, business_id, branch_id, appointment_id, holder_consumer_id, author_professional_id, state, body, version_count, saved_at, editable_until, photos, addenda]
+      properties:
+        note_id: { type: string, format: uuid }
+        business_id: { type: string, format: uuid }
+        branch_id: { type: string, format: uuid }
+        appointment_id: { type: string, format: uuid }
+        holder_consumer_id: { type: string, format: uuid }
+        author_professional_id: { type: string, format: uuid }
+        template_id: { type: [string, 'null'] }
+        state: { type: string, enum: [draft, saved, closed] }
+        body: { type: string }
+        version_count: { type: integer, minimum: 1 }
+        saved_at: { type: string, format: date-time }
+        editable_until: { type: string, format: date-time }
+        photos:
+          type: array
+          items: { $ref: '#/components/schemas/CareNotePhotoView' }
+        addenda:
+          type: array
+          items: { $ref: '#/components/schemas/CareNoteAddendumView' }
+    CareNoteListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CareNoteView' }
