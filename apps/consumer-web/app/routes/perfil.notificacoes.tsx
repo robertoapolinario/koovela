@@ -1,13 +1,12 @@
 /* eslint-disable i18next/no-literal-string */
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { apiBaseFromHost } from '@koovela/sdk';
+import { getConsumerPreferences, saveConsumerPreferences, succeeded } from '@koovela/sdk/notifications';
 import {
   applyPreferences,
   PREFERENCE_SWITCHES,
   preferencesBody,
   type PreferenceGroup,
-  type PreferencesPayload,
   type PreferenceSwitch,
 } from '@koovela/sdk/notification-preferences';
 import { Button } from '@koovela/ui-web';
@@ -48,15 +47,9 @@ export default function ConsumerNotificationPreferencesWeb() {
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const apiBase = () =>
-    typeof window !== 'undefined'
-      ? apiBaseFromHost(window.location.hostname, window.location.protocol)
-      : '';
-
   useEffect(() => {
-    void fetch(`${apiBase()}/v1/consumer/notification-preferences`, { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: PreferencesPayload | null) => setGroups((prev) => applyPreferences(prev, data)))
+    void getConsumerPreferences()
+      .then((res) => setGroups((prev) => applyPreferences(prev, succeeded(res) ? res.data : null)))
       .catch(() => {});
   }, []);
 
@@ -71,13 +64,8 @@ export default function ConsumerNotificationPreferencesWeb() {
     setSaving(true);
     setStatusMsg(null);
     try {
-      const res = await fetch(`${apiBase()}/v1/consumer/notification-preferences`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(preferencesBody(groups)),
-      });
-      if (res.ok) setStatusMsg('Preferências salvas com sucesso.');
+      const res = await saveConsumerPreferences(preferencesBody(groups));
+      if (succeeded(res)) setStatusMsg('Preferências salvas com sucesso.');
       else setStatusMsg('Não foi possível salvar as preferências.');
     } finally {
       setSaving(false);

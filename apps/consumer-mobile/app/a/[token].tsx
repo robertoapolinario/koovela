@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-globals -- link público do aviso: a credencial é o token do link, sem cookie nem CSRF */
 /* eslint-disable i18next/no-literal-string */
 import { tokens } from '@koovela/design-tokens';
 import { apiBaseFromHost } from '@koovela/sdk';

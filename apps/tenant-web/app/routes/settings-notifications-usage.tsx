@@ -1,6 +1,6 @@
 /* eslint-disable i18next/no-literal-string */
 import { useEffect, useState, type FormEvent } from 'react';
-import { apiBaseFromHost } from '@koovela/sdk';
+import { getNotificationSettings, getNotificationUsage, saveNotificationSettings, succeeded } from '@koovela/sdk/notifications';
 
 export function meta() {
   return [{ title: 'Avisos e lembretes · Koovela' }];
@@ -13,13 +13,6 @@ interface UsageRow {
   quota_limit?: number;
 }
 
-interface ReminderSettingsPayload {
-  reminders_minutes_before: number[];
-  quiet_hours: { start: string; end: string };
-  short_note: string | null;
-  discreet_service_ids: string[];
-}
-
 const REMINDER_PRESETS: readonly { readonly minutes: number; readonly label: string }[] = [
   { minutes: 2880, label: '48 h antes' },
   { minutes: 1440, label: '24 h antes' },
@@ -30,12 +23,6 @@ const REMINDER_PRESETS: readonly { readonly minutes: number; readonly label: str
 ];
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function baseUrl(): string {
-  return typeof window !== 'undefined'
-    ? apiBaseFromHost(window.location.hostname, window.location.protocol)
-    : '';
-}
 
 /**
  * T051 (spec 011, REQ-NOT-010/013/032/063): P26b — Configuração de lembretes e consumo do mês por canal.
@@ -55,19 +42,16 @@ export default function TenantNotificationUsagePage() {
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
-    const base = baseUrl();
-    void fetch(`${base}/v1/tenant/notification-usage`, { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { items?: UsageRow[] } | null) => {
-        if (data?.items && Array.isArray(data.items)) setRows(data.items);
+    void getNotificationUsage<UsageRow>()
+      .then((res) => {
+        if (succeeded(res)) setRows(res.data.items ?? []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
 
-    void fetch(`${base}/v1/tenant/notification-settings`, { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { settings?: ReminderSettingsPayload } | null) => {
-        const s = data?.settings;
+    void getNotificationSettings()
+      .then((res) => {
+        const s = succeeded(res) ? res.data.settings : undefined;
         if (!s) return;
         setReminders(s.reminders_minutes_before ?? []);
         setQuietStart(s.quiet_hours?.start ?? '21:00');
@@ -104,18 +88,13 @@ export default function TenantNotificationUsagePage() {
 
     setSaving(true);
     try {
-      const res = await fetch(`${baseUrl()}/v1/tenant/notification-settings`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          reminders_minutes_before: reminders,
-          quiet_hours: { start: quietStart, end: quietEnd },
-          short_note: shortNote.trim(),
-          discreet_service_ids: parsedIds,
-        }),
+      const res = await saveNotificationSettings({
+        reminders_minutes_before: reminders,
+        quiet_hours: { start: quietStart, end: quietEnd },
+        short_note: shortNote.trim(),
+        discreet_service_ids: parsedIds,
       });
-      if (!res.ok) {
+      if (!succeeded(res)) {
         setFeedback({ type: 'error', message: 'Não foi possível salvar a configuração de lembretes.' });
         return;
       }

@@ -1,6 +1,6 @@
 /* eslint-disable i18next/no-literal-string */
 import { tokens } from '@koovela/design-tokens';
-import { apiBaseFromHost } from '@koovela/sdk';
+import { saveStaffPreferences, succeeded } from '@koovela/sdk/notifications';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '@koovela/ui-native/text';
@@ -25,19 +25,13 @@ export default function ProNotificationPreferencesMobile() {
     setSaving(true);
     setSavedMsg(null);
     try {
-      const base = apiBaseFromHost('app.koovela.com', 'https:');
-      const res = await fetch(`${base}/v1/pro/notification-preferences`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          new_booking_push: newBookingPush,
-          changes_push: changesPush,
-          attendance_push: attendancePush,
-          security_alerts: true,
-        }),
+      const res = await saveStaffPreferences({
+        new_booking_push: newBookingPush,
+        changes_push: changesPush,
+        attendance_push: attendancePush,
+        security_alerts: true,
       });
-      if (res.ok) setSavedMsg('Preferências salvas.');
+      if (succeeded(res)) setSavedMsg('Preferências salvas.');
     } finally {
       setSaving(false);
     }

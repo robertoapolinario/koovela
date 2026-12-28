@@ -1,6 +1,6 @@
 /* eslint-disable i18next/no-literal-string */
 import { useState } from 'react';
-import { apiBaseFromHost } from '@koovela/sdk';
+import { saveChannelPolicy, saveNotificationTemplate, succeeded } from '@koovela/sdk/notifications';
 import { Button } from '@koovela/ui-web';
 
 export function meta() {
@@ -21,26 +21,13 @@ export default function AdminNotificationsPage() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const apiBase = () =>
-    typeof window !== 'undefined'
-      ? apiBaseFromHost(window.location.hostname, window.location.protocol)
-      : '';
-
   const saveTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setStatusMsg(null);
     try {
-      const res = await fetch(
-        `${apiBase()}/v1/admin/notification/templates/${encodeURIComponent(templateCode)}`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ channel, locale: 'pt-BR', body: bodyTemplate }),
-        },
-      );
-      if (res.ok) setStatusMsg('Nova versão do modelo publicada.');
+      const res = await saveNotificationTemplate(templateCode, { channel, locale: 'pt-BR', body: bodyTemplate });
+      if (succeeded(res)) setStatusMsg('Nova versão do modelo publicada.');
       else setStatusMsg('Não foi possível publicar o modelo.');
     } finally {
       setSaving(false);
@@ -56,13 +43,8 @@ export default function AdminNotificationsPage() {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      const res = await fetch(`${apiBase()}/v1/admin/notification/channel-policy`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ order }),
-      });
-      if (res.ok) setStatusMsg('Política de canais atualizada.');
+      const res = await saveChannelPolicy({ order });
+      if (succeeded(res)) setStatusMsg('Política de canais atualizada.');
       else setStatusMsg('Não foi possível atualizar a política.');
     } finally {
       setSaving(false);

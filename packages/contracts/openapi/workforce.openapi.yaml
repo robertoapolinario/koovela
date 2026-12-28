@@ -520,7 +520,17 @@ paths:
       tags: [client]
       x-koovela-action: workforce.profile.self.read
       responses:
-        '200': { description: 'Lista as fotos do próprio portfólio (até 30, K05/KD5)' }
+        '200':
+          description: 'Lista as fotos do próprio portfólio (até 30, K05/KD5)'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, count, limit]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/MyPortfolioPhoto' } }
+                  count: { type: integer, description: Fotos que contam para o limite (as recusadas não contam) }
+                  limit: { type: integer }
     post:
       operationId: uploadPortfolioPhoto
       tags: [client]
@@ -984,6 +994,14 @@ components:
         total_estimated: { $ref: '#/components/schemas/Money' }
         total_confirmed: { $ref: '#/components/schemas/Money' }
         entries: { type: array, items: { $ref: '#/components/schemas/CommissionEntryItem' } }
+    MyPortfolioPhoto:
+      type: object
+      required: [photo_id, url, caption, state]
+      properties:
+        photo_id: { type: string, format: uuid }
+        url: { type: string }
+        caption: { type: [string, 'null'] }
+        state: { type: string, enum: [pending, approved, rejected] }
     SelfProProfile:
       type: object
       required: [professional_id, display_name, specialties, branch_ids]
