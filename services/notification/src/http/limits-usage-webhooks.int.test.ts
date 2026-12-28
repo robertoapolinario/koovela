@@ -87,7 +87,7 @@ describe('notification — G22 limites, uso diário real e webhooks persistidos 
       expect(ok.statusCode).toBe(200);
       expect(ok.json()).toEqual({
         tenantId,
-        items: [{ tenantId, date: '2026-12-28', channel: 'sms', sent: 7, billable: 7, cost_cents: 140 }],
+        items: [{ tenantId, date: '2026-12-28', channel: 'sms', sent_count: 7, billable_count: 7, sent: 7, billable: 7, cost_cents: 140 }],
       });
     } finally {
       await app.close();
