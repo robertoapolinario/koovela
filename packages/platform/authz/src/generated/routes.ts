@@ -1212,6 +1212,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "policy.read"
   },
   {
+    "method": "GET",
+    "path": "/v1/tenant/policy/no-show-counter",
+    "action": "policy.read"
+  },
+  {
     "method": "POST",
     "path": "/v1/internal/scheduling/policy/evaluate",
     "action": "internal.scheduling.policy.evaluate"

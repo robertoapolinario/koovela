@@ -659,6 +659,10 @@
         "title": "Ação bloqueada pela política",
         "detail": "A política deste estabelecimento não permite concluir esta ação por aqui. Entre em contato com o estabelecimento."
       },
+      "policy_fee_form_not_allowed": {
+        "title": "Forma de multa não liberada",
+        "detail": "Esta forma de cobrança de multa ainda não foi liberada pela plataforma. Use apenas registro ou solicite liberação à Gestão."
+      },
       "concluded_immutable": {
         "title": "Agendamento concluído",
         "detail": "Um agendamento concluído nunca pode ser excluído."
