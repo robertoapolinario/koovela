@@ -60,8 +60,15 @@ $OCI iam compartment get --compartment-id "$COMPARTMENT_ID" --query 'data.id' --
   || die "falha ao validar compartimento OCI do dev"
 
 # 2. Plan restrito aos 5 segredos do Vault.
+if [ -n "${TOFU_BACKEND_ENDPOINT:-}" ]; then
+  BACKEND_ENDPOINT="$TOFU_BACKEND_ENDPOINT"
+else
+  NS=$($OCI os ns get --query 'data' --raw-output 2>/dev/null || echo "")
+  [ -n "$NS" ] && [ "$NS" != "null" ] || die "falha ao obter namespace do Object Storage (oci os ns get)"
+  BACKEND_ENDPOINT="https://${NS}.compat.objectstorage.sa-saopaulo-1.oraclecloud.com"
+fi
 echo "• executando tofu init e plan (somente os 5 segredos)"
-$TOFU -chdir="$TOFU_DIR" init -input=false >/dev/null || die "tofu init falhou"
+$TOFU -chdir="$TOFU_DIR" init -input=false -backend-config="endpoints={s3=\"${BACKEND_ENDPOINT}\"}" >/dev/null || die "tofu init falhou"
 (
   umask 077
   $TOFU -chdir="$TOFU_DIR" plan -input=false -out="$PLAN_FILE" \
@@ -136,7 +143,7 @@ for s in $SECRETS; do
         (
           umask 077
           $JQ -n --arg id "$id" --arg content "$val_b64" \
-            '{secretId: $id, secretContent: {contentType: "BASE64", content: $content}}' > "$payload"
+            '{secretId: $id, secretContentContent: $content}' > "$payload"
         )
         $OCI vault secret update-base64 --force --from-json "file://$payload" >/dev/null \
           || { rm -f "$payload"; unset val_b64; die "falha ao preencher segredo $s"; }
