@@ -16,7 +16,7 @@
   "dependencies": {
     "@koovela/contracts": "workspace:*",
     "@koovela/platform-outbox": "workspace:*",
-    "ajv": "8.20.0",
+    "ajv": "8.21.0",
     "ajv-formats": "3.0.1",
     "canonicalize": "5.1.0",
     "kysely": "0.29.9",

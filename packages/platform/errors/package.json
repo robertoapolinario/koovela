@@ -13,11 +13,11 @@
   },
   "devDependencies": {
     "@koovela/i18n": "workspace:*",
-    "ajv": "8.20.0",
+    "ajv": "8.21.0",
     "ajv-formats": "3.0.1"
   },
   "dependencies": {
-    "@sentry/node": "11.19.0",
+    "@sentry/node": "11.30.0",
     "@koovela/platform-logger": "workspace:*"
   }
 }
