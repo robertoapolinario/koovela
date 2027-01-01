@@ -31,7 +31,9 @@ const config: ExpoConfig = {
       },
     ],
   },
-  plugins: ['expo-router'],
+  plugins: ['expo-router', 'expo-notifications'],
+  // Projeto no Expo (EAS), que emite os tokens de push; não é segredo. Sem ele, o app roda sem push.
+  ...(process.env.EXPO_PUBLIC_EAS_PROJECT_ID ? { extra: { eas: { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID } } } : {}),
   experiments: { typedRoutes: true },
 };
 

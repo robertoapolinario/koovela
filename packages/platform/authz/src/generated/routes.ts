@@ -1137,6 +1137,11 @@ export const ROUTES: readonly { readonly method: string; readonly path: string; 
     "action": "pro.notification.preferences"
   },
   {
+    "method": "POST",
+    "path": "/v1/pro/devices",
+    "action": "pro.notification.preferences"
+  },
+  {
     "method": "GET",
     "path": "/v1/tenant/notifications",
     "action": "tenant.notification.inbox.read"

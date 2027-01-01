@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto';
+import { createLogger } from '@koovela/platform-logger';
 import type { Envelope, Topology } from '@koovela/platform-outbox';
 import type { DomainModule } from '@koovela/platform-runtime';
 import { uuidToBin } from '@koovela/platform-tenancy';
 import { z } from 'zod';
 import { fromJson } from '../db.ts';
+import { DeviceStore } from '../devices/devices.ts';
 import type { DeliverDeps } from '../dispatch/deliver-types.ts';
 import { dispatchStaffNotification, type StaffMemberTarget, type StaffNotificationKind, type StaffTransport } from '../dispatch/staff.ts';
 import { InboxStore } from '../inbox/inbox.ts';
 import { SCHEDULING_EXCHANGE } from './appointments.ts';
 
+const log = createLogger({ service: 'notification', level: 'info' });
 const CONSUMER = 'notification.staff.appointments';
 export const STAFF_PREFS_GROUP = 'staff_ops';
 
@@ -156,37 +159,39 @@ export async function applyStaffAppointmentEvent(deps: DeliverDeps, env: Envelop
     }
   }
 
-  const tokenByPerson = new Map<string, string>();
+  const tokensByPerson = new Map<string, string[]>();
   for (const d of destRows) {
     const pid = d.consumer_id.toString('hex');
-    if (!tokenByPerson.has(pid)) tokenByPerson.set(pid, d.token_or_endpoint);
+    tokensByPerson.set(pid, [...(tokensByPerson.get(pid) ?? []), d.token_or_endpoint]);
   }
 
   const targets: StaffMemberTarget[] = contacts.map((c) => {
     const hex = uuidToBin(c.person_id).toString('hex');
-    const token = tokenByPerson.get(hex);
+    const [token, ...otherTokens] = tokensByPerson.get(hex) ?? [];
     const muted = mutedByPerson.get(hex);
     return {
       userId: c.person_id,
       role: c.role === 'manager' ? 'manager' : c.role === 'owner' ? 'owner' : 'professional',
-      ...(token ? { pushToken: token } : {}),
+      ...(token ? { pushToken: token, otherPushTokens: otherTokens } : {}),
       ...(muted && muted.length > 0 ? { mutedKinds: muted } : {}),
     };
   });
 
   const inbox = new InboxStore(deps.spaces.global);
+  const devices = new DeviceStore(deps.spaces.global);
   const tenantId = env.tenant_id;
   const transport: StaffTransport = {
     async sendPush(_userId, token, payload) {
       if (!deps.senders.push) {
         throw new Error('provedor de push não configurado para aviso à equipe');
       }
-      await deps.senders.push.send({
-        token,
-        title: payload.title,
-        body: payload.body,
-        data: { kind: mapped.kind, appointment_id: e.appointment_id },
-      });
+      // O aparelho de uma pessoa não pode calar o das outras, e o aviso já está na central.
+      try {
+        const r = await deps.senders.push.send({ token, title: payload.title, body: payload.body, data: { kind: mapped.kind, appointment_id: e.appointment_id } });
+        if (r.errorCode === 'DeviceNotRegistered') await devices.suspend('push', token, 'invalid_token');
+      } catch (err) {
+        log.warn({ reason: (err as { code?: string }).code ?? (err as Error).name, tenant_id: tenantId, event_id: env.event_id }, 'push à equipe não saiu');
+      }
     },
     async publishSse(_tid, _branchId, event) {
       for (const c of contacts) {
