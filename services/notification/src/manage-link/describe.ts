@@ -14,6 +14,8 @@ export function describeAppointment(spaces: NotificationSpaces, ports: () => Not
     const nowMs = Date.now();
     const canCancel = ['RASCUNHO', 'PENDENTE_PAGAMENTO', 'CONFIRMADO'].includes(ref.state);
     const canReschedule = ref.state === 'CONFIRMADO' && ref.start_at.getTime() > nowMs;
+    // A 009 confere de novo na ação; sem resposta aqui, o botão aparece e ela decide.
+    const policy = ref.state === 'CONFIRMADO' ? await Promise.resolve(ports().appointmentPolicy?.(link.tenantId, link.appointmentId)).catch(() => null) : null;
     return {
       business_name: place.business?.name ?? null,
       branch_name: place.branch?.name ?? null,
@@ -21,8 +23,8 @@ export function describeAppointment(spaces: NotificationSpaces, ports: () => Not
       starts_at: ref.start_at.toISOString(),
       timezone: place.timezone,
       state: ref.state,
-      can_reschedule: canReschedule,
-      can_cancel: canCancel,
+      can_reschedule: canReschedule && policy?.can_reschedule !== false,
+      can_cancel: canCancel && policy?.can_cancel !== false,
     };
   };
 }

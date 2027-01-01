@@ -256,5 +256,5 @@ export async function confirmMyAppointment(
     { ports: deps.ports, projections: deps.projections },
     { tenantId, row: result.updatedRow as AppointmentRow },
   );
-  return buildAppointmentView(tenant, result.updatedRow as AppointmentRow, meta);
+  return buildAppointmentView(tenant, result.updatedRow as AppointmentRow, meta, now);
 }

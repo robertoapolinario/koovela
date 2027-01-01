@@ -36,3 +36,18 @@ describe('leituras nas APIs internas', () => {
     await expect(httpPorts({ baseUrl: 'http://core', tokens: {} }).contact('c1')).rejects.toThrow(/credencial/);
   });
 });
+
+describe('link de gestão e a política do agendamento (010 US3; REQ-NOT-022)', () => {
+  it('lê o que a política permite agora e trata agendamento sem política como livre', async () => {
+    const { calls, ports } = stub(200, { can_cancel: false, can_reschedule: false });
+    expect(await ports.appointmentPolicy!('t1', 'a1')).toMatchObject({ can_cancel: false, can_reschedule: false });
+    expect(new URL(calls[0]!.url).pathname).toBe('/v1/internal/scheduling/policy/evaluate');
+    expect(await stub(404).ports.appointmentPolicy!('t1', 'a1')).toBeNull();
+  });
+
+  it('recusa da 009 chega com o código dela, não como erro interno', async () => {
+    const refused = stub(409, { code: 'scheduling.policy_disallowed' }).ports;
+    await expect(refused.cancelAppointment!({ tenantId: 't1', appointmentId: 'a1', consumerId: 'c1' })).rejects.toMatchObject({ code: 'scheduling.policy_disallowed', status: 409 });
+    await expect(stub(409, {}).ports.cancelAppointment!({ tenantId: 't1', appointmentId: 'a1', consumerId: 'c1' })).rejects.toThrow('scheduling respondeu 409');
+  });
+});

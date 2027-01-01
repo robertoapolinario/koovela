@@ -7,6 +7,7 @@ import type { SchedulingPorts } from '../clients/index.ts';
 import { reachesBranch, type Caller } from '../context.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { releaseOccupancy } from '../occupancy/release.ts';
+import { assertConsumerAction } from '../policy/app-actions.ts';
 import { policyConsequence, resolveBusinessHealth } from '../policy/consequence.ts';
 import { applyPolicyFee, publishSlotFreedLate } from '../policy/fees.ts';
 import { resolveConsumerAppointmentTenant, updateConsumerAppointmentState } from '../projections/consumer-index.ts';
@@ -60,6 +61,9 @@ export async function cancelAppointment(deps: CancelDeps, input: CancelInput): P
   const apptBin = uuidToBin(input.appointmentId);
   const toState = input.actorType === 'consumer' ? 'CANCELADO_USUARIO' : 'CANCELADO_ESTABELECIMENTO';
 
+  // Negócio indisponível não atende ninguém: o bloqueio de cancelar pelo app não prende o consumidor.
+  const businessUnavailable = input.actorType === 'consumer' && (await isBusinessUnavailable(deps.projections, tenantId, input));
+
   const result = await tenant.transaction().execute(async (trx) => {
     const row = await trx
       .selectFrom('scheduling_appointment')
@@ -76,6 +80,7 @@ export async function cancelAppointment(deps: CancelDeps, input: CancelInput): P
       if (binToUuid(row.consumer_id) !== input.actorId) {
         throw new AppError('authz.forbidden', 403);
       }
+      if (!businessUnavailable) await assertConsumerAction(trx, row as AppointmentRow, now, 'cancel');
     } else if (input.caller && !reachesBranch(input.caller, binToUuid(row.branch_id))) {
       throw new AppError('authz.forbidden', 403);
     }
@@ -187,6 +192,18 @@ export async function cancelAppointment(deps: CancelDeps, input: CancelInput): P
     { tenantId, row: result.updatedRow as AppointmentRow },
   );
   return buildAppointmentView(tenant, result.updatedRow as AppointmentRow, meta);
+}
+
+/** Situação do negócio na projeção do consumidor, atualizada pelos eventos da 004/005. */
+async function isBusinessUnavailable(projections: Kysely<SchedulingProjectionsDb>, tenantId: string, input: CancelInput): Promise<boolean> {
+  const row = await projections
+    .selectFrom('scheduling_consumer_appointments_index')
+    .select('establishment_unavailable')
+    .where('consumer_id', '=', uuidToBin(input.actorId))
+    .where('tenant_id', '=', uuidToBin(tenantId))
+    .where('appointment_id', '=', uuidToBin(input.appointmentId))
+    .executeTakeFirst();
+  return Boolean(Number(row?.establishment_unavailable ?? 0));
 }
 
 async function settleLateCancel(

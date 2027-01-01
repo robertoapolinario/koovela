@@ -6,6 +6,7 @@ import type { NoteCrypto } from '../crypto.ts';
 import type { SchedulingPorts } from '../clients/index.ts';
 import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { policyVersionOf } from '../policy/consequence.ts';
+import { consumerActionsAllowed } from '../policy/app-actions.ts';
 import { allowedActionsFor, type ConsumerAllowedAction } from '../projections/consumer-index.ts';
 import { paymentSourceOf } from './package-sessions.ts';
 import { parseFrozen, type AppointmentRow } from './transition.ts';
@@ -215,6 +216,8 @@ export async function buildAppointmentView(
   db: Kysely<SchedulingTenantDb> | Transaction<SchedulingTenantDb>,
   row: AppointmentRow,
   meta: DisplayMeta,
+  /** Instante da consulta do próprio consumidor: aplica o que a política deixa fazer pelo app (REQ-POL-020). */
+  consumerAt?: Date,
 ): Promise<AppointmentView> {
   const occRow = row.occupancy_id
     ? await db
@@ -229,7 +232,10 @@ export async function buildAppointmentView(
       ? new Date(occRow.expires_at).toISOString()
       : null;
 
-  const actions = allowedActionsFor(row.state, meta.unavailable);
+  const byPolicy = consumerAt && !meta.unavailable ? await consumerActionsAllowed(db, row, consumerAt) : null;
+  const actions = allowedActionsFor(row.state, meta.unavailable).filter(
+    (a) => !byPolicy || ((a !== 'reschedule' || byPolicy.canReschedule) && (a !== 'cancel' || byPolicy.canCancel)),
+  );
   const isConfirmedOrLater = CONFIRMED_STATES.has(row.state);
 
   const loyaltyCents = BigInt(row.loyalty_discount_cents ?? 0);

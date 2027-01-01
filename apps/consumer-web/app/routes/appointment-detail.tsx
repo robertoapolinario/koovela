@@ -9,6 +9,7 @@ import {
   rescheduleMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
+import { policyNoticeKey } from '@koovela/sdk/appointment-policy';
 import { getMyReview } from '@koovela/sdk/reviews';
 import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
 import {
@@ -230,6 +231,8 @@ export default function AppointmentDetail() {
     }
   }
 
+  const policyNotice = appt ? policyNoticeKey(appt) : null;
+
   if (!appt) {
     return (
       <section className="kv-panel" data-screen-code="W11">
@@ -268,6 +271,7 @@ export default function AppointmentDetail() {
         </p>
       )}
       <p className="kv-muted">{appt.policy_consequences?.text}</p>
+      {policyNotice ? <p data-testid="w15-policy-notice">{t(policyNotice)}</p> : null}
 
       {errorMsg ? (
         <p role="alert" className="kv-danger">

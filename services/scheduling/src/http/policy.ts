@@ -9,6 +9,7 @@ import { parseFrozen } from '../appointments/transition.ts';
 import type { TenancyPort } from '../clients/tenancy.ts';
 import { DOMAIN } from '../domain.ts';
 import { requestUuid } from '../events.ts';
+import { consumerRescheduleCount } from '../policy/app-actions.ts';
 import { configurePolicy } from '../policy/configure.ts';
 import { policyVersionOf, resolveBusinessHealth } from '../policy/consequence.ts';
 import { getNoShowCounter } from '../policy/counter.ts';
@@ -281,7 +282,7 @@ export function registerPolicyRoutes(
         start_at: new Date(appt.start_at),
         price_cents: BigInt(appt.price_snapshot_cents),
         deposit_paid_cents: depositPaidCents,
-        reschedule_count: 0,
+        reschedule_count: await consumerRescheduleCount(db, appt),
         is_package: packageSessionOf(frozen) !== null,
         is_health: health.isHealth,
         health_deposit_cents: health.healthDepositCents,

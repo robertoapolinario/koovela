@@ -31,6 +31,8 @@ export interface NotificationPorts {
   requestManageOtp?(input: { readonly consumerId: string; readonly ip: string }): Promise<{ readonly challenge_id: string; readonly phone_masked: string; readonly expires_at: string }>;
   /** Confere OTP com propósito exclusivo `appointment_manage` pela `003` (`identity`) antes de remarcar ou cancelar (REQ-NOT-022). */
   verifyManageOtp?(input: { readonly challengeId: string; readonly consumerId: string; readonly code: string }): Promise<{ readonly verified: boolean }>;
+  /** O que a política deixa o consumidor fazer agora (`010`); `null` sem política. */
+  appointmentPolicy?(tenantId: string, appointmentId: string): Promise<{ readonly can_cancel: boolean; readonly can_reschedule: boolean } | null>;
   /** Cancela o agendamento pela `009` (`scheduling`) depois de validar o OTP. */
   cancelAppointment?(input: { readonly tenantId: string; readonly appointmentId: string; readonly consumerId: string; readonly reason?: string | null }): Promise<{ readonly appointment_id: string; readonly state: string }>;
   /** Remarca o agendamento pela `009` (`scheduling`) depois de validar o OTP. */
@@ -61,6 +63,11 @@ export function httpPorts(opts: HttpPortsOptions): NotificationPorts {
     if (res.status === 404) return null;
     // Limite de códigos da 003: a pessoa precisa saber quanto esperar.
     if (service === 'identity' && res.status === 429) throw new AppError('identity.otp_rate_limited', 429, { vars: { retry_after: Number(res.headers.get('retry-after')) || 60 } });
+    // A 009 recusou pela regra (política, estado, horário ocupado): a pessoa precisa saber o motivo.
+    if (service === 'scheduling' && res.status === 409) {
+      const code = ((await res.json().catch(() => null)) as { code?: unknown } | null)?.code;
+      if (typeof code === 'string' && code.startsWith('scheduling.')) throw new AppError(code, 409);
+    }
     if (!res.ok) throw new Error(`${service} respondeu ${res.status}`);
     return (await res.json()) as T;
   }
@@ -116,6 +123,11 @@ export function httpPorts(opts: HttpPortsOptions): NotificationPorts {
       const body = (await res.json()) as { verified?: boolean };
       return { verified: body.verified === true };
     },
+    appointmentPolicy: (tenantId, appointmentId) =>
+      call<{ can_cancel: boolean; can_reschedule: boolean }>('scheduling', '/v1/internal/scheduling/policy/evaluate', {
+        tenantId,
+        body: { appointment_id: appointmentId, at: new Date().toISOString() },
+      }),
     async cancelAppointment({ tenantId, appointmentId, consumerId, reason }) {
       const r = await call<{ appointment_id: string; state: string }>(
         'scheduling',

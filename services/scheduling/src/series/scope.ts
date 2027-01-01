@@ -6,6 +6,7 @@ import { cancelAppointment } from '../appointments/cancel.ts';
 import { rescheduleAppointment } from '../appointments/reschedule.ts';
 import type { SchedulingTenantDb, SeriesScope } from '../db.ts';
 import { actorUuid } from '../events.ts';
+import { assertConsumerActionOnAll } from '../policy/app-actions.ts';
 import { policyConsequence, resolveBusinessHealth } from '../policy/consequence.ts';
 import { assertCanAct, type OccurrenceActor } from './choose-alternative.ts';
 import { alternativesOf, CONFLICT_DEADLINE_MS, isConflict, markConflict, refreshAlternatives } from './conflicts.ts';
@@ -135,6 +136,7 @@ export async function cancelFeesCents(
 
 export async function cancelScope(deps: MaterializerDeps, input: ChangeScopeInput, ctx: Ctx): Promise<void> {
   const appointments = ctx.targets.filter((t) => t.state === 'materialized' && t.appointment_id).map((t) => t.appointment_id!);
+  if (input.actor.kind === 'consumer') await assertConsumerActionOnAll(deps.tenant, appointments, ctx.now, 'cancel');
   // Cancelamento pelo estabelecimento não gera multa ao consumidor (009/010).
   if (input.actor.kind === 'consumer' && input.feesAck !== true) {
     const total = await cancelFeesCents(deps, appointments, ctx.now, input.tenantId);
@@ -210,6 +212,9 @@ async function rescheduleScope(deps: MaterializerDeps, input: ChangeScopeInput, 
     .execute()) as RuleVersionRow[];
   const base = versionFor(versions, ctx.plan.fromSequence)!;
   await assertNoDepositPending(deps, ctx.targets);
+  if (input.actor.kind === 'consumer') {
+    await assertConsumerActionOnAll(deps.tenant, ctx.targets.flatMap((t) => (t.appointment_id ? [t.appointment_id] : [])), ctx.now, 'reschedule');
+  }
 
   if (input.scope === 'this') {
     const t = ctx.targets[0]!;

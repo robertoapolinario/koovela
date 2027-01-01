@@ -11,6 +11,7 @@ import type { SchedulingProjectionsDb, SchedulingTenantDb } from '../db.ts';
 import { enqueueSchedulingEvent } from '../events.ts';
 import { releaseOccupancy } from '../occupancy/release.ts';
 import { createOccupancy } from '../occupancy/write.ts';
+import { assertConsumerAction } from '../policy/app-actions.ts';
 import { resolveConsumerAppointmentTenant, updateConsumerAppointmentState, upsertConsumerAppointmentIndex } from '../projections/consumer-index.ts';
 import { eventPayloadFromRow, parseFrozen, transitionAppointment, type AppointmentRow } from './transition.ts';
 import { buildAppointmentView, resolveDisplayMeta, type AppointmentView } from './view.ts';
@@ -88,6 +89,9 @@ export async function rescheduleAppointment(
 
     if (oldRow.state !== 'CONFIRMADO') {
       throw new AppError('scheduling.invalid_transition', 409);
+    }
+    if (input.actorType === 'consumer') {
+      await assertConsumerAction(trx, oldRow as AppointmentRow, now, 'reschedule');
     }
 
     const branchId = binToUuid(oldRow.branch_id);
@@ -332,5 +336,5 @@ export async function rescheduleAppointment(
     occurredAt: now,
   });
 
-  return buildAppointmentView(tenant, txResult.newRow, meta);
+  return buildAppointmentView(tenant, txResult.newRow, meta, input.actorType === 'consumer' ? now : undefined);
 }
