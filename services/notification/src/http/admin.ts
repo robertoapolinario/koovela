@@ -5,6 +5,7 @@ import { AppError } from '@koovela/platform-errors';
 import { newId } from '@koovela/platform-outbox';
 import { uuidToBin } from '@koovela/platform-tenancy';
 import type { NotificationSpaces } from '../tenant-db.ts';
+import { DEFAULT_DAILY_SMS, MONTHLY_FACTOR } from '../usage/sms-limit.ts';
 import { roleCaller } from './caller.ts';
 
 const UpdateTemplateSchema = z.object({
@@ -127,7 +128,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRoutesDeps)
     const smsRow = rows.find((r) => r.channel === 'sms');
     const failoverRow = rows.find((r) => r.channel === 'failover_pct');
     return reply.code(200).send({
-      daily_sms_max: smsRow ? Number(smsRow.daily_limit) : 500,
+      daily_sms_max: smsRow ? Number(smsRow.daily_limit) : DEFAULT_DAILY_SMS,
       failover_threshold_pct: failoverRow ? Number(failoverRow.daily_limit) : 10,
     });
   });
@@ -141,7 +142,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRoutesDeps)
 
     await deps.spaces.global.transaction().execute(async (tx) => {
       const entries = [
-        { channel: 'sms', daily: parsed.data.daily_sms_max, monthly: parsed.data.daily_sms_max * 30 },
+        { channel: 'sms', daily: parsed.data.daily_sms_max, monthly: parsed.data.daily_sms_max * MONTHLY_FACTOR },
         { channel: 'failover_pct', daily: parsed.data.failover_threshold_pct, monthly: parsed.data.failover_threshold_pct },
       ];
       for (const e of entries) {

@@ -69,7 +69,7 @@ export function deliveryFromConfig(): DeliverDeps {
     ports: portsFromConfig(),
     staff: httpStaff({ baseUrl: cfg.CORE_URL, tokens: { identity: cfg.IDENTITY_SERVICE_TOKEN, workforce: cfg.WORKFORCE_SERVICE_TOKEN } }),
     senders: sendersFrom({ ...cfg, KOOVELA_ENV: env }, redisFakeSink(sharedRedis, NOTICE_SMS_PREFIX)),
-    links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar`, offer: `${web}/oferta`, offerUnsubscribe: `${web}/perfil/notificacoes?sair=`, careConsent: `${web}/a/consentimento`, staffClients: `${panel}/clients`, staffReviews: { manager: `${panel}/reviews`, professional: `${panel}/pro/profile/reviews` } },
+    links: { manage: cfg.MANAGE_LINK_BASE_URL.replace(/\/$/, ''), series: `${web}/series`, review: `${web}/avaliar`, offer: `${web}/oferta`, offerUnsubscribe: `${web}/perfil/notificacoes?sair=`, careConsent: `${web}/a/consentimento`, staffClients: `${panel}/clients`, staffUsage: `${panel}/settings/notifications/usage`, staffReviews: { manager: `${panel}/reviews`, professional: `${panel}/pro/profile/reviews` } },
     unsubscribeSecret: unsubscribeSecretFromConfig(),
     offerUnsubscribeSecret: offerUnsubscribeSecretFromConfig(),
   };

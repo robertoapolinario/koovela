@@ -125,6 +125,9 @@ export function renderNotification(input: RenderInput): RenderedNotification {
   } else if (input.typeCode === 'chargeback_opened') {
     subject = `Contestação de pagamento recebida — ${business}`;
     body = `Um pagamento em ${business} recebeu uma contestação (chargeback).${vars.extraText ? ` ${vars.extraText}` : ''}${managePart}`;
+  } else if (input.typeCode === 'sms_quota_warning') {
+    subject = `SMS do mês perto do limite — ${business}`;
+    body = `${business} já usou 80% da cota de SMS deste mês.${vars.extraText ? ` ${vars.extraText}` : ''}${vars.manageUrl ? ` Ver o consumo: ${vars.manageUrl}` : ''}`;
   } else if (input.typeCode === 'pre_registered_first_notice') {
     subject = `${business} usa a Koovela`;
     body = `${business} agendou ${serviceLabel}${datePart} pela Koovela.${addressPart}${managePart}`;

@@ -4,6 +4,7 @@ import type { DomainJob } from '@koovela/platform-runtime';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import type { NotificationTenantDb } from '../db.ts';
 import { dueMessageIds, queueMessage, recoverStuck } from '../messages/messages.ts';
+import { primeAlertMetrics } from '../metrics.ts';
 import { listTenantIds } from '../tenant-db.ts';
 import { deliverMessage, type DeliverDeps } from './deliver.ts';
 
@@ -80,6 +81,7 @@ export function dispatchDueJob(deps: () => DeliverDeps): DomainJob {
     name: 'dispatch-due',
     everyMs: 30_000,
     run: async (db) => {
+      primeAlertMetrics();
       const d = deps();
       let total = 0;
       for (const tenantId of await listTenantIds(db)) {

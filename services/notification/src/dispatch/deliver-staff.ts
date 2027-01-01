@@ -7,7 +7,9 @@ import { moderationText } from '../templates/review-moderation.ts';
 import type { DeliverDeps, DeliverResult } from './deliver-types.ts';
 
 /** Avisos cujo destinatário é uma pessoa da equipe, e não um consumidor. */
-export const STAFF_TYPES: readonly string[] = ['review_low_rating', 'review_decision_staff', 'care_consent_revoked_staff', 'chargeback_opened'];
+export const STAFF_TYPES: readonly string[] = ['review_low_rating', 'review_decision_staff', 'care_consent_revoked_staff', 'chargeback_opened', 'sms_quota_warning'];
+/** Assunto de dinheiro do negócio: só o Proprietário recebe. */
+const OWNER_TYPES: readonly string[] = ['chargeback_opened', 'sms_quota_warning'];
 
 interface StaffEmail {
   readonly to: string;
@@ -65,19 +67,23 @@ async function prepare(deps: DeliverDeps, tenantId: string, message: ClaimedMess
   // `consumerId` é a coluna do destinatário; aqui, a pessoa da equipe.
   const contact = recipients.find((r) => r.person_id === message.consumerId);
   if (!contact) return null;
-  if (message.typeCode === 'chargeback_opened' && contact.role !== 'owner') return null;
+  if (OWNER_TYPES.includes(message.typeCode) && contact.role !== 'owner') return null;
   const manageUrl =
     message.typeCode === 'care_consent_revoked_staff'
       ? deps.links.staffClients ?? deps.links.staffReviews?.manager
       : message.typeCode === 'chargeback_opened'
         ? deps.links.staffReviews?.manager
-        : deps.links.staffReviews
-          ? reviewsUrl(deps.links.staffReviews, contact)
-          : undefined;
+        : message.typeCode === 'sms_quota_warning'
+          ? deps.links.staffUsage
+          : deps.links.staffReviews
+            ? reviewsUrl(deps.links.staffReviews, contact)
+            : undefined;
   const extraText =
     message.typeCode === 'chargeback_opened'
       ? chargebackExtraText(message.context, business?.branches[0]?.timezone ?? 'America/Sao_Paulo')
-      : undefined;
+      : message.typeCode === 'sms_quota_warning' && message.context.sms_quota
+        ? `Foram ${message.context.sms_sent ?? 0} de ${message.context.sms_quota} SMS.`
+        : undefined;
   const mail = renderNotification({
     typeCode: message.typeCode,
     channel: 'email',

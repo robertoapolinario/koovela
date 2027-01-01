@@ -9,5 +9,5 @@
 - **Ação**: verificar fila `notification` no RabbitMQ, workers de envio e latência dos provedores externos.
 
 ## NotificationSmsDailyLimitReached
-- **Sintoma**: tenant atingiu o limite diário de SMS (`notification_limit.daily_max`).
-- **Ação**: mensagens não urgentes são adiadas ou trocadas de canal automaticamente; confirmar no back-office (`apps/admin-web/app/routes/notifications/limits.tsx`).
+- **Sintoma**: tenant atingiu o limite diário de SMS (`notification_limit.daily_limit`).
+- **Ação**: avisos não urgentes vão pelo e-mail ou esperam o dia seguinte (em UTC, fora do silêncio da filial); os urgentes continuam saindo por SMS. Confirmar o limite no back-office (`apps/admin-web/app/routes/notifications/limits.tsx`).
