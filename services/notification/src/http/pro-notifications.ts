@@ -3,9 +3,11 @@ import { z } from 'zod';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import { fromJson } from '../db.ts';
+import { DeviceStore } from '../devices/devices.ts';
 import { DEFAULT_STAFF_PREFS, STAFF_PREFS_GROUP, type StaffNotificationPrefs } from '../events/staff-appointments.ts';
 import type { NotificationSpaces } from '../tenant-db.ts';
 import { roleCaller } from './caller.ts';
+import { parseWith } from './problem.ts';
 
 const STAFF_ROLES = ['professional', 'owner', 'manager', 'receptionist'] as const;
 
@@ -15,6 +17,9 @@ const UpdateStaffPrefsSchema = z.object({
   attendance_push: z.boolean().default(true),
   security_alerts: z.boolean().optional(),
 });
+
+/** Tamanho da coluna `token_or_endpoint`. */
+const StaffDeviceSchema = z.strictObject({ token: z.string().min(1).max(512) });
 
 export interface ProNotificationRoutesDeps {
   readonly spaces: NotificationSpaces;
@@ -87,6 +92,14 @@ export function registerProNotificationRoutes(app: FastifyInstance, deps: ProNot
     }
 
     return reply.code(200).send(next);
+  });
+
+  // O aparelho é da pessoa, como as preferências: vale para todos os negócios em que ela trabalha.
+  app.post('/v1/pro/devices', async (request, reply) => {
+    const caller = roleCaller(request, deps.gatewayToken, STAFF_ROLES);
+    const { token } = parseWith(StaffDeviceSchema, request.body, '/body');
+    await new DeviceStore(deps.spaces.global).register(caller.personId, { channel: 'push', address: token });
+    return reply.code(201).send({ registered: true });
   });
 
   app.get('/v1/tenant/notifications', async (request, reply) => {

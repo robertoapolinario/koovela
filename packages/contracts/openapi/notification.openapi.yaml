@@ -217,6 +217,20 @@ paths:
       x-koovela-action: pro.notification.preferences
       responses:
         '200': { description: Preferências atualizadas (security_alerts sempre true) }
+  /v1/pro/devices:
+    post:
+      operationId: registerProDevice
+      x-koovela-action: pro.notification.preferences
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, maxLength: 512, description: Token Expo do aparelho da pessoa da equipe }
+      responses:
+        '201': { description: Aparelho registrado para os avisos da equipe }
   /v1/tenant/notifications:
     get:
       operationId: listTenantNotifications

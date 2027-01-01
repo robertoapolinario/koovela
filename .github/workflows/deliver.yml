@@ -81,6 +81,7 @@ jobs:
             org.opencontainers.image.version=${{ needs.meta.outputs.version }}
           build-args: |
             VITE_TURNSTILE_SITE_KEY=${{ vars.TURNSTILE_SITE_KEY }}
+            VITE_VAPID_PUBLIC_KEY=${{ vars.VAPID_PUBLIC_KEY }}
           cache-from: type=gha,scope=${{ matrix.image.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}
       - name: Pull da imagem ARM64 publicada (para Trivy e SBOM)

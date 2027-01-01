@@ -41,6 +41,7 @@ export const listConsumerInbox = <Item>() => read<{ items?: Item[] }>('/v1/consu
 export const getConsumerPreferences = () => read<PreferencesPayload>('/v1/consumer/notification-preferences');
 export const saveConsumerPreferences = (body: PreferencesPayload) => write('PUT', '/v1/consumer/notification-preferences', body);
 export const registerConsumerDevice = (body: { readonly channel: 'push' | 'browser'; readonly token: string }) => write('POST', '/v1/consumer/devices', body);
+export const registerStaffDevice = (body: { readonly token: string }) => write('POST', '/v1/pro/devices', body);
 
 export const saveNotificationTemplate = (code: string, body: { readonly channel: string; readonly locale: string; readonly body: string }) =>
   write('PUT', `/v1/admin/notification/templates/${encodeURIComponent(code)}`, body);

@@ -24,8 +24,8 @@ jobs:
       fail-fast: false
       matrix:
         app:
-          - { dir: apps/consumer-mobile, package: com.koovela.app }
-          - { dir: apps/pro-mobile, package: com.koovela.pro }
+          - { dir: apps/consumer-mobile, package: com.koovela.app, eas_project: EAS_PROJECT_ID_APP }
+          - { dir: apps/pro-mobile, package: com.koovela.pro, eas_project: EAS_PROJECT_ID_PRO }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -68,11 +68,14 @@ jobs:
           fi
       - name: expo prebuild (CNG)
         working-directory: ${{ matrix.app.dir }}
-        env: { EXPO_PUBLIC_API_BASE_URL: https://api-dev.koovela.com }
+        env:
+          EXPO_PUBLIC_API_BASE_URL: https://api-dev.koovela.com
+          EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars[matrix.app.eas_project] }}
         run: pnpm exec expo prebuild --platform android --clean --no-install
       - name: Gradle release assinado com a chave de upload
         working-directory: ${{ matrix.app.dir }}/android
         env:
+          EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars[matrix.app.eas_project] }}
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
           UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
           UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}

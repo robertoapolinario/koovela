@@ -10,6 +10,7 @@
     "./icon": "./src/icon.tsx",
     "./fonts": "./src/fonts.ts",
     "./load-fonts": "./src/load-fonts.ts",
+    "./push": "./src/push.ts",
     "./text": "./src/text.tsx"
   },
   "scripts": {
@@ -25,7 +26,9 @@
     "@tanstack/react-query": "5.108.4"
   },
   "peerDependencies": {
+    "expo-constants": "58.0.16",
     "expo-font": "58.0.12",
+    "expo-notifications": "58.1.10",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-svg": "15.16.0"
@@ -37,7 +40,9 @@
   },
   "devDependencies": {
     "@types/react": "19.3.3",
+    "expo-constants": "58.0.16",
     "expo-font": "58.0.12",
+    "expo-notifications": "58.1.10",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-svg": "15.16.0"

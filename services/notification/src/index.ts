@@ -7,6 +7,7 @@ import { schedulingConsumers } from './events/consumers.ts';
 import { expiringSoonConsumer } from './events/expiring-soon.ts';
 import { staffAppointmentsConsumer } from './events/staff-appointments.ts';
 import { notificationPlugin } from './plugin.ts';
+import { retentionJob } from './retention/purge-job.ts';
 import { sharedSpaces } from './tenant-db.ts';
 import { deliveryFromConfig } from './wiring.ts';
 
@@ -24,5 +25,5 @@ export const domainModule: DomainModule = {
     staffAppointmentsConsumer(deliveryFromConfig),
     chargebackConsumer(deliveryFromConfig),
   ],
-  jobs: [dispatchDueJob(deliveryFromConfig), ownerDailyDigestJob(deliveryFromConfig)],
+  jobs: [dispatchDueJob(deliveryFromConfig), ownerDailyDigestJob(deliveryFromConfig), retentionJob(sharedSpaces)],
 };

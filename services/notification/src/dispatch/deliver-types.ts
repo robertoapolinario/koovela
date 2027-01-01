@@ -26,6 +26,8 @@ export interface DeliverDeps {
     readonly careConsent?: string | undefined;
     /** Base da tela de clientes no painel (P11, spec 020). */
     readonly staffClients?: string | undefined;
+    /** Consumo de avisos do negócio (P26b), no aviso de 80% da cota. */
+    readonly staffUsage?: string | undefined;
     /** Base do descadastro; sem ela ou sem o segredo, o e-mail sai sem o link. */
     readonly unsubscribe?: string | undefined;
   };
@@ -35,4 +37,4 @@ export interface DeliverDeps {
   readonly now?: (() => Date) | undefined;
 }
 
-export type DeliverResult = 'sent' | 'inbox_only' | 'skipped' | 'retry' | 'failed' | 'not_claimed';
+export type DeliverResult = 'sent' | 'inbox_only' | 'skipped' | 'retry' | 'deferred' | 'failed' | 'not_claimed';

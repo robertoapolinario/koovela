@@ -5,6 +5,8 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 # Chave pública do Turnstile (variável TURNSTILE_SITE_KEY do repositório); vazia, fica a de teste.
 ARG VITE_TURNSTILE_SITE_KEY=
+# Chave pública do Web Push (variável VAPID_PUBLIC_KEY do repositório); vazia, o aviso no navegador fica desligado.
+ARG VITE_VAPID_PUBLIC_KEY=
 COPY . .
 RUN pnpm install --frozen-lockfile \
  && pnpm --filter @koovela/consumer-web build \

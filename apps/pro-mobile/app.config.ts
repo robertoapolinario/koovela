@@ -17,9 +17,12 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    'expo-notifications',
     // Fotos da anotação vêm só da galeria (spec 020, REQ-ANO-011): sem câmera nem microfone.
     ['expo-image-picker', { photosPermission: 'O Koovela Pro usa as fotos que você escolher nas anotações do atendimento.', cameraPermission: false, microphonePermission: false }],
   ],
+  // Projeto no Expo (EAS), que emite os tokens de push; não é segredo. Sem ele, o app roda sem push.
+  ...(process.env.EXPO_PUBLIC_EAS_PROJECT_ID ? { extra: { eas: { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID } } } : {}),
   experiments: { typedRoutes: true },
 };
 

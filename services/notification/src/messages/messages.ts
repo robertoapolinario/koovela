@@ -54,6 +54,9 @@ export interface MessageContext {
   readonly amount_cents?: string | undefined;
   readonly due_at?: string | null | undefined;
   readonly reason_code?: string | null | undefined;
+  /** Consumo de SMS no mês e a cota, no aviso de 80% (REQ-NOT-063). */
+  readonly sms_sent?: number | undefined;
+  readonly sms_quota?: number | undefined;
 }
 
 export interface NewMessage {
@@ -145,6 +148,15 @@ export async function retryMessage(db: Db, m: ClaimedMessage, now: Date): Promis
     .where('id', '=', uuidToBin(m.id))
     .execute();
   return 'queued';
+}
+
+/** Adia o aviso para `until` sem gastar tentativa: nada foi pedido ao provedor. */
+export async function deferMessage(db: Db, m: ClaimedMessage, until: Date): Promise<void> {
+  await db
+    .updateTable('notification_message')
+    .set({ state: 'queued', attempts: m.attempts - 1, next_attempt_at: until })
+    .where('id', '=', uuidToBin(m.id))
+    .execute();
 }
 
 /**

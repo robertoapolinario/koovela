@@ -8,6 +8,10 @@ export function meta() {
   return [{ title: 'Central de avisos · Koovela' }];
 }
 
+/** Chave pública do Web Push (par da que assina o envio). Sem ela o navegador não cria a inscrição, e o botão não aparece. */
+const VAPID_PUBLIC_KEY: string = import.meta.env.VITE_VAPID_PUBLIC_KEY || '';
+const canPush = (): boolean => VAPID_PUBLIC_KEY !== '' && typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
+
 interface InboxItem {
   inbox_item_id: string;
   title: string;
@@ -45,13 +49,11 @@ export default function ConsumerInboxWeb() {
 
   useEffect(() => {
     void loadInbox();
-    if (typeof window !== 'undefined' && !('serviceWorker' in navigator && 'PushManager' in window)) {
-      setPushStatus('unsupported');
-    }
+    if (!canPush()) setPushStatus('unsupported');
   }, []);
 
   const enableWebPush = async () => {
-    if (typeof window === 'undefined' || !('serviceWorker' in navigator && 'PushManager' in window)) {
+    if (!canPush()) {
       setPushStatus('unsupported');
       return;
     }
@@ -59,8 +61,7 @@ export default function ConsumerInboxWeb() {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') return;
       const reg = await navigator.serviceWorker.register('/sw-push.js');
-      const sub = await reg.pushManager.getSubscription();
-      if (!sub) return;
+      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY }));
       const res = await registerConsumerDevice({ channel: 'browser', token: JSON.stringify(sub.toJSON()) });
       if (succeeded(res)) setPushStatus('enabled');
     } catch {

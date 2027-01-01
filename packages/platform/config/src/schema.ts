@@ -296,6 +296,11 @@ export const keys = {
     description: 'Token de acesso do Expo Push (spec 011)',
     secret: true,
   },
+  EXPO_PUBLIC_EAS_PROJECT_ID: {
+    schema: z.uuid().optional(),
+    group: 'queue_cache',
+    description: 'Projeto do app no Expo, que emite os tokens de push; lido no build do app (spec 011)',
+  },
   WHATSAPP_TOKEN: {
     schema: z.string().min(1).optional(),
     group: 'queue_cache',

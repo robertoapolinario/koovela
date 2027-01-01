@@ -9,7 +9,8 @@ import type { NotificationTenantDb } from '../db.ts';
 import { DeviceStore, type Device } from '../devices/devices.ts';
 import { InboxStore } from '../inbox/inbox.ts';
 import { DbManageLinkStore } from '../manage-link/db-manage-link.ts';
-import { claimMessage, finishMessage, markSending, recordDelivery, retryMessage, type ClaimedMessage, type OfferContext } from '../messages/messages.ts';
+import { claimMessage, deferMessage, finishMessage, markSending, recordDelivery, retryMessage, type ClaimedMessage, type OfferContext } from '../messages/messages.ts';
+import { recordLimitReached } from '../metrics.ts';
 import { selectChannels } from '../policy/select.ts';
 import { DbPreferencesStore } from '../preferences/db-preferences.ts';
 import { signUnsubscribeLink } from '../preferences/unsubscribe.ts';
@@ -17,6 +18,7 @@ import { inQuietHours } from '../reminders/schedule.ts';
 import { loadSettings } from '../settings.ts';
 import { applyChannelPolicy, applyTemplateOverride, loadActiveChannelPolicy, loadActiveTemplates } from '../templates/overrides.ts';
 import { renderNotification } from '../templates/render.ts';
+import { smsLimitReached, smsResumesAt, warnSmsQuota } from '../usage/sms-limit.ts';
 import { moderationText } from '../templates/review-moderation.ts';
 import { deliverToStaff, STAFF_TYPES } from './deliver-staff.ts';
 import type { DeliverDeps, DeliverResult } from './deliver-types.ts';
@@ -31,6 +33,10 @@ interface Prepared {
   readonly contact: ConsumerContact;
   readonly devices: readonly Device[];
   readonly channels: readonly Channel[];
+  /** Sai mesmo com o limite diário de SMS atingido (REQ-NOT-062). */
+  readonly urgent: boolean;
+  /** Quando o SMS adiado pode sair, ou `null` se até lá o aviso já não serve. */
+  deferUntil(now: Date): Date | null;
   compose(channel: Channel | 'inbox', manageUrl?: string): { subject: string; text: string; html: string };
   /** Emite um link novo para os canais que abrem sem login (REQ-NOT-020). */
   manageUrl(): Promise<string | undefined>;
@@ -84,11 +90,30 @@ export async function deliverMessage(deps: DeliverDeps, tenantId: string, messag
     return 'inbox_only';
   }
   if (!(await markSending(db, message, now()))) return 'not_claimed';
+  let smsHeld = false;
   for (const channel of prepared.channels) {
+    if (channel === 'sms' && (await smsLimitReached(deps.spaces, db, tenantId))) {
+      recordLimitReached('sms');
+      if (!prepared.urgent) {
+        smsHeld = true;
+        continue;
+      }
+    }
     if (await sendBy(deps, db, message, prepared, channel, link)) {
       await finishMessage(db, message.id, 'sent');
+      if (channel === 'sms') await warnSmsQuota(deps, db, tenantId);
       return 'sent';
     }
+  }
+  if (smsHeld) {
+    const until = prepared.deferUntil(now());
+    if (until) {
+      await deferMessage(db, message, until);
+      return 'deferred';
+    }
+    // O aviso já está na central da pessoa; por SMS, chegaria depois da hora.
+    await finishMessage(db, message.id, 'skipped');
+    return 'skipped';
   }
   return (await retryMessage(db, message, now())) === 'queued' ? 'retry' : 'failed';
 }
@@ -172,6 +197,13 @@ async function prepare(deps: DeliverDeps, db: Kysely<NotificationTenantDb>, tena
     contact,
     devices,
     channels,
+    urgent: entry.urgent,
+    deferUntil(from) {
+      const until = smsResumesAt(from, settings.reminders, timezone);
+      // Depois do atendimento (multa, por exemplo), o aviso continua valendo.
+      const deadline = offer ? new Date(offer.expires_at) : isSeries ? undefined : ref?.start_at;
+      return deadline && deadline > from && deadline <= until ? null : until;
+    },
     compose(channel, manageUrl) {
       const short = channel === 'sms';
       const firstName = contact.name.split(' ')[0] ?? contact.name;
