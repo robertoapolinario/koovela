@@ -156,7 +156,7 @@ async function lacksSession(tenant: Kysely<SchedulingTenantDb>, series: SeriesRo
 export const seriesWorkforceTopology: Topology = {
   exchange: WORKFORCE_EXCHANGE,
   queue: 'scheduling.series.workforce',
-  bindings: ['workforce.engagement.ended.v1'],
+  bindings: ['workforce.engagement.ended.v1', 'workforce.engagement.ending_scheduled.v1'],
   dlq: 'scheduling.series.workforce.dlq',
 };
 

@@ -9,6 +9,7 @@ import { uuidV5 } from './uuid-v5.ts';
 export type WorkforceEventType =
   | 'workforce.professional.created.v1'
   | 'workforce.professional.availability_set.v1'
+  | 'workforce.engagement.ending_scheduled.v1'
   | 'workforce.engagement.ended.v1'
   | 'workforce.availability.changed.v1'
   | 'workforce.time_off.decided.v1'

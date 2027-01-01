@@ -14,6 +14,7 @@ channels:
       professionalCreated: { $ref: '#/components/messages/ProfessionalCreated' }
       professionalAvailabilitySet: { $ref: '#/components/messages/ProfessionalAvailabilitySet' }
       engagementEnded: { $ref: '#/components/messages/EngagementEnded' }
+      engagementEndingScheduled: { $ref: '#/components/messages/EngagementEndingScheduled' }
       availabilityChanged: { $ref: '#/components/messages/AvailabilityChanged' }
       timeOffDecided: { $ref: '#/components/messages/TimeOffDecided' }
       swapApproved: { $ref: '#/components/messages/SwapApproved' }
@@ -78,6 +79,25 @@ components:
               business_id: { type: string, format: uuid }
               branch_ids: { type: array, items: { type: string, format: uuid } }
               end_date: { type: string, format: date }
+    EngagementEndingScheduled:
+      name: workforce.engagement.ending_scheduled.v1
+      summary: Fim do vínculo marcado para uma data futura; o colaborador atende até ela e a 013 avisa as séries
+      payload:
+        type: object
+        required: [event_id, event_type, tenant_id, data]
+        properties:
+          event_id: { type: string, format: uuid }
+          event_type: { type: string }
+          tenant_id: { type: string, format: uuid }
+          data:
+            type: object
+            required: [professional_id, business_id, end_date]
+            properties:
+              professional_id: { type: string, format: uuid }
+              person_id: { type: [string, 'null'], format: uuid }
+              business_id: { type: string, format: uuid }
+              branch_ids: { type: array, items: { type: string, format: uuid } }
+              end_date: { type: string, format: date }
     AvailabilityChanged:
       name: workforce.availability.changed.v1
       summary: Invalida o cache de disponibilidade (008) e alimenta a lista de afetados (009)
@@ -97,6 +117,7 @@ components:
               from: { type: string, format: date-time }
               to: { type: string, format: date-time }
               cause: { type: string, enum: [schedule, time_off, block, swap, branch_hours, engagement_end] }
+              affects_appointments: { type: boolean, description: 'false quando nenhum agendamento do colaborador precisa ser resolvido' }
     TimeOffDecided:
       name: workforce.time_off.decided.v1
       payload:

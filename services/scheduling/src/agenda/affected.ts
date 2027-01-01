@@ -65,6 +65,9 @@ export function affectedWorkforceConsumer(spaces: () => SchedulingSpaces) {
         .executeTakeFirst();
       if (Number(inserted.numInsertedOrUpdatedRows ?? 0n) === 0) return 'duplicate';
 
+      // A equipe já conferiu (quem só ganha horário numa troca, ou fim de vínculo agendado): nada a resolver.
+      if (d.affects_appointments === false) return 'ignored';
+
       const now = env.occurred_at ? new Date(env.occurred_at) : new Date();
       let cause: 'schedule' | 'time_off' | 'swap' = 'schedule';
       let query = tenant
@@ -81,6 +84,15 @@ export function affectedWorkforceConsumer(spaces: () => SchedulingSpaces) {
         const endsAt = typeof d.ends_at === 'string' ? new Date(d.ends_at) : null;
         if (startsAt && endsAt) {
           query = query.where('start_at', '<', endsAt).where('end_at', '>', startsAt);
+        }
+      }
+
+      if (env.event_type === 'workforce.availability.changed.v1') {
+        // A mudança vale a partir de `from`; numa troca de turno, só naquele dia.
+        if (typeof d.from === 'string') query = query.where('end_at', '>', new Date(d.from));
+        if (d.cause === 'swap' && typeof d.to === 'string') {
+          cause = 'swap';
+          query = query.where('start_at', '<', new Date(d.to));
         }
       }
 

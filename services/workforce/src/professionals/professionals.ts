@@ -1,12 +1,15 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { AppError } from '@koovela/platform-errors';
 import { money, type Money } from '@koovela/platform-money';
 import { newId } from '@koovela/platform-outbox';
 import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import { auditAction, forbidden, isManager, isOwner, notFound, publishEvent, reachesBranch, type Caller } from '../context.ts';
 import type { EngagementKind, RecipientState, WorkforceTenantDb } from '../db.ts';
+import { DOMAIN } from '../domain.ts';
+import { actorUuid, recordWorkforceAudit } from '../events.ts';
 import { centsOf, moneyToJson, type JsonMoney } from '../money.ts';
 import type { WorkforcePorts } from '../ports.ts';
+import { addDaysIso, localDateOf, localDateTimeToUtc } from '../tz.ts';
 import { uuidV5 } from '../uuid-v5.ts';
 
 export function overrideVersionId(input: {
@@ -458,6 +461,10 @@ export async function setProfessionalServices(
   return { items: updated.services };
 }
 
+/**
+ * Encerra o vínculo (US8; REQ-EQP-062). Data futura agenda o fim: o colaborador atende até ela e a
+ * tarefa `end-due-engagements` encerra depois. Hoje, no passado ou com `end_immediately`, encerra na hora.
+ */
 export async function endEngagement(
   deps: ProfessionalDeps,
   c: Caller,
@@ -469,7 +476,9 @@ export async function endEngagement(
   if (pro.state === 'ended') return pro;
 
   const now = deps.now?.() ?? new Date();
-  const cutoff = new Date(`${input.end_date}T23:59:59.999Z`);
+  const timezone = await engagementTimezone(deps.tenant, pro.branch_ids);
+  const scheduled = !input.end_immediately && input.end_date > localDateOf(now, timezone);
+  const cutoff = scheduled ? localDateTimeToUtc(addDaysIso(input.end_date, 1), '00:00', timezone) : new Date(`${input.end_date}T23:59:59.999Z`);
   const futureCount = await deps.ports.appointments.countFutureForProfessional({
     tenantId: c.tenantId,
     professionalId,
@@ -479,64 +488,13 @@ export async function endEngagement(
     throw new AppError('workforce.unresolved_future_appointments', 409);
   }
 
-  const proBin = uuidToBin(professionalId);
+  if (scheduled) {
+    await scheduleEnding(deps.tenant, c, pro, { endDate: input.end_date, cutoff, now });
+    return { ...pro, end_date: input.end_date };
+  }
+
   await deps.tenant.transaction().execute(async (trx) => {
-    await trx.updateTable('workforce_professional').set({ state: 'ended', updated_at: now }).where('professional_id', '=', proBin).execute();
-    const eng = await trx.selectFrom('workforce_engagement').selectAll().where('professional_id', '=', proBin).where('state', '=', 'active').executeTakeFirst();
-    if (eng) {
-      await trx.updateTable('workforce_engagement').set({ state: 'ended', end_date: input.end_date, updated_at: now }).where('engagement_id', '=', eng.engagement_id).execute();
-      await trx
-        .insertInto('workforce_engagement_history')
-        .values({
-          history_id: uuidToBin(newId()),
-          engagement_id: eng.engagement_id,
-          professional_id: proBin,
-          kind: eng.kind,
-          effective_from: input.end_date,
-          effective_to: input.end_date,
-          changed_by: uuidToBin(c.accountId),
-        })
-        .execute();
-    }
-    await publishEvent(
-      trx,
-      'workforce.engagement.ended.v1',
-      {
-        professional_id: professionalId,
-        person_id: pro.person_id,
-        business_id: pro.business_id,
-        branch_ids: pro.branch_ids,
-        end_date: input.end_date,
-      },
-      c,
-    );
-    await publishEvent(
-      trx,
-      'workforce.availability.changed.v1',
-      {
-        professional_id: professionalId,
-        branch_id: null,
-        from: now.toISOString(),
-        to: new Date(now.getTime() + 365 * 86_400_000).toISOString(),
-        cause: 'engagement_end',
-      },
-      c,
-    );
-
-    // Verifica se alguma filial ficou sem colaboradores ativos (SC-008 / asyncapi)
-    for (const bid of pro.branch_ids) {
-      const remaining = await trx
-        .selectFrom('workforce_professional_branch as pb')
-        .innerJoin('workforce_professional as p', 'p.professional_id', 'pb.professional_id')
-        .select('p.professional_id')
-        .where('pb.branch_id', '=', uuidToBin(bid))
-        .where('p.state', '=', 'active')
-        .execute();
-      if (remaining.length === 0) {
-        await publishEvent(trx, 'workforce.branch.no_active_professionals.v1', { branch_id: bid, since: input.end_date }, c);
-      }
-    }
-
+    await finishEngagement(trx, c, pro, { endDate: input.end_date, changedBy: c.accountId, now });
     await auditAction(trx, c, {
       action: 'workforce.engagement.end',
       target: { type: 'professional', id: professionalId },
@@ -553,6 +511,172 @@ export async function endEngagement(
   }
 
   return { ...pro, state: 'ended', end_date: input.end_date };
+}
+
+type EndingPro = Pick<ProfessionalView, 'professional_id' | 'person_id' | 'business_id' | 'branch_ids'>;
+type TenantTrx = Transaction<WorkforceTenantDb>;
+type EventActor = Parameters<typeof publishEvent>[3];
+
+async function engagementTimezone(db: Kysely<WorkforceTenantDb>, branchIds: readonly string[]): Promise<string> {
+  if (branchIds.length === 0) return 'America/Sao_Paulo';
+  const row = await db.selectFrom('workforce_branch_hours_view').select('timezone').where('branch_id', 'in', branchIds.map(uuidToBin)).executeTakeFirst();
+  return row?.timezone ?? 'America/Sao_Paulo';
+}
+
+const endedData = (pro: EndingPro, endDate: string) => ({
+  professional_id: pro.professional_id,
+  person_id: pro.person_id,
+  business_id: pro.business_id,
+  branch_ids: pro.branch_ids,
+  end_date: endDate,
+});
+
+async function scheduleEnding(
+  tenant: Kysely<WorkforceTenantDb>,
+  c: Caller,
+  pro: ProfessionalView,
+  input: { readonly endDate: string; readonly cutoff: Date; readonly now: Date },
+): Promise<void> {
+  await tenant.transaction().execute(async (trx) => {
+    await trx
+      .updateTable('workforce_engagement')
+      .set({ end_date: input.endDate, end_requested_by: uuidToBin(c.accountId), updated_at: input.now })
+      .where('professional_id', '=', uuidToBin(pro.professional_id))
+      .where('state', '=', 'active')
+      .execute();
+    await publishEvent(trx, 'workforce.engagement.ending_scheduled.v1', endedData(pro, input.endDate), c);
+    await publishEvent(
+      trx,
+      'workforce.availability.changed.v1',
+      {
+        professional_id: pro.professional_id,
+        branch_id: null,
+        // Uma data remarcada para mais tarde também devolve os dias antes dela.
+        from: input.now.toISOString(),
+        to: new Date(input.cutoff.getTime() + 365 * 86_400_000).toISOString(),
+        cause: 'engagement_end',
+        // Já conferido: não há agendamento depois da data de fim.
+        affects_appointments: false,
+      },
+      c,
+    );
+    await auditAction(trx, c, {
+      action: 'workforce.engagement.end',
+      target: { type: 'professional', id: pro.professional_id },
+      details: { end_date: input.endDate, scheduled: true },
+    });
+  });
+}
+
+/** O fim em si: estado, histórico e eventos, na mesma transação. */
+async function finishEngagement(
+  trx: TenantTrx,
+  actor: EventActor,
+  pro: EndingPro,
+  input: { readonly endDate: string; readonly changedBy: string; readonly now: Date },
+): Promise<void> {
+  const proBin = uuidToBin(pro.professional_id);
+  const { now } = input;
+  await trx.updateTable('workforce_professional').set({ state: 'ended', updated_at: now }).where('professional_id', '=', proBin).execute();
+  const eng = await trx.selectFrom('workforce_engagement').selectAll().where('professional_id', '=', proBin).where('state', '=', 'active').executeTakeFirst();
+  if (eng) {
+    await trx.updateTable('workforce_engagement').set({ state: 'ended', end_date: input.endDate, updated_at: now }).where('engagement_id', '=', eng.engagement_id).execute();
+    await trx
+      .insertInto('workforce_engagement_history')
+      .values({
+        history_id: uuidToBin(newId()),
+        engagement_id: eng.engagement_id,
+        professional_id: proBin,
+        kind: eng.kind,
+        effective_from: input.endDate,
+        effective_to: input.endDate,
+        changed_by: uuidToBin(input.changedBy),
+      })
+      .execute();
+  }
+  await publishEvent(trx, 'workforce.engagement.ended.v1', endedData(pro, input.endDate), actor);
+  await publishEvent(
+    trx,
+    'workforce.availability.changed.v1',
+    {
+      professional_id: pro.professional_id,
+      branch_id: null,
+      from: now.toISOString(),
+      to: new Date(now.getTime() + 365 * 86_400_000).toISOString(),
+      cause: 'engagement_end',
+    },
+    actor,
+  );
+
+  // Verifica se alguma filial ficou sem colaboradores ativos (SC-008 / asyncapi)
+  for (const bid of pro.branch_ids) {
+    const remaining = await trx
+      .selectFrom('workforce_professional_branch as pb')
+      .innerJoin('workforce_professional as p', 'p.professional_id', 'pb.professional_id')
+      .select('p.professional_id')
+      .where('pb.branch_id', '=', uuidToBin(bid))
+      .where('p.state', '=', 'active')
+      .execute();
+    if (remaining.length === 0) {
+      await publishEvent(trx, 'workforce.branch.no_active_professionals.v1', { branch_id: bid, since: input.endDate }, actor);
+    }
+  }
+}
+
+/**
+ * Tarefa `end-due-engagements`: encerra os vínculos cuja data de fim passou, no fuso da filial. O papel sai
+ * primeiro: se a identidade falhar, o vínculo continua como está e a próxima volta tenta de novo.
+ */
+export async function endDueEngagements(
+  deps: { readonly tenant: Kysely<WorkforceTenantDb>; readonly identity: () => ProfessionalDeps['ports']['identity'] },
+  tenantId: string,
+  now = new Date(),
+): Promise<number> {
+  const due = await deps.tenant
+    .selectFrom('workforce_engagement as e')
+    .innerJoin('workforce_professional as p', 'p.professional_id', 'e.professional_id')
+    .select(['e.engagement_id', 'e.end_date', 'e.end_requested_by', 'p.professional_id', 'p.person_id', 'p.business_id'])
+    .where('e.state', '=', 'active')
+    .where('e.end_requested_by', 'is not', null)
+    .where('e.end_date', '<=', now.toISOString().slice(0, 10) as never)
+    .execute();
+
+  let ended = 0;
+  for (const row of due) {
+    const branches = await deps.tenant.selectFrom('workforce_professional_branch').select('branch_id').where('professional_id', '=', row.professional_id).execute();
+    const branchIds = branches.map((b) => binToUuid(b.branch_id));
+    const endDate = dateStr(row.end_date);
+    if (!endDate || endDate >= localDateOf(now, await engagementTimezone(deps.tenant, branchIds))) continue;
+    const pro: EndingPro = {
+      professional_id: binToUuid(row.professional_id),
+      person_id: row.person_id ? binToUuid(row.person_id) : null,
+      business_id: binToUuid(row.business_id),
+      branch_ids: branchIds,
+    };
+    const requestedBy = row.end_requested_by ? binToUuid(row.end_requested_by) : actorUuid(DOMAIN);
+    if (pro.person_id) await deps.identity().revokeProfessionalRole({ tenantId, personId: pro.person_id, actorAccountId: requestedBy });
+
+    const done = await deps.tenant.transaction().execute(async (trx) => {
+      const still = await trx.selectFrom('workforce_engagement').select(['state', 'end_date']).where('engagement_id', '=', row.engagement_id).forUpdate().executeTakeFirst();
+      if (still?.state !== 'active' || dateStr(still.end_date) !== endDate) return false;
+      const correlationId = newId();
+      await finishEngagement(trx, { tenantId, correlationId }, pro, { endDate, changedBy: requestedBy, now });
+      await recordWorkforceAudit(trx, {
+        category: 'tenant_admin',
+        action: 'workforce.engagement.end',
+        profile: 'system',
+        actorId: DOMAIN,
+        tenantId,
+        target: { type: 'professional', id: pro.professional_id },
+        requestId: correlationId,
+        correlationId,
+        details: { end_date: endDate, scheduled: true },
+      });
+      return true;
+    });
+    if (done) ended += 1;
+  }
+  return ended;
 }
 
 export interface EligibleProfessionalView {
