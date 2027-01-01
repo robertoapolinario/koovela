@@ -7,6 +7,6 @@
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts' --exclude '**/*.int.test.ts' --exclude '**/e2e/**' --exclude '**/node_modules/**'"
   },
   "devDependencies": {
-    "dependency-cruiser": "18.9.0"
+    "dependency-cruiser": "18.9.1"
   }
 }
