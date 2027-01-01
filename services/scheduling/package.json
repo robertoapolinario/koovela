@@ -48,7 +48,7 @@
     "@koovela/testing": "workspace:*",
     "@koovela/testing-isolation": "workspace:*",
     "@koovela/testing-tenants": "workspace:*",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "testcontainers": "12.2.2"
   }
 }
