@@ -5,6 +5,8 @@ import { binToUuid, uuidToBin } from '@koovela/platform-tenancy';
 import { auditAction, forbidden, isManager, isOwner, notFound, publishEvent, reachesBranch, type Caller } from '../context.ts';
 import type { SwapState, WorkforceTenantDb } from '../db.ts';
 import type { WorkforcePorts } from '../ports.ts';
+import { addDaysIso, localDateTimeToUtc } from '../tz.ts';
+import { loadBranchShifts } from './effective-shift.ts';
 
 /**
  * Trocas de turno (US4; REQ-EQP-034..035):
@@ -127,6 +129,21 @@ export async function proposeSwap(
   };
 }
 
+/** O turno recebido não pode bater com a escala de quem recebe em outra filial no mesmo dia (D52). */
+async function assertFreeInOtherBranches(
+  tenant: Kysely<WorkforceTenantDb>,
+  input: { readonly branch: Buffer; readonly giver: Buffer; readonly receiver: Buffer; readonly dateIso: string },
+): Promise<void> {
+  const shiftAt = async (branchId: Buffer, professionalId: Buffer) =>
+    (await loadBranchShifts(tenant, { professionalId, branchId, fromDate: input.dateIso, toDate: input.dateIso })).shiftOn(professionalId, input.dateIso);
+  const received = await shiftAt(input.branch, input.giver);
+  const branches = await tenant.selectFrom('workforce_professional_branch').select('branch_id').where('professional_id', '=', input.receiver).where('branch_id', '<>', input.branch).execute();
+  for (const b of branches) {
+    const own = await shiftAt(b.branch_id, input.receiver);
+    if (own.some((o) => received.some((r) => o.start < r.end && r.start < o.end))) throw new AppError('workforce.schedule_overlap', 409);
+  }
+}
+
 export async function progressSwap(
   deps: SwapDeps,
   c: Caller,
@@ -171,6 +188,8 @@ export async function progressSwap(
     if ((countA !== null && countA > 0) || (countB !== null && countB > 0)) {
       throw new AppError('workforce.swap_unresolved_appointments', 409);
     }
+    await assertFreeInOtherBranches(deps.tenant, { branch: s.branch_id, giver: s.proposer_id, receiver: s.peer_id, dateIso: dateA });
+    await assertFreeInOtherBranches(deps.tenant, { branch: s.branch_id, giver: s.peer_id, receiver: s.proposer_id, dateIso: dateB });
     nextState = 'approved';
   }
 
@@ -190,12 +209,26 @@ export async function progressSwap(
       const dateA = dateStr(s.date_a);
       const dateB = dateStr(s.date_b);
       await publishEvent(trx, 'workforce.swap.approved.v1', { swap_id: swapId, proposer_id: proposerId, peer_id: peerId, date_a: dateA, date_b: dateB }, c);
-      const fromA = new Date(`${dateA}T00:00:00.000Z`);
-      const toA = new Date(`${dateA}T23:59:59.999Z`);
-      const fromB = new Date(`${dateB}T00:00:00.000Z`);
-      const toB = new Date(`${dateB}T23:59:59.999Z`);
-      await publishEvent(trx, 'workforce.availability.changed.v1', { professional_id: proposerId, branch_id: branchId, from: fromA.toISOString(), to: toA.toISOString(), cause: 'swap' }, c);
-      await publishEvent(trx, 'workforce.availability.changed.v1', { professional_id: peerId, branch_id: branchId, from: fromB.toISOString(), to: toB.toISOString(), cause: 'swap' }, c);
+      const hours = await trx.selectFrom('workforce_branch_hours_view').select('timezone').where('branch_id', '=', s.branch_id).executeTakeFirst();
+      const timezone = hours?.timezone ?? 'America/Sao_Paulo';
+      // Os dois mudam nos dois dias; só quem cede o turno pode ter agendamento afetado.
+      for (const [dateIso, giver, receiver] of [[dateA, proposerId, peerId], [dateB, peerId, proposerId]] as const) {
+        for (const professionalId of [giver, receiver]) {
+          await publishEvent(
+            trx,
+            'workforce.availability.changed.v1',
+            {
+              professional_id: professionalId,
+              branch_id: branchId,
+              from: localDateTimeToUtc(dateIso, '00:00', timezone).toISOString(),
+              to: localDateTimeToUtc(addDaysIso(dateIso, 1), '00:00', timezone).toISOString(),
+              cause: 'swap',
+              ...(professionalId === receiver ? { affects_appointments: false } : {}),
+            },
+            c,
+          );
+        }
+      }
     }
     await auditAction(trx, c, {
       action: 'workforce.swap.progress',

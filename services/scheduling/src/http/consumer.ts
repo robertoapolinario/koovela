@@ -161,7 +161,7 @@ export function consumerAppointmentRoutes(app: FastifyInstance, opts: ConsumerAp
       { ports: opts.ports, projections: opts.spaces.projections },
       { tenantId: resolved.tenant_id, row },
     );
-    return buildAppointmentView(tenant, row, meta);
+    return buildAppointmentView(tenant, row, meta, opts.now?.() ?? new Date());
   });
 
   app.post<{ Params: { appointment_id: string } }>('/v1/consumer/appointments/:appointment_id/confirm', async (req, reply) => {

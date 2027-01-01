@@ -48,6 +48,7 @@ function ManageScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<CareConsentItem | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,6 +84,19 @@ function ManageScreen() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  if (confirming) {
+    return (
+      <RevokeConfirm
+        item={confirming}
+        onKeep={() => setConfirming(null)}
+        onRevoke={() => {
+          setConfirming(null);
+          void decide(confirming, 'revoke');
+        }}
+      />
+    );
   }
 
   return (
@@ -142,7 +156,7 @@ function ManageScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`${t('care.consent.revoke_action')} ${item.business_name}`}
                       disabled={busy}
-                      onPress={() => void decide(item, 'revoke')}
+                      onPress={() => setConfirming(item)}
                       style={s.ghostBtn}
                       testID={`revoke-${item.business_id}`}
                     >
@@ -174,7 +188,63 @@ function ManageScreen() {
   );
 }
 
+/** Confirmação antes de retirar a permissão (Figma 209:2505). */
+function RevokeConfirm({ item, onKeep, onRevoke }: { readonly item: CareConsentItem; readonly onKeep: () => void; readonly onRevoke: () => void }) {
+  const business = item.business_name;
+  const points = [
+    { icon: 'x', title: t('care.consent.revoke_confirm_new_title'), body: t('care.consent.revoke_confirm_new_body') },
+    { icon: 'clock', title: t('care.consent.revoke_confirm_kept_title'), body: t('care.consent.revoke_confirm_kept_body') },
+    { icon: 'message', title: t('care.consent.revoke_confirm_notified_title', { business }), body: t('care.consent.revoke_confirm_notified_body') },
+  ] as const;
+  return (
+    <SafeAreaView style={s.page} testID="screen-C33-revoke">
+      <ScrollView contentContainerStyle={s.content}>
+        <View style={s.header}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('nav.back')} onPress={onKeep} style={s.backBtn}>
+            <Icon name="arrow-left" color={c.text.primary} size={20} />
+          </Pressable>
+          <Text style={s.navTitle}>{t('care.consent.manage_title')}</Text>
+          <View style={s.spacer} />
+        </View>
+        <Text accessibilityRole="header" style={s.confirmTitle}>
+          {t('care.consent.revoke_confirm_title', { business })}
+        </Text>
+        <View style={s.card}>
+          {points.map((p) => (
+            <View key={p.icon} style={s.point}>
+              <Icon name={p.icon} color={c.text.brand} size={20} />
+              <View style={s.rowInfo}>
+                <Text style={s.bizName}>{p.title}</Text>
+                <Text style={s.rowSub}>{p.body}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+        <Pressable accessibilityRole="button" onPress={onRevoke} style={s.confirmBtn} testID={`revoke-confirm-${item.business_id}`}>
+          <Text style={s.confirmText}>{t('care.consent.revoke_action')}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={onKeep} style={s.keepBtn} testID={`revoke-keep-${item.business_id}`}>
+          <Text style={s.secondaryText}>{t('care.consent.revoke_keep')}</Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
 const s = StyleSheet.create({
+  confirmTitle: { fontFamily: fontFamilyFor(600), fontSize: 24, lineHeight: 30, color: c.text.heading },
+  point: { flexDirection: 'row', gap: 12 },
+  confirmBtn: { height: 52, borderRadius: 999, backgroundColor: c.surface.brand, alignItems: 'center', justifyContent: 'center' },
+  confirmText: { fontFamily: fontFamilyFor(600), fontSize: 15, color: c.text['on-brand'] },
+  keepBtn: {
+    height: 52,
+    borderRadius: 999,
+    backgroundColor: c.surface.card,
+    borderWidth: 1,
+    borderColor: c.border.strong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   page: { flex: 1, backgroundColor: c.surface.page },
   content: { padding: 20, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

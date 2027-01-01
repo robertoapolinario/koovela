@@ -84,6 +84,8 @@ export interface WorkforceTenantDb {
     start_date: string | Date;
     end_date: string | Date | null;
     state: ProfessionalState;
+    /** Preenchida num vínculo `active`: fim agendado para `end_date` (REQ-EQP-062). */
+    end_requested_by: Generated<Buffer | null>;
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
   };

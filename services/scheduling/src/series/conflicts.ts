@@ -17,7 +17,7 @@ export interface StoredAlternative {
 /** Conflito de agenda da 008/009 (horário ocupado, folga, bloqueio, exceção da filial ou fora do expediente). */
 export function isConflict(err: unknown): err is AppError {
   if (err instanceof SlotTakenError) return true;
-  return err instanceof AppError && err.status === 409 && String(err.code).startsWith('scheduling.') && err.code !== 'scheduling.tenant_inactive';
+  return err instanceof AppError && err.status === 409 && String(err.code).startsWith('scheduling.') && err.code !== 'scheduling.tenant_inactive' && err.code !== 'scheduling.reschedule_not_allowed';
 }
 
 export function alternativesOf(err: unknown): readonly StoredAlternative[] {

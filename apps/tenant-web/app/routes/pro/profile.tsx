@@ -41,8 +41,9 @@ export default function ProProfilePage() {
     }
     const pr = await listMyPortfolio().catch(() => undefined);
     if (pr?.status === 200) {
-      setPortfolio(pr.data.items);
-      setPortfolioCount(pr.data.count);
+      // Resposta sem a lista não pode derrubar o perfil inteiro: a pessoa vê o portfólio vazio.
+      setPortfolio(pr.data.items ?? []);
+      setPortfolioCount(pr.data.count ?? 0);
     }
   }, []);
 

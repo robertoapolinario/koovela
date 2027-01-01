@@ -7,6 +7,7 @@ import {
   rescheduleMyAppointment,
   type Appointment,
 } from '@koovela/sdk/appointments';
+import { policyNoticeKey } from '@koovela/sdk/appointment-policy';
 import { getMyReview } from '@koovela/sdk/reviews';
 import { getConsumerAvailability } from '@koovela/sdk/scheduling';
 import { changeOccurrence, createSeriesFromAppointment, listMySeries, type Series, type SeriesInput } from '@koovela/sdk/series';
@@ -205,6 +206,8 @@ export default function ConsumerMobileAppointmentDetail() {
     else setRepeatError((r.data as unknown as { detail?: string } | undefined)?.detail ?? t('series.repeat_title'));
   }
 
+  const policyNotice = appt ? policyNoticeKey(appt) : null;
+
   if (!appt) {
     return (
       <SafeAreaView style={s.page} testID="screen-C12-loading">
@@ -234,6 +237,11 @@ export default function ConsumerMobileAppointmentDetail() {
         {appt.policy_consequences?.text ? (
           <Text style={s.muted} testID="c13-policy-text">
             {appt.policy_consequences.text}
+          </Text>
+        ) : null}
+        {policyNotice ? (
+          <Text style={s.rowText} testID="c13-policy-notice">
+            {t(policyNotice)}
           </Text>
         ) : null}
         {reviewLink ? (

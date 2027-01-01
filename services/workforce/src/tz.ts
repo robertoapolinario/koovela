@@ -39,6 +39,12 @@ function partsOf(date: Date, timeZone: string): { year: number; month: number; d
   };
 }
 
+/** Data calendário (`YYYY-MM-DD`) do instante no fuso IANA. */
+export function localDateOf(at: Date, timeZone: string): string {
+  const p = partsOf(at, timeZone);
+  return `${String(p.year).padStart(4, '0')}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}
+
 /** Dia da semana ISO (1 = segunda .. 7 = domingo) de uma data calendário `YYYY-MM-DD`. */
 export function weekdayIsoOf(dateIso: string): number {
   const [y, m, d] = dateIso.split('-').map(Number);

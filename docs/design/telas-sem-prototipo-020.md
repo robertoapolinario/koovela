@@ -27,9 +27,3 @@ Protótipo: Figma `uHnkbY8CjhyvGU31WrpKN0`.
 | Foto já salva (ver ou ampliar) | nenhum | As telas mostram só a quantidade; falta o desenho e a rota que entrega a foto |
 | Filtro por data no computador | KD2 | "Ver todas" abre a lista completa; o filtro existe só no quadro do app |
 | "Nova anotação" na P09 | P09 | A anotação nasce de um atendimento; falta definir de qual, a partir da ficha |
-
-## Com quadro, ainda diferente no código
-
-| Parte | Nó no Figma | Motivo |
-|---|---|---|
-| Confirmação antes de deixar de permitir (`C33`) | `209:2505` | Exige mudar o teste existente `apps/consumer-mobile/__tests__/care-consent.test.tsx` |

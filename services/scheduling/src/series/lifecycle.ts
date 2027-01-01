@@ -6,6 +6,7 @@ import type { SchedulingTenantDb, SeriesEndReason } from '../db.ts';
 import { actorUuid, requestUuid } from '../events.ts';
 import { seriesOccurrencesTotal } from '../metrics.ts';
 import type { Kysely, Transaction } from 'kysely';
+import { assertConsumerActionOnAll } from '../policy/app-actions.ts';
 import { assertCanAct, type OccurrenceActor } from './choose-alternative.ts';
 import { publishOccurrenceEvent, type SeriesActor } from './events.ts';
 import { countsAsFuture, holdsFutureSpot, materializeSeries, type MaterializerDeps } from './materializer.ts';
@@ -151,7 +152,7 @@ export async function pauseSeries(deps: MaterializerDeps, input: LifecycleInput 
   const resumeAt = localToUtc(dayAfter, '00:00', version.timezone);
   if (resumeAt.getTime() - now.getTime() > MAX_PAUSE_DAYS * DAY_MS) throw new AppError('series.pause_too_long', 422, { vars: { days: MAX_PAUSE_DAYS } });
 
-  if (input.actor.kind === 'consumer' && input.feesAck !== true) {
+  if (input.actor.kind === 'consumer') {
     const due = await deps.tenant
       .selectFrom('scheduling_series_occurrence')
       .select('appointment_id')
@@ -160,8 +161,12 @@ export async function pauseSeries(deps: MaterializerDeps, input: LifecycleInput 
       .where('planned_start', '>', now)
       .where('planned_start', '<', resumeAt)
       .execute();
-    const total = await cancelFeesCents(deps, due.flatMap((o) => (o.appointment_id ? [o.appointment_id] : [])), now, input.tenantId);
-    if (total > 0n) throw feesAckRequired(total);
+    const ids = due.flatMap((o) => (o.appointment_id ? [o.appointment_id] : []));
+    await assertConsumerActionOnAll(deps.tenant, ids, now, 'cancel');
+    if (input.feesAck !== true) {
+      const total = await cancelFeesCents(deps, ids, now, input.tenantId);
+      if (total > 0n) throw feesAckRequired(total);
+    }
   }
 
   await releaseFuture(deps, series, input, { now, before: resumeAt, reason: 'pause' });

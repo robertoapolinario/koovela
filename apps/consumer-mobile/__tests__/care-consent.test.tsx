@@ -102,6 +102,10 @@ describe('C32 e C33 — consentimento de anotações no app do consumidor (spec 
     await act(async () => {
       fireEvent.press(screen.getByTestId(`revoke-${BIZ}`));
     });
+    expect(sent).toEqual([]);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(`revoke-confirm-${BIZ}`));
+    });
     expect(sent).toEqual([{ url: `/v1/consumer/care-consents/${BIZ}`, method: 'PUT', body: { decision: 'revoke', text_version: '1', channel: 'app' } }]);
   });
 });

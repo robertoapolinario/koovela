@@ -6,7 +6,8 @@ import { auditAction, forbidden, isManager, isOwner, notFound, publishEvent, rea
 import type { WorkforceTenantDb } from '../db.ts';
 import { loadProfessional } from '../professionals/professionals.ts';
 import type { OpeningHoursView, WorkforcePorts } from '../ports.ts';
-import { datesBetweenUtc, intersectIntervals, localDateTimeToUtc, subtractIntervals, weekdayIsoOf, type UtcInterval } from '../tz.ts';
+import { loadBranchShifts } from '../swaps/effective-shift.ts';
+import { datesBetweenUtc, intersectIntervals, localDateTimeToUtc, mergeIntervals, subtractIntervals, weekdayIsoOf, type UtcInterval } from '../tz.ts';
 
 /**
  * Escalas de trabalho, detecção de sobreposição entre filiais (D52) e cálculo de
@@ -301,7 +302,7 @@ export async function deleteSchedule(deps: ScheduleDeps, c: Caller, professional
 
 /**
  * Intervalos líquidos de atendimento em UTC (REQ-EQP-023):
- * (escala vigente ∩ horário efetivo da filial) − (folgas aprovadas/diretas + bloqueios).
+ * (escala vigente, com as trocas aprovadas, ∩ horário efetivo da filial) − (folgas aprovadas/diretas + bloqueios).
  */
 export async function getWorkIntervals(
   deps: ScheduleDeps,
@@ -334,28 +335,23 @@ export async function getWorkIntervals(
     .orderBy('valid_from', 'desc')
     .orderBy('schedule_id', 'desc')
     .execute();
-  if (schedules.length === 0) return { version: `v${branchHours?.version ?? 0}`, intervals: [] };
-
-  const allSchedInts = await deps.tenant
-    .selectFrom('workforce_schedule_interval')
-    .selectAll()
-    .where('schedule_id', 'in', schedules.map((s) => s.schedule_id))
-    .execute();
-
-  const dates = datesBetweenUtc(from, to, timezone);
+  const engagement = await deps.tenant.selectFrom('workforce_engagement').select('end_date').where('professional_id', '=', proBin).where('state', '=', 'active').where('end_requested_by', 'is not', null).executeTakeFirst();
+  const lastDate = dateStr(engagement?.end_date ?? null);
+  const dates = datesBetweenUtc(from, to, timezone).filter((d) => lastDate === null || d <= lastDate);
+  const shifts = dates.length
+    ? await loadBranchShifts(deps.tenant, { professionalId: proBin, branchId: brBin, fromDate: dates[0]!, toDate: dates.at(-1)! })
+    : { swapsVersion: 0, shiftOn: () => [] };
+  if (schedules.length === 0 && shifts.swapsVersion === 0) return { version: `v${branchHours?.version ?? 0}`, intervals: [] };
   const rawWorking: UtcInterval[] = [];
 
   for (const dateIso of dates) {
     const weekday = weekdayIsoOf(dateIso);
-    const activeSched = schedules.find((s) => dateStr(s.valid_from)! <= dateIso && (s.valid_to === null || dateStr(s.valid_to)! >= dateIso));
-    if (!activeSched) continue;
-
-    const proInts = allSchedInts
-      .filter((i) => i.schedule_id.equals(activeSched.schedule_id) && i.weekday === weekday)
-      .map((i) => ({
-        start: localDateTimeToUtc(dateIso, String(i.start_local), timezone),
-        end: localDateTimeToUtc(dateIso, String(i.end_local), timezone),
-      }));
+    const proInts = mergeIntervals(
+      shifts.shiftOn(proBin, dateIso).map((i) => ({
+        start: localDateTimeToUtc(dateIso, i.start, timezone),
+        end: localDateTimeToUtc(dateIso, i.end, timezone),
+      })),
+    );
     if (proInts.length === 0) continue;
 
     if (!branchHours) {
@@ -392,8 +388,9 @@ export async function getWorkIntervals(
   const blocked: UtcInterval[] = timeOffs.map((t) => ({ start: new Date(t.starts_at), end: new Date(t.ends_at) }));
   const clamped = intersectIntervals(subtractIntervals(rawWorking, blocked), [{ start: from, end: to }]);
   const maxUpdated = schedules.reduce((max, s) => Math.max(max, new Date(s.updated_at).getTime()), 0);
+  const overlays = `${shifts.swapsVersion > 0 ? `-t${shifts.swapsVersion}` : ''}${lastDate ? `-e${lastDate}` : ''}`;
   return {
-    version: `s${maxUpdated}-h${branchHours?.version ?? 0}`,
+    version: `s${maxUpdated}-h${branchHours?.version ?? 0}${overlays}`,
     intervals: clamped.map((i) => ({ start: i.start.toISOString(), end: i.end.toISOString() })),
   };
 }
