@@ -138,7 +138,7 @@ jobs:
           node tools/release/assemble.ts images release.json
           (cd images && zip -q ../sbom.cdx.zip ./*.cdx.json)
           echo '{"event_type":"platform.release.built.v1","version":"${{ needs.meta.outputs.version }}"}'
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ needs.meta.outputs.version }}
           name: ${{ needs.meta.outputs.version }}
